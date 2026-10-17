@@ -1,0 +1,14 @@
+@import 'tailwindcss' source('../../');
+
+@layer base {
+  :root {
+    font-family: system-ui, sans-serif;
+    color-scheme: light;
+    background: white;
+  }
+
+  body {
+    margin: 0;
+    min-inline-size: 20rem;
+  }
+}
