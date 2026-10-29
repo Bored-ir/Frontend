@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
+import { glassPanelClass, type UiSurface } from '../glass';
 import { AvatarGroup } from './Avatar';
 import { CalendarIcon, ChecklistIcon, FolderIcon, MoreIcon, UsersIcon } from './icons';
 
@@ -13,6 +14,7 @@ export type ProjectCardProps = {
   people?: Array<{ name: string }>;
   onMenuClick?: () => void;
   menuSlot?: ReactNode;
+  surface?: UiSurface;
   className?: string;
 };
 
@@ -25,11 +27,18 @@ export function ProjectCard({
   people,
   onMenuClick,
   menuSlot,
+  surface = 'solid',
   className,
 }: ProjectCardProps) {
   return (
     <article
-      className={cn('space-y-3 rounded-card border border-border bg-surface p-card shadow-sm', className)}
+      className={cn(
+        'space-y-3 rounded-card p-card',
+        surface === 'glass'
+          ? cn(glassPanelClass, 'rounded-card')
+          : 'border border-border bg-surface shadow-sm',
+        className,
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">

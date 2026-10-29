@@ -1,13 +1,19 @@
 import {
+  useEffect,
   useId,
+  useRef,
   useState,
+  type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
-import { AlertIcon, CheckIcon, EyeIcon, EyeOffIcon, SearchIcon, UploadIcon } from './icons';
+import { glassFieldClass, type UiSurface } from '../glass';
+import { useAnchoredPanel } from '../overlays/useAnchoredPanel';
+import { AlertIcon, CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, SearchIcon, UploadIcon } from './icons';
 
 export type FieldTone = 'default' | 'error' | 'success';
 
@@ -21,7 +27,9 @@ type FieldShellProps = {
   error?: string | undefined;
   tone?: FieldTone | undefined;
   density?: FieldDensity | undefined;
+  surface?: UiSurface | undefined;
   className?: string | undefined;
+  controlClassName?: string | undefined;
   children: ReactNode;
   trailing?: ReactNode | undefined;
   leading?: ReactNode | undefined;
@@ -33,13 +41,16 @@ function FieldShell({
   hint,
   error,
   tone = 'default',
+  surface = 'solid',
   className,
+  controlClassName,
   children,
   trailing,
   leading,
 }: FieldShellProps) {
   const resolvedTone: FieldTone = error ? 'error' : tone;
   const message = error ?? hint;
+  const isGlass = surface === 'glass';
 
   return (
     <div className={cn('flex w-full max-w-field flex-col gap-1.5', className)}>
@@ -50,11 +61,14 @@ function FieldShell({
       ) : null}
       <div
         className={cn(
-          'flex h-field w-full items-center gap-2 rounded-control border bg-bg px-field-px transition-colors',
-          'focus-within:border-primary focus-within:shadow-focus',
-          resolvedTone === 'default' && 'border-border',
+          'flex h-field w-full items-center gap-2 rounded-control px-field-px transition-colors',
+          isGlass
+            ? glassFieldClass
+            : 'border bg-bg focus-within:border-primary focus-within:shadow-focus',
+          resolvedTone === 'default' && (isGlass ? 'border-glass-border' : 'border-border'),
           resolvedTone === 'error' && 'border-danger',
           resolvedTone === 'success' && 'border-success',
+          controlClassName,
         )}
       >
         {leading}
@@ -84,6 +98,8 @@ export type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
   error?: string;
   tone?: FieldTone;
   density?: FieldDensity;
+  surface?: UiSurface;
+  leading?: ReactNode;
   containerClassName?: string;
 };
 
@@ -108,6 +124,8 @@ export function TextInput({
   error,
   tone,
   density = 'kit',
+  surface = 'solid',
+  leading,
   className,
   containerClassName,
   disabled,
@@ -124,6 +142,8 @@ export function TextInput({
       error={error}
       tone={tone}
       density={density}
+      surface={surface}
+      leading={leading}
       className={containerClassName}
     >
       <input
@@ -151,6 +171,8 @@ export function PasswordInput({
   error,
   tone,
   density = 'kit',
+  surface = 'solid',
+  leading,
   className,
   containerClassName,
   ...props
@@ -167,6 +189,8 @@ export function PasswordInput({
       error={error}
       tone={tone}
       density={density}
+      surface={surface}
+      leading={leading}
       className={containerClassName}
       trailing={
         <button
@@ -204,6 +228,7 @@ export function SearchInput({
   error,
   tone,
   density = 'kit',
+  surface = 'solid',
   className,
   containerClassName,
   ...props
@@ -219,6 +244,7 @@ export function SearchInput({
       error={error}
       tone={tone}
       density={density}
+      surface={surface}
       className={containerClassName}
       leading={<SearchIcon className="size-4 shrink-0 text-text-muted" />}
     >
@@ -243,6 +269,7 @@ export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   hint?: string;
   error?: string;
   tone?: FieldTone;
+  surface?: UiSurface;
   containerClassName?: string;
 };
 
@@ -252,6 +279,7 @@ export function Textarea({
   hint,
   error,
   tone,
+  surface = 'solid',
   className,
   containerClassName,
   ...props
@@ -260,6 +288,7 @@ export function Textarea({
   const fieldId = id ?? generatedId;
   const resolvedTone: FieldTone = error ? 'error' : (tone ?? 'default');
   const message = error ?? hint;
+  const isGlass = surface === 'glass';
 
   return (
     <div className={cn('flex w-full max-w-field flex-col gap-1.5', containerClassName)}>
@@ -273,10 +302,12 @@ export function Textarea({
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? `${fieldId}-message` : undefined}
         className={cn(
-          'min-h-30 w-full rounded-control border bg-bg px-field-px py-3 text-control text-text outline-none transition-colors',
+          'min-h-30 w-full rounded-control px-field-px py-3 text-control text-text outline-none transition-colors',
           'placeholder:text-text-muted disabled:cursor-not-allowed disabled:opacity-60',
-          'focus-visible:border-primary focus-visible:shadow-focus',
-          resolvedTone === 'default' && 'border-border',
+          isGlass
+            ? glassFieldClass
+            : 'border bg-bg focus-visible:border-primary focus-visible:shadow-focus',
+          resolvedTone === 'default' && (isGlass ? 'border-glass-border' : 'border-border'),
           resolvedTone === 'error' && 'border-danger',
           resolvedTone === 'success' && 'border-success',
           className,
@@ -306,6 +337,7 @@ export type FileUploadProps = {
   accept?: string;
   value?: FileList | null;
   onChange?: (files: FileList | null) => void;
+  surface?: UiSurface;
   className?: string;
 };
 
@@ -316,10 +348,12 @@ export function FileUpload({
   disabled,
   accept,
   onChange,
+  surface = 'solid',
   className,
 }: FileUploadProps) {
   const fieldId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
+  const isGlass = surface === 'glass';
 
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
@@ -331,8 +365,11 @@ export function FileUpload({
       <label
         htmlFor={fieldId}
         className={cn(
-          'flex min-h-field cursor-pointer flex-col items-center justify-center gap-2 rounded-control border border-dashed border-border bg-bg px-4 py-6 text-center transition-colors',
-          'hover:bg-surface-2 focus-within:shadow-focus',
+          'flex min-h-field cursor-pointer flex-col items-center justify-center gap-2 rounded-control border border-dashed px-4 py-6 text-center transition-colors',
+          'focus-within:shadow-focus',
+          isGlass
+            ? cn(glassFieldClass, 'border-dashed border-glass-border hover:bg-glass-strong')
+            : 'border-border bg-bg hover:bg-surface-2',
           error && 'border-danger',
           disabled && 'cursor-not-allowed opacity-60',
         )}
@@ -360,59 +397,147 @@ export function FileUpload({
   );
 }
 
-export type SelectFieldProps = Omit<InputHTMLAttributes<HTMLSelectElement>, 'size'> & {
+export type SelectFieldProps = {
+  id?: string;
+  name?: string;
   label?: string;
   hint?: string;
   error?: string;
   density?: FieldDensity;
+  surface?: UiSurface;
   options: Array<{ value: string; label: string }>;
+  value?: string;
+  defaultValue?: string;
+  disabled?: boolean;
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+  className?: string;
   containerClassName?: string;
 };
 
 export function SelectField({
   id,
+  name,
   label,
   hint,
   error,
   density = 'kit',
+  surface = 'solid',
   options,
+  value,
+  defaultValue,
+  disabled,
+  onChange,
   className,
   containerClassName,
-  ...props
 }: SelectFieldProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
+  const listboxId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const isControlled = value !== undefined;
+  const [uncontrolled, setUncontrolled] = useState(defaultValue ?? options[0]?.value ?? '');
+  const selectedValue = isControlled ? value : uncontrolled;
+  const selectedLabel =
+    options.find((option) => option.value === selectedValue)?.label ?? selectedValue;
+  const panelStyle = useAnchoredPanel(open, rootRef, 'start');
+
+  useEffect(() => {
+    if (!open) return;
+
+    function onPointerDown(event: globalThis.MouseEvent) {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  function selectValue(next: string) {
+    if (!isControlled) setUncontrolled(next);
+    onChange?.({
+      target: { value: next, name: name ?? '', id: fieldId },
+    } as ChangeEvent<HTMLSelectElement>);
+    setOpen(false);
+  }
 
   return (
-    <FieldShell
-      id={fieldId}
-      label={label}
-      hint={hint}
-      error={error}
-      density={density}
-      className={containerClassName}
-    >
-      <select
+    <div ref={rootRef} className={cn('w-full max-w-field', containerClassName)}>
+      <FieldShell
         id={fieldId}
-        aria-invalid={error ? true : undefined}
-        className={cn(
-          'min-w-0 flex-1 appearance-none border-0 bg-transparent pe-6 text-control text-text outline-none',
-          'disabled:cursor-not-allowed disabled:opacity-60',
-          className,
-        )}
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b5e56' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")`,
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'right 0.15rem center',
-        }}
-        {...props}
+        label={label}
+        hint={hint}
+        error={error}
+        density={density}
+        surface={surface}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </FieldShell>
+        <button
+          id={fieldId}
+          type="button"
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listboxId : undefined}
+          className={cn(
+            'flex min-w-0 flex-1 items-center justify-between gap-2 border-0 bg-transparent text-start text-control text-text outline-none',
+            'disabled:cursor-not-allowed disabled:opacity-60',
+            className,
+          )}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <span className="truncate">{selectedLabel}</span>
+          <ChevronDownIcon className="size-4 shrink-0 text-text-muted" />
+        </button>
+        {name ? <input type="hidden" name={name} value={selectedValue} /> : null}
+      </FieldShell>
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={panelRef}
+              id={listboxId}
+              role="listbox"
+              aria-labelledby={fieldId}
+              style={{ ...panelStyle, width: rootRef.current?.offsetWidth }}
+              className={cn(
+                'max-h-56 overflow-auto rounded-control border border-border bg-surface py-1 shadow-md',
+                surface === 'glass' && 'border-glass-border bg-glass-strong backdrop-blur-glass',
+              )}
+            >
+              {options.map((option) => {
+                const selected = option.value === selectedValue;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={cn(
+                      'flex w-full px-4 py-2.5 text-start text-control text-text transition-colors',
+                      'hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+                      selected && 'bg-primary-soft font-medium text-primary',
+                    )}
+                    onClick={() => selectValue(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
   );
 }

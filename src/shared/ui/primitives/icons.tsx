@@ -226,3 +226,20 @@ export function ArrowRightIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function PhoneIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M7 3.5h3.2l1.2 3-1.7 1.1a11 11 0 0 0 5.2 5.2l1.1-1.7 3 1.2V15.5A1.5 1.5 0 0 1 17.5 17 13.5 13.5 0 0 1 4 3.5 1.5 1.5 0 0 1 5.5 2H7v1.5Z" />
+    </svg>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="5" y="10" width="14" height="10" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}

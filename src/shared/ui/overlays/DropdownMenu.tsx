@@ -10,8 +10,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
+import { useAnchoredPanel } from './useAnchoredPanel';
 
 export type DropdownItem = {
   id: string;
@@ -48,14 +50,18 @@ export function DropdownMenu({
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const triggerId = useId();
+  const panelStyle = useAnchoredPanel(open, rootRef, align);
 
   useEffect(() => {
     if (!open) return;
 
     function onPointerDown(event: globalThis.MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -74,29 +80,24 @@ export function DropdownMenu({
     const enabled = items.filter((item) => !item.disabled);
     const activeId = document.activeElement?.getAttribute('data-dropdown-item');
     const index = enabled.findIndex((item) => item.id === activeId);
+    const panel = panelRef.current;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       const next = enabled[(index + 1) % enabled.length];
-      rootRef.current
-        ?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)
-        ?.focus();
+      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)?.focus();
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
       const next = enabled[(index - 1 + enabled.length) % enabled.length];
-      rootRef.current
-        ?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)
-        ?.focus();
+      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)?.focus();
     }
     if (event.key === 'Home') {
       event.preventDefault();
-      rootRef.current
-        ?.querySelector<HTMLElement>(`[data-dropdown-item="${enabled[0]?.id}"]`)
-        ?.focus();
+      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${enabled[0]?.id}"]`)?.focus();
     }
     if (event.key === 'End') {
       event.preventDefault();
-      rootRef.current
+      panel
         ?.querySelector<HTMLElement>(`[data-dropdown-item="${enabled.at(-1)?.id}"]`)
         ?.focus();
     }
@@ -128,41 +129,45 @@ export function DropdownMenu({
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
       {renderedTrigger}
-      {open ? (
-        <div
-          id={menuId}
-          role="menu"
-          aria-labelledby={triggerId}
-          onKeyDown={onMenuKeyDown}
-          className={cn(
-            'absolute top-full z-40 mt-2 min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md',
-            align === 'end' ? 'end-0' : 'start-0',
-          )}
-        >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              data-dropdown-item={item.id}
-              disabled={item.disabled}
-              onClick={() => {
-                item.onSelect?.();
-                setOpen(false);
-              }}
-              className={cn(
-                'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors',
-                'focus-visible:bg-surface-2 focus-visible:outline-none',
-                item.danger ? 'text-danger hover:bg-danger-soft' : 'text-text hover:bg-surface-2',
-                item.disabled && 'cursor-not-allowed opacity-50',
-              )}
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={panelRef}
+              id={menuId}
+              role="menu"
+              aria-labelledby={triggerId}
+              onKeyDown={onMenuKeyDown}
+              style={panelStyle}
+              className="min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
             >
-              {item.icon}
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  data-dropdown-item={item.id}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    item.onSelect?.();
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors',
+                    'focus-visible:bg-surface-2 focus-visible:outline-none',
+                    item.danger
+                      ? 'text-danger hover:bg-danger-soft'
+                      : 'text-text hover:bg-surface-2',
+                    item.disabled && 'cursor-not-allowed opacity-50',
+                  )}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

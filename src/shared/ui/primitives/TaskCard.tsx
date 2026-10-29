@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
+import { glassPanelClass, type UiSurface } from '../glass';
 import { AvatarGroup } from './Avatar';
 import { Badge, type StatusTone } from './Badge';
 import { Checkbox } from './Checkbox';
@@ -20,6 +21,7 @@ export type TaskCardProps = {
   dueLabel?: string;
   compact?: boolean;
   footer?: ReactNode;
+  surface?: UiSurface;
   className?: string;
 };
 
@@ -37,13 +39,17 @@ export function TaskCard({
   dueLabel,
   compact = false,
   footer,
+  surface = 'solid',
   className,
 }: TaskCardProps) {
   return (
     <article
       className={cn(
-        'w-full max-w-task-card rounded-card border border-border bg-surface p-card shadow-sm',
+        'w-full max-w-task-card rounded-card p-card',
         compact ? 'space-y-2' : 'space-y-3',
+        surface === 'glass'
+          ? cn(glassPanelClass, 'rounded-card')
+          : 'border border-border bg-surface shadow-sm',
         className,
       )}
     >

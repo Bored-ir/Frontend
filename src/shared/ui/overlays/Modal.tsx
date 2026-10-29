@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
+import { glassPanelStrongClass, type UiSurface } from '../glass';
 import { Button } from '../primitives/Button';
 import { XIcon } from '../primitives/icons';
 
@@ -18,6 +19,7 @@ export type ModalProps = {
   tone?: 'default' | 'danger' | 'success' | 'info';
   /** small 400, standard 480, large 720 — max-width only; height is content-driven */
   size?: ModalSize;
+  surface?: UiSurface;
   className?: string;
 };
 
@@ -44,6 +46,7 @@ export function Modal({
   icon,
   tone = 'default',
   size = 'standard',
+  surface = 'solid',
   className,
 }: ModalProps) {
   const titleId = useId();
@@ -120,13 +123,21 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={onKeyDown}
         className={cn(
-          'relative z-10 flex w-[calc(100%-2rem)] flex-col overflow-hidden rounded-modal border border-border bg-surface shadow-lg',
+          'relative z-10 flex w-[calc(100%-2rem)] flex-col overflow-hidden rounded-modal',
           'h-auto max-h-[calc(100dvh-2rem)]',
+          surface === 'glass'
+            ? cn(glassPanelStrongClass, 'rounded-glass')
+            : 'border border-border bg-surface shadow-lg',
           sizeClass[size],
           className,
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-modal py-4">
+        <div
+          className={cn(
+            'flex shrink-0 items-start justify-between gap-3 px-modal py-4',
+            surface === 'glass' ? 'border-b border-glass-border' : 'border-b border-border',
+          )}
+        >
           <div
             className={cn('flex min-w-0 items-start gap-3', icon ? 'flex-col sm:flex-row' : undefined)}
           >
@@ -170,7 +181,12 @@ export function Modal({
         ) : null}
 
         {footer ? (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-modal py-4">
+          <div
+            className={cn(
+              'flex shrink-0 flex-wrap justify-end gap-2 px-modal py-4',
+              surface === 'glass' ? 'border-t border-glass-border' : 'border-t border-border',
+            )}
+          >
             {footer}
           </div>
         ) : null}

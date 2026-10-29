@@ -9,9 +9,11 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
 import { DatePicker } from './DatePicker';
+import { useAnchoredPanel } from './useAnchoredPanel';
 
 type TriggerProps = {
   id: string;
@@ -38,14 +40,18 @@ export function DatePickerPopover({
 }: DatePickerPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const triggerId = useId();
+  const panelStyle = useAnchoredPanel(open, rootRef, 'start');
 
   useEffect(() => {
     if (!open) return;
 
     function onPointerDown(event: globalThis.MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
 
     function onKeyDown(event: KeyboardEvent) {
@@ -85,22 +91,26 @@ export function DatePickerPopover({
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
       {renderedTrigger}
-      {open ? (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label={label}
-          className="absolute start-0 top-full z-40 mt-2"
-        >
-          <DatePicker
-            value={value}
-            onChange={(next) => {
-              onChange(next);
-              if (next) setOpen(false);
-            }}
-          />
-        </div>
-      ) : null}
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={panelRef}
+              id={panelId}
+              role="dialog"
+              aria-label={label}
+              style={panelStyle}
+            >
+              <DatePicker
+                value={value}
+                onChange={(next) => {
+                  onChange(next);
+                  if (next) setOpen(false);
+                }}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

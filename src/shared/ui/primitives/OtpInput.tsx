@@ -2,6 +2,7 @@ import { useId, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 
 import { uiKitSizes } from '../../config/ui-kit-sizes';
 import { cn } from '../../lib/cn';
+import { glassFieldClass, type UiSurface } from '../glass';
 
 export type OtpInputProps = {
   length?: number;
@@ -9,6 +10,7 @@ export type OtpInputProps = {
   onChange: (value: string) => void;
   label?: string;
   disabled?: boolean;
+  surface?: UiSurface;
   className?: string;
 };
 
@@ -18,6 +20,7 @@ export function OtpInput({
   onChange,
   label = 'One-time code',
   disabled,
+  surface = 'solid',
   className,
 }: OtpInputProps) {
   const groupId = useId();
@@ -79,9 +82,12 @@ export function OtpInput({
             onKeyDown={(event) => handleKeyDown(index, event)}
             onPaste={handlePaste}
             className={cn(
-              'h-otp-h w-otp-w rounded-control border border-border bg-bg text-center text-control font-semibold text-text',
+              'h-otp-h w-otp-w rounded-control text-center text-control font-semibold text-text',
               'focus-visible:border-primary focus-visible:outline-none focus-visible:shadow-focus',
               'disabled:cursor-not-allowed disabled:opacity-60',
+              surface === 'glass'
+                ? cn(glassFieldClass, 'border-glass-border')
+                : 'border border-border bg-bg',
             )}
           />
         ))}

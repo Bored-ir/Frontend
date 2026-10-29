@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
+import { glassControlClass, type UiSurface } from '../glass';
 import { SpinnerIcon } from './icons';
 
 export type ButtonVariant =
@@ -47,6 +48,8 @@ const sizeClass: Record<ButtonSize, string> = {
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** `glass` softens outline/ghost/secondary/soft fills for frosted surfaces. Primary stays solid. */
+  surface?: UiSurface;
   loading?: boolean;
   leadingIcon?: ReactNode;
   trailingIcon?: ReactNode;
@@ -62,6 +65,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Button({
   variant = 'primary',
   size = 'md',
+  surface = 'solid',
   loading = false,
   disabled,
   leadingIcon,
@@ -72,6 +76,9 @@ export function Button({
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const useGlass =
+    surface === 'glass' &&
+    (variant === 'outline' || variant === 'ghost' || variant === 'secondary' || variant === 'soft');
 
   return (
     <button
@@ -84,6 +91,10 @@ export function Button({
         'disabled:cursor-not-allowed',
         variantClass[variant],
         sizeClass[size],
+        useGlass && glassControlClass,
+        useGlass && variant === 'outline' && 'border-glass-border',
+        useGlass && variant === 'ghost' && 'border-transparent bg-glass-field/70',
+        useGlass && (variant === 'secondary' || variant === 'soft') && 'border-glass-border',
         className,
       )}
       {...props}
