@@ -1,0 +1,106 @@
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { cn } from '../../lib/cn';
+import { DatePicker } from './DatePicker';
+
+type TriggerProps = {
+  id: string;
+  'aria-haspopup': 'dialog';
+  'aria-expanded': boolean;
+  'aria-controls'?: string;
+  onClick: (event: MouseEvent<HTMLElement>) => void;
+};
+
+export type DatePickerPopoverProps = {
+  trigger: ReactNode;
+  value: Date | null;
+  onChange: (value: Date | null) => void;
+  label?: string;
+  className?: string;
+};
+
+export function DatePickerPopover({
+  trigger,
+  value,
+  onChange,
+  label = 'Pick a date',
+  className,
+}: DatePickerPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const triggerId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+
+    function onPointerDown(event: globalThis.MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const triggerProps: TriggerProps = {
+    id: triggerId,
+    'aria-haspopup': 'dialog',
+    'aria-expanded': open,
+    onClick: () => setOpen((current) => !current),
+  };
+  if (open) triggerProps['aria-controls'] = panelId;
+
+  const renderedTrigger = isValidElement(trigger)
+    ? cloneElement(trigger as ReactElement<TriggerProps>, {
+        ...triggerProps,
+        onClick: (event: MouseEvent<HTMLElement>) => {
+          (trigger as ReactElement<TriggerProps>).props.onClick?.(event);
+          triggerProps.onClick(event);
+        },
+      })
+    : (
+        <button type="button" {...triggerProps} className="inline-flex">
+          {trigger}
+        </button>
+      );
+
+  return (
+    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+      {renderedTrigger}
+      {open ? (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label={label}
+          className="absolute start-0 top-full z-40 mt-2"
+        >
+          <DatePicker
+            value={value}
+            onChange={(next) => {
+              onChange(next);
+              if (next) setOpen(false);
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
