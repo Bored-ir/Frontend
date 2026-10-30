@@ -1,6 +1,6 @@
 /**
  * Approved product palettes — Graphite Sunset (dark) and Warm Stone (light).
- * Hex values match the design sheet; CSS tokens in global.css consume the same colors.
+ * Semantic fills follow the design palette with the documented contrast adjustment.
  */
 export const graphiteSunset = {
   name: 'Graphite Sunset',
@@ -10,7 +10,7 @@ export const graphiteSunset = {
   surface2: '#2A3042',
   border: '#454E67',
   text: '#F7F2F0',
-  primary: '#8B5CF6',
+  primary: '#7C4EEB',
   secondary: '#A78BFA',
   accent: '#F59E0B',
   accent2: '#FDBA74',

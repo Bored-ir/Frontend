@@ -1,38 +1,89 @@
-import { useId, useState, type ReactNode } from 'react';
-
+import {
+  cloneElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type HTMLAttributes,
+} from 'react';
 import { cn } from '../../lib/cn';
+import { OverlayPortal } from './OverlayPortal';
+import { useAnchoredPanel } from './useAnchoredPanel';
 
 export type TooltipProps = {
   content: string;
-  children: ReactNode;
+  children: ReactElement<HTMLAttributes<HTMLElement>>;
   className?: string;
 };
 
 export function Tooltip({ content, children, className }: TooltipProps) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLSpanElement>(null);
   const tooltipId = useId();
-
+  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focused = useRef(false);
+  function show() {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    setOpen(true);
+  }
+  function hide() {
+    if (!focused.current) dismissTimer.current = setTimeout(() => setOpen(false), 150);
+  }
+  useEffect(
+    () => () => {
+      if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    },
+    [],
+  );
+  const style = useAnchoredPanel(open, root, panel);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setOpen(false);
+    }
+    document.addEventListener('keydown', dismiss, true);
+    return () => document.removeEventListener('keydown', dismiss, true);
+  }, [open]);
   return (
     <span
-      className={cn('relative inline-flex', className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      ref={root}
+      className={cn('inline-flex', className)}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={() => {
+        focused.current = true;
+        show();
+      }}
+      onBlur={() => {
+        focused.current = false;
+        setOpen(false);
+      }}
     >
-      <span aria-describedby={open ? tooltipId : undefined}>{children}</span>
+      {cloneElement(children, {
+        'aria-describedby':
+          [children.props['aria-describedby'], open ? tooltipId : undefined]
+            .filter(Boolean)
+            .join(' ') || undefined,
+      })}
       {open ? (
-        <span
-          id={tooltipId}
-          role="tooltip"
-          className="absolute bottom-[calc(100%+0.5rem)] start-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-md bg-tooltip px-2.5 py-1.5 text-xs text-on-primary shadow-md"
-        >
-          {content}
+        <OverlayPortal>
           <span
-            aria-hidden
-            className="absolute top-full start-1/2 -translate-x-1/2 border-4 border-transparent border-t-tooltip"
-          />
-        </span>
+            ref={panel}
+            id={tooltipId}
+            role="tooltip"
+            style={style}
+            onMouseEnter={show}
+            onMouseLeave={hide}
+            className="max-w-xs rounded-md bg-tooltip px-3 py-2 text-xs text-tooltip-foreground shadow-md"
+          >
+            {content}
+          </span>
+        </OverlayPortal>
       ) : null}
     </span>
   );

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { AdvancedKitExamples } from './AdvancedKitExamples';
 
 import {
   graphiteSunset,
@@ -64,15 +65,7 @@ function Section({
   );
 }
 
-function ColorSwatch({
-  name,
-  hex,
-  className,
-}: {
-  name: string;
-  hex?: string;
-  className: string;
-}) {
+function ColorSwatch({ name, hex, className }: { name: string; hex?: string; className: string }) {
   return (
     <div className="space-y-1.5">
       <div className={`h-14 rounded-lg border border-border ${className}`} />
@@ -111,7 +104,9 @@ function UiKitContent() {
 
       <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-showcase flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-wide text-primary">KarBoard UI Kit</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-primary">
+            KarBoard UI Kit
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -137,13 +132,16 @@ function UiKitContent() {
         </div>
       </header>
 
-      <main id="ui-kit-main" className="mx-auto w-full max-w-showcase space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="ui-kit-main"
+        className="mx-auto w-full max-w-showcase space-y-6 px-4 py-6 sm:px-6 sm:py-8"
+      >
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold text-text sm:text-3xl">UI kit showcase</h1>
           <p className="max-w-3xl text-sm text-text-muted sm:text-base">
-            English LTR demo at /ui-kit. Product pages import shared components from
-            src/shared/ui/. Auth CTAs use size=&quot;auth&quot; (fill × 44px, pill). Kit buttons keep
-            their own sizes.
+            English LTR demo at /ui-kit. Product pages import shared components from src/shared/ui/.
+            Auth CTAs use size=&quot;auth&quot; (fill × 44px, pill). Kit buttons keep their own
+            sizes.
           </p>
         </div>
 
@@ -174,7 +172,10 @@ function UiKitContent() {
           <div className="flex flex-wrap items-end gap-2">
             {[4, 8, 12, 16, 24, 32].map((space) => (
               <div key={space} className="space-y-1">
-                <div className="rounded-sm bg-primary" style={{ width: `${space}px`, height: '24px' }} />
+                <div
+                  className="rounded-sm bg-primary"
+                  style={{ width: `${space}px`, height: '24px' }}
+                />
                 <p className="text-[0.65rem] text-text-muted">{space}px</p>
               </div>
             ))}
@@ -224,7 +225,11 @@ function UiKitContent() {
               placeholder="you@example.com"
               type="email"
             />
-            <PasswordInput label="Password" placeholder="Enter password" autoComplete="new-password" />
+            <PasswordInput
+              label="Password"
+              placeholder="Enter password"
+              autoComplete="new-password"
+            />
             <PhoneInput
               label="Phone number"
               placeholder="09121234567"
@@ -373,10 +378,10 @@ function UiKitContent() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'all', label: 'All' },
-              { id: 'board', label: 'Board' },
-              { id: 'list', label: 'List' },
-              { id: 'calendar', label: 'Calendar' },
+              { id: 'all', label: 'All', panel: 'All task types are shown below.' },
+              { id: 'board', label: 'Board', panel: 'Board view groups tasks by status.' },
+              { id: 'list', label: 'List', panel: 'List view presents tasks in a sequence.' },
+              { id: 'calendar', label: 'Calendar', panel: 'Calendar view organizes dated tasks.' },
             ]}
           />
           <div className="flex flex-wrap gap-2">
@@ -431,11 +436,7 @@ function UiKitContent() {
               taskCountLabel="12 tasks"
               memberCountLabel="5 members"
               dateLabel="Apr 2024"
-              people={[
-                { name: 'Jordan Lee' },
-                { name: 'Ava Kim' },
-                { name: 'Priya Shah' },
-              ]}
+              people={[{ name: 'Jordan Lee' }, { name: 'Ava Kim' }, { name: 'Priya Shah' }]}
               menuSlot={
                 <DropdownMenu
                   label="Project actions"
@@ -461,6 +462,7 @@ function UiKitContent() {
             />
           </div>
         </Section>
+        <AdvancedKitExamples />
       </main>
 
       <Modal

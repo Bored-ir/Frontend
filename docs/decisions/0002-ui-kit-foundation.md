@@ -25,4 +25,11 @@ packages were required for the first kit pass.
 - Keep system font stack tokens for now; self-hosted WOFF2 with Persian/Latin glyphs remains a later
   asset decision once product typography is finalized.
 
+## Audit extension (2026-10-30)
 
+The user authorized the repair-and-extension plan in `docs/product/ui-kit-audit.md`. The kit now
+also has `charts/` and `compositions/`, two shared-example galleries and a CSS/TypeScript geometry
+check. Single-line fields consistently use 398×44 nominal geometry. Semantic text/fill colors are
+separate, glass tokens have opaque fallbacks, and contrast repairs adjust the dark primary fill
+and danger fill without introducing another brand palette. Dialogs use native modal interaction
+scope with shared nested popup placement. No package, product route or API contract was added.

@@ -1,7 +1,6 @@
 import {
   cloneElement,
   isValidElement,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -9,11 +8,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
-import { DatePicker } from './DatePicker';
+import { DatePicker, type DatePickerProps } from './DatePicker';
 import { useAnchoredPanel } from './useAnchoredPanel';
+import { OverlayPortal } from './OverlayPortal';
+import { usePopup } from './usePopup';
 
 type TriggerProps = {
   id: string;
@@ -29,6 +29,9 @@ export type DatePickerPopoverProps = {
   onChange: (value: Date | null) => void;
   label?: string;
   className?: string;
+  locale?: DatePickerProps['locale'];
+  weekStartsOn?: DatePickerProps['weekStartsOn'];
+  labels?: DatePickerProps['labels'];
 };
 
 export function DatePickerPopover({
@@ -37,34 +40,17 @@ export function DatePickerPopover({
   onChange,
   label = 'Pick a date',
   className,
+  locale,
+  weekStartsOn,
+  labels,
 }: DatePickerPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const triggerId = useId();
-  const panelStyle = useAnchoredPanel(open, rootRef, 'start');
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: globalThis.MouseEvent) {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setOpen(false);
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start');
+  const popup = usePopup(open, rootRef, panelRef, setOpen, '[tabindex="0"]');
 
   const triggerProps: TriggerProps = {
     id: triggerId,
@@ -74,43 +60,49 @@ export function DatePickerPopover({
   };
   if (open) triggerProps['aria-controls'] = panelId;
 
-  const renderedTrigger = isValidElement(trigger)
-    ? cloneElement(trigger as ReactElement<TriggerProps>, {
-        ...triggerProps,
-        onClick: (event: MouseEvent<HTMLElement>) => {
-          (trigger as ReactElement<TriggerProps>).props.onClick?.(event);
-          triggerProps.onClick(event);
-        },
-      })
-    : (
-        <button type="button" {...triggerProps} className="inline-flex">
-          {trigger}
-        </button>
-      );
+  const renderedTrigger = isValidElement(trigger) ? (
+    cloneElement(trigger as ReactElement<TriggerProps>, {
+      ...triggerProps,
+      onClick: (event: MouseEvent<HTMLElement>) => {
+        (trigger as ReactElement<TriggerProps>).props.onClick?.(event);
+        triggerProps.onClick(event);
+      },
+    })
+  ) : (
+    <button type="button" {...triggerProps} className="inline-flex">
+      {trigger}
+    </button>
+  );
 
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
       {renderedTrigger}
-      {open && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={panelId}
-              role="dialog"
-              aria-label={label}
-              style={panelStyle}
-            >
-              <DatePicker
-                value={value}
-                onChange={(next) => {
-                  onChange(next);
-                  if (next) setOpen(false);
-                }}
-              />
-            </div>,
-            document.body,
-          )
-        : null}
+      {open && typeof document !== 'undefined' ? (
+        <OverlayPortal>
+          <div
+            ref={panelRef}
+            id={panelId}
+            role="dialog"
+            tabIndex={-1}
+            aria-label={label}
+            style={panelStyle}
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') popup.onKeyDown(event);
+            }}
+          >
+            <DatePicker
+              value={value}
+              {...(locale ? { locale } : {})}
+              {...(weekStartsOn !== undefined ? { weekStartsOn } : {})}
+              {...(labels ? { labels } : {})}
+              onChange={(next) => {
+                onChange(next);
+                popup.close();
+              }}
+            />
+          </div>
+        </OverlayPortal>
+      ) : null}
     </div>
   );
 }

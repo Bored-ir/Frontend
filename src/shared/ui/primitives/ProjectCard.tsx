@@ -47,7 +47,9 @@ export function ProjectCard({
           </span>
           <div className="min-w-0 space-y-1">
             <h3 className="text-sm font-semibold text-text">{title}</h3>
-            {description ? <p className="text-xs leading-5 text-text-muted">{description}</p> : null}
+            {description ? (
+              <p className="text-xs leading-5 text-text-muted">{description}</p>
+            ) : null}
           </div>
         </div>
         {menuSlot ??

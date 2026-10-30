@@ -1,0 +1,115 @@
+# Bored frontend / KarBoard UI kit
+
+React, TypeScript and Tailwind frontend, using the foundation from `main` and the original UI kit
+from `feature/ui-kit` (`b3cdc62`). Product screens and backend integration are pending.
+
+The reusable component galleries are available at `/ui-kit` and `/ui-kit-glass`. They include
+metrics, progress, an accessible burndown chart, feedback/voting, checklist, activity, tables,
+column and detail-panel compositions, and Persian/RTL examples. All example data is synthetic
+and changes reset on reload. See the [component guide](src/shared/ui/README.md) and
+[implemented audit plan](docs/product/ui-kit-audit.md). Product/API integration remains pending.
+
+## Toolchain
+
+Use Node.js **26.13.0 LTS**, npm **12.2.1** and Bun **1.4.4**. Direct packages and `bun.lock` are
+pinned. Bun owns dependency installation; npm is available for tooling and does not install this
+project's dependency graph. Vite runs explicitly under Bun; Node runs ESLint, Prettier, TypeScript,
+Vitest and Playwright.
+
+Vite **8.3.5**, React **19.3.1**, Tailwind **4.3.3**, Vitest **5.0.5** and Playwright **1.64.1** are
+selected stable releases. TypeScript remains **6.0.3** because typescript-eslint **8.72.1** requires
+TypeScript `<6.1`. See [dependency decisions](docs/dependencies.md).
+
+## Windows PowerShell setup
+
+From the repository root:
+
+```powershell
+./scripts/setup.ps1
+. ./scripts/use-toolchain.ps1
+bun run dev
+```
+
+The setup downloads the pinned Windows x64 runtimes to ignored `.local/toolchain/`, verifies Node's
+official SHA-256 checksum and npm/Bun registry SHA-512 integrity, then installs the frozen lockfile.
+It needs network access and `tar.exe`; it needs no administrator access or machine-wide PATH changes.
+Dot-source `use-toolchain.ps1` in each new terminal to activate these versions for that terminal.
+For an already provisioned checkout, `./scripts/dev.ps1` activates the toolchain and starts Vite.
+
+## Other platforms / existing version managers
+
+Install the exact [Node release](https://nodejs.org/en/download),
+[npm release](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) and
+[Bun release](https://bun.com/docs/installation), and put them on PATH. `.node-version` and `.nvmrc`
+pin Node. The portable installer is Windows x64 only; standard Bun scripts are cross-platform.
+
+```text
+node --version
+npm --version
+bun --version
+bun install --frozen-lockfile
+bun run dev
+```
+
+## UI kit
+
+- Original solid showcase: <http://127.0.0.1:5173/ui-kit>
+- Original glass showcase: <http://127.0.0.1:5173/ui-kit-glass>
+- `/` redirects to `/ui-kit`.
+
+Both demos use the original shared controls, tokens and theme toggle. See the
+[component guide](src/shared/ui/README.md). Import shared components directly and supply content
+through props. The English/LTR showcases are development references; Persian/RTL product acceptance
+and approved product screens remain separate work. No API, account or `.env` is needed to preview.
+
+Vite listens on loopback with strict ports; stop an existing server before starting another.
+Use `./scripts/dev.ps1 -Port 5174` when a second local preview is needed. HMR stays enabled.
+
+## Commands
+
+| Command                                   | Behavior                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `bun run dev`                             | Vite development server explicitly under Bun.                          |
+| `bun run format:check` / `bun run format` | Check formatting / deliberately format owned files.                    |
+| `bun run lint`                            | ESLint correctness and React rules, zero warnings.                     |
+| `bun run typecheck`                       | Strict application and tooling TypeScript checks.                      |
+| `bun run test:unit`                       | Non-watch Vitest component and hygiene tests.                          |
+| `bun run test:e2e:install`                | Download pinned Chromium and video helper.                             |
+| `bun run build`                           | Typecheck, production build and removal of output reservation markers. |
+| `bun run test:e2e`                        | Desktop/mobile browser checks against the production build.            |
+| `bun run preview`                         | Local `dist/` preview on port 4173.                                    |
+| `bun run check:hygiene`                   | Dependency records, markers, ignores and candidate/artifact checks.    |
+| `bun run check`                           | Format, lint, unit, build (including types), E2E and hygiene.          |
+
+Before the first full check, run `bun run test:e2e:install`. Browser downloads require network.
+Supported Linux machines may also need Playwright system libraries. If a managed browser download
+is unavailable, `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` or `msedge` explicitly uses that installed browser;
+the default remains pinned Playwright Chromium. Build before running standalone E2E or preview.
+`bun audit` is a separate network-dependent advisory check.
+
+The [frontend CI workflow](.github/workflows/frontend.yml) runs these gates with pinned runtimes,
+default Chromium and mandatory candidate/history hygiene. Hosted execution and required-check
+activation remain pending human integration; see [CI details](docs/ci-requirements.md).
+The E2E wrapper owns and closes Vite preview directly under Bun, including failed runner exits.
+Use `bun run test:e2e` so this lifecycle is active; invoking Playwright directly starts no server.
+
+App render failures show a focused English/Persian recovery state with retry. External error
+reporting still requires an agreed provider and sanitized payload; see
+[the safeguard decision](docs/decisions/0003-local-compliance.md).
+
+## Structure and branches
+
+This is the standalone frontend installation root. `src/app/` owns composition and demo routes;
+`src/shared/` contains reusable controls/hooks/config; `src/features/` reserves product domains.
+`docs/` records architecture, APIs and dependencies; `scripts/` owns portable checks.
+
+The UI-kit branch is `feature/ui-kit`; its PRs target `develop` under
+[the established workflow](README.develop.md). The standalone tooling foundation comes from
+`main` (`87a05c5`), which has an independent root history. Its files are included as ordinary
+changes on the existing UI-kit ancestry, without an unrelated-history merge or force-push.
+Human review and integration remain required.
+
+Dependencies, toolchains, caches, reports, `dist/` and contributor handoffs remain ignored. Keep the
+text Bun lockfile as the only dependency lockfile in this repository. See [AGENTS.md](AGENTS.md),
+[architecture](docs/frontend-architecture.md), [testing](docs/testing.md) and
+[local development](docs/local-development.md).

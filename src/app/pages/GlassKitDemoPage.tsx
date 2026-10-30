@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { AdvancedKitExamples } from './AdvancedKitExamples';
 
 import {
   graphiteSunset,
@@ -66,15 +67,7 @@ function GlassSection({
   );
 }
 
-function ColorSwatch({
-  name,
-  hex,
-  className,
-}: {
-  name: string;
-  hex?: string;
-  className: string;
-}) {
+function ColorSwatch({ name, hex, className }: { name: string; hex?: string; className: string }) {
   return (
     <div className="space-y-1.5">
       <div className={cn('h-14 rounded-lg border border-glass-border', className)} />
@@ -87,14 +80,7 @@ function ColorSwatch({
 function GlassBackdrop({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-dvh bg-bg text-text" lang="en" dir="ltr">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--kb-primary) 28%, transparent), transparent 42%), radial-gradient(circle at 82% 28%, color-mix(in srgb, var(--kb-accent) 40%, transparent), transparent 46%), radial-gradient(circle at 48% 88%, color-mix(in srgb, var(--kb-accent-3) 36%, transparent), transparent 50%), var(--kb-bg)',
-        }}
-      />
+      <div aria-hidden className="glass-showcase-backdrop pointer-events-none fixed inset-0" />
       <div className="relative z-10">{children}</div>
     </div>
   );
@@ -127,9 +113,11 @@ function GlassKitContent() {
         Skip to content
       </a>
 
-      <header className={cn(glassPanelClass, 'sticky top-0 z-30 rounded-none border-x-0 border-t-0')}>
+      <header
+        className={cn(glassPanelClass, 'sticky top-0 z-30 rounded-none border-x-0 border-t-0')}
+      >
         <div className="mx-auto flex w-full max-w-showcase flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-wide text-primary">
+          <p className="text-xs font-medium uppercase tracking-wide text-primary-foreground">
             KarBoard glass kit
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -173,9 +161,10 @@ function GlassKitContent() {
       >
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold text-text sm:text-3xl">Glass UI showcase</h1>
-          <p className="max-w-3xl text-sm text-text-muted sm:text-base">
-            Same kit as <code className="rounded bg-glass-field px-1.5 py-0.5 text-xs">/ui-kit</code>
-            , rendered with frosted surfaces. Pass{' '}
+          <p className="max-w-3xl text-sm text-text sm:text-base">
+            Same kit as{' '}
+            <code className="rounded bg-glass-field px-1.5 py-0.5 text-xs">/ui-kit</code>, rendered
+            with frosted surfaces. Pass{' '}
             <code className="rounded bg-glass-field px-1.5 py-0.5 text-xs">
               surface=&quot;glass&quot;
             </code>{' '}
@@ -260,11 +249,7 @@ function GlassKitContent() {
           description="Glass fields are 398×44. Phone has no country selector. OTP is six digits."
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <TextInput
-              surface="glass"
-              label="Project name (kit)"
-              placeholder="Website redesign"
-            />
+            <TextInput surface="glass" label="Project name (kit)" placeholder="Website redesign" />
             <TextInput
               surface="glass"
               label="Email (auth density)"
@@ -445,10 +430,10 @@ function GlassKitContent() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'all', label: 'All' },
-              { id: 'board', label: 'Board' },
-              { id: 'list', label: 'List' },
-              { id: 'calendar', label: 'Calendar' },
+              { id: 'all', label: 'All', panel: 'All task types are shown below.' },
+              { id: 'board', label: 'Board', panel: 'Board view groups tasks by status.' },
+              { id: 'list', label: 'List', panel: 'List view presents tasks in a sequence.' },
+              { id: 'calendar', label: 'Calendar', panel: 'Calendar view organizes dated tasks.' },
             ]}
           />
           <div className="flex flex-wrap gap-2">
@@ -506,16 +491,17 @@ function GlassKitContent() {
               taskCountLabel="12 tasks"
               memberCountLabel="5 members"
               dateLabel="Apr 2024"
-              people={[
-                { name: 'Jordan Lee' },
-                { name: 'Ava Kim' },
-                { name: 'Priya Shah' },
-              ]}
+              people={[{ name: 'Jordan Lee' }, { name: 'Ava Kim' }, { name: 'Priya Shah' }]}
               menuSlot={
                 <DropdownMenu
                   label="Project actions"
                   trigger={
-                    <Button variant="ghost" size="icon" surface="glass" aria-label="Project actions">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      surface="glass"
+                      aria-label="Project actions"
+                    >
                       <MoreIcon className="size-4" />
                     </Button>
                   }
@@ -536,6 +522,7 @@ function GlassKitContent() {
             />
           </div>
         </GlassSection>
+        <AdvancedKitExamples surface="glass" />
       </main>
 
       <Modal

@@ -1,7 +1,6 @@
 import {
   cloneElement,
   isValidElement,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -10,10 +9,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
-
 import { cn } from '../../lib/cn';
+import { OverlayPortal } from './OverlayPortal';
 import { useAnchoredPanel } from './useAnchoredPanel';
+import { usePopup } from './usePopup';
 
 export type DropdownItem = {
   id: string;
@@ -23,7 +22,6 @@ export type DropdownItem = {
   disabled?: boolean;
   onSelect?: () => void;
 };
-
 export type DropdownMenuProps = {
   trigger: ReactNode;
   items: DropdownItem[];
@@ -31,7 +29,6 @@ export type DropdownMenuProps = {
   label: string;
   className?: string;
 };
-
 type TriggerProps = {
   id: string;
   'aria-haspopup': 'menu';
@@ -39,8 +36,8 @@ type TriggerProps = {
   'aria-controls'?: string;
   'aria-label': string;
   onClick: (event: MouseEvent<HTMLElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 };
-
 export function DropdownMenu({
   trigger,
   items,
@@ -49,125 +46,126 @@ export function DropdownMenu({
   className,
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
+  const [entry, setEntry] = useState<'first' | 'last'>('first');
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const triggerId = useId();
-  const panelStyle = useAnchoredPanel(open, rootRef, align);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: globalThis.MouseEvent) {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setOpen(false);
-    }
-
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const panelStyle = useAnchoredPanel(open, rootRef, panelRef, align);
+  const popup = usePopup(
+    open,
+    rootRef,
+    panelRef,
+    setOpen,
+    entry === 'last' ? '[data-menu-last]' : '[role="menuitem"]:not(:disabled)',
+  );
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const enabled = items.filter((item) => !item.disabled);
-    const activeId = document.activeElement?.getAttribute('data-dropdown-item');
-    const index = enabled.findIndex((item) => item.id === activeId);
-    const panel = panelRef.current;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      const next = enabled[(index + 1) % enabled.length];
-      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)?.focus();
+    popup.onKeyDown(event);
+    const entries = [
+      ...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ??
+        []),
+    ];
+    const index = entries.findIndex((item) => item === document.activeElement);
+    let next: number | undefined;
+    if (event.key === 'ArrowDown') next = (index + 1) % entries.length;
+    if (event.key === 'ArrowUp') next = (index - 1 + entries.length) % entries.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = entries.length - 1;
+    if (event.key.length === 1 && event.key !== ' ') {
+      next = entries.findIndex(
+        (item, i) =>
+          i > index &&
+          item.textContent?.toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()),
+      );
+      if (next < 0)
+        next = entries.findIndex((item) =>
+          item.textContent?.toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()),
+        );
     }
-    if (event.key === 'ArrowUp') {
+    if (next !== undefined) {
       event.preventDefault();
-      const next = enabled[(index - 1 + enabled.length) % enabled.length];
-      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${next?.id}"]`)?.focus();
-    }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      panel?.querySelector<HTMLElement>(`[data-dropdown-item="${enabled[0]?.id}"]`)?.focus();
-    }
-    if (event.key === 'End') {
-      event.preventDefault();
-      panel
-        ?.querySelector<HTMLElement>(`[data-dropdown-item="${enabled.at(-1)?.id}"]`)
-        ?.focus();
+      entries[next]?.focus();
     }
   }
-
   const triggerProps: TriggerProps = {
     id: triggerId,
     'aria-haspopup': 'menu',
     'aria-expanded': open,
     'aria-label': label,
-    onClick: () => setOpen((value) => !value),
+    onClick: () => {
+      setEntry('first');
+      setOpen((value) => !value);
+    },
+    onKeyDown: (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        setEntry(event.key === 'ArrowUp' ? 'last' : 'first');
+        setOpen(true);
+      }
+    },
   };
   if (open) triggerProps['aria-controls'] = menuId;
-
-  const renderedTrigger = isValidElement(trigger)
-    ? cloneElement(trigger as ReactElement<TriggerProps>, {
-        ...triggerProps,
-        onClick: (event: MouseEvent<HTMLElement>) => {
-          (trigger as ReactElement<TriggerProps>).props.onClick?.(event);
-          triggerProps.onClick(event);
-        },
-      })
-    : (
-        <button type="button" {...triggerProps} className="inline-flex">
-          {trigger}
-        </button>
-      );
-
+  const renderedTrigger = isValidElement(trigger) ? (
+    cloneElement(trigger as ReactElement<TriggerProps>, {
+      ...triggerProps,
+      onClick: (event: MouseEvent<HTMLElement>) => {
+        (trigger as ReactElement<TriggerProps>).props.onClick?.(event);
+        if (!event.defaultPrevented) triggerProps.onClick(event);
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        (trigger as ReactElement<TriggerProps>).props.onKeyDown?.(event);
+        if (!event.defaultPrevented) triggerProps.onKeyDown(event);
+      },
+    })
+  ) : (
+    <button type="button" {...triggerProps}>
+      {trigger}
+    </button>
+  );
+  const lastEnabled = items.filter((item) => !item.disabled).at(-1)?.id;
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
       {renderedTrigger}
-      {open && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={menuId}
-              role="menu"
-              aria-labelledby={triggerId}
-              onKeyDown={onMenuKeyDown}
-              style={panelStyle}
-              className="min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
-            >
-              {items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="menuitem"
-                  data-dropdown-item={item.id}
-                  disabled={item.disabled}
-                  onClick={() => {
-                    item.onSelect?.();
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm transition-colors',
-                    'focus-visible:bg-surface-2 focus-visible:outline-none',
-                    item.danger
-                      ? 'text-danger hover:bg-danger-soft'
-                      : 'text-text hover:bg-surface-2',
-                    item.disabled && 'cursor-not-allowed opacity-50',
-                  )}
-                >
-                  {item.icon}
-                  {item.label}
-                </button>
-              ))}
-            </div>,
-            document.body,
-          )
-        : null}
+      {open ? (
+        <OverlayPortal>
+          <div
+            ref={panelRef}
+            id={menuId}
+            role="menu"
+            tabIndex={-1}
+            aria-labelledby={triggerId}
+            onKeyDown={onMenuKeyDown}
+            style={panelStyle}
+            className="min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
+          >
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                disabled={item.disabled}
+                data-menu-last={item.id === lastEnabled ? '' : undefined}
+                onClick={() => {
+                  item.onSelect?.();
+                  popup.close();
+                }}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm focus-visible:bg-surface-2 focus-visible:outline-none',
+                  item.danger
+                    ? 'text-danger-foreground hover:bg-danger-soft'
+                    : 'text-text hover:bg-surface-2',
+                  item.disabled && 'cursor-not-allowed opacity-50',
+                )}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </OverlayPortal>
+      ) : null}
     </div>
   );
 }

@@ -4,11 +4,7 @@ import { expect, test } from 'vitest';
 import { Button } from './Button';
 
 test('exposes an accessible name and busy state while loading', () => {
-  render(
-    <Button loading aria-label="Save task">
-      Save
-    </Button>,
-  );
+  render(<Button loading>Save task</Button>);
 
   const button = screen.getByRole('button', { name: 'Save task' });
   expect(button).toBeDisabled();

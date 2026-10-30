@@ -2,43 +2,67 @@ import { useLayoutEffect, useState, type CSSProperties, type RefObject } from 'r
 
 export type AnchorAlign = 'start' | 'end';
 
-/**
- * Fixed-position styles for a panel anchored to a trigger.
- * Portaled overlays need this so backdrop-blur stacking contexts cannot bury them.
- */
 export function useAnchoredPanel(
   open: boolean,
   anchorRef: RefObject<HTMLElement | null>,
+  panelRef: RefObject<HTMLElement | null>,
   align: AnchorAlign = 'start',
 ): CSSProperties {
   const [style, setStyle] = useState<CSSProperties>({});
-
   useLayoutEffect(() => {
     if (!open) return;
-
+    const anchor = anchorRef.current;
+    const panel = panelRef.current;
+    if (!anchor || !panel) return;
     function update() {
-      const anchor = anchorRef.current;
-      if (!anchor) return;
+      if (!anchor || !panel) return;
       const rect = anchor.getBoundingClientRect();
-      const gap = 8;
-      setStyle({
+      const viewport = window.visualViewport;
+      const leftEdge = (viewport?.offsetLeft ?? 0) + 8;
+      const topEdge = (viewport?.offsetTop ?? 0) + 8;
+      const width = (viewport?.width ?? window.innerWidth) - 16;
+      const bottomEdge = topEdge + (viewport?.height ?? window.innerHeight) - 16;
+      panel.style.maxWidth = width + 'px';
+      const bounds = panel.getBoundingClientRect();
+      const rtl = getComputedStyle(anchor).direction === 'rtl';
+      panel.lang = anchor.closest<HTMLElement>('[lang]')?.lang ?? document.documentElement.lang;
+      const end = (align === 'end') !== rtl;
+      const left = Math.max(
+        leftEdge,
+        Math.min(end ? rect.right - bounds.width : rect.left, leftEdge + width - bounds.width),
+      );
+      const below = Math.max(0, bottomEdge - rect.bottom - 8);
+      const above = Math.max(0, rect.top - topEdge - 8);
+      const flip = bounds.height > below && above > below;
+      const height = Math.min(bounds.height, flip ? above : below);
+      const next: CSSProperties & { '--anchor-width': string } = {
+        '--anchor-width': rect.width + 'px',
         position: 'fixed',
-        top: rect.bottom + gap,
-        zIndex: 40,
-        ...(align === 'end'
-          ? { right: Math.max(8, window.innerWidth - rect.right), left: 'auto' }
-          : { left: Math.max(8, rect.left), right: 'auto' }),
-      });
+        left,
+        top: flip ? Math.max(topEdge, rect.top - height - 8) : Math.max(topEdge, rect.bottom + 8),
+        maxWidth: width,
+        maxHeight: Math.max(0, flip ? above : below),
+        overflowY: 'auto',
+        zIndex: 60,
+        direction: rtl ? 'rtl' : 'ltr',
+      };
+      setStyle((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
     }
-
     update();
+    const observer = new ResizeObserver(update);
+    observer.observe(panel);
+    observer.observe(anchor);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
     };
-  }, [open, anchorRef, align]);
-
+  }, [open, anchorRef, panelRef, align]);
   return style;
 }

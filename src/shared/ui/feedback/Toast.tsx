@@ -13,28 +13,33 @@ const toneClass: Record<ToastTone, string> = {
 };
 
 const toneIcon: Record<ToastTone, ReactNode> = {
-  success: <CheckIcon className="size-4 shrink-0 text-success" />,
-  error: <AlertIcon className="size-4 shrink-0 text-danger" />,
-  warning: <WarningIcon className="size-4 shrink-0 text-warning" />,
-  info: <InfoIcon className="size-4 shrink-0 text-info" />,
+  success: <CheckIcon className="size-4 shrink-0 text-success-foreground" />,
+  error: <AlertIcon className="size-4 shrink-0 text-danger-foreground" />,
+  warning: <WarningIcon className="size-4 shrink-0 text-warning-foreground" />,
+  info: <InfoIcon className="size-4 shrink-0 text-info-foreground" />,
 };
 
-function ToastItem({
-  toast,
-  onDismiss,
-}: {
-  toast: ToastRecord;
-  onDismiss: (id: string) => void;
-}) {
+function ToastItem({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: string) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   useEffect(() => {
+    if (paused || toast.durationMs === null || (toast.action && toast.durationMs === undefined))
+      return;
     const timer = window.setTimeout(() => onDismiss(toast.id), toast.durationMs ?? 4500);
     return () => window.clearTimeout(timer);
-  }, [onDismiss, toast.durationMs, toast.id]);
+  }, [onDismiss, toast.durationMs, toast.id, toast.action, paused]);
 
   return (
     <div
       role="status"
       aria-live="polite"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
       className={cn(
         'pointer-events-auto flex h-auto w-[calc(100%-2rem)] max-w-toast items-start gap-3 rounded-lg border p-3 shadow-md sm:min-w-toast',
         toneClass[toast.tone],
@@ -51,7 +56,7 @@ function ToastItem({
         {toast.action ? (
           <button
             type="button"
-            className="mt-2 text-xs font-medium text-primary hover:underline"
+            className="mt-2 text-xs font-medium text-primary-foreground hover:underline"
             onClick={() => {
               toast.action?.onClick();
               onDismiss(toast.id);

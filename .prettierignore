@@ -1,0 +1,13 @@
+# Preserve the supplied development policy byte-for-byte.
+/AGENTS.md
+/bun.lock
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.local/
+.git/
+.agents/
+.codex/
+.aws/

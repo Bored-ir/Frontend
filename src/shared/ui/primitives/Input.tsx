@@ -3,17 +3,25 @@ import {
   useId,
   useRef,
   useState,
-  type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
 import { glassFieldClass, type UiSurface } from '../glass';
 import { useAnchoredPanel } from '../overlays/useAnchoredPanel';
-import { AlertIcon, CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, SearchIcon, UploadIcon } from './icons';
+import { OverlayPortal } from '../overlays/OverlayPortal';
+import { usePopup } from '../overlays/usePopup';
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  EyeOffIcon,
+  SearchIcon,
+  UploadIcon,
+} from './icons';
 
 export type FieldTone = 'default' | 'error' | 'success';
 
@@ -74,15 +82,19 @@ function FieldShell({
         {leading}
         {children}
         {trailing}
-        {resolvedTone === 'success' ? <CheckIcon className="size-4 shrink-0 text-success" /> : null}
-        {resolvedTone === 'error' ? <AlertIcon className="size-4 shrink-0 text-danger" /> : null}
+        {resolvedTone === 'success' ? (
+          <CheckIcon className="size-4 shrink-0 text-success-foreground" />
+        ) : null}
+        {resolvedTone === 'error' ? (
+          <AlertIcon className="size-4 shrink-0 text-danger-foreground" />
+        ) : null}
       </div>
       {message ? (
         <p
           id={id ? `${id}-message` : undefined}
           className={cn(
             'text-xs [overflow-wrap:anywhere]',
-            resolvedTone === 'error' ? 'text-danger' : 'text-text-muted',
+            resolvedTone === 'error' ? 'text-danger-foreground' : 'text-text-muted',
           )}
         >
           {message}
@@ -108,12 +120,7 @@ export type PhoneInputProps = TextInputProps;
 
 export function PhoneInput({ ...props }: PhoneInputProps) {
   return (
-    <TextInput
-      {...props}
-      type="tel"
-      inputMode="tel"
-      autoComplete={props.autoComplete ?? 'tel'}
-    />
+    <TextInput {...props} type="tel" inputMode="tel" autoComplete={props.autoComplete ?? 'tel'} />
   );
 }
 
@@ -197,6 +204,7 @@ export function PasswordInput({
           type="button"
           className="rounded-sm p-1 text-text-muted hover:text-text"
           aria-label={visible ? 'Hide password' : 'Show password'}
+          disabled={props.disabled}
           onClick={() => setVisible((value) => !value)}
         >
           {visible ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
@@ -319,7 +327,7 @@ export function Textarea({
           id={`${fieldId}-message`}
           className={cn(
             'text-xs [overflow-wrap:anywhere]',
-            resolvedTone === 'error' ? 'text-danger' : 'text-text-muted',
+            resolvedTone === 'error' ? 'text-danger-foreground' : 'text-text-muted',
           )}
         >
           {message}
@@ -347,12 +355,18 @@ export function FileUpload({
   error,
   disabled,
   accept,
+  value,
   onChange,
   surface = 'solid',
   className,
 }: FileUploadProps) {
   const fieldId = useId();
-  const [fileName, setFileName] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<FileList | null>(null);
+  const displayedFiles = value === undefined ? files : value;
+  useEffect(() => {
+    if (value !== undefined && !value?.length && inputRef.current) inputRef.current.value = '';
+  }, [value, files]);
   const isGlass = surface === 'glass';
 
   return (
@@ -374,25 +388,39 @@ export function FileUpload({
           disabled && 'cursor-not-allowed opacity-60',
         )}
       >
-        <UploadIcon className="size-5 text-primary" />
+        <UploadIcon className="size-5 text-primary-foreground" />
         <span className="text-control text-text">
-          {fileName ?? 'Click to upload or drop a file'}
+          {displayedFiles?.[0]?.name ?? 'Click to choose a file'}
         </span>
-        {hint && !error ? <span className="text-xs text-text-muted">{hint}</span> : null}
+        {hint && !error ? (
+          <span id={`${fieldId}-message`} className="text-xs text-text-muted">
+            {hint}
+          </span>
+        ) : null}
         <input
           id={fieldId}
+          ref={inputRef}
           type="file"
           className="sr-only"
           disabled={disabled}
           accept={accept}
+          aria-invalid={!!error}
+          aria-describedby={hint || error ? `${fieldId}-message` : undefined}
           onChange={(event) => {
             const files = event.target.files;
-            setFileName(files?.[0]?.name ?? null);
+            setFiles(files);
             onChange?.(files);
           }}
         />
       </label>
-      {error ? <p className="text-xs text-danger [overflow-wrap:anywhere]">{error}</p> : null}
+      {error ? (
+        <p
+          id={`${fieldId}-message`}
+          className="text-xs text-danger-foreground [overflow-wrap:anywhere]"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -409,7 +437,10 @@ export type SelectFieldProps = {
   value?: string;
   defaultValue?: string;
   disabled?: boolean;
-  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+  onValueChange?: (value: string) => void;
+  readOnly?: boolean;
+  required?: boolean;
+  requiredLabel?: string;
   className?: string;
   containerClassName?: string;
 };
@@ -426,7 +457,10 @@ export function SelectField({
   value,
   defaultValue,
   disabled,
-  onChange,
+  onValueChange,
+  readOnly,
+  required,
+  requiredLabel = 'Required',
   className,
   containerClassName,
 }: SelectFieldProps) {
@@ -441,35 +475,14 @@ export function SelectField({
   const selectedValue = isControlled ? value : uncontrolled;
   const selectedLabel =
     options.find((option) => option.value === selectedValue)?.label ?? selectedValue;
-  const panelStyle = useAnchoredPanel(open, rootRef, 'start');
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: globalThis.MouseEvent) {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setOpen(false);
-    }
-
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start');
+  const popup = usePopup(open, rootRef, panelRef, setOpen, '[aria-selected="true"]');
 
   function selectValue(next: string) {
+    if (disabled || readOnly) return;
     if (!isControlled) setUncontrolled(next);
-    onChange?.({
-      target: { value: next, name: name ?? '', id: fieldId },
-    } as ChangeEvent<HTMLSelectElement>);
-    setOpen(false);
+    onValueChange?.(next);
+    popup.close();
   }
 
   return (
@@ -487,6 +500,12 @@ export function SelectField({
           type="button"
           disabled={disabled}
           aria-invalid={error ? true : undefined}
+          aria-describedby={
+            [error || hint ? `${fieldId}-message` : '', required ? `${fieldId}-required` : '']
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+          aria-disabled={readOnly || undefined}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
@@ -495,49 +514,97 @@ export function SelectField({
             'disabled:cursor-not-allowed disabled:opacity-60',
             className,
           )}
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => {
+            if (!readOnly) setOpen((current) => !current);
+          }}
+          onKeyDown={(event) => {
+            if (!readOnly && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
         >
           <span className="truncate">{selectedLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-text-muted" />
         </button>
-        {name ? <input type="hidden" name={name} value={selectedValue} /> : null}
+        {name ? (
+          <input type="hidden" name={name} value={selectedValue} disabled={disabled} />
+        ) : null}
       </FieldShell>
-      {open && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={listboxId}
-              role="listbox"
-              aria-labelledby={fieldId}
-              style={{ ...panelStyle, width: rootRef.current?.offsetWidth }}
-              className={cn(
-                'max-h-56 overflow-auto rounded-control border border-border bg-surface py-1 shadow-md',
-                surface === 'glass' && 'border-glass-border bg-glass-strong backdrop-blur-glass',
-              )}
-            >
-              {options.map((option) => {
-                const selected = option.value === selectedValue;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    className={cn(
-                      'flex w-full px-4 py-2.5 text-start text-control text-text transition-colors',
-                      'hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
-                      selected && 'bg-primary-soft font-medium text-primary',
-                    )}
-                    onClick={() => selectValue(option.value)}
-                  >
-                    {option.label}
-                  </button>
+      {required ? (
+        <span id={`${fieldId}-required`} className="sr-only">
+          {requiredLabel}
+        </span>
+      ) : null}
+      {open && typeof document !== 'undefined' ? (
+        <OverlayPortal>
+          <div
+            ref={panelRef}
+            id={listboxId}
+            role="listbox"
+            tabIndex={-1}
+            aria-labelledby={fieldId}
+            onKeyDown={(event) => {
+              popup.onKeyDown(event);
+              const entries = [
+                ...(panelRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
+              ];
+              const index = entries.findIndex((entry) => entry === document.activeElement);
+              let next: number | undefined;
+              if (event.key === 'ArrowDown') next = (index + 1) % entries.length;
+              if (event.key === 'ArrowUp') next = (index - 1 + entries.length) % entries.length;
+              if (event.key === 'Home') next = 0;
+              if (event.key === 'End') next = entries.length - 1;
+              if (event.key.length === 1 && event.key !== ' ') {
+                next = entries.findIndex(
+                  (entry, i) =>
+                    i > index &&
+                    entry.textContent
+                      ?.toLocaleLowerCase()
+                      .startsWith(event.key.toLocaleLowerCase()),
                 );
-              })}
-            </div>,
-            document.body,
-          )
-        : null}
+                if (next < 0)
+                  next = entries.findIndex((entry) =>
+                    entry.textContent
+                      ?.toLocaleLowerCase()
+                      .startsWith(event.key.toLocaleLowerCase()),
+                  );
+              }
+              if (next !== undefined) {
+                event.preventDefault();
+                entries[next]?.focus();
+              }
+            }}
+            style={{ ...panelStyle, width: 'var(--anchor-width)' }}
+            className={cn(
+              'max-h-56 overflow-auto rounded-control border border-border bg-surface py-1 shadow-md',
+              surface === 'glass' && 'border-glass-border bg-glass-strong backdrop-blur-glass',
+            )}
+          >
+            {options.map((option) => {
+              const selected = option.value === selectedValue;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  disabled={disabled || readOnly}
+                  aria-selected={selected}
+                  tabIndex={-1}
+                  className={cn(
+                    'flex w-full px-4 py-2.5 text-start text-control text-text transition-colors',
+                    'hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+                    selected && 'bg-primary-soft font-medium text-primary-foreground',
+                  )}
+                  onClick={() => selectValue(option.value)}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </OverlayPortal>
+      ) : null}
     </div>
   );
 }

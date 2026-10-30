@@ -43,7 +43,7 @@ export function Switch({
         <span
           className={cn(
             'pointer-events-none size-5 rounded-full bg-surface shadow-sm transition-transform',
-            checked ? 'translate-x-5' : 'translate-x-0.5',
+            checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0.5 rtl:-translate-x-0.5',
           )}
         />
       </button>

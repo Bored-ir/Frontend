@@ -5,13 +5,7 @@ import { glassControlClass, type UiSurface } from '../glass';
 import { SpinnerIcon } from './icons';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'outline'
-  | 'ghost'
-  | 'soft'
-  | 'success'
-  | 'danger';
+  'primary' | 'secondary' | 'outline' | 'ghost' | 'soft' | 'success' | 'danger';
 
 /**
  * Size variants map to distinct Figma components:
@@ -26,14 +20,14 @@ const variantClass: Record<ButtonVariant, string> = {
   primary:
     'bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:bg-primary/40',
   secondary:
-    'bg-secondary/25 text-primary hover:bg-secondary/35 active:bg-secondary/45 disabled:opacity-50',
+    'bg-secondary/25 text-primary-foreground hover:bg-secondary/35 active:bg-secondary/45 disabled:opacity-50',
   outline:
     'border border-border bg-transparent text-text hover:bg-surface-2 active:bg-surface-2/80 disabled:opacity-50',
   ghost: 'bg-transparent text-text hover:bg-surface-2 active:bg-surface-2/80 disabled:opacity-50',
   soft: 'bg-soft text-text hover:brightness-95 active:brightness-90 disabled:opacity-50',
   success:
-    'bg-success text-on-primary hover:brightness-95 active:brightness-90 disabled:opacity-50',
-  danger: 'bg-danger text-on-primary hover:brightness-95 active:brightness-90 disabled:opacity-50',
+    'bg-success text-on-success hover:brightness-95 active:brightness-90 disabled:opacity-50',
+  danger: 'bg-danger text-on-danger hover:brightness-95 active:brightness-90 disabled:opacity-50',
 };
 
 const sizeClass: Record<ButtonSize, string> = {
@@ -100,7 +94,10 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <SpinnerIcon className="size-4 animate-spin" />
+        <>
+          <SpinnerIcon className="size-4 motion-safe:animate-spin" />
+          <span>{children}</span>
+        </>
       ) : (
         <>
           {leadingIcon}

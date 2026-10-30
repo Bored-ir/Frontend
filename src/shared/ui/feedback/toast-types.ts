@@ -9,7 +9,8 @@ export type ToastInput = {
   title: string;
   description?: string;
   tone?: ToastTone;
-  durationMs?: number;
+  /** null persists; action toasts persist by default. */
+  durationMs?: number | null;
   action?: ToastAction;
 };
 
@@ -18,6 +19,6 @@ export type ToastRecord = {
   title: string;
   description?: string;
   tone: ToastTone;
-  durationMs?: number;
+  durationMs?: number | null;
   action?: ToastAction;
 };

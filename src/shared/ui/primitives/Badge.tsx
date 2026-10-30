@@ -7,15 +7,15 @@ export type PriorityTone = 'urgent' | 'high' | 'medium' | 'low';
 
 const statusClass: Record<StatusTone, string> = {
   todo: 'bg-surface-2 text-text-muted',
-  doing: 'bg-info-soft text-info',
-  review: 'bg-warning-soft text-warning',
-  done: 'bg-success-soft text-success',
-  blocked: 'bg-danger-soft text-danger',
+  doing: 'bg-info-soft text-info-foreground',
+  review: 'bg-warning-soft text-warning-foreground',
+  done: 'bg-success-soft text-success-foreground',
+  blocked: 'bg-danger-soft text-danger-foreground',
 };
 
 const priorityClass: Record<PriorityTone, string> = {
-  urgent: 'bg-danger-soft text-danger',
-  high: 'bg-warning-soft text-warning',
+  urgent: 'bg-danger-soft text-danger-foreground',
+  high: 'bg-warning-soft text-warning-foreground',
   medium: 'bg-accent-2/40 text-text',
   low: 'bg-surface-2 text-text-muted',
 };
@@ -31,7 +31,7 @@ export function Badge({ tone = 'neutral', className, ...props }: BadgeProps) {
       : tone in priorityClass
         ? priorityClass[tone as PriorityTone]
         : tone === 'primary'
-          ? 'bg-primary-soft text-primary'
+          ? 'bg-primary-soft text-primary-foreground'
           : 'bg-surface-2 text-text-muted';
 
   return (

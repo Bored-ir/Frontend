@@ -1,212 +1,174 @@
 # Shared UI kit
 
-Reusable KarBoard controls. Import them into feature/pages — **do not copy** or fork styles for each screen.
+Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,
+permissions, API calls and persistence in the caller. The galleries at `/ui-kit` and
+`/ui-kit-glass` share synthetic examples; they are not product screens.
 
-Live demos:
+## Modules
 
-- Solid kit: `/ui-kit`
-- Glass kit: `/ui-kit-glass`
+| Location                                                           | Exports                                                                                                                                   |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `primitives/Button`                                                | Button: primary, secondary, outline, ghost, soft, success, danger; sm/md/lg/icon/auth. Loading preserves the visible/accessibility label. |
+| `primitives/Input`                                                 | TextInput, PasswordInput, PhoneInput, SearchInput, Textarea, SelectField, FileUpload.                                                     |
+| `primitives/OtpInput`                                              | Controlled positional OTP, including Persian/Arabic digit normalization.                                                                  |
+| `primitives/Badge`, `Avatar`, `Checkbox`, `Radio`, `Switch`        | Existing choices, status/priority chips and identities.                                                                                   |
+| `primitives/Tabs`                                                  | Controlled tabs with required panel content, roving focus and RTL arrows.                                                                 |
+| `primitives/TaskCard`, `ProjectCard`                               | Existing task/project cards. Use props rather than selectors into their DOM.                                                              |
+| `primitives/Progress`                                              | ProgressBar, ProgressRing; determinate or indeterminate.                                                                                  |
+| `primitives/StatCard`                                              | Label, value, unit, supporting text, icon; compact/comfortable density.                                                                   |
+| `charts/BurndownChart`                                             | Explicit observations, legend, keyboard inspection, source table and data states.                                                         |
+| `feedback/InlineAlert`                                             | Info, success, warning, error; optional announcement and caller action.                                                                   |
+| `feedback/Toast`                                                   | ToastProvider; useToast is in `feedback/toast-context`.                                                                                   |
+| `overlays/Modal`, `SidePanel`                                      | Native modal interaction scope, focus return, Tab wrapping, Escape and scroll containment.                                                |
+| `overlays/DropdownMenu`, `Popover`, `DatePickerPopover`, `Tooltip` | Menu, assignee picker, date popup and description.                                                                                        |
+| `compositions/`                                                    | FeedbackCard/VoteControl, Checklist, ActivityItem, ContributionTable, KanbanColumn.                                                       |
 
-## Rule: customize via props, not by editing bases
+## Surfaces, sizing and tokens
 
-Change labels, titles, and body content **where you use** the component. Leave files under `src/shared/ui/` alone unless you are fixing or extending the kit itself.
+Use `surface="glass"` on buttons, fields, OTP, cards, Modal/SidePanel, chart, StatCard,
+FeedbackCard and KanbanColumn. Filled primary/success/danger buttons intentionally remain opaque;
+semantic alert fills and progress colors stay consistent on both surfaces.
 
-```tsx
-// Page A
-<Button>Log in</Button>
-<Modal open={open} onClose={onClose} title="Welcome back">
-  <p>Session expired. Sign in again.</p>
-</Modal>
+`glassPanelClass`, `glassPanelStrongClass`, `glassFieldClass` and `glassControlClass` are exported
+from `glass.ts`. Glass tokens fall back to opaque surfaces without backdrop-filter support.
+Glass uses 24px blur, saturation, a diagonal reflective sheen, bright edge borders and inset
+highlights. Panel opacity is 42% in light mode and 48% in dark mode; fields use 32%, while strong
+overlay surfaces use 76%/80% for readability. The glass gallery has a fixed purple/peach backdrop
+and decorative circles so the frost stays visible throughout scrolling. Muted text on glass uses
+stronger foreground tones; opaque fallback surfaces remain available without backdrop filtering.
+Use semantic `*-foreground` tokens for text on pale status surfaces; fill colors are separate.
+Dark primary fill and danger fills have documented contrast adjustments.
 
-// Page B — same components, different content
-<Button>Create board</Button>
-<Modal open={open} onClose={onClose} title="Delete task?">
-  <p>This cannot be undone.</p>
-</Modal>
-```
+Fields remain 398×44 at the nominal 16px design root. `density="kit" | "auth"` is retained for
+compatibility and does not alter geometry. Only StatCard currently supports a compact density.
+`scripts/ui-kit-sizes.test.ts` checks published geometry against CSS tokens to prevent drift.
 
-## Folder map
-
-| Path | Responsibility |
-| --- | --- |
-| `primitives/` | Buttons, inputs, cards, badges, tabs, icons, … |
-| `overlays/` | Modal, dropdown, assign popover, date picker, tooltip |
-| `feedback/` | Toasts |
-| `glass.ts` | Glass panel class helpers + `UiSurface` type |
-
-## Import pattern
-
-Import from the concrete module (no broad barrels):
-
-```tsx
-import { Button } from '../../shared/ui/primitives/Button';
-import { TextInput, PasswordInput, SelectField } from '../../shared/ui/primitives/Input';
-import { Modal } from '../../shared/ui/overlays/Modal';
-import { glassPanelStrongClass } from '../../shared/ui/glass';
-```
-
-Adjust the relative path for your file location (`features/...` vs `app/pages/...`).
-
-## Solid vs glass
-
-| Look | How |
-| --- | --- |
-| Solid (default) | Omit `surface`, or `surface="solid"` |
-| Glass (frosted) | `surface="glass"` on supported components |
-
-Supported: `Button` (outline / ghost / secondary / soft), inputs / select / textarea / file upload / OTP, `Modal`, `TaskCard`, `ProjectCard`.
-
-Primary, success, and danger buttons stay solid on purpose (auth CTA contrast).
-
-Glass page shells:
+## Field contracts
 
 ```tsx
-import { cn } from '../../shared/lib/cn';
-import { glassPanelClass, glassPanelStrongClass } from '../../shared/ui/glass';
+import { SelectField, TextInput } from '../../shared/ui/primitives/Input';
 
-<section className={cn(glassPanelClass, 'rounded-glass p-6')}>...</section>
-<div className={cn(glassPanelStrongClass, 'rounded-glass p-8')}>...</div>
-```
-
-## Buttons
-
-```tsx
-<Button>Save</Button>
-<Button variant="outline">Cancel</Button>
-<Button variant="danger">Delete</Button>
-<Button size="sm">Small</Button>
-<Button size="auth" type="submit">Log in</Button>
-<Button variant="outline" surface="glass">Frosted</Button>
-<Button loading>Saving…</Button>
-<Button leadingIcon={<PlusIcon />} trailingIcon={<ArrowRightIcon />}>
-  Continue
-</Button>
-```
-
-- `variant`: `primary` \| `secondary` \| `outline` \| `ghost` \| `soft` \| `success` \| `danger`
-- `size`: `sm` \| `md` \| `lg` \| `icon` \| `auth` (auth ≈ 398×44 pill)
-- Children = visible label. Change children per page; do not hardcode page text inside `Button.tsx`.
-
-## Inputs
-
-```tsx
-<TextInput label="Board name" placeholder="Website redesign" />
-<PasswordInput label="Password" error="Too short" />
-<PhoneInput label="Phone number" />
-<SearchInput label="Search" placeholder="Search tasks" />
+<TextInput label="Task title" value={title} onChange={event => setTitle(event.target.value)} />
 <SelectField
   label="Status"
-  options={[
-    { value: 'todo', label: 'To Do' },
-    { value: 'doing', label: 'In Progress' },
-  ]}
-  defaultValue="todo"
+  name="status"
+  value={status}
+  onValueChange={setStatus}
+  options={[{ value: 'todo', label: 'To Do' }, { value: 'doing', label: 'In Progress' }]}
+  error={error}
 />
-<Textarea label="Description" placeholder="Optional notes" />
-<TextInput surface="glass" label="Email" type="email" />
 ```
 
-Field geometry: single-line controls target **398×44**. Pass `label`, `hint`, `error`, `tone`, `surface`, and value handlers from the page.
+SelectField emits a string through **onValueChange**, replacing the old fabricated ChangeEvent.
+ArrowDown/ArrowUp open it; arrows/Home/End/typeahead move among options; Enter/Space select;
+Escape restores trigger focus. Tab closes it and resumes the surrounding form order.
+Uncontrolled mode uses defaultValue or the first option. A named select submits a hidden value;
+disabled excludes it, while readOnly preserves the value and prevents opening. Required is
+announced through an accessible description (localized with requiredLabel); **the caller must
+validate custom selects and handle form resets**.
+It does not provide a native select's browser validation/autofill behavior.
 
-## Modals
+Native text/textarea fields retain native required/readOnly/disabled behavior. Disabled password
+fields also disable the reveal button. Label/hint/error relationships belong to the real control.
+
+FileUpload retains a native file input. Omit value for internal display state, or pass
+`FileList | null` with onChange for controlled display; clear the parent value to null to reset
+the filename and native selection. Browsers do not allow code to populate a native file input from
+an external FileList. The copy advertises choosing a file only. accept is a browser picker filter;
+hint text does not validate size/type. Consumers handle client errors and server validation.
+
+OTP values contain ASCII digits and **spaces for empty interior slots**, with trailing empty
+slots omitted. For example, clearing slot 3 of `123456` emits `12 456`. Do not trim or compact
+interior slots in the caller. Paste starts at the focused slot; localized digits normalize,
+leading zeros survive, Delete/Backspace preserve positions, and arrow/Home/End move focus.
+The numeric sequence stays LTR within RTL forms. Complete codes match `/^\\d{6}$/` at default length.
+
+## Overlays, tabs and dates
+
+Nested overlays use OverlayPortal to remain inside the active dialog and outside any frosted
+panel's containing block. Placement flips above when useful, clamps to viewport edges, respects
+logical start/end alignment and follows scrolling/resize/visual-viewport changes. Native dialog
+modality makes the background inert; Escape dismisses the active popup before its parent.
+Outside dismissal allows the new pointer/focus target to receive focus.
+
+Menu triggers enter the first enabled item (ArrowUp enters the last). Arrows, Home/End,
+single-character typeahead, Enter/Space and Escape work without a mouse. Assignee popups use a
+search field and ordinary person buttons rather than an incomplete listbox pattern.
+Tooltip requires one focusable React element that forwards DOM attributes. It describes that
+element, supports Escape and pointer transfer, and must not contain essential instructions.
+
+Tabs require `items: { id, label, panel }[]`. Horizontal arrows move selection and focus together
+in the document direction; Home/End jump to boundaries. Up/Down preserve page scrolling. Panels
+receive IDs and labels from their tabs. Use another control for filters that do not have panels.
+
+DatePicker uses a **local date-only Gregorian** model. locale changes language/number formatting;
+weekStartsOn changes weekday order; labels supplies previous/next/clear/apply copy. RTL alone
+does not select a Jalali calendar. Arrow/Home/End/PageUp/PageDown navigation uses one day tab stop,
+grid rows/cells and full-date names. Day selection edits a draft; Apply commits, Clear commits null,
+external date changes replace the draft/month, and closing/reopening a popup discards drafts.
+A product calendar system and API timezone/date semantics still require agreement.
+
+SidePanel takes the same content/footer/surface props as Modal and opens at the logical end.
+Use its shared behavior for detail examples rather than creating another focus trap.
+
+## Charts and progress
 
 ```tsx
-<Modal
-  open={open}
-  onClose={() => setOpen(false)}
-  title="Create project"                 // page-specific
-  description="Name your board."         // page-specific
-  size="standard"                        // small | standard | large
-  surface="glass"                        // optional
-  footer={
-    <>
-      <Button variant="outline" onClick={() => setOpen(false)}>
-        Cancel
-      </Button>
-      <Button onClick={onCreate}>Create</Button>
-    </>
-  }
->
-  {/* page-specific body */}
-  <TextInput label="Project name" value={name} onChange={...} />
-</Modal>
+import { BurndownChart } from '../../shared/ui/charts/BurndownChart';
+
+<BurndownChart
+  title="Sprint burndown"
+  unit="points"
+  data={{
+    state: 'ready',
+    observations: [
+      { id: 'd1', label: 'Day 1', ideal: 10, actual: 10 },
+      { id: 'd2', label: 'Day 2', ideal: 5, actual: null },
+      { id: 'd3', label: 'Day 3', ideal: 0, actual: 0 },
+    ],
+  }}
+/>;
 ```
 
-`title`, `description`, `children`, and `footer` are all supplied by the caller.
+Provide unique observation IDs and explicit ideal/actual values in display order. The horizontal
+axis uses equally spaced observations; callers align their observation intervals. Null, negative
+or non-finite values are shown as missing, and missing observations split each plotted series.
+Zero is valid. No historical values, completion semantics or date calculations are inferred.
+Use `loading`, `empty` with message, or `error` with message/optional onRetry for other states.
+Labels and locale are caller-controlled. Chart time order stays LTR while surrounding copy,
+controls and tables follow the inherited direction.
 
-## Other overlays
+Inspection buttons support arrows/Home/End with a roving tab stop and announce the selected
+observation. Pointer hover can inspect recorded actual markers. The expandable semantic table
+contains every source observation; chart points are never editable.
 
-```tsx
-<AssignPopover
-  label="Assign to"
-  people={[{ id: '1', name: 'Jordan Lee' }]}
-  onSelect={(person) => ...}
-  trigger={<Button variant="outline">Assign</Button>}
-/>
+ProgressBar/ProgressRing accept label, value, max, valueText and className. Omit value for
+indeterminate progress. Values clamp to the valid range; invalid/non-positive max defaults to 100.
+Animations respect reduced motion. StatCard receives already formatted metrics; it does no analytics.
 
-<DatePickerPopover
-  value={date}
-  onChange={setDate}
-  trigger={<Button variant="outline">Pick date</Button>}
-/>
+## Compositions and feedback
 
-<DropdownMenu
-  label="Project actions"
-  trigger={<Button size="icon" aria-label="Actions">…</Button>}
-  items={[
-    { id: 'view', label: 'View details' },
-    { id: 'delete', label: 'Delete', danger: true, onSelect: onDelete },
-  ]}
-/>
-```
+FeedbackCard receives author/category/content and a controlled vote contract; VoteControl exposes
+aria-pressed and disabled. Checklist receives stable IDs, labels/completion, onToggle and optional
+onAdd; the caller owns item state. ActivityItem receives authored copy and an explicit datetime and
+display time. ContributionTable is a semantic table with localized headings and an empty state.
+KanbanColumn receives title/count/children, empty copy and an optional add action. None determines
+permissions, manages drag/reordering, fetches data or saves changes.
 
-Swap `trigger`, `items`, `people`, and callbacks per screen.
+InlineAlert defaults to a static region. Opt into `announcement="polite"` for new status feedback
+or `"assertive"` for an actionable error; do not announce all static gallery examples.
 
-## Toasts
+Wrap a tree in ToastProvider and call useToast().push with title, optional description/tone/action.
+Timed toasts pause while hovered or focused and resume with a full duration. Use durationMs: null
+for persistence. Toasts with actions persist by default until acted on or dismissed.
 
-Wrap the app (or page tree) once with `ToastProvider`, then:
+## Examples and verification
 
-```tsx
-const { push } = useToast();
+`src/app/pages/AdvancedKitExamples.tsx` shares gallery compositions and state across the two
+presentations. The create-task example uses the existing Modal, fields, SelectField and InlineAlert.
+The detail example uses SidePanel, Checklist and ActivityItem. Fixtures are explicitly synthetic.
+Persian/RTL examples exercise long titles, mixed-direction text, selection, tabs, switch and dates.
 
-push({
-  tone: 'success',
-  title: 'Project created',
-  description: 'Board is ready.',
-});
-```
-
-## Cards
-
-```tsx
-<TaskCard
-  title="Design homepage"
-  description="Finalize spacing tokens."
-  status={{ tone: 'doing', label: 'In Progress' }}
-  surface="glass"
-/>
-
-<ProjectCard
-  title="Website Redesign"
-  description="Public site board."
-  taskCountLabel="12 tasks"
-/>
-```
-
-## Theme
-
-Light / dark tokens live in `src/app/styles/global.css` (`data-theme`). Toggle with:
-
-```tsx
-import { useTheme } from '../../shared/hooks/useTheme';
-
-const { theme, toggleTheme } = useTheme();
-```
-
-## Checklist for a new screen
-
-1. Create the page under `src/app/pages/` or `src/features/<feature>/`.
-2. Import shared components; pass page-specific text via props/children.
-3. Use `surface="glass"` only where the design calls for frosted UI.
-4. Register the route in `src/app/App.tsx`.
-5. Prefer `/ui-kit` or `/ui-kit-glass` as a visual reference, not as a dependency.
+See [the audit record](../../../docs/product/ui-kit-audit.md) and
+[verification guide](../../../docs/testing.md). Gallery checks do not establish product design
+approval, screen-reader certification, backend persistence or permission enforcement.

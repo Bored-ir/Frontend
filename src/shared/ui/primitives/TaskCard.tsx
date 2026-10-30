@@ -77,7 +77,12 @@ export function TaskCard({
         )}
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className={cn('text-sm font-semibold text-text', completed && 'line-through opacity-70')}>
+            <h3
+              className={cn(
+                'text-sm font-semibold text-text',
+                completed && 'line-through opacity-70',
+              )}
+            >
               {title}
             </h3>
             {taskId ? <span className="text-xs text-text-muted">{taskId}</span> : null}
@@ -95,7 +100,7 @@ export function TaskCard({
             <span
               key={tag.label}
               className={cn(
-                'rounded-full bg-info-soft px-2 py-0.5 text-[0.7rem] font-medium text-info',
+                'rounded-full bg-info-soft px-2 py-0.5 text-[0.7rem] font-medium text-info-foreground',
                 tag.className,
               )}
             >

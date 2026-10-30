@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { navigate, usePathname } from '../shared/hooks/usePathname';
+import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
 
 /**
@@ -18,6 +19,10 @@ export function App() {
 
   if (pathname === '/ui-kit' || pathname === '/' || pathname === '') {
     return <UiKitDemoPage />;
+  }
+
+  if (pathname === '/ui-kit-glass') {
+    return <GlassKitDemoPage />;
   }
 
   return (

@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import {
-  applyTheme,
-  isTheme,
-  themeStorageKey,
-  type Theme,
-} from '../config/theme';
+import { applyTheme, isTheme, themeStorageKey, type Theme } from '../config/theme';
 
 function readInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
