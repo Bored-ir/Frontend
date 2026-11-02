@@ -1,5 +1,69 @@
 # Frontend verification
 
+## UI-kit sidebar access and commit preparation (2026-11-02)
+
+The `/ui-kit` header now includes a keyboard-accessible **Sidebar designs** link to
+`/ui-kit-sidebars`. The default `/` redirect still opens `/ui-kit`. The sidebar gallery and
+access link are prepared on `feature/ui-kit`, based on `develop` at `96dcbb6`.
+
+- Formatting, zero-warning lint, strict app/tooling types, production build, repository hygiene
+  with history checks and whitespace checks passed. Build used the installed Node 26.13.0 and
+  Bun 1.4.4; the shell initially selected Node 22.23.2.
+- The current unit run passed 33 of 38 tests across 13 passing files. Five Git tooling cases in
+  `scripts/hygiene-git.test.ts` failed with `spawnSync git EPERM` in this sandbox, including
+  after selecting the pinned Node runtime. No tests or required assertions were weakened.
+- The current sidebar browser run could not start its preview server: socket binding failed
+  with `EPERM: operation not permitted, listen`. Browser navigation, keyboard activation and
+  responsive inspection of the new access link remain unverified here. The prior sidebar
+  verification below is retained as earlier evidence, rather than a new passing run.
+- Staging includes the sidebar source, tests, documentation and header access link. Original
+  `Design-references/` inputs and ignored local evidence/handoffs remain outside the commit.
+
+## Floating sidebar exploration (2026-11-02)
+
+Environment: Linux x64, Bun 1.4.4, Node 26.13.0, installed Chrome 154.0.8037.97 and the pinned
+Playwright 1.64.1. These are local design-gallery checks with synthetic context, not authenticated
+product E2E. The five configurations are available at `/ui-kit-sidebars`.
+
+- Frozen install, repository formatting, zero-warning lint, strict app/tooling types, production
+  build and hygiene passed. `AGENTS.md`, package manifest and lockfile remain unchanged.
+- All 38 unit/tooling tests passed (14 files; last complete run 11.76s). New regressions cover native
+  modified-link behavior, compact toggle focus, URL option validation, replacing workspace/sprint
+  data and restoring the temporary theme without changing the saved preference.
+- The initial full browser run passed 26 of 28 cases in 3.0 minutes; two existing glass-gallery
+  visual-evidence cases exceeded their 30-second timeout. A one-worker full rerun had the same
+  26/28 outcome (4.4 minutes). Both failing cases also timed out on untouched base commit
+  `96dcbb6`, built with the same provisioned dependencies in ignored `.local/baseline-sidebar-check/`.
+  No assertion, timeout, required case or default browser configuration was weakened.
+- Pinned Chromium provisioning failed with the provider's location-denied HTTP 403. Explicit
+  installed-Chrome runs use `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`; they do not establish pinned
+  Chromium, Firefox/WebKit or physical-device compatibility. The aggregate is not green, and
+  the full-suite under-30-second target remains unmet.
+
+The sidebar browser suite (`tests/e2e/sidebar-preview.spec.ts`) exercises five-design switching,
+navigation persistence, keyboard menus, tooltips, compact expansion/focus, profile-dialog focus
+return, disabled sign-out, workspace-context replacement, reload/history and Persian/RTL. Its
+viewport sweep covers 320, 393, 768 and 1440px. Additional constrained-height cases verify that
+navigation scrolls and account controls stay reachable in a 420px scene. The final scoped command
+is `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sidebar-preview.spec.ts`.
+The final rebuilt preview passed all 10 sidebar browser cases across desktop/mobile projects
+in 45.2 seconds.
+
+Browser screenshots were inspected for every variant at 1440px, expanded compact mode, and RTL at
+320/393/768px. Long Persian navigation copy wraps without horizontal sidebar overflow. At the
+standard scene height, context navigation exposes all groups without scrolling. Reduced-motion
+inspection confirmed 0.00001s transitions. Computed text/background samples for the four expanded
+variants ranged from a minimum 6.15:1 upward; these samples do not certify glass gradients or all
+interaction states. Compact rail names/tooltips and visible keyboard focus are separately checked.
+Routine captures and the visual probe remain ignored under `.local/evidence/sidebars/` and
+`.local/sidebars-visual.mjs`.
+
+Production output after the final sidebar adjustment: primary JS 325.69 kB (94.82 kB gzip), primary
+CSS 42.63 kB (8.54 kB gzip), lazy preview JS 17.75 kB (5.67 kB gzip), lazy preview CSS 19.16 kB
+(3.52 kB gzip). For comparison, the same-environment untouched base build produced JS 322.52 kB
+(93.47 kB gzip) and CSS 42.49 kB (8.52 kB gzip). Preview code/styles are loaded only for its route;
+these bundle measurements do not claim runtime performance improvements.
+
 ## UI-kit commit preparation (2026-10-30)
 
 The verified source tree is now prepared on `feature/ui-kit`, preserving the existing upstream

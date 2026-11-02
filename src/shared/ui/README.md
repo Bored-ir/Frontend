@@ -25,6 +25,17 @@ permissions, API calls and persistence in the caller. The galleries at `/ui-kit`
 
 ## Surfaces, sizing and tokens
 
+`navigation/FloatingSidebar` provides five controlled floating navigation configurations:
+`minimal`, `layered`, `glass`, `compact` and `context`. Import types from
+`navigation/sidebar-types`. Callers provide the brand, grouped links, active ID, workspace menu,
+profile menu, localized labels and optional context/progress. `onNavigate` handles ordinary
+clicks while modified clicks retain the supplied href. Compact mode uses `expanded` and
+`onExpandedChange`; its persistent toggle preserves keyboard focus. It is disabled without a
+callback. Long labels wrap; workspace/profile identities truncate visually with accessible names.
+Navigation scrolls within constrained heights. Place the component in a sized flex container with
+16px external spacing. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
+demonstrates all configurations without API calls or production workflow changes.
+
 Use `surface="glass"` on buttons, fields, OTP, cards, Modal/SidePanel, chart, StatCard,
 FeedbackCard and KanbanColumn. Filled primary/success/danger buttons intentionally remain opaque;
 semantic alert fills and progress colors stay consistent on both surfaces.

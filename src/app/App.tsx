@@ -1,8 +1,14 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+
+const SidebarPreviewPage = lazy(() =>
+  import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
+    default: module.SidebarPreviewPage,
+  })),
+);
 
 /**
  * Lightweight client routing without a router package.
@@ -23,6 +29,20 @@ export function App() {
 
   if (pathname === '/ui-kit-glass') {
     return <GlassKitDemoPage />;
+  }
+
+  if (pathname === '/ui-kit-sidebars') {
+    return (
+      <Suspense
+        fallback={
+          <main className="p-6 text-text" role="status">
+            Loading sidebar designs…
+          </main>
+        }
+      >
+        <SidebarPreviewPage />
+      </Suspense>
+    );
   }
 
   return (
