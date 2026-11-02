@@ -13,11 +13,11 @@
 
 ## Branch names
 
-| Kind | Example |
-| --- | --- |
-| Feature | `feat/ui-kit`, `feat/login-page` |
-| Fix | `fix/button-focus-ring` |
-| Docs / chore | `docs/api-notes`, `chore/deps` |
+| Kind         | Example                          |
+| ------------ | -------------------------------- |
+| Feature      | `feat/ui-kit`, `feat/login-page` |
+| Fix          | `fix/button-focus-ring`          |
+| Docs / chore | `docs/api-notes`, `chore/deps`   |
 
 ## Local flow
 
