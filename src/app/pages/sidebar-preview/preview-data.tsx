@@ -1,3 +1,4 @@
+import { isTheme, readInitialTheme, type Theme } from '../../../shared/config/theme';
 import {
   BoardIcon,
   ChartIcon,
@@ -42,8 +43,8 @@ export const designs: [SidebarDesign, ...SidebarDesign[]] = [
     name: 'Floating Glass',
     short: 'A softer perspective',
     description:
-      'A translucent shell picks up a trace of the scene behind it. Delicate edges and a quiet purple accent add depth.',
-    details: ['Restrained translucency', 'Fine accent edge', 'Opaque fallback'],
+      'The glass kit’s frosted surface lets a soft gradient scene shine through. Luminous edges, a satin highlight and translucent controls bring the same depth to your navigation.',
+    details: ['Shared glass-kit surfaces', '24px blur and satin highlights', 'Opaque fallback'],
   },
   {
     id: 'compact',
@@ -101,6 +102,7 @@ export const previewGroups = [
 
 export type PreviewState = {
   variant: SidebarVariant;
+  theme: Theme;
   view: string;
   workspace: string;
   rtl: boolean;
@@ -110,6 +112,7 @@ export type PreviewState = {
 export function previewHref(state: PreviewState) {
   const query = new URLSearchParams({
     variant: state.variant,
+    theme: state.theme,
     view: state.view,
     workspace: state.workspace,
     direction: state.rtl ? 'rtl' : 'ltr',
@@ -120,8 +123,10 @@ export function previewHref(state: PreviewState) {
 
 export function readPreviewState(): PreviewState {
   const query = new URLSearchParams(window.location.search);
+  const theme = query.get('theme');
   return {
     variant: designs.find((design) => design.id === query.get('variant'))?.id ?? 'minimal',
+    theme: isTheme(theme) ? theme : readInitialTheme(),
     view: previewLinks.find((link) => link.id === query.get('view'))?.id ?? 'board',
     workspace:
       previewWorkspaces.find((workspace) => workspace.id === query.get('workspace'))?.id ?? 'core',

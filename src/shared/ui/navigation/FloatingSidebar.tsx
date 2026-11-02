@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
 import { cn } from '../../lib/cn';
+import { glassPanelClass } from '../glass';
 import { Tooltip } from '../overlays/Tooltip';
 import { Button } from '../primitives/Button';
 import { ProgressBar } from '../primitives/Progress';
@@ -78,7 +79,7 @@ export function FloatingSidebar({
   const collapsed = variant === 'compact' && !expanded;
   return (
     <aside
-      className={cn('floating-sidebar', className)}
+      className={cn('floating-sidebar', variant === 'glass' && glassPanelClass, className)}
       data-variant={variant}
       data-collapsed={collapsed}
       aria-label={labels.navigation}
@@ -92,7 +93,11 @@ export function FloatingSidebar({
             </span>
           )}
         </div>
-        <SidebarWorkspace workspace={workspace} collapsed={collapsed} />
+        <SidebarWorkspace
+          workspace={workspace}
+          collapsed={collapsed}
+          surface={variant === 'glass' ? 'glass' : 'solid'}
+        />
         <nav id={navigationId} className="sidebar-navigation" aria-label={labels.navigation}>
           {groups.map((group) => (
             <div
@@ -154,7 +159,11 @@ export function FloatingSidebar({
         )}
       </div>
       <div className="floating-sidebar__footer">
-        <SidebarProfile profile={profile} collapsed={collapsed} />
+        <SidebarProfile
+          profile={profile}
+          collapsed={collapsed}
+          surface={variant === 'glass' ? 'glass' : 'solid'}
+        />
       </div>
     </aside>
   );

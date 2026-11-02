@@ -22,13 +22,13 @@ promotion flow is invented from another reference's billing section.
 
 ## Five configurations
 
-| Configuration                 | Geometry     | Distinct treatment                                                                                         |
-| ----------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
-| Floating Minimal (`minimal`)  | 264px        | One detached 18px-radius surface, muted purple selection, integrated profile.                              |
-| Layered Surfaces (`layered`)  | 264px        | Outer shell, raised workspace tile, inset navigation well, separate profile card.                          |
-| Floating Glass (`glass`)      | 264px        | 80% opaque shell, restrained 16px backdrop filter, fine purple edge and active indicator; opaque fallback. |
-| Compact Floating (`compact`)  | 76px / 272px | Icon rail, focus/hover tooltips and explicit expansion; stable toggle retains keyboard focus.              |
-| Workspace Context (`context`) | 280px        | Named groups, accent selection rail, current sprint and caller-supplied task-completion summary.           |
+| Configuration                 | Geometry     | Distinct treatment                                                                                           |
+| ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| Floating Minimal (`minimal`)  | 264px        | One detached 18px-radius surface, muted purple selection, integrated profile.                                |
+| Layered Surfaces (`layered`)  | 264px        | Outer shell, raised workspace tile, inset navigation well, separate profile card.                            |
+| Floating Glass (`glass`)      | 264px        | Shared glass-kit panel, 24px blur, reflective edges, frosted controls and a gradient scene; opaque fallback. |
+| Compact Floating (`compact`)  | 76px / 272px | Icon rail, focus/hover tooltips and explicit expansion; stable toggle retains keyboard focus.                |
+| Workspace Context (`context`) | 280px        | Named groups, accent selection rail, current sprint and caller-supplied task-completion summary.             |
 
 All versions float 16px inside the preview. Sidebar height follows its container; navigation
 scrolls if space is constrained. The showcase uses a 736px-high workspace scene. Desktop preview
@@ -37,8 +37,11 @@ is hidden to prioritize inspecting the sidebar at its actual width.
 
 ## Interaction and accessibility
 
-- Switch designs without losing workspace or active destination. URL parameters retain variant,
-  view, workspace, direction and preview viewport; reload and Back/Forward restore these options.
+- Switch designs without losing workspace, active destination or theme. The header's **Light mode** /
+  **Dark mode** button previews both palettes across all five designs, menus and profile dialogs.
+  The initial theme follows the saved UI-kit preference or system color scheme; `?theme=light`
+  and `?theme=dark` override it. URL parameters retain variant, theme, view, workspace, direction
+  and preview viewport; reload and Back/Forward restore these options.
 - Workspace menus use the existing `DropdownMenu`: arrows, Home/End, Enter, Escape and focus return.
   Switching between the two sample workspaces replaces their sprint name and completion values.
 - Account menus open a read-only sample profile using the kit `Modal` or select Settings locally.
@@ -51,7 +54,7 @@ is hidden to prioritize inspecting the sidebar at its actual width.
 - Visible focus, a skip link, `aria-current`, named groups, an accessible progress bar and reduced
   motion support complement native links/buttons and the kit's overlay behavior.
 
-The dark theme is temporarily applied at the document root so kit utility aliases and body-portaled
+The selected theme is temporarily applied at the document root so kit utility aliases and body-portaled
 dialogs resolve consistently. The previous theme is restored on unmount; the stored user preference
 is never overwritten. All sidebar configuration and sample state remain caller-owned.
 
@@ -66,6 +69,12 @@ The gallery composition and sample fixtures live under `src/app/pages/sidebar-pr
 the kit's Button, DropdownMenu, Tooltip, Modal, Avatar/AvatarGroup, Badge, ProgressBar and TaskCard,
 and extends its existing SVG set. Scoped CSS controls new navigation/frame layouts without altering
 the kit's internal component DOM. The route and its styles are lazy-loaded.
+
+The glass variant uses the same `glassPanelClass` as `/ui-kit-glass`: 42% white in light mode,
+48% graphite in dark mode, 24px blur, 150% saturation, a diagonal sheen and luminous border/inset
+shadows. Workspace/profile buttons use `surface="glass"`, and the sample profile opens a glass
+modal. Its preview reuses the kit's gradient-and-orb backdrop so color remains visible through
+the sidebar. Without backdrop-filter support, existing glass tokens supply opaque fallback fills.
 
 See [verification](../testing.md), [architecture](../frontend-architecture.md) and
 [asset provenance](../assets.md). These local gallery checks do not establish integrated login,

@@ -18,11 +18,19 @@
 .studio-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 1rem;
   max-inline-size: 96rem;
   margin-inline: auto;
   padding: 1.25rem 2.5rem;
   border-block-end: 1px solid color-mix(in srgb, var(--kb-border) 35%, transparent);
+}
+.studio-header__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
 }
 .studio-wordmark {
   display: flex;

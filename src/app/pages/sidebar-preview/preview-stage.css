@@ -82,15 +82,6 @@
   max-inline-size: 24.375rem;
   border-inline: 1px solid color-mix(in srgb, var(--kb-border) 35%, transparent);
 }
-.studio-stage[data-glass='true'] {
-  background:
-    radial-gradient(
-      ellipse at 5% 15%,
-      color-mix(in srgb, var(--kb-primary) 13%, transparent),
-      transparent 40%
-    ),
-    var(--kb-bg);
-}
 .preview-workspace {
   display: flex;
   position: relative;

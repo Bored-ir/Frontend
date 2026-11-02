@@ -146,34 +146,73 @@ test('workspace context, URL reload and browser history stay consistent (local p
   );
 });
 
-test('all surfaces fit mobile, tablet and desktop with Persian RTL and dark portaled menus (local preview)', async ({
+test('theme switching preserves sidebar state, reload/history and portaled surfaces (local preview)', async ({
   page,
 }) => {
+  await page.addInitScript(() => window.localStorage.setItem('tak-ray-theme', 'dark'));
   await page.goto('/ui-kit-sidebars');
-  for (const width of [320, 393, 768, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const variant of ['minimal', 'layered', 'glass', 'compact', 'context']) {
-      await page.goto(`/ui-kit-sidebars?variant=${variant}&direction=rtl`);
-      const sidebar = page.locator('.floating-sidebar');
-      await expect(sidebar).toBeVisible();
-      await expect(page.locator('.preview-workspace')).toHaveAttribute('lang', 'fa');
-      await expect(page.getByRole('link', { name: 'برد ترلو', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expectNoPageOverflow(page);
-      const bounds = await sidebar.boundingBox();
-      expect(bounds?.x).toBeGreaterThanOrEqual(0);
-      expect((bounds?.x ?? Infinity) + (bounds?.width ?? Infinity)).toBeLessThanOrEqual(width);
-      await page.getByRole('button', { name: 'فضای کاری: Core Team' }).click();
-      const menu = page.getByRole('menu');
-      await expect(menu).toBeVisible();
-      await expect(menu).toHaveCSS('direction', 'rtl');
-      await expect(menu).toHaveCSS('background-color', 'rgb(30, 34, 48)');
-      await page.keyboard.press('Escape');
-    }
-  }
-  await page.getByRole('button', { name: 'Mobile', exact: true }).click();
-  await expect(page.locator('.sidebar-canvas')).toBeHidden();
-  await expect(page.locator('.studio-stage')).toHaveCSS('max-inline-size', '390px');
+  const toggle = page.getByRole('button', { name: 'Light mode' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page).toHaveURL(/theme=light/);
+  await page.getByRole('link', { name: 'Retrospective', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.goBack();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('link', { name: 'Retrospective', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.getByRole('menu')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.getByRole('menuitem', { name: 'View sample profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sample profile' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(':scope > div')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => window.localStorage.getItem('tak-ray-theme'))).toBe('dark');
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`all surfaces fit mobile, tablet and desktop with Persian RTL and ${theme} portaled menus (local preview)`, async ({
+    page,
+  }) => {
+    for (const width of [320, 393, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const variant of ['minimal', 'layered', 'glass', 'compact', 'context']) {
+        await page.goto(`/ui-kit-sidebars?variant=${variant}&direction=rtl&theme=${theme}`);
+        const sidebar = page.locator('.floating-sidebar');
+        await expect(sidebar).toBeVisible();
+        await expect(sidebar).toHaveCSS(
+          'color',
+          theme === 'light' ? 'rgb(51, 43, 39)' : 'rgb(247, 242, 240)',
+        );
+        await expect(page.locator('.preview-workspace')).toHaveAttribute('lang', 'fa');
+        await expect(page.getByRole('link', { name: 'برد ترلو', exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        await expectNoPageOverflow(page);
+        const bounds = await sidebar.boundingBox();
+        expect(bounds?.x).toBeGreaterThanOrEqual(0);
+        expect((bounds?.x ?? Infinity) + (bounds?.width ?? Infinity)).toBeLessThanOrEqual(width);
+        await page.getByRole('button', { name: 'فضای کاری: Core Team' }).click();
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+        await expect(menu).toHaveCSS('direction', 'rtl');
+        await expect(menu).toHaveCSS(
+          'background-color',
+          theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(30, 34, 48)',
+        );
+        await page.keyboard.press('Escape');
+      }
+    }
+    await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+    await expect(page.locator('.sidebar-canvas')).toBeHidden();
+    await expect(page.locator('.studio-stage')).toHaveCSS('max-inline-size', '390px');
+  });
+}

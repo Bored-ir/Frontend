@@ -13,17 +13,17 @@ export function useSidebarPreview() {
 
   useLayoutEffect(() => {
     // Kit utilities and body-portaled dialogs resolve tokens at the document root.
-    // Borrow the dark theme for this route without changing the saved preference.
+    // Preview either theme without changing the saved preference.
     const root = document.documentElement;
     const previousTheme = root.dataset.theme;
     const previousScheme = root.style.colorScheme;
-    applyTheme('dark');
+    applyTheme(state.theme);
     return () => {
       if (previousTheme === undefined) delete root.dataset.theme;
       else root.dataset.theme = previousTheme;
       root.style.colorScheme = previousScheme;
     };
-  }, []);
+  }, [state.theme]);
 
   function update(change: Partial<PreviewState>) {
     const next = { ...state, ...change };

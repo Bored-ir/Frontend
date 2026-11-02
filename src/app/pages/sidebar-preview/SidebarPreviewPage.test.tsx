@@ -5,13 +5,15 @@ import { SidebarPreviewPage } from './SidebarPreviewPage';
 import { readPreviewState } from './preview-data';
 
 test('untrusted URL options fall back to known preview states', () => {
+  window.localStorage.setItem('tak-ray-theme', 'light');
   window.history.replaceState(
     {},
     '',
-    '/ui-kit-sidebars?variant=unknown&view=unknown&workspace=unknown',
+    '/ui-kit-sidebars?variant=unknown&view=unknown&workspace=unknown&theme=unknown',
   );
   expect(readPreviewState()).toEqual({
     variant: 'minimal',
+    theme: 'light',
     view: 'board',
     workspace: 'core',
     rtl: false,
@@ -35,11 +37,19 @@ test('workspace changes replace sprint context and progress without losing the s
 });
 
 test('preview theme restores the document and never changes the saved preference', () => {
-  window.history.replaceState({}, '', '/ui-kit-sidebars');
+  window.history.replaceState({}, '', '/ui-kit-sidebars?theme=dark');
   document.documentElement.dataset.theme = 'light';
   document.documentElement.style.colorScheme = 'light';
   window.localStorage.setItem('tak-ray-theme', 'light');
   const { unmount } = render(<SidebarPreviewPage />);
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  fireEvent.click(screen.getByRole('button', { name: 'Light mode' }));
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  expect(document.documentElement.style.colorScheme).toBe('light');
+  expect(readPreviewState()).toMatchObject({ theme: 'light' });
+  fireEvent.click(screen.getByRole('button', { name: /Layered Surfaces/ }));
+  expect(readPreviewState()).toMatchObject({ variant: 'layered', theme: 'light' });
+  fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
   fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
   expect(

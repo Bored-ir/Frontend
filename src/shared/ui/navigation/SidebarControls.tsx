@@ -1,3 +1,4 @@
+import type { UiSurface } from '../glass';
 import { DropdownMenu } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
@@ -7,9 +8,11 @@ import type { FloatingSidebarProps } from './sidebar-types';
 export function SidebarWorkspace({
   workspace,
   collapsed,
+  surface = 'solid',
 }: {
   workspace: FloatingSidebarProps['workspace'];
   collapsed: boolean;
+  surface?: UiSurface;
 }) {
   return (
     <DropdownMenu
@@ -18,7 +21,7 @@ export function SidebarWorkspace({
       align="start"
       items={workspace.items}
       trigger={
-        <Button variant="ghost" className="sidebar-workspace">
+        <Button variant="ghost" surface={surface} className="sidebar-workspace">
           <span className="sidebar-workspace__icon">{workspace.icon}</span>
           {!collapsed && (
             <>
@@ -40,9 +43,11 @@ export function SidebarWorkspace({
 export function SidebarProfile({
   profile,
   collapsed,
+  surface = 'solid',
 }: {
   profile: FloatingSidebarProps['profile'];
   collapsed: boolean;
+  surface?: UiSurface;
 }) {
   return (
     <DropdownMenu
@@ -51,7 +56,7 @@ export function SidebarProfile({
       align="start"
       items={profile.items}
       trigger={
-        <Button variant="ghost" className="sidebar-profile">
+        <Button variant="ghost" surface={surface} className="sidebar-profile">
           <Avatar name={profile.name} className="sidebar-profile__avatar" />
           {!collapsed && (
             <>

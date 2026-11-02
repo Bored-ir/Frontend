@@ -56,8 +56,8 @@ bun run dev
 - Original solid showcase: <http://127.0.0.1:5173/ui-kit>
 - Original glass showcase: <http://127.0.0.1:5173/ui-kit-glass>
 - Floating sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
-  compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs** in the
-  `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
+  light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
+  in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
 - `/` redirects to `/ui-kit`.
 
 Both demos use the original shared controls, tokens and theme toggle. See the

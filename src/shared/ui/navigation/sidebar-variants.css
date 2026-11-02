@@ -39,27 +39,23 @@
   border-radius: var(--radius-card);
 }
 
-/* Opaque by default; restrained frost is progressive enhancement. */
+/* Map shell tokens to the shared glass panel's fill, edge and elevation.
+   Its utilities supply the same sheen, blur and saturation as the glass UI kit. */
 .floating-sidebar[data-variant='glass'] {
-  background: var(--kb-surface);
-  border-color: color-mix(in srgb, var(--kb-secondary) 22%, var(--kb-border));
-  box-shadow:
-    var(--sidebar-elevation),
-    inset 0 1px 0 color-mix(in srgb, var(--kb-secondary) 18%, transparent);
+  --sidebar-edge: var(--kb-glass-border);
+  --sidebar-elevation: var(--kb-glass-shadow);
+  --kb-text-muted: var(--kb-glass-text-muted);
+  background-color: var(--kb-glass);
 }
-@supports (backdrop-filter: blur(1px)) {
-  .floating-sidebar[data-variant='glass'] {
-    background: color-mix(in srgb, var(--kb-surface) 80%, transparent);
-    backdrop-filter: blur(16px);
-  }
-}
-[data-variant='glass'] .sidebar-workspace {
-  background: color-mix(in srgb, var(--kb-surface-2) 50%, transparent);
-  border: 1px solid var(--sidebar-edge);
+[data-variant='glass'] .sidebar-link:hover {
+  background-color: var(--kb-glass-field);
 }
 [data-variant='glass'] .sidebar-link[aria-current] {
-  background: color-mix(in srgb, var(--kb-primary) 15%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kb-secondary) 16%, transparent);
+  background:
+    var(--kb-glass-sheen), color-mix(in srgb, var(--kb-primary) 18%, var(--kb-glass-field));
+  box-shadow:
+    var(--kb-glass-field-shadow),
+    inset 0 0 0 1px var(--kb-glass-border);
 }
 [data-variant='glass'] .sidebar-link[aria-current]::after {
   content: '';
@@ -76,7 +72,6 @@
 [data-variant='glass'] .floating-sidebar__footer {
   border: 0;
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--kb-surface-2) 40%, transparent);
   padding: 0.25rem;
 }
 

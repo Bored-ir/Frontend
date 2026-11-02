@@ -28,7 +28,7 @@ export function SidebarPreviewPage() {
   const workspace =
     previewWorkspaces.find((item) => item.id === state.workspace) ?? previewWorkspaces[0];
   return (
-    <div className="sidebar-studio" data-theme="dark" lang="en" dir="ltr">
+    <div className="sidebar-studio" data-theme={state.theme} lang="en" dir="ltr">
       <OverlayContainer.Provider value={overlayRoot}>
         <a className="studio-skip" href="#sidebar-designs">
           Skip to designs
@@ -42,10 +42,19 @@ export function SidebarPreviewPage() {
             <span className="studio-header__divider" />
             <span className="studio-header__label">Design studio</span>
           </a>
-          <a className="studio-back" href="/ui-kit">
-            Back to UI kit
-            <ArrowRightIcon className="size-3.5" />
-          </a>
+          <div className="studio-header__actions">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => update({ theme: state.theme === 'light' ? 'dark' : 'light' })}
+            >
+              {state.theme === 'light' ? 'Dark mode' : 'Light mode'}
+            </Button>
+            <a className="studio-back" href="/ui-kit">
+              Back to UI kit
+              <ArrowRightIcon className="size-3.5" />
+            </a>
+          </div>
         </header>
         <main className="studio-main" id="sidebar-designs">
           <div className="studio-intro">
@@ -119,11 +128,13 @@ export function SidebarPreviewPage() {
               </div>
             </div>
             <div className="studio-stage-wrap">
-              <div
-                className="studio-stage"
-                data-device={state.mobile ? 'mobile' : 'desktop'}
-                data-glass={state.variant === 'glass'}
-              >
+              <div className="studio-stage" data-device={state.mobile ? 'mobile' : 'desktop'}>
+                {state.variant === 'glass' && (
+                  <div
+                    aria-hidden="true"
+                    className="glass-showcase-backdrop pointer-events-none absolute inset-0"
+                  />
+                )}
                 <div
                   className="preview-workspace"
                   dir={state.rtl ? 'rtl' : 'ltr'}
@@ -175,6 +186,7 @@ export function SidebarPreviewPage() {
         </main>
         <Modal
           open={profileOpen}
+          surface={state.variant === 'glass' ? 'glass' : 'solid'}
           onClose={() => setProfileOpen(false)}
           title={state.rtl ? 'پروفایل نمونه' : 'Sample profile'}
           description={

@@ -3,7 +3,7 @@
   --sidebar-width: 16.5rem;
   --sidebar-radius: 1.125rem;
   --sidebar-edge: color-mix(in srgb, var(--kb-border) 42%, transparent);
-  --sidebar-elevation: 0 8px 24px -12px rgb(0 0 0 / 0.35);
+  --sidebar-elevation: var(--kb-shadow-md);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -12,7 +12,7 @@
   min-block-size: 0;
   border: 1px solid var(--sidebar-edge);
   border-radius: var(--sidebar-radius);
-  background: var(--kb-surface);
+  background-color: var(--kb-surface);
   box-shadow: var(--sidebar-elevation);
   color: var(--kb-text);
   transition: inline-size 180ms ease;

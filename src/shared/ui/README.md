@@ -35,6 +35,8 @@ callback. Long labels wrap; workspace/profile identities truncate visually with 
 Navigation scrolls within constrained heights. Place the component in a sized flex container with
 16px external spacing. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
 demonstrates all configurations without API calls or production workflow changes.
+The `glass` variant reuses `glassPanelClass` and glass workspace/profile buttons; place it over
+visual content to reveal the same frosted depth as the glass UI kit.
 
 Use `surface="glass"` on buttons, fields, OTP, cards, Modal/SidePanel, chart, StatCard,
 FeedbackCard and KanbanColumn. Filled primary/success/danger buttons intentionally remain opaque;
