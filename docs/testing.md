@@ -1,5 +1,141 @@
 # Frontend verification
 
+## AGENTS.md audit of the sidebar changes (2026-11-02)
+
+Reviewed the current day-mode/glass patch against `AGENTS.md` on `feature/ui-kit`, based on
+`3777007`. This is a review of the current frontend changes; it does not certify the remaining
+product, integration or release obligations. Removed the theme action button's misleading
+`aria-pressed` state (its label describes the next action) and the unused preview `data-glass`
+attribute, then formatted the affected component.
+
+| Policy area                              | Audit result                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope, architecture and types (§§1–5, 9) | Frontend-only changes; shared code has no reverse app/feature imports. Strict types and named exports are retained. URL theme values are validated; preview preference ownership and effect cleanup remain intact. No API/authentication behavior, credentials, raw HTML, type suppressions or production fallbacks were introduced.                                                                                      |
+| Shared design and accessibility (§6)     | Reused kit controls, glass materials and semantic tokens. Static classes, wrapping header actions, Persian/RTL, logical layout, native menus/dialogs, keyboard interactions and reduced-motion support are retained. Long declarative components were reviewed without unrelated restructuring. Rendered contrast, glass appearance and responsive browser checks remain unverified because browser execution is blocked. |
+| Toolchain and dependencies (§§3, 8)      | Bun 1.4.4 / Node 26.13.0 used. `bun install --frozen-lockfile` checked 255 installs without changes. Manifest, authoritative `bun.lock`, scripts and dependency records are unchanged. No competing lockfile or new package was introduced.                                                                                                                                                                               |
+| Assets and build (§7)                    | No new raster/font/icon dependency or runtime CDN request. Original design references remain untracked and unshipped. Production output contains no local handoff artifacts. Lazy sidebar output is 18.41 kB JS (5.90 kB gzip) and 18.69 kB CSS (3.41 kB gzip); these are bundle measurements, not runtime performance claims.                                                                                            |
+| Git, policy and handoff (§§11–13)        | `AGENTS.md` is byte-unchanged against HEAD, independently checked because the local bootstrap hash is absent. No staging, commit, push, PR submission, merge or deployment. `.local/` notes/probes, dependencies and build output remain ignored and untracked. History hygiene checked the one feature commit and 198 candidate files.                                                                                   |
+
+Current checks:
+
+- `bun run check`: formatting and zero-warning lint passed, then the unit gate failed with
+  33 passing tests and five existing Git-tooling failures (`spawnSync git EPERM`, 10.21s).
+  The aggregate correctly remained nonzero; no required tests or assertions were weakened.
+- `bun run build`: strict app/tooling types and production build passed independently after
+  the aggregate stopped. History/artifact/dependency hygiene and `git diff --check` passed.
+- `bun run dev -- --host 127.0.0.1 --port 5173 --strictPort` and the full
+  `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e` both failed to bind their server sockets
+  (`EPERM: operation not permitted, listen`). Dev/HMR and browser E2E are blocked, not passed.
+  The earlier Chrome launch restriction also prevents the server-free visual probe.
+
+The full verification gate is not green. Approved Figma/product integration, agreed API/auth
+contracts and authenticated integration flows remain prerequisites for production use; this
+explicitly requested gallery remains an isolated design exploration with sample data.
+
+## Sidebar glass-kit styling (2026-11-02)
+
+The glass sidebar now reuses `glassPanelClass`, glass workspace/profile buttons and a glass
+profile dialog. Its preview uses the same gradient/orb backdrop as `/ui-kit-glass`. The previous
+80% opaque fill and 16px blur were replaced by the kit's 42%/48% translucent fills, 24px blur,
+saturation, diagonal sheen, edge highlights and inset shadows. Day-mode changes remain intact.
+
+- The production build (including strict app/tooling types), zero-warning lint, formatting and
+  whitespace checks passed with Bun 1.4.4 and Node 26.13.0. The five existing sidebar/gallery
+  component tests passed in 5.24s. No dependencies, lockfile or permanent tests were added.
+- A local production-build probe was prepared at `.local/verify-sidebar-glass.mjs` to compare
+  computed panel styling directly against the glass UI kit, exercise workspace/profile controls
+  and check light/dark RTL layouts at 320/393/768px. It fulfills built assets through Playwright
+  routing without a preview server. Chrome itself could not launch: its crash handler reported
+  `setsockopt: Operation not permitted`, followed by `SIGTRAP`. No new screenshots or browser
+  comparisons were produced, so the visual result remains unverified here.
+- Final lazy sidebar output: JS 18.47 kB (5.91 kB gzip), CSS 18.69 kB (3.41 kB gzip).
+
+## Sidebar day mode (2026-11-02)
+
+The sidebar gallery now follows the saved UI-kit/system theme and exposes a **Light mode** /
+**Dark mode** header button. The selection is retained in the preview URL across design changes,
+reload and browser history. Existing light/dark tokens cover all five sidebar designs, menus,
+profile dialogs and theme-specific shadows without overwriting the saved UI-kit preference.
+
+- Formatting, zero-warning lint, strict app/tooling types, production build, repository hygiene
+  with history checks and `git diff --check` passed using Bun 1.4.4 and Node 26.13.0.
+- Unit/tooling run: 33 passed, 5 failed (14.88s). All application/component cases passed, including
+  the updated theme validation, switching, URL preservation and document restoration checks.
+  The five failures remain the existing `scripts/hygiene-git.test.ts` cases blocked by
+  `spawnSync git EPERM` in this sandbox.
+- Browser regressions now cover theme switching, reload/history, light profile dialogs and both
+  palettes across all five designs with Persian/RTL at 320/393/768/1440px. The scoped command
+  `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sidebar-preview.spec.ts`
+  could not bind its preview server (`EPERM: operation not permitted, listen`). These browser
+  checks and visual inspection remain unverified in this environment; earlier evidence below
+  does not verify the new day-mode changes.
+- The lazy sidebar bundle is 18.06 kB JS (5.78 kB gzip) and 19.25 kB CSS (3.51 kB gzip).
+  No dependencies or lockfile changes were needed.
+
+## UI-kit sidebar access and commit preparation (2026-11-02)
+
+The `/ui-kit` header now includes a keyboard-accessible **Sidebar designs** link to
+`/ui-kit-sidebars`. The default `/` redirect still opens `/ui-kit`. The sidebar gallery and
+access link are prepared on `feature/ui-kit`, based on `develop` at `96dcbb6`.
+
+- Formatting, zero-warning lint, strict app/tooling types, production build, repository hygiene
+  with history checks and whitespace checks passed. Build used the installed Node 26.13.0 and
+  Bun 1.4.4; the shell initially selected Node 22.23.2.
+- The current unit run passed 33 of 38 tests across 13 passing files. Five Git tooling cases in
+  `scripts/hygiene-git.test.ts` failed with `spawnSync git EPERM` in this sandbox, including
+  after selecting the pinned Node runtime. No tests or required assertions were weakened.
+- The current sidebar browser run could not start its preview server: socket binding failed
+  with `EPERM: operation not permitted, listen`. Browser navigation, keyboard activation and
+  responsive inspection of the new access link remain unverified here. The prior sidebar
+  verification below is retained as earlier evidence, rather than a new passing run.
+- Staging includes the sidebar source, tests, documentation and header access link. Original
+  `Design-references/` inputs and ignored local evidence/handoffs remain outside the commit.
+
+## Floating sidebar exploration (2026-11-02)
+
+Environment: Linux x64, Bun 1.4.4, Node 26.13.0, installed Chrome 154.0.8037.97 and the pinned
+Playwright 1.64.1. These are local design-gallery checks with synthetic context, not authenticated
+product E2E. The five configurations are available at `/ui-kit-sidebars`.
+
+- Frozen install, repository formatting, zero-warning lint, strict app/tooling types, production
+  build and hygiene passed. `AGENTS.md`, package manifest and lockfile remain unchanged.
+- All 38 unit/tooling tests passed (14 files; last complete run 11.76s). New regressions cover native
+  modified-link behavior, compact toggle focus, URL option validation, replacing workspace/sprint
+  data and restoring the temporary theme without changing the saved preference.
+- The initial full browser run passed 26 of 28 cases in 3.0 minutes; two existing glass-gallery
+  visual-evidence cases exceeded their 30-second timeout. A one-worker full rerun had the same
+  26/28 outcome (4.4 minutes). Both failing cases also timed out on untouched base commit
+  `96dcbb6`, built with the same provisioned dependencies in ignored `.local/baseline-sidebar-check/`.
+  No assertion, timeout, required case or default browser configuration was weakened.
+- Pinned Chromium provisioning failed with the provider's location-denied HTTP 403. Explicit
+  installed-Chrome runs use `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`; they do not establish pinned
+  Chromium, Firefox/WebKit or physical-device compatibility. The aggregate is not green, and
+  the full-suite under-30-second target remains unmet.
+
+The sidebar browser suite (`tests/e2e/sidebar-preview.spec.ts`) exercises five-design switching,
+navigation persistence, keyboard menus, tooltips, compact expansion/focus, profile-dialog focus
+return, disabled sign-out, workspace-context replacement, reload/history and Persian/RTL. Its
+viewport sweep covers 320, 393, 768 and 1440px. Additional constrained-height cases verify that
+navigation scrolls and account controls stay reachable in a 420px scene. The final scoped command
+is `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sidebar-preview.spec.ts`.
+The final rebuilt preview passed all 10 sidebar browser cases across desktop/mobile projects
+in 45.2 seconds.
+
+Browser screenshots were inspected for every variant at 1440px, expanded compact mode, and RTL at
+320/393/768px. Long Persian navigation copy wraps without horizontal sidebar overflow. At the
+standard scene height, context navigation exposes all groups without scrolling. Reduced-motion
+inspection confirmed 0.00001s transitions. Computed text/background samples for the four expanded
+variants ranged from a minimum 6.15:1 upward; these samples do not certify glass gradients or all
+interaction states. Compact rail names/tooltips and visible keyboard focus are separately checked.
+Routine captures and the visual probe remain ignored under `.local/evidence/sidebars/` and
+`.local/sidebars-visual.mjs`.
+
+Production output after the final sidebar adjustment: primary JS 325.69 kB (94.82 kB gzip), primary
+CSS 42.63 kB (8.54 kB gzip), lazy preview JS 17.75 kB (5.67 kB gzip), lazy preview CSS 19.16 kB
+(3.52 kB gzip). For comparison, the same-environment untouched base build produced JS 322.52 kB
+(93.47 kB gzip) and CSS 42.49 kB (8.52 kB gzip). Preview code/styles are loaded only for its route;
+these bundle measurements do not claim runtime performance improvements.
+
 ## UI-kit commit preparation (2026-10-30)
 
 The verified source tree is now prepared on `feature/ui-kit`, preserving the existing upstream
