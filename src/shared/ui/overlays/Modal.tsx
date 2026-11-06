@@ -23,6 +23,8 @@ export type ModalProps = {
   surface?: UiSurface;
   className?: string;
   placement?: 'center' | 'end';
+  header?: ReactNode;
+  closeLabel?: string;
 };
 
 const toneIconWrap: Record<NonNullable<ModalProps['tone']>, string> = {
@@ -51,6 +53,8 @@ export function Modal({
   surface = 'solid',
   className,
   placement = 'center',
+  header,
+  closeLabel = 'Close dialog',
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -160,40 +164,54 @@ export function Modal({
               surface === 'glass' ? 'border-b border-glass-border' : 'border-b border-border',
             )}
           >
-            <div
-              className={cn(
-                'flex min-w-0 items-start gap-3',
-                icon ? 'flex-col sm:flex-row' : undefined,
-              )}
-            >
-              {icon ? (
-                <span
-                  className={cn(
-                    'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
-                    toneIconWrap[tone],
-                  )}
-                >
-                  {icon}
-                </span>
-              ) : null}
-              <div className="min-w-0 space-y-1">
-                <h2 id={titleId} className="text-base font-semibold text-text">
+            {header ? (
+              <>
+                <h2 id={titleId} className="sr-only">
                   {title}
                 </h2>
-                {description ? (
-                  <p
-                    id={descriptionId}
-                    className="text-sm text-text-muted [overflow-wrap:anywhere]"
-                  >
+                {description && (
+                  <p id={descriptionId} className="sr-only">
                     {description}
                   </p>
+                )}
+                <div className="flex min-w-0 flex-1 items-center gap-2">{header}</div>
+              </>
+            ) : (
+              <div
+                className={cn(
+                  'flex min-w-0 items-start gap-3',
+                  icon ? 'flex-col sm:flex-row' : undefined,
+                )}
+              >
+                {icon ? (
+                  <span
+                    className={cn(
+                      'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
+                      toneIconWrap[tone],
+                    )}
+                  >
+                    {icon}
+                  </span>
                 ) : null}
+                <div className="min-w-0 space-y-1">
+                  <h2 id={titleId} className="text-base font-semibold text-text">
+                    {title}
+                  </h2>
+                  {description ? (
+                    <p
+                      id={descriptionId}
+                      className="text-sm text-text-muted [overflow-wrap:anywhere]"
+                    >
+                      {description}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            )}
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close dialog"
+              aria-label={closeLabel}
               onClick={onClose}
               className="shrink-0"
             >

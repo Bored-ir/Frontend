@@ -11,12 +11,16 @@ export type SidebarLink = {
   href: string;
   icon: ReactNode;
   badge?: string;
+  disabled?: boolean;
 };
 
 export type SidebarGroup = { id: string; label: string; items: readonly SidebarLink[] };
 
 export type FloatingSidebarProps = {
   variant: SidebarVariant;
+  /** The board uses the same navigation in an attached application frame. */
+  layout?: 'floating' | 'board';
+  footer?: ReactNode;
   brand: { name: string; icon: ReactNode };
   groups: readonly SidebarGroup[];
   activeId: string;

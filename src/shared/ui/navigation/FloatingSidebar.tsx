@@ -24,11 +24,17 @@ function NavigationLink({
 }) {
   const link = (
     <a
-      href={item.href}
+      href={item.disabled ? undefined : item.href}
+      aria-disabled={item.disabled || undefined}
+      tabIndex={item.disabled ? -1 : undefined}
       className="sidebar-link"
       aria-label={collapsed ? item.label : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={(event) => {
+        if (item.disabled) {
+          event.preventDefault();
+          return;
+        }
         if (
           !onNavigate ||
           event.button !== 0 ||
@@ -63,6 +69,8 @@ function NavigationLink({
 /** Controlled presentation only. The caller owns routes, capabilities and workspace/sprint data. */
 export function FloatingSidebar({
   variant,
+  layout = 'floating',
+  footer,
   brand,
   groups,
   activeId,
@@ -81,6 +89,7 @@ export function FloatingSidebar({
     <aside
       className={cn('floating-sidebar', variant === 'glass' && glassPanelClass, className)}
       data-variant={variant}
+      data-layout={layout}
       data-collapsed={collapsed}
       aria-label={labels.navigation}
     >
@@ -159,6 +168,7 @@ export function FloatingSidebar({
         )}
       </div>
       <div className="floating-sidebar__footer">
+        {footer}
         <SidebarProfile
           profile={profile}
           collapsed={collapsed}

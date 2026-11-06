@@ -54,6 +54,7 @@ export type PriorityChipProps = HTMLAttributes<HTMLSpanElement> & {
 export function PriorityChip({ priority, label, className, ...props }: PriorityChipProps) {
   return (
     <span
+      data-priority={priority}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium',
         priorityClass[priority],

@@ -1,8 +1,8 @@
 # Direct dependency register
 
 Reviewed 2026-10-30. Owner for every entry: frontend maintainers; main/toolchain/UI-kit preparation
-(no issue ID supplied). The existing foundation supplies the package choices; this update adds no
-new package responsibilities. All 25 direct packages below are exact pins from the official npm
+(no issue ID supplied). The foundation supplies the baseline package choices; Sprint Board additions
+were reviewed on 2026-11-06 and are documented below. All 28 direct packages below are exact pins from the official npm
 registry, with upstream identity/license/engine/peer metadata reviewed. The table is machine-checked by
 `check:hygiene`; transitive inventory belongs to `bun.lock`.
 
@@ -35,6 +35,44 @@ registry, with upstream identity/license/engine/peer metadata reviewed. The tabl
 | `typescript-eslint`           | 8.72.1  | dev     | `eslint.config.js`. TS-aware parser/recommended checks; JS parsing alone cannot lint TypeScript.                                                                        | MIT        | Dev-only parser/rules; no competing TS parser package declared.                  | [Identity, peers and license](https://registry.npmjs.org/typescript-eslint/8.72.1)          |
 | `vite`                        | 8.3.5   | dev     | Development, build and preview scripts. Required dev server/HMR/bundler; replacing it with Bun bundling would violate the baseline.                                     | MIT        | Dev-only; native Rolldown/Oxc platform packages, no hosting service.             | [Identity, peers and license](https://registry.npmjs.org/vite/8.3.5)                        |
 | `vitest`                      | 5.0.5   | dev     | `vitest.config.ts`, component and hygiene tests. Required runner with Vite-compatible transforms; Bun test would substitute the specified runner.                       | MIT        | Dev-only runner; no coverage/UI plugin installed.                                | [Identity, peers and license](https://registry.npmjs.org/vitest/5.0.5)                      |
+
+## Sprint Board drag and drop — 2026-11-06
+
+Owner: frontend maintainers / user-authorized Sprint Board refinement (no issue ID supplied).
+There was no installed drag solution. Native HTML drag alone does not cover touch, keyboard,
+activation thresholds, announcements and scroll management; implementing these from scratch would
+add substantial interaction code. Legacy dnd-kit needs several packages and is superseded by the
+current React adapter. Pragmatic drag and drop would need additional touch/keyboard integration.
+The current dnd-kit adapter supplies those behaviors together.
+
+| Package              | Version | Kind    | Using files / justification                                                                                                                                                                                                                                    | License | Costs / removal                                                                          | Official metadata                                               |
+| -------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `@dnd-kit/react`     | 0.5.3   | runtime | `BoardDragProvider.tsx`, `BoardDragTargets.tsx`: one drag context and sortable/droppable hooks for cards, desktop columns and mobile status tabs.                                                                                                              | MIT     | Lazy board runtime only; remove the adapter/targets plus manifest/lock entries together. | [Registry](https://registry.npmjs.org/@dnd-kit/react/0.5.3)     |
+| `@dnd-kit/dom`       | 0.5.3   | runtime | The same files directly configure pointer activation, keyboard sorting, feedback and accessibility; declare this import explicitly even though the React adapter also depends on it.                                                                           | MIT     | Shares the adapter's dependency graph; no additional framework or service.               | [Registry](https://registry.npmjs.org/@dnd-kit/dom/0.5.3)       |
+| `@dnd-kit/collision` | 0.5.3   | runtime | `BoardDragTargets.tsx`: pointer intersection ensures empty lists accept a card under the pointer even when its preview overlaps a neighboring card. Direct declaration of an already shared transitive module; keyboard target navigation stays library-owned. | MIT     | Same resolved graph; no extra transitive packages or service.                            | [Registry](https://registry.npmjs.org/@dnd-kit/collision/0.5.3) |
+
+- Official registry identity/repository, MIT licenses and publication date (2026-10-31) checked on
+  2026-11-06. React peer range is `^18.0.0 || ^19.0.0` for both React and React DOM, covering the
+  installed 19.3.1. Packages contain typed ESM/CJS exports, no install/postinstall hooks or native
+  binaries. No trusted lifecycle scripts were added. Bun 1.4.4 installation and Vite/strict TS/browser
+  verification use the existing stack. Windows/macOS execution and non-Chromium browsers are unverified.
+- Lockfile adds six dnd-kit modules at 0.5.3, `@preact/signals-core` 1.14.5 and `tslib` 2.8.1; there is
+  no overlapping drag library. The signals package is internal state, not another UI renderer.
+- [Official sortable guidance](https://dndkit.com/react/hooks/use-sortable/),
+  [multi-list guidance](https://dndkit.com/react/guides/multiple-sortable-lists/) and
+  [sensor guidance](https://dndkit.com/react/guides/sensors/) informed the integration. React retains
+  DOM ownership: the adapter's DOM-reparenting optimistic plugin is omitted, keyboard sorting remains,
+  and the reducer writes explicit order only after a successful drop. The library owns drag feedback,
+  sensors, collisions, scroll and announcements. No helper package or custom sensor is required.
+- `bun audit --json` on 2026-11-06 reported existing dev-tool transitive `minimatch` 10.2.6,
+  [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), moderate. `bun why minimatch`
+  locates it under ESLint/typescript-eslint; its lock entry predates these additions. No dnd-kit
+  advisory was reported by this registry audit. Independent OSV queries succeeded for four internal
+  dnd-kit modules but failed for the React and DOM modules; a complete independent OSV check is unavailable.
+  No unrelated tooling upgrade or forced override was applied.
+- Actual bundle sizes and verification are recorded in [testing](testing.md). The interaction capability
+  adds runtime payload; no performance gain or performance score is claimed. No account, paid service,
+  network transport or persistence is introduced.
 
 ## Compatibility and supply-chain review
 

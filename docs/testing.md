@@ -1,5 +1,246 @@
 # Frontend verification
 
+## AGENTS audit for feature publication (2026-11-06)
+
+The user subsequently authorized committing and pushing `feature/sprint-board` with `develop` as its
+integration base. Freshly fetched `origin/develop` is `919a2fa128d670b69eacd5cb8594cf53855dcd64`,
+which contains the original UI-kit base and has its identical source tree. The feature branch was
+advanced to that commit without a merge commit or rebase; file hashes, index bytes and the UI-kit
+pointer were compared before/after and remained unchanged. Earlier uncommitted inventories below
+describe the pre-publication sessions.
+
+- Reviewed frontend scope, dependency/lock discipline, feature boundaries, stable IDs/explicit order,
+  shared-component defaults, local-only disclosures, accessibility/RTL evidence and Git exclusions
+  against the unchanged `AGENTS.md`. Two generic drag-state CSS selectors were narrowed to the board
+  workspace and its portaled preview, so their opacity/shadow rules cannot style unrelated elements.
+- Fresh `bun install --frozen-lockfile`: **263 installs / 311 packages**, no changes. Formatting and
+  zero-warning lint passed. Unit/tooling tests: **51/51**, 19 files, **19.85 s**. Final production
+  build passed both strict TypeScript projects; bundling transformed **113 modules in 573 ms**.
+  Lazy board JS: **152.10 kB / 49.44 kB gzip**; CSS: **35.03 kB / 6.14 kB gzip**.
+- Fresh full browser run: **59/60 passed in 5.2 minutes**, including all **26 board cases**. This run
+  used the stable production output before the CSS isolation adjustment. The only failure remains
+  the unchanged mobile glass-gallery visual case's original **30-second** timeout, this time at
+  line 123 while clicking Dark mode. Its trace records two advanced-gallery screenshots taking
+  **12.35 s and 14.38 s** before that action. The independently reproduced baseline and environment
+  limitations below still apply; neither the test nor its gates were changed. The full suite is red.
+- A direct production-browser style probe after the CSS adjustment passed in both themes: unrelated
+  elements with the same data attributes retain opacity **1** and no shadow, board drag sources use
+  **0.55**, and the portaled preview uses **0.96**. The final production build was held stable while
+  rerunning affected movement cases: **10/10 passed in 1.1 minutes**, covering desktop/mobile list
+  and card reordering, empty destinations, keyboard alternatives/cancel, touch and autoscroll.
+  Command: `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-refinement.spec.ts --grep 'fixed columns|cards drop|keyboard handles|touch handles|board autoscroll'`.
+- Repository/index hygiene and dependency inventory passed with required history checking against
+  fetched `origin/develop`. The absent historical local policy hash remains reported by the tool;
+  `AGENTS.md` was separately verified unchanged against Git. The staged inventory contains **67**
+  intended paths: **25 modified**, **35 added**, **7 replaced empty markers**. The reference PNG,
+  ignored handoffs, browser evidence and build/dependency directories are excluded. The reference
+  SHA-256 and local/remote `feature/ui-kit` pointer are unchanged.
+
+Evidence is kept under `.local/evidence/sprint-refinement/publication-audit/`. The existing moderate
+dev-tool advisory remains documented in [dependencies](dependencies.md); no unrelated upgrade or
+clean advisory result is claimed. Real API/login/authorization integration and approved clickable
+Figma evidence remain external requirements. No PR submission, integration merge or release is part
+of this publication; CI currently runs on pull requests and integration-branch pushes.
+
+## Centered task-details expansion follow-up (2026-11-06)
+
+The user clarified that the diagonal-arrow control in the **right task-details sidebar** should open
+that task in the middle of the screen, like the existing creation modal. Left navigation is unchanged.
+
+- `SidePanel presentation="centered"` uses the existing native Modal, with the same task header,
+  controls and content. Optional header/close-label props preserve the Modal's accessible title and
+  existing consumer defaults. The expanded body is bounded and scrollable; both axes remain centered
+  on desktop and mobile. Scoped borders use the document theme even outside the board's DOM tree.
+- Escape, backdrop dismissal and close/collapse controls return to the docked task and focus its
+  expand button. Description/comment drafts are owned by TaskDetailsPanel and partitioned by task ID,
+  preserving unsaved input when the presentation changes. Saving still updates the actual local task.
+- Production build (including both strict TypeScript projects) passed; zero-warning lint and
+  formatting passed. Unit/tooling suite: **51/51**, 19 files, **14.88 s**.
+- Targeted desktop/mobile overlay, task/sidebar and both gallery interaction checks: **14/14 passed
+  in 1.1 minutes**. The new browser regression verifies centered geometry, description/comment draft
+  preservation, nested-popup Escape, focus return and backdrop dismissal.
+- Final full browser suite: **59/60 passed in 5.0 minutes**, including all **26 board cases** and
+  the final expanded-view Save/close-control checks. The sole failure is the unchanged mobile glass
+  visual case exceeding its existing 30-second limit at line 127 (`scrollIntoViewIfNeeded`), consistent
+  with the independently reproduced baseline timing problem documented below. No gates were changed.
+  Full suite remains red; no new board failure was observed.
+- Fresh visual/geometry checks cover **320 / 393 / 768 / 1024 / 1440 px** in both themes, with Persian
+  RTL at 320/768. No document overflow or page errors; dialog margins remain at least 16 px. Expanded
+  desktop bounds at 1440×900: **576×736 px**, x=432, y=82. Mobile at 393×900: **361×736 px**, x=16, y=82.
+  Screenshots and observations: `.local/evidence/sprint-refinement/centered-task-details/`.
+- No dependency/API/storage change, commit, push or branch switch. Work remains uncommitted and
+  unstaged on `feature/sprint-board`; `feature/ui-kit` and reference assets are preserved. Current
+  inventory: 25 modified tracked files, 7 replaced empty markers, 36 untracked paths (35 source/docs/
+  tests plus the original reference PNG). The new tracked modification is `src/shared/ui/overlays/Modal.tsx`.
+
+## Sprint Board branch correction, acceptance and refinement (2026-11-06)
+
+Git ownership is `feature/sprint-board`, based on `996a5fa27aa23ca0baf2c227ceb8bc4747362822`.
+Before switching, all tracked/untracked changes were inspected; no staged or unrelated user changes
+were found. A SHA-256 inventory of all 54 modified/deleted/untracked paths was compared after
+`git switch -c feature/sprint-board`: every file and index status survived unchanged, and
+`feature/ui-kit` retained its original pointer. No stash/reset/clean/commit/push/merge/rebase occurred.
+The supplied reference PNG remains byte-preserved and untracked. See the full
+[working-tree inventory and behavior](product/sprint-board.md).
+
+### Acceptance before refinement
+
+- Fresh production build (including both strict TS projects) passed; **45/45** unit/tooling tests
+  passed across 17 files in **12.91 s**. Existing scripts and both Playwright projects were inspected.
+- Fresh full browser run: **39/40 passed in 3.1 minutes**. All original Sprint Board local flows,
+  creation destinations/validation, checklist/comment/selection, status changes, sidebar controls,
+  both palettes, RTL/reduced motion, gallery interactions and sidebar exploration cases passed.
+- The unchanged mobile glass visual case timed out at its original **30-second** limit. The current
+  run reached a later RTL tab action; the independently rebuilt preserved pre-board copy also failed
+  the same limit while waiting for a button scroll. Its test file and original TaskCard match the
+  UI-kit HEAD byte-for-byte. This preserved copy predates the sidebar gallery and differs from that
+  HEAD in six sidebar/theme/documentation files; it is not claimed to be an exact checkout of HEAD.
+- Both traces show large advanced-gallery screenshots consuming about **7–12 seconds each**.
+  An isolated current run with one worker also failed the original limit, with transient calendar
+  geometry at timeout. Timing varies by action. These observations support a pre-existing,
+  environment-sensitive timing problem; they do not prove a single GPU/browser root cause or that
+  every intermediate timing symptom is identical. No existing gallery test/assertion/timeout was
+  changed. Baseline and initial-current traces/video live in ignored evidence directories.
+- Before-fix screenshots were inspected against the collage for desktop dark/light, details
+  open/closed, filled/error creation, mobile dark/light, details and navigation. Measured defects:
+  original columns shrank **274 → 217 → 180 px** as lists were appended; metadata buttons had **0 px**
+  padding; descriptions lacked editing; drag behavior was absent; Warm Stone omitted completed points;
+  and reopening navigation had no backdrop/focus containment. The board/list background lacked the
+  material layering visible in the sidebar. Regression risks were shared form/sidebar consumers,
+  drag versus click, task draft isolation and clipped controls at tablet/mobile widths.
+
+### Refinement verification
+
+The refinement implements description Save/Cancel/empty/per-task draft behavior, padded/wrapping
+metadata controls, fixed-width scrolling columns, complete modal navigation, card/list drag with
+keyboard/menu alternatives, subdued glass layers and all existing mobile metrics. The new tests use
+local fixture state only; none establish login, server authorization or remote persistence.
+
+- `bun install --frozen-lockfile`: passed, **263 installs / 311 packages checked**, no lock changes.
+  Bun **1.4.4**, Node **26.13.0**, Linux and installed Chrome (`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`).
+- `bun run build`: passed, including strict app and tooling TypeScript projects. Final production
+  bundling transformed **113 modules** in **434 ms** (this duration excludes type checking).
+- `bun run lint`: passed with zero warnings. `bun run format:check`, whitespace and repository hygiene
+  passed. The unchanged hygiene command reports the absent historical local policy baseline and that
+  CI history checking was not requested; policy preservation was independently verified against Git.
+- `bun run test:unit`: **51/51 passed**, 19 files, **17.23 s**. Added behavior tests cover explicit
+  list/card ordering, cross-list and empty transfers, immutable identity/content preservation,
+  description Save/Cancel/empty content and per-task draft isolation. No threshold was weakened.
+- Affected board browser command:
+  `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-refinement.spec.ts tests/e2e/sprint-board.spec.ts`:
+  **24/24 passed in 3.2 minutes**. New checks use real browser interactions and Chromium touch events.
+- Final full command: `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e`:
+  **57/58 passed in 4.1 minutes**. All **24 board cases** passed again on the final frozen production
+  build, including mouse/touch card/list movement, empty destinations, native horizontal wheel input,
+  drag autoscroll, keyboard cancel/reorder/menu transfers, title/assignee/deadline edits, description
+  save/cancel/drafts, forms, sidebar/profile/focus, checklists/comments, themes and mobile metrics.
+  Both galleries' creation/overlay/chart/checklist interactions and all five sidebar exploration
+  designs passed. The single unchanged **mobile glass visual case** again exceeded its original
+  30-second limit, this time during `Success` button hover at line 129. The full suite remains red;
+  the baseline reproduction and timing investigation above apply. Final trace/video are preserved
+  under `.local/evidence/sprint-refinement/final-full-suite-glass-failure/`.
+- Existing board assertions were adapted for the required modal navigation contract and distinct
+  drag-handle labels. The existing gallery test file, assertions, timeouts, retries and gates are
+  unchanged. An interim browser run accidentally overlapped a rebuild and hit missing assets; it was
+  rejected as verification and the affected/full runs were repeated against stable production output.
+- Visual comparison reviewed the original collage and fresh desktop dark/open/closed, light,
+  creation/validation, multiple/scrolled columns, card/list drag, description editing, expanded
+  sidebar, mobile dark/light metrics, task details and mobile navigation. Scoped fixes preserve the
+  quieter glass/solid distinction, both palettes and original form/gallery consumers. Exact source
+  font/photo identity remains limited by the raster reference and unavailable originals.
+- Responsive matrix: **320 / 393 / 768 / 1024 / 1440 px**, both palettes and Persian/RTL; additional
+  English/RTL screenshots and geometry show **no document horizontal overflow or page errors**.
+  All seven sampled desktop columns remained **216 px** wide, including new empty lists; the local
+  viewport measured **1192 px** with **1644 px** scroll content and a **452 px** scroll offset.
+  Creation title/validation/footer controls were checked inside all five viewports. Simulated long
+  Persian assignee names wrap with **8 px** inline padding and no control overflow at 320 px.
+- Accessibility/interaction evidence: native modal focus containment, Escape/backdrop dismissal,
+  exact opener/profile focus return, real keyboard reorder/cancel and menu alternatives, labeled
+  text areas/controls, per-task feedback, RTL and reduced motion. Normal hover measured **−3 px**
+  lift, **0 px** sibling/width change and a visible shadow. Normal-motion selected-card dragging and
+  canceling preserve the open task panel; its slot measures **320 px open / 0 px closed**, with
+  column widths unchanged. A supplemental probe waits for the normal drop animation to finish before
+  starting the next gesture. No automated WCAG certification, physical phone/virtual keyboard,
+  screen-reader session, Firefox/Safari or Windows/macOS result is claimed.
+- Final output: lazy board JS **152.10 kB / 49.44 kB gzip**, CSS **34.33 kB / 6.01 kB gzip**;
+  shared main JS **348.00 kB / 101.10 kB gzip**, CSS **51.85 kB / 10.31 kB gzip**. The new interaction
+  capability adds **40.26 kB gzip** to the board JS relative to the initial **9.18 kB gzip**; the
+  drag solution is lazy with the board. These measurements do not establish a performance score or
+  performance gain. The full frontend suite does not meet the under-30-second project target.
+- Dependency registry audit reported a pre-existing moderate dev-tool minimatch advisory; details
+  and partial independent OSV network limitations are in [dependencies](dependencies.md). No unrelated
+  upgrade/override was applied and no clean advisory audit is claimed.
+
+Fresh screenshots and JSON observations are under `.local/evidence/sprint-refinement/final/`, with
+normal Playwright artifacts under `test-results/` and `playwright-report/`. All are ignored and excluded
+from production. The original reference PNG is unchanged. No backend/login/capability enforcement,
+remote persistence or synchronization is connected. The aggregate `bun run check` was not rerun after
+its individual stages; no aggregate or full-browser success is claimed.
+
+Final Git inventory: **24 modified tracked files**, **7 removed empty reservation markers**, and
+**36 untracked files** (**35 implementation/docs/tests plus the preserved reference PNG**). No staged
+files or commits; `feature/sprint-board` remains checked out, while `feature/ui-kit` stays at `996a5fa`.
+
+## Earlier Sprint Board implementation report (2026-11-06)
+
+Historical implementation report for the user-authorized local prototype at `/sprint-board`.
+That uncommitted work was originally on `feature/ui-kit` and has since moved to `feature/sprint-board`.
+The acceptance/refinement record above supersedes branch ownership, current package and test status.
+At the time of this earlier report, the reference directory, policy, manifest and lockfile were unchanged.
+No commit, push or deployment was performed. Bun 1.4.4, Node 26.13.0 and installed Chrome were used.
+
+- Frozen install: 255 installs / 304 packages checked in 35 ms, no changes.
+- Strict app/tooling types and production build passed. Zero-warning lint passed.
+- Full unit/tooling suite: **45/45 passed in 15.14 s**, 17 files. New regression cases cover list
+  identity/order/completion, task/comment updates, creation validation, dynamic destinations,
+  localized points, duplicate-submit prevention, retained failed drafts, retained cancelled gallery
+  drafts, successful draft reset and non-modal/inert detail behavior.
+- Sprint Board browser cases: **6/6 passed** on desktop and Pixel 7 Chrome emulation, including
+  real list/task state changes, invalid creation, different destination lists, reload reset, selection,
+  checklist/comments, movement through status, both sidebar controls, both palettes, task dossiers,
+  Persian/RTL and reduced motion. These are explicitly local fixture flows, not authenticated E2E.
+- After the final gallery draft/default-geometry compatibility repairs, the affected board and
+  solid/glass gallery interaction cases were rerun together: **10/10 passed in 42.8 s**. This includes
+  all six board cases and all four existing gallery creation/checklist/detail interaction cases.
+- Full browser suite: **39/40 passed in 3.2 minutes**. All board, sidebar and gallery interaction
+  cases passed. The mobile `/ui-kit-glass` visual-evidence case timed out waiting for a stable
+  screenshot at `ui-kit-extension.spec.ts:184`. It also timed out when run alone with one worker.
+  No test, assertion, timeout or gate was weakened.
+- The same glass visual test was run from the preserved pre-change `.local/baseline-sidebar-check`
+  with the existing browser/video provisioning and outputs redirected to `/tmp`. It also failed its
+  unchanged 30-second limit, this time waiting for button hover stability at line 129. Its original
+  TaskCard was verified byte-identical to the current branch's pre-change TaskCard. This establishes
+  a baseline timeout as well; it does not prove that every underlying timing cause is identical.
+  Original current-suite failure artifacts are preserved in
+  `.local/evidence/sprint-board/full-suite-glass-failure/`.
+- Browser visual review inspected desktop light/dark with details open/closed, populated/error
+  creation, the narrower dossier form, mobile light ring summary, dark metric grid, status navigation
+  and shared mobile details. The source collage was inspected alongside generated captures.
+- Widths 320/393/768/1440 px were checked in both browser projects, including long Persian titles.
+  No document-level horizontal overflow was observed. Testing uses emulation, not a physical phone
+  or a real mobile virtual keyboard. The form body scrolls within a dynamic-viewport-sized dialog.
+- Additional normal-motion measurements: hover lifts a card **3 px**, with **0 px** neighboring-card
+  movement and **0 px** width change. Selection persists after pointer exit. The desktop details
+  slot measures **320 px open / 0 px closed**. Reduced-motion tests assert no hover transform.
+  The touch menu action was moved away from priority labels after screenshot review.
+- Theme changes apply document tokens before paint; review caught and fixed an intermediate mixed
+  palette frame. Header/bottom-navigation direction and automatic navigation collapse at mobile
+  breakpoint transitions were verified by the browser regressions.
+- Routine screenshots and interaction measurements live in ignored `.local/evidence/sprint-board/`;
+  browser failure video, screenshots and traces also use the normal test artifact paths. No routine
+  evidence is committed. Font/photo identity is limited by the raster reference and available assets.
+- Production output: lazy board JS **27.37 kB / 9.18 kB gzip**, board CSS **25.90 kB / 4.67 kB gzip**;
+  shared main JS **346.12 kB / 100.59 kB gzip**, main CSS **51.83 kB / 10.30 kB gzip**. These are Vite
+  measurements, not a performance score or claimed gain. No dependency was added.
+- Format and whitespace checks passed; source/dependency/reservation hygiene passed. Local history
+  checking was not requested; the missing prior policy-baseline file is reported by the existing
+  hygiene command. `AGENTS.md` was independently checked unchanged against Git.
+
+The complete frontend suite is not green because of the glass visual timeout, and its total timing
+does not meet the under-30-second project target. The aggregate command was not rerun after its
+individual stages; no aggregate success is claimed. Backend/API/authentication/capability enforcement,
+real login flows, remote concurrency and real persistence remain unimplemented integration work.
+
 ## AGENTS.md audit of the sidebar changes (2026-11-02)
 
 Reviewed the current day-mode/glass patch against `AGENTS.md` on `feature/ui-kit`, based on

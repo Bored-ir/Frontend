@@ -1,5 +1,12 @@
 # Assets and licensing
 
+The Sprint Board uses the user-supplied `Design-references/board-page/sprint board collage.png`
+as its visual specification. It remains byte-preserved, untracked and excluded from the bundle.
+No photographic avatar, font, image or icon package was downloaded. Board avatars retain the kit's
+initials fallback. Seven small locally authored navigation/action glyphs extend the existing SVG set.
+Existing semantic palette tokens supply all new gradients, glass surfaces and state colors. The
+reference's tiny raster text and unavailable font/photo originals limit exact asset matching.
+
 No downloaded images, logos, fonts or third-party visual assets are installed. The kit uses
 system fonts, locally authored inline SVG and semantic tokens. There are no remote font/CDN requests, starter logos,
 raw Figma exports or invented branding. An empty icon data URL suppresses the implicit favicon request;

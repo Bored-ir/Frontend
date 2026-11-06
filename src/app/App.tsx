@@ -10,6 +10,10 @@ const SidebarPreviewPage = lazy(() =>
   })),
 );
 
+const SprintBoardPage = lazy(() =>
+  import('./pages/SprintBoardPage').then((module) => ({ default: module.SprintBoardPage })),
+);
+
 /**
  * Lightweight client routing without a router package.
  * Product auth pages are not present in this repo yet and are left untouched.
@@ -29,6 +33,20 @@ export function App() {
 
   if (pathname === '/ui-kit-glass') {
     return <GlassKitDemoPage />;
+  }
+
+  if (pathname === '/sprint-board') {
+    return (
+      <Suspense
+        fallback={
+          <main className="p-6 text-text" role="status">
+            Loading sprint board…
+          </main>
+        }
+      >
+        <SprintBoardPage />
+      </Suspense>
+    );
   }
 
   if (pathname === '/ui-kit-sidebars') {

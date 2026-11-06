@@ -1,0 +1,201 @@
+import { pointerIntersection } from '@dnd-kit/collision';
+import type { ReactNode } from 'react';
+import { useDroppable, useDragOperation } from '@dnd-kit/react';
+import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
+import { isSortable, useSortable } from '@dnd-kit/react/sortable';
+import { Button } from '../../../shared/ui/primitives/Button';
+import { GripIcon } from '../../../shared/ui/primitives/icons';
+import { useBoardMedia } from '../hooks/useBoardMedia';
+import type { BoardColumn, BoardLocale } from '../types/board-types';
+
+type ColumnProps = {
+  column: BoardColumn;
+  index: number;
+  count: number;
+  active: boolean;
+  locale: BoardLocale;
+};
+
+export function BoardStatusTab({
+  column,
+  index,
+  count,
+  active,
+  locale,
+  onSelect,
+}: ColumnProps & { onSelect: () => void }) {
+  const mobile = useBoardMedia('(max-width: 767px)');
+  const { source } = useDragOperation();
+  const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
+    collisionDetector: pointerIntersection,
+    id: `tab:${column.id}`,
+    index,
+    type: 'column',
+    accept: 'column',
+    group: 'columns',
+    data: { columnId: column.id, title: locale === 'fa' ? column.persian : column.name },
+    plugins: [SortableKeyboardPlugin],
+    disabled: { draggable: !mobile, droppable: !mobile || source?.id === `tab:${column.id}` },
+  });
+  const { ref: dropRef, isDropTarget: listDropTarget } = useDroppable({
+    collisionDetector: pointerIntersection,
+    id: `tab-list:${column.id}`,
+    type: 'task-list',
+    accept: 'task',
+    disabled: !mobile,
+    data: { columnId: column.id, count },
+  });
+  const name = locale === 'fa' ? column.persian : column.name;
+  return (
+    <div
+      ref={ref}
+      className="sprint-status-tab"
+      data-status-id={column.id}
+      data-drag-source={isDragSource}
+      data-drop-target={isDropTarget || listDropTarget}
+    >
+      <div ref={dropRef}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={active}
+          aria-controls={`column-${column.id}`}
+          onClick={onSelect}
+        >
+          <span className={`sprint-status-dot tone-${column.tone}`} />
+          {name}
+          <span>{count}</span>
+        </Button>
+      </div>
+      <Button
+        ref={handleRef}
+        variant="ghost"
+        size="icon"
+        className="sprint-drag-handle"
+        aria-label={`${locale === 'fa' ? 'جابه‌جایی فهرست' : 'Drag list'}: ${name}`}
+      >
+        <GripIcon />
+      </Button>
+    </div>
+  );
+}
+
+export function BoardColumnSlot({
+  column,
+  index,
+  count,
+  active,
+  locale,
+  children,
+}: ColumnProps & { children: (handle: ReactNode) => ReactNode }) {
+  const mobile = useBoardMedia('(max-width: 767px)');
+  const { source } = useDragOperation();
+  const reduced = useBoardMedia('(prefers-reduced-motion: reduce)');
+  const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
+    collisionDetector: pointerIntersection,
+    id: column.id,
+    index,
+    type: 'column',
+    accept: 'column',
+    group: 'columns',
+    data: { columnId: column.id, title: locale === 'fa' ? column.persian : column.name },
+    plugins: [SortableKeyboardPlugin],
+    disabled: { draggable: mobile, droppable: mobile || source?.id === column.id },
+    transition: reduced ? null : { duration: 180 },
+  });
+  const { ref: dropRef, isDropTarget: listDropTarget } = useDroppable({
+    collisionDetector: pointerIntersection,
+    id: `list:${column.id}`,
+    type: 'task-list',
+    accept: 'task',
+    collisionPriority: -1,
+    data: { columnId: column.id, count },
+    disabled: mobile && !active,
+  });
+  const name = locale === 'fa' ? column.persian : column.name;
+  return (
+    <div
+      ref={ref}
+      id={`column-${column.id}`}
+      className="sprint-column-slot"
+      data-column-id={column.id}
+      data-mobile-active={active}
+      data-drag-source={isDragSource}
+      data-drop-target={isDropTarget}
+      data-drop-after={source && isSortable(source) && source.index < index}
+    >
+      <div ref={dropRef} className="sprint-list-dropzone" data-drop-target={listDropTarget}>
+        {children(
+          <Button
+            ref={handleRef}
+            variant="ghost"
+            size="icon"
+            className="sprint-drag-handle sprint-column-handle"
+            aria-label={`${locale === 'fa' ? 'جابه‌جایی فهرست' : 'Drag list'}: ${name}`}
+          >
+            <GripIcon />
+          </Button>,
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BoardTaskSlot({
+  id,
+  taskKey,
+  title,
+  columnId,
+  index,
+  locale,
+  disabled,
+  children,
+}: {
+  id: string;
+  taskKey: string;
+  title: string;
+  columnId: string;
+  index: number;
+  locale: BoardLocale;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  const { source } = useDragOperation();
+  const reduced = useBoardMedia('(prefers-reduced-motion: reduce)');
+  const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
+    collisionDetector: pointerIntersection,
+    id,
+    index,
+    group: columnId,
+    type: 'task',
+    accept: 'task',
+    plugins: [SortableKeyboardPlugin],
+    disabled: { draggable: disabled, droppable: disabled || source?.id === id },
+    data: { taskKey, title },
+    transition: reduced ? null : { duration: 180 },
+  });
+  return (
+    <div
+      ref={ref}
+      className="sprint-sortable-task"
+      data-task-id={id}
+      data-drag-source={isDragSource}
+      data-drop-target={isDropTarget}
+      data-drop-after={
+        source && isSortable(source) && source.group === columnId && source.index < index
+      }
+    >
+      {children}
+      <Button
+        ref={handleRef}
+        variant="ghost"
+        size="icon"
+        className="sprint-drag-handle sprint-card-handle"
+        disabled={disabled}
+        aria-label={`${locale === 'fa' ? 'جابه‌جایی وظیفه' : 'Drag task'}: ${taskKey}`}
+      >
+        <GripIcon />
+      </Button>
+    </div>
+  );
+}

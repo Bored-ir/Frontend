@@ -1,5 +1,19 @@
 # Shared UI kit
 
+The Sprint Board consumes these same components. `Button` accepts an optional React 19 ref for native drag handles; its default styles and other consumers are preserved. `FloatingSidebar` accepts `layout="board"` and
+an optional footer without changing its five gallery variants. `SidebarLink.disabled` represents
+unavailable destinations without fake navigation. `TaskCard layout="sprint"` supports priority,
+progress, persistent selection, a stretched title action and independent menu actions; the default
+layout is preserved. `KanbanColumn` accepts indicator/headerActions/className. `ProgressBar` accepts
+fillClassName for semantic gradients. `SidePanel presentation="docked"` is an inert-when-closed,
+non-modal aside with slide/opacity and focus lifecycle; the default remains a native modal.
+`presentation="centered"` reuses Modal for expanded task details. Modal's optional custom header and
+close label preserve its accessible title and existing consumer defaults.
+
+The gallery creation form is extracted to `features/tasks/components/CreateTaskModal.tsx`, reused
+in example, sprint and dossier presentations. It is a feature composition of existing shared
+controls, not a second modal infrastructure. Shared UI never imports it or other feature modules.
+
 Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,
 permissions, API calls and persistence in the caller. The galleries at `/ui-kit` and
 `/ui-kit-glass` share synthetic examples; they are not product screens.
