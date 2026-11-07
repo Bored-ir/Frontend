@@ -1,22 +1,64 @@
 import { ApiHttpError, apiRequest } from '../../../shared/api/http';
+import { normalizeOtpDigits } from '../lib/validate-signup';
 import { normalizePhoneDigits } from '../lib/validate-login';
-import type { AuthApi, AuthUser, LoginCredentials, LoginResult } from '../types/auth';
+import type {
+  AuthApi,
+  AuthUser,
+  CaptchaChallenge,
+  FetchCaptchaResult,
+  LoginCredentials,
+  LoginResult,
+  RegisterCredentials,
+  RegisterResult,
+  SendOtpCredentials,
+  SendOtpResult,
+} from '../types/auth';
 
 /**
- * KarBoard Auth — POST /api/accounts/login/ (accounts_login_create).
- * Request/response follow the published OpenAPI contract; do not invent fields.
+ * KarBoard Auth adapters — follow the live OpenAPI contract.
+ * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_captcha_retrieve
  * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/accounts/accounts_send_otp_create
  */
 export type LoginRequestDto = {
   phone: string;
   password: string;
 };
 
-/** Documented Login schema only requires phone; extra token fields are tolerated if present. */
 export type LoginResponseDto = {
   phone: string;
   access?: string;
   refresh?: string;
+};
+
+/** Observed live GET /api/accounts/captcha/ body (schema response body is incomplete). */
+export type CaptchaResponseDto = {
+  captcha_key: string;
+  captcha_image: string;
+};
+
+export type SendOtpRequestDto = {
+  phone: string;
+  captcha_key: string;
+  captcha_value: string;
+};
+
+export type SendOtpResponseDto = {
+  phone: string;
+};
+
+export type RegisterRequestDto = {
+  phone: string;
+  otp: string;
+  password: string;
+  confirm_password: string;
+};
+
+export type RegisterResponseDto = {
+  id: number;
+  phone_number: string;
+  created_at: string;
 };
 
 let memoryAccessToken: string | null = null;
@@ -35,12 +77,67 @@ export function clearAuthTokens(): void {
   memoryRefreshToken = null;
 }
 
-function toUser(dto: LoginResponseDto, fallbackPhone: string): AuthUser {
+/** Prefer same-origin `/captcha/...` so the Vite proxy can serve the image in local dev. */
+export function toCaptchaImageUrl(imageUrl: string): string {
+  try {
+    const parsed = new URL(imageUrl, window.location.origin);
+    if (parsed.pathname.startsWith('/captcha/')) {
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // Keep absolute URL if parsing fails.
+  }
+  return imageUrl.replace(/^http:\/\//i, 'https://');
+}
+
+function toLoginUser(dto: LoginResponseDto, fallbackPhone: string): AuthUser {
   const phone = dto.phone || fallbackPhone;
   return {
     id: phone,
     displayName: phone,
     phone,
+  };
+}
+
+function toRegisterUser(dto: RegisterResponseDto): AuthUser {
+  return {
+    id: String(dto.id),
+    displayName: dto.phone_number,
+    phone: dto.phone_number,
+  };
+}
+
+function toChallenge(dto: CaptchaResponseDto): CaptchaChallenge {
+  return {
+    captchaKey: dto.captcha_key,
+    captchaImageUrl: toCaptchaImageUrl(dto.captcha_image),
+  };
+}
+
+function failureMessage(error: ApiHttpError, fallback: string): string {
+  return error.message || fallback;
+}
+
+function mapHttpFailure(
+  error: unknown,
+  invalidFallback: string,
+): { code: 'invalid_input' | 'network'; message: string } | null {
+  if (!(error instanceof ApiHttpError)) return null;
+  if (error.status === 0) {
+    return {
+      code: 'network',
+      message: 'Could not reach the server. Check your connection and try again.',
+    };
+  }
+  if (error.status === 400 || error.status === 401 || error.status === 409) {
+    return {
+      code: 'invalid_input',
+      message: failureMessage(error, invalidFallback),
+    };
+  }
+  return {
+    code: 'network',
+    message: 'Something went wrong. Please try again.',
   };
 }
 
@@ -58,33 +155,100 @@ export const authApi: AuthApi = {
         body,
       });
 
-      // Tokens are not in the documented Login schema; keep any that appear in memory only.
       memoryAccessToken = typeof dto.access === 'string' ? dto.access : null;
       memoryRefreshToken = typeof dto.refresh === 'string' ? dto.refresh : null;
 
-      return { ok: true, user: toUser(dto, phone) };
+      return { ok: true, user: toLoginUser(dto, phone) };
     } catch (error) {
-      if (error instanceof ApiHttpError) {
-        if (error.status === 0) {
-          return {
-            ok: false,
-            code: 'network',
-            message: 'Could not reach the server. Check your connection and try again.',
-          };
-        }
-        if (error.status === 400 || error.status === 401) {
-          return {
-            ok: false,
-            code: 'invalid_credentials',
-            message: error.message || 'Invalid phone number or password.',
-          };
-        }
+      const mapped = mapHttpFailure(error, 'Invalid phone number or password.');
+      if (mapped) {
+        return {
+          ok: false,
+          code: mapped.code === 'invalid_input' ? 'invalid_credentials' : 'network',
+          message: mapped.message,
+        };
+      }
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async fetchCaptcha(): Promise<FetchCaptchaResult> {
+    try {
+      const dto = await apiRequest<CaptchaResponseDto>('/api/accounts/captcha/', {
+        method: 'GET',
+      });
+      if (!dto.captcha_key || !dto.captcha_image) {
         return {
           ok: false,
           code: 'network',
-          message: 'Something went wrong. Please try again.',
+          message: 'Could not load captcha. Please try again.',
         };
       }
+      return { ok: true, challenge: toChallenge(dto) };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Could not load captcha. Please try again.');
+      if (mapped) {
+        return { ok: false, code: 'network', message: mapped.message };
+      }
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Could not load captcha. Please try again.',
+      };
+    }
+  },
+
+  async sendOtp(credentials: SendOtpCredentials): Promise<SendOtpResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: SendOtpRequestDto = {
+      phone,
+      captcha_key: credentials.captchaKey,
+      // django-simple-captcha compares the raw typed value (ignore spaces users may add).
+      captcha_value: credentials.captchaValue.replace(/\s+/g, ''),
+    };
+
+    try {
+      const dto = await apiRequest<SendOtpResponseDto>('/api/accounts/send-otp/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, phone: dto.phone || phone };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Could not send the SMS code. Try again.');
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async register(credentials: RegisterCredentials): Promise<RegisterResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: RegisterRequestDto = {
+      phone,
+      otp: normalizeOtpDigits(credentials.otp),
+      password: credentials.password,
+      confirm_password: credentials.confirmPassword,
+    };
+
+    try {
+      const dto = await apiRequest<RegisterResponseDto>('/api/accounts/register/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, user: toRegisterUser(dto) };
+    } catch (error) {
+      const mapped = mapHttpFailure(
+        error,
+        'Could not create your account. Check the details and try again.',
+      );
+      if (mapped) return { ok: false, ...mapped };
       return {
         ok: false,
         code: 'network',

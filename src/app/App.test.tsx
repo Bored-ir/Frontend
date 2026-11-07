@@ -22,4 +22,15 @@ test('renders the login page at /login', () => {
   expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
   expect(screen.getByLabelText('PASSWORD')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Create an account/i })).toHaveAttribute('href', '/signup');
+});
+
+test('renders the signup page at /signup', () => {
+  window.history.pushState({}, '', '/signup');
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
 });

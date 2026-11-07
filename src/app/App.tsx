@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { LoginPage } from '../features/auth/components/login/LoginPage';
+import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
@@ -21,6 +22,10 @@ export function App() {
     return <LoginPage />;
   }
 
+  if (pathname === '/signup' || pathname === '/register') {
+    return <SignupPage />;
+  }
+
   if (pathname === '/ui-kit') {
     return <UiKitDemoPage />;
   }
@@ -36,6 +41,10 @@ export function App() {
         Open{' '}
         <a className="text-primary underline" href="/login">
           /login
+        </a>
+        ,{' '}
+        <a className="text-primary underline" href="/signup">
+          /signup
         </a>{' '}
         or the UI kit at{' '}
         <a className="text-primary underline" href="/ui-kit">

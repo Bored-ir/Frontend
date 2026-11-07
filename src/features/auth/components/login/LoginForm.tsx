@@ -139,7 +139,7 @@ export function LoginForm({ className, authApi }: LoginFormProps) {
         </div>
         <div className="flex justify-center">
           <a
-            href="#create-account"
+            href="/signup"
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline"
           >
             Create an account

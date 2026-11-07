@@ -1,10 +1,77 @@
 /* Login marketing surface — scoped; does not alter shared kit tokens. */
 
-/* Pin kit ToastProvider region to top-right on this page only (kit stays bottom-end by default). */
+/*
+ * Pin kit ToastProvider region to top-right on auth pages only.
+ * !important beats Tailwind bottom-0 utilities (v4 layers) without editing Toast.tsx.
+ */
 .login-toast-scope > .pointer-events-none.fixed {
-  top: 0;
-  bottom: auto;
-  align-items: flex-end;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: 0 !important;
+  align-items: flex-end !important;
+  z-index: 100 !important;
+}
+
+/* Captcha fills the field box with no inner margin; noise overlays the image. */
+.signup-captcha-challenge {
+  padding: 0 !important;
+  gap: 0;
+}
+
+.signup-captcha-image {
+  margin: 0;
+  display: block;
+}
+
+.signup-captcha-noise {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.45;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(55 40 80 / 0.09) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(55 40 80 / 0.07) 0 1px,
+      transparent 1px 4px
+    ),
+    radial-gradient(circle, rgb(40 30 60 / 0.35) 0.55px, transparent 0.7px);
+  background-size:
+    auto,
+    auto,
+    4px 4px;
+  mix-blend-mode: multiply;
+}
+
+.signup-captcha-scribbles {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+
+.signup-captcha-scribbles path {
+  fill: none;
+  stroke: rgb(70 50 100 / 0.42);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.signup-captcha-scribbles circle {
+  fill: rgb(70 50 100 / 0.5);
+}
+
+.signup-captcha-refresh {
+  margin: 0;
+  padding: 0;
 }
 
 /* Continuous RTL loop. Soft masks hide the copy join; blurred base fills gaps. */

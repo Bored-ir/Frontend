@@ -14,6 +14,11 @@ export default defineConfig({
         target: 'https://api.karboard.fpna.ir',
         changeOrigin: true,
       },
+      // django-simple-captcha image paths are outside /api
+      '/captcha': {
+        target: 'https://api.karboard.fpna.ir',
+        changeOrigin: true,
+      },
     },
   },
   preview: { host: '127.0.0.1', strictPort: true },
