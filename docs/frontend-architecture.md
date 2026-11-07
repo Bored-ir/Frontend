@@ -24,9 +24,10 @@ existing gallery configurations. See [scope and interactions](product/sprint-boa
 The board drag provider uses the existing reducer only at drop completion. dnd-kit owns sensors,
 collisions, keyboard target navigation, overlay and autoscroll; React retains DOM ownership by omitting
 its optional optimistic DOM-reparenting plugin. Failed/canceled gestures leave saved local state alone.
-Desktop columns have fixed widths inside a scroll viewport; mobile registers status-strip targets
-while keeping the single-list presentation. Reopened navigation composes the same FloatingSidebar
-inside the existing Modal, leaving the original gallery consumers/defaults intact.
+Desktop columns grow equally inside a scroll viewport and keep a 216 px minimum; mobile registers
+status-strip targets while keeping the single-list presentation. Desktop navigation expands and
+collapses inline, reusing FloatingSidebar's icon rail independently of its glass surface. Mobile
+navigation composes the same FloatingSidebar inside the existing Modal. Gallery defaults remain intact.
 
 ## Existing foundation
 

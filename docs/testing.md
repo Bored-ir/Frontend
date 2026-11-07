@@ -1,5 +1,40 @@
 # Frontend verification
 
+## Sidebar and flexible columns follow-up (2026-11-07)
+
+The user requested consistent initial/reopened desktop navigation, the sidebar gallery's collapsed
+icon rail, and cards that fill available space while keeping a minimum size. Desktop navigation now
+stays inline with a 76 px collapsed rail; mobile retains its modal drawer. Columns grow equally from
+their existing 216 px minimum and keep overflow inside the board. No dependency or API changes.
+
+- `bun install --frozen-lockfile`: passed, no changes. `bun run lint`: passed with zero warnings.
+  `bun run test:unit`: **51/51**, 19 files, **18.11 s**.
+- `bun run build`: passed both strict TypeScript projects and the production Vite build under Bun;
+  **113 modules / 1.21 s** bundling. Board JS: **152.10 kB / 49.49 kB gzip**; board CSS:
+  **34.73 kB / 6.10 kB gzip**. These are build measurements, not performance scores.
+- New browser regressions compare initial/reopened desktop position, width, height, glass surface,
+  link geometry and typography after repeated keyboard toggles. They exercise the collapsed rail's
+  named links/tooltips and workspace/profile menus in both themes and English/Persian, then verify
+  mobile dismissal/focus return and breakpoint changes.
+- Geometry checks cover **768/1024/1440/1920 px**, English and Persian, with task details open and
+  closed: columns fill available space equally, cards fill their column content area, narrow boards
+  scroll locally, and no page overflow occurs. Existing checks cover **320/393 px** mobile layouts,
+  reduced motion, pointer/touch/keyboard movement, list creation and the original sidebar gallery.
+- Initial affected browser run: **44/46 passed in 4.9 minutes**. One account-menu selector still
+  assumed the old desktop drawer; one combined theme/language test exceeded 30 seconds in mobile
+  emulation. The selector now follows the menu portal, and all four combinations run as separate
+  parameterized cases under the unchanged timeout. Final focused run: **14/14 passed in 1.3 minutes**,
+  covering every new layout case and the corrected navigation test in both browser projects.
+  Command: `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-layout.spec.ts tests/e2e/sprint-refinement.spec.ts --grep 'desktop navigation restores|columns and cards fill|mobile drawer dismissal|navigation expansion reuses' --output .local/evidence/sidebar-layout/final`.
+- Final lint/types and formatting passed. Working-tree/artifact hygiene and `git diff --check`
+  passed; `AGENTS.md`, the manifest and lockfile remain unchanged. Screenshots of the light collapsed
+  rail and dark expanded board were visually inspected. No new commits or history changes.
+
+Evidence lives under `.local/evidence/sidebar-layout/`. Installed Chrome is selected explicitly with
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`; this does not verify the unavailable pinned Chromium binary,
+other browser engines, physical mobile devices or backend integration. The full unrelated gallery
+suite was not rerun; its previously recorded glass screenshot timeout remains unverified here.
+
 ## AGENTS audit for feature publication (2026-11-06)
 
 The user subsequently authorized committing and pushing `feature/sprint-board` with `develop` as its

@@ -40,9 +40,10 @@
   transform: none;
 }
 .sprint-navigation-slot {
+  --navigation-size: var(--board-nav-width);
   position: relative;
-  flex: 0 0 var(--board-nav-width);
-  inline-size: var(--board-nav-width);
+  flex: 0 0 var(--navigation-size);
+  inline-size: var(--navigation-size);
   min-inline-size: 0;
   overflow: hidden;
   transition:
@@ -50,21 +51,11 @@
     inline-size 280ms var(--board-ease);
 }
 .sprint-navigation-slot > aside {
-  inline-size: var(--board-nav-width);
+  inline-size: 100%;
   block-size: 100%;
-  opacity: 1;
-  transform: translateX(0);
-  transition:
-    opacity 200ms,
-    transform 280ms var(--board-ease);
 }
 .sprint-navigation-slot[data-open='false'] {
-  flex-basis: 0;
-  inline-size: 0;
-}
-.sprint-navigation-slot[data-open='false'] > aside {
-  transform: translateX(-24px);
-  opacity: 0;
+  --navigation-size: 4.75rem;
 }
 .sprint-navigation-close {
   position: absolute;
@@ -408,7 +399,7 @@
   scrollbar-color: var(--kb-border) transparent;
 }
 .sprint-column-slot {
-  flex: 0 0 13.5rem;
+  flex: 1 0 13.5rem;
   inline-size: 13.5rem;
   min-inline-size: 13.5rem;
 }
@@ -882,16 +873,7 @@
     padding-block-end: calc(6rem + env(safe-area-inset-bottom));
   }
   .sprint-navigation-slot {
-    position: fixed;
-    z-index: 40;
-    inset-block: 0;
-    /* The reference shell keeps navigation on the physical left in either language. */
-    left: 0;
-    block-size: 100dvh;
-    box-shadow: var(--kb-shadow-lg);
-  }
-  .sprint-navigation-slot > aside {
-    background: var(--kb-glass-strong);
+    display: none;
   }
   .sprint-topbar {
     position: sticky;

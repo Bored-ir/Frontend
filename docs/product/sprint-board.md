@@ -13,10 +13,12 @@ Run `bun run dev` and open `/sprint-board`. Both original kit headers link to th
 use the existing saved theme preference. `?lang=fa` starts Persian/RTL. The header language button
 switches between English and Persian. `?task=kb-101` opens a reference task on entry.
 
-- Use the header navigation button to close the initial desktop FloatingSidebar. Reopening it
-  presents that same component in an animated drawer on desktop and mobile. The existing Modal owns
-  backdrop dismissal, Escape, focus containment and return to the exact opener. Profile/workspace
-  menus remain available inside the drawer, including profile focus return. Crossing the
+- Use the header navigation button to collapse the initial desktop FloatingSidebar to the sidebar
+  gallery's **76 px** icon rail. Its named links, tooltips, workspace and profile menus remain usable.
+  Reopening restores the original attached layout, dimensions and glass surface with the same width
+  transition. Mobile navigation opens in an animated drawer; the existing Modal owns backdrop
+  dismissal, Escape, focus containment and return to the exact opener. Profile/workspace menus
+  remain available in both presentations, including profile focus return. Crossing the
   mobile breakpoint closes navigation; desktop re-entry restores the inline presentation. Workspace and
   profile menus reuse the kit. Home opens the UI kit; sidebar designs remain accessible through
   the workspace menu. Roadmap, Reports and sign-out are explicitly unavailable.
@@ -99,10 +101,11 @@ The branch advanced without a merge commit, rebase or file/index changes. `featu
 its original pointer. The feature is prepared for human review against `develop`; no PR submission,
 integration merge or release is implied.
 
-- Desktop columns stay **216 px** wide when lists are added or details are opened. The board viewport
-  owns horizontal/vertical overflow; trackpad, native Shift+wheel, scrollbar and touch panning remain
-  available. The plus stays after the ordered columns. Mobile retains one full-width active list
-  and its horizontal status strip.
+- Desktop columns and their cards share available space equally, with a **216 px column minimum**.
+  Adding lists or opening details reduces spare space; columns stop shrinking at that minimum.
+  The board viewport owns horizontal/vertical overflow; trackpad, native Shift+wheel, scrollbar and
+  touch panning remain available. The plus stays after the ordered columns. Mobile retains one
+  full-width active list and its horizontal status strip.
 - Drag the column-header grip to reorder desktop lists; mobile status chips have their own list
   grips. Drag the card grip to reorder within a list or transfer to another. Blank list bodies are
   drop targets, including empty lists. On mobile, status chips also accept task drops and select the

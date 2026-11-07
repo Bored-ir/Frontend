@@ -18,6 +18,7 @@ import {
   type TaskInput,
 } from '../../features/tasks/public-api';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
+import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import { BoardDragProvider } from '../../features/boards/components/BoardDragProvider';
 import { BoardColumns } from '../../features/boards/components/BoardColumns';
 import { ListNameModal } from '../../features/boards/components/ListNameModal';
@@ -41,7 +42,7 @@ export function SprintBoardPage() {
     new URLSearchParams(window.location.search).get('lang') === 'fa' ? 'fa' : 'en',
   );
   const [leftOpen, setLeftOpen] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
-  const [navigationDrawer, setNavigationDrawer] = useState(false);
+  const navigationDrawer = useBoardMedia('(max-width: 767px)');
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
@@ -101,7 +102,6 @@ export function SprintBoardPage() {
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
     const change = () => {
-      setNavigationDrawer(false);
       setLeftOpen(!media.matches);
     };
     media.addEventListener('change', change);
@@ -126,7 +126,6 @@ export function SprintBoardPage() {
       );
   }
   function toggleNavigation() {
-    if (!leftOpen) setNavigationDrawer(true);
     setLeftOpen((value) => !value);
   }
   function openCreate(columnId = 'todo') {

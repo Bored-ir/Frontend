@@ -34,6 +34,8 @@ export type FloatingSidebarProps = {
     progress?: { label: string; value: number; max: number; valueText: string };
   };
   expanded?: boolean;
+  /** Reuse the icon rail independently of the surface variant. */
+  collapsed?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   labels: { navigation: string; expand: string; collapse: string };
   className?: string;

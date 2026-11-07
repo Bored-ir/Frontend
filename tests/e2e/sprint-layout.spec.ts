@@ -1,0 +1,169 @@
+import { expect, test, type Locator } from '@playwright/test';
+
+async function sidebarAppearance(sidebar: Locator) {
+  return sidebar.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const link = node.querySelector('.sidebar-link');
+    const label = node.querySelector('.sidebar-link__label');
+    if (!link || !label) throw new Error('Expanded navigation must expose its labels.');
+    return {
+      x: node.getBoundingClientRect().x,
+      width: node.clientWidth,
+      height: node.clientHeight,
+      background: style.backgroundColor,
+      backdrop: style.backdropFilter,
+      radius: style.borderRadius,
+      linkHeight: link.clientHeight,
+      labelSize: getComputedStyle(label).fontSize,
+    };
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  for (const locale of ['en', 'fa']) {
+    test(`desktop navigation restores its appearance and icon rail (${theme}, ${locale})`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(`/sprint-board?theme=${theme}&lang=${locale}`);
+      const navigation = page.locator('.sprint-navigation-slot');
+      const sidebar = navigation.locator('.floating-sidebar');
+      const opener = page.locator('.sprint-navigation-toggle');
+      await expect(sidebar).toBeVisible();
+      const initial = await sidebarAppearance(sidebar);
+      await page.locator('.sprint-navigation-close').click();
+      await expect(opener).toBeFocused();
+      await expect(opener).toHaveAttribute('aria-expanded', 'false');
+      await expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+      await expect.poll(() => navigation.evaluate((node) => node.clientWidth)).toBe(76);
+      await expect(navigation).not.toHaveAttribute('inert');
+      const active = navigation.getByRole('link', {
+        name: locale === 'fa' ? 'اسپرینت‌ها' : 'Sprints',
+        exact: true,
+      });
+      await expect(active).toBeVisible();
+      await expect(active).toHaveAttribute('aria-current', 'page');
+      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(4);
+      await expect(navigation.locator('.sidebar-link__label')).toHaveCount(0);
+      await active.focus();
+      await expect(page.getByRole('tooltip')).toHaveText(
+        locale === 'fa' ? 'اسپرینت‌ها' : 'Sprints',
+      );
+      await navigation.locator('.sidebar-workspace').click();
+      await expect(
+        page.getByRole('menuitem', { name: /Sidebar designs|نمایش سایدبارها/ }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(navigation.locator('.sidebar-workspace')).toBeFocused();
+      await navigation.locator('.sidebar-profile').click();
+      await expect(
+        page.getByRole('menuitem', { name: /View profile|مشاهدهٔ پروفایل/ }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(navigation.locator('.sidebar-profile')).toBeFocused();
+      if (locale === 'en')
+        await page.screenshot({ path: info.outputPath(`${theme}-icon-rail.png`) });
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await opener.focus();
+        await opener.press('Space');
+        await expect(opener).toHaveAttribute('aria-expanded', 'true');
+        await expect.poll(() => sidebarAppearance(sidebar)).toEqual(initial);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(opener).toHaveAttribute('aria-expanded', 'false');
+        await expect(opener).toBeFocused();
+        await expect.poll(() => navigation.evaluate((node) => node.clientWidth)).toBe(76);
+      }
+    });
+  }
+}
+
+test('columns and cards fill spare space and preserve their minimum when details reduce room', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const locale of ['en', 'fa']) {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(`/sprint-board?lang=${locale}&theme=dark`);
+    for (const width of [1920, 1440, 1024, 768]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const detailsOpen of [false, true]) {
+        if (detailsOpen)
+          await page.locator('[data-task-id="kb-101"] .sprint-task-card__open').click();
+        const geometry = await page.locator('.sprint-columns').evaluate((node) => {
+          const style = getComputedStyle(node);
+          const slots = [...node.querySelectorAll<HTMLElement>('.sprint-column-slot')];
+          const add = node.querySelector('.sprint-add-list');
+          if (!add) throw new Error('Board must retain its add-list action.');
+          const available =
+            node.clientWidth -
+            parseFloat(style.paddingInlineStart) -
+            parseFloat(style.paddingInlineEnd);
+          const expected = Math.max(
+            216,
+            (available -
+              add.getBoundingClientRect().width -
+              parseFloat(style.columnGap) * slots.length) /
+              slots.length,
+          );
+          return {
+            expected,
+            widths: slots.map((slot) => slot.getBoundingClientRect().width),
+            cardWidths: slots.map((slot) => {
+              const column = slot.querySelector('.sprint-column');
+              const card = slot.querySelector('.sprint-task-card');
+              if (!column || !card) throw new Error('Reference columns must contain cards.');
+              const columnStyle = getComputedStyle(column);
+              return {
+                actual: card.getBoundingClientRect().width,
+                expected:
+                  column.clientWidth -
+                  parseFloat(columnStyle.paddingInlineStart) -
+                  parseFloat(columnStyle.paddingInlineEnd),
+              };
+            }),
+            overflows: node.scrollWidth > node.clientWidth,
+          };
+        });
+        for (const actual of geometry.widths)
+          expect(Math.abs(actual - geometry.expected)).toBeLessThan(1);
+        for (const card of geometry.cardWidths)
+          expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
+        expect(geometry.overflows).toBe(geometry.expected === 216);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+      }
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+    }
+  }
+});
+
+test('mobile drawer dismissal and responsive changes restore the inline desktop sidebar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/sprint-board?theme=light');
+  const navigation = page.locator('.sprint-navigation-slot');
+  const opener = page.locator('.sprint-navigation-toggle');
+  const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
+  await expect(navigation).toBeHidden();
+  await opener.click();
+  await expect(drawer.locator('.sidebar-link__label')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(drawer).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(drawer).toHaveCount(0);
+  await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'false');
+  await opener.click();
+  await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(navigation).toBeHidden();
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

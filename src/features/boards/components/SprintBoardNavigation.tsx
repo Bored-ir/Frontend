@@ -45,6 +45,7 @@ export function SprintBoardNavigation({
     <FloatingSidebar
       layout="board"
       variant="glass"
+      collapsed={presentation === 'inline' && !open}
       brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
       activeId="sprints"
       groups={[
@@ -111,14 +112,16 @@ export function SprintBoardNavigation({
         collapse: copy.closeNavigation,
       }}
       footer={
-        <div className="sprint-prototype-note">
-          <span>
-            <SprintIcon />
-            {copy.local}
-          </span>
-          <p>{copy.localDescription}</p>
-          <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>
-        </div>
+        open && (
+          <div className="sprint-prototype-note">
+            <span>
+              <SprintIcon />
+              {copy.local}
+            </span>
+            <p>{copy.localDescription}</p>
+            <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>
+          </div>
+        )
       }
     />
   );
@@ -126,21 +129,23 @@ export function SprintBoardNavigation({
     <div
       className="sprint-navigation-slot"
       data-open={open && presentation === 'inline'}
-      inert={!open || presentation === 'drawer'}
-      aria-hidden={!open || presentation === 'drawer'}
+      inert={presentation === 'drawer'}
+      aria-hidden={presentation === 'drawer'}
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
     >
       {presentation === 'inline' && (
         <>
-          <Button
-            className="sprint-navigation-close"
-            variant="ghost"
-            size="icon"
-            aria-label={copy.closeNavigation}
-            onClick={onClose}
-          >
-            <XIcon />
-          </Button>
+          {open && (
+            <Button
+              className="sprint-navigation-close"
+              variant="ghost"
+              size="icon"
+              aria-label={copy.closeNavigation}
+              onClick={onClose}
+            >
+              <XIcon />
+            </Button>
+          )}
           {sidebar}
         </>
       )}

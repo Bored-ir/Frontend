@@ -79,12 +79,12 @@ export function FloatingSidebar({
   profile,
   context,
   expanded = false,
+  collapsed = variant === 'compact' && !expanded,
   onExpandedChange,
   labels,
   className,
 }: FloatingSidebarProps) {
   const navigationId = useId();
-  const collapsed = variant === 'compact' && !expanded;
   return (
     <aside
       className={cn('floating-sidebar', variant === 'glass' && glassPanelClass, className)}

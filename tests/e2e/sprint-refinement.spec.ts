@@ -80,49 +80,57 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
   if (!isMobile) await page.locator('.sprint-navigation-close').click();
   const opener = page.locator('.sprint-navigation-toggle');
   await opener.click();
-  const nav = page.getByRole('dialog', { name: 'Workspace', exact: true });
+  const nav = isMobile
+    ? page.getByRole('dialog', { name: 'Workspace', exact: true })
+    : page.locator('.sprint-navigation-slot');
   await expect(nav.locator('.floating-sidebar')).toHaveCount(1);
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Sprints', exact: true })).toBeVisible();
   await expect(nav.getByText('Roadmap', { exact: true })).toBeVisible();
   await expect(nav.getByText('Reports', { exact: true })).toBeVisible();
   await nav.getByRole('button', { name: 'Account menu' }).click();
-  await nav.getByRole('menuitem', { name: 'View profile', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'View profile', exact: true }).click();
   const profile = page.getByRole('dialog', { name: 'View profile', exact: true });
   await expect(profile).toContainText('Aria Chen');
   await page.keyboard.press('Escape');
   await expect(profile).toBeHidden();
   await expect(nav.getByRole('button', { name: 'Account menu' })).toBeFocused();
   await nav.screenshot({ path: info.outputPath('expanded-sidebar.png') });
-  await page.keyboard.press('Escape');
-  await expect(nav).toBeHidden();
+  if (isMobile) {
+    await page.keyboard.press('Escape');
+    await expect(nav).toBeHidden();
+  } else {
+    await nav.getByRole('button', { name: 'Close navigation', exact: true }).click();
+    await expect(nav.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
+  }
   await expect(opener).toBeFocused();
   await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'true');
   await opener.click();
-  await nav
-    .getByRole('button', { name: 'Close dialog overlay' })
-    .click({ position: { x: 350, y: 100 } });
-  await expect(nav).toBeHidden();
+  if (isMobile) {
+    await nav
+      .getByRole('button', { name: 'Close dialog overlay' })
+      .click({ position: { x: 350, y: 100 } });
+    await expect(nav).toBeHidden();
+  } else {
+    await opener.click();
+    await expect(nav.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
+  }
   await expect(opener).toBeFocused();
 });
 
-test('fixed columns scroll locally and lists and cards reorder without accidental clicks', async ({
+test('minimum-width columns scroll locally and lists and cards reorder without accidental clicks', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
-  const originalWidth = await page
-    .locator('.sprint-column-slot')
-    .first()
-    .evaluate((node) => node.clientWidth);
   await addList(page, 'Empty destination');
   await addList(page, 'Another empty list');
   await expect(page.locator('.sprint-column-slot')).toHaveCount(6);
   const widths = await page
     .locator('.sprint-column-slot')
     .evaluateAll((nodes) => nodes.map((node) => node.clientWidth));
-  expect(widths.every((width) => width === originalWidth)).toBe(true);
+  expect(widths.every((width) => width === 216)).toBe(true);
   const viewport = page.locator('.sprint-columns');
   expect(await viewport.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   await viewport.hover();

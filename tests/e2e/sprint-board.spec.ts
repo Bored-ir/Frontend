@@ -123,13 +123,27 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   const navigation = page.locator('.sprint-navigation-slot');
   if (!isMobile)
     await page.getByRole('button', { name: 'Close navigation', exact: true }).first().click();
-  await expect(navigation).toHaveAttribute('inert');
+  if (!isMobile) {
+    await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
+    await expect(navigation.getByRole('link', { name: 'Sprints', exact: true })).toBeVisible();
+  }
   await page.getByRole('button', { name: 'Open navigation', exact: true }).first().click();
-  const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
-  await expect(drawer.locator('.floating-sidebar')).toBeVisible();
-  await drawer.getByRole('button', { name: 'Close dialog', exact: true }).click();
-  await expect(drawer).toBeHidden();
-  await expect(navigation).toHaveAttribute('inert');
+  if (isMobile) {
+    const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
+    await expect(drawer.locator('.floating-sidebar')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(navigation).toHaveAttribute('inert');
+  } else {
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(navigation.locator('.floating-sidebar')).toHaveAttribute(
+      'data-collapsed',
+      'false',
+    );
+    await page.locator('.sprint-navigation-close').click();
+    await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
+    await expect(navigation).not.toHaveAttribute('inert');
+  }
 });
 
 test('both palettes, selected and hover states, narrow RTL layouts and reduced motion', async ({
