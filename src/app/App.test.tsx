@@ -13,3 +13,13 @@ test('renders the UI kit showcase for peer review', () => {
   expect(within(main).getByRole('heading', { name: '3. Form components' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Dark mode' })).toBeVisible();
 });
+
+test('renders the login page at /login', () => {
+  window.history.pushState({}, '', '/login');
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
+  expect(screen.getByLabelText('PASSWORD')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
+});

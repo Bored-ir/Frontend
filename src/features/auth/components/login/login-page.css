@@ -1,0 +1,195 @@
+/* Login marketing surface — scoped; does not alter shared kit tokens. */
+
+/* Pin kit ToastProvider region to top-right on this page only (kit stays bottom-end by default). */
+.login-toast-scope > .pointer-events-none.fixed {
+  top: 0;
+  bottom: auto;
+  align-items: flex-end;
+}
+
+/* Continuous RTL loop. Soft masks hide the copy join; blurred base fills gaps. */
+.login-wave-track {
+  width: 200%;
+  animation: login-wave-rtl 30s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.login-wave-slide {
+  /* Wide feathered edges dissolve the meeting line between copies */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 18%,
+    #000 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
+.login-panel-enter {
+  animation: login-panel-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-float {
+  animation: login-float-y 5.5s ease-in-out infinite;
+}
+
+.login-float-delayed {
+  animation: login-float-y 6.5s ease-in-out infinite;
+  animation-delay: -2.4s;
+}
+
+.login-sprint-card-active {
+  animation: login-sprint-pulse 1.2s ease-in-out 1;
+}
+
+.login-sprint-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 0%,
+    color-mix(in srgb, white 70%, var(--kb-surface-2)) 45%,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 100%
+  );
+  background-size: 180% 100%;
+  animation: login-sprint-shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes login-sprint-pulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@keyframes login-sprint-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+.login-auth-panel {
+  max-inline-size: min(100%, 440px);
+  /* Keep kit glass tokens; boost frost so the marble backdrop reads through */
+  backdrop-filter: blur(24px) saturate(1.55);
+  -webkit-backdrop-filter: blur(24px) saturate(1.55);
+  box-shadow:
+    0 16px 48px -16px rgb(71 46 108 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(255 255 255 / 0.2);
+}
+
+@media (min-width: 600px) {
+  .login-auth-panel {
+    inline-size: 440px;
+    max-inline-size: 440px;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-auth-panel {
+    background: color-mix(in srgb, white 88%, var(--kb-surface-2));
+  }
+}
+
+.login-page-shell {
+  padding-inline: max(1rem, env(safe-area-inset-left, 0px))
+    max(1rem, env(safe-area-inset-right, 0px));
+  padding-block: max(1.25rem, env(safe-area-inset-top, 0px))
+    max(1.25rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 40rem) {
+  .login-page-shell {
+    padding-inline: max(1.5rem, env(safe-area-inset-left, 0px))
+      max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  .login-page-shell {
+    padding-inline: max(2.5rem, env(safe-area-inset-left, 0px))
+      max(2.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Prefer scroll over vertical clipping when stacked content is taller than the viewport. */
+@media (max-height: 48rem) {
+  .login-page-shell {
+    align-content: start;
+    min-block-size: auto;
+    padding-block: 1.25rem 2rem;
+  }
+
+  .login-float-delayed {
+    animation: none;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 48rem) {
+  .login-page-shell {
+    align-content: center;
+    min-block-size: 100dvh;
+  }
+}
+
+@keyframes login-panel-enter {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes login-wave-rtl {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes login-float-y {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-wave-track,
+  .login-float,
+  .login-float-delayed,
+  .login-panel-enter,
+  .login-sprint-card-active,
+  .login-sprint-shimmer {
+    animation: none !important;
+  }
+
+  .login-wave-track {
+    width: 100%;
+  }
+
+  .login-wave-slide {
+    width: 100%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
