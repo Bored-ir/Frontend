@@ -84,4 +84,39 @@ export const mockAuthApi: AuthApi = {
       user: { id: 'user-mock-new', displayName: phone, phone },
     };
   },
+
+  async forgotPassword(credentials) {
+    await wait(NETWORK_DELAY_MS);
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    if (phone.length < 10) {
+      return { ok: false, code: 'invalid_input', message: 'Enter a valid phone number.' };
+    }
+    return { ok: true, phone };
+  },
+
+  async verifyPasswordOtp(credentials) {
+    await wait(NETWORK_DELAY_MS);
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const otp = credentials.otp.replace(/\D/g, '');
+    if (otp !== MOCK_OTP) {
+      return { ok: false, code: 'invalid_input', message: 'Invalid verification code.' };
+    }
+    return { ok: true, phone, otp };
+  },
+
+  async resetPassword(credentials) {
+    await wait(NETWORK_DELAY_MS);
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    if (credentials.password.length < 8) {
+      return {
+        ok: false,
+        code: 'invalid_input',
+        message: 'Password must be at least 8 characters.',
+      };
+    }
+    if (credentials.password !== credentials.passwordConfirm) {
+      return { ok: false, code: 'invalid_input', message: 'Passwords do not match.' };
+    }
+    return { ok: true, phone };
+  },
 };

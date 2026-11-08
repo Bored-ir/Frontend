@@ -7,7 +7,7 @@ There is no parent workspace or nested frontend package.
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `src/main.tsx`                                        | React mount and global CSS import.                                                                 |
 | `src/app/App.tsx`, `App.test.tsx`                     | Login + UI-kit route composition and smoke checks.                                                 |
-| `src/features/auth/`                                  | Login + signup UI, live `api/auth-api.ts`, validation, types, shared wave background.              |
+| `src/features/auth/`                                  | Login, signup, reset-password UI; live `api/auth-api.ts`; validation, types, shared wave.         |
 | `src/app/pages/`                                      | Solid/glass galleries, shared advanced examples and synthetic fixtures.                            |
 | `src/app/styles/global.css`                           | Tailwind import, semantic light/dark tokens and shared geometry.                                   |
 | `src/app/routes/`, `providers/`, `layouts/`           | Reserved future composition boundaries.                                                            |
@@ -21,7 +21,7 @@ There is no parent workspace or nested frontend package.
 | `tests/setup.ts`                                      | Real DOM matchers and test cleanup.                                                                |
 | `tests/e2e/bootstrap.spec.ts`                         | Both production demos, themes, selection, modal keyboard/focus and route checks on desktop/mobile. |
 | `tests/e2e/ui-kit-extension.spec.ts`, `contrast.ts`   | Extension interactions, nested overlays, RTL, responsive screenshots and computed contrast.        |
-| `tests/e2e/flows/`                                    | Product flows (login / signup → API).                                                              |
+| `tests/e2e/flows/`                                    | Product flows (login / signup / reset-password → API).                                             |
 | `tests/fixtures/`                                     | Reserved synthetic fixtures.                                                                       |
 | `scripts/`                                            | Portable checks/build, safeguard tests and Windows setup/activation/dev scripts.                   |
 | `docs/product/sources/`                               | Reserved original FS/rubric files, currently unavailable.                                          |
