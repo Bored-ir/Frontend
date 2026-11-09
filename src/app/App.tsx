@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+import { HomePage } from '../features/home/HomePage';
 
 /**
  * Lightweight client routing without a router package.
@@ -19,6 +20,10 @@ export function App() {
 
   if (pathname === '/ui-kit' || pathname === '/' || pathname === '') {
     return <UiKitDemoPage />;
+  }
+
+  if (pathname === '/home') {
+    return <HomePage/>
   }
 
   if (pathname === '/ui-kit-glass') {
