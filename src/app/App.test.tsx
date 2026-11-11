@@ -22,4 +22,7 @@ test('renders the login page at /login', () => {
   expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
   expect(screen.getByLabelText('PASSWORD')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
+  ).toBeVisible();
 });
