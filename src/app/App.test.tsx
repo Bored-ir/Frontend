@@ -46,4 +46,5 @@ test('renders the reset password page at /reset-password', () => {
     'href',
     '/login',
   );
+  expect(screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i })).toBeVisible();
 });

@@ -79,6 +79,43 @@
   box-shadow: none;
 }
 
+/* Dark theme: keep captcha readable on Graphite Sunset without a light strip. */
+[data-theme='dark'] .signup-captcha-challenge {
+  border-color: color-mix(in srgb, var(--kb-border) 70%, transparent) !important;
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #12141c) !important;
+}
+
+[data-theme='dark'] .signup-captcha-image,
+[data-theme='dark'] .signup-captcha-refresh {
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #12141c);
+}
+
+[data-theme='dark'] .signup-captcha-noise {
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+[data-theme='dark'] .signup-captcha-scribbles path {
+  stroke: rgb(196 181 253 / 0.35);
+}
+
+[data-theme='dark'] .signup-captcha-scribbles circle {
+  fill: rgb(196 181 253 / 0.4);
+}
+
+[data-theme='dark'] .login-auth-panel {
+  box-shadow:
+    0 16px 48px -16px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme='dark'] .login-auth-panel {
+    background: color-mix(in srgb, var(--kb-surface) 92%, black);
+  }
+}
+
 /* Continuous RTL loop. Soft masks hide the copy join; blurred base fills gaps. */
 .login-wave-track {
   width: 200%;
@@ -117,6 +154,22 @@
   animation: login-sprint-pulse 1.2s ease-in-out 1;
 }
 
+.login-sprint-board {
+  background: color-mix(in srgb, var(--kb-surface-2) 72%, white);
+  border-color: color-mix(in srgb, white 55%, var(--kb-border));
+}
+
+[data-theme='dark'] .login-sprint-board {
+  background: color-mix(in srgb, var(--kb-surface) 78%, #0f1218);
+  border-color: var(--kb-glass-border);
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.55);
+}
+
+[data-theme='dark'] .login-sprint-card {
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #151821);
+  border-color: var(--kb-glass-border);
+}
+
 .login-sprint-shimmer {
   background-image: linear-gradient(
     90deg,
@@ -126,6 +179,15 @@
   );
   background-size: 180% 100%;
   animation: login-sprint-shimmer 2.4s ease-in-out infinite;
+}
+
+[data-theme='dark'] .login-sprint-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 0%,
+    color-mix(in srgb, white 22%, var(--kb-surface-2)) 45%,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 100%
+  );
 }
 
 @keyframes login-sprint-pulse {

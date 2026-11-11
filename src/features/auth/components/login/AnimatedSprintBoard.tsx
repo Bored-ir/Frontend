@@ -131,7 +131,7 @@ function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
   return (
     <article
       className={cn(
-        'rounded-xl border border-white/70 bg-surface p-2.5 shadow-sm sm:p-3',
+        'login-sprint-card rounded-xl border border-glass-border bg-surface p-2.5 shadow-sm sm:p-3',
         'transition-[transform,box-shadow] duration-300',
         active ? 'login-sprint-card-active shadow-md' : 'hover:-translate-y-0.5 hover:shadow-md',
       )}
@@ -222,8 +222,8 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
     <section
       aria-label="Sprint Q4 Execution preview"
       className={cn(
-        'login-float-delayed w-full rounded-[1.25rem] border border-white/50',
-        'bg-[#f6ebe3]/92 shadow-md backdrop-blur-sm',
+        'login-sprint-board login-float-delayed w-full rounded-[1.25rem] border border-glass-border',
+        'bg-glass shadow-md backdrop-blur-sm',
         'p-3 min-[400px]:p-4 sm:p-5',
         className,
       )}

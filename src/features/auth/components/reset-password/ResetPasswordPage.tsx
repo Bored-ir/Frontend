@@ -1,18 +1,28 @@
 import '../login/login-page.css';
 
+import authDarkWaves from '../../../../assets/images/auth-dark-waves.jpg';
+import loginMarbleWaves from '../../../../assets/images/login-marble-waves.jpg';
 import { cn } from '../../../../shared/lib/cn';
 import { navigate } from '../../../../shared/hooks/usePathname';
+import { useTheme } from '../../../../shared/hooks/useTheme';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
+import { AuthThemeToggle } from '../AuthThemeToggle';
 import { LoginWaveBackground } from '../login/LoginWaveBackground';
 import { ResetPasswordForm } from './ResetPasswordForm';
 import { ResetPasswordHero } from './ResetPasswordHero';
 
 export function ResetPasswordPage() {
+  const { theme, toggleTheme } = useTheme();
+  const waveSrc = theme === 'dark' ? authDarkWaves : loginMarbleWaves;
+
   return (
     <div className="login-toast-scope">
       <ToastProvider>
         <main className="relative min-h-dvh overflow-x-hidden text-text">
-          <LoginWaveBackground />
+          <LoginWaveBackground key={theme} imageSrc={waveSrc} />
+          <div className="absolute end-4 top-4 z-20 sm:end-6 sm:top-6">
+            <AuthThemeToggle theme={theme} onToggle={toggleTheme} />
+          </div>
           <div
             className={cn(
               'login-page-shell relative z-10 mx-auto grid w-full max-w-6xl',
