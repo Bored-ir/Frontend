@@ -136,25 +136,66 @@ import { BurndownChart } from '../../shared/ui/charts/BurndownChart';
   data={{
     state: 'ready',
     observations: [
-      { id: 'd1', label: 'Day 1', ideal: 10, actual: 10 },
-      { id: 'd2', label: 'Day 2', ideal: 5, actual: null },
-      { id: 'd3', label: 'Day 3', ideal: 0, actual: 0 },
+      { id: 'd1', label: 'Day 1', ideal: 10, actual: 10, estimated: 10 },
+      { id: 'd2', label: 'Day 2', ideal: 5, actual: null, estimated: 6 },
+      { id: 'd3', label: 'Day 3', ideal: 0, actual: null, estimated: 2 },
     ],
   }}
 />;
 ```
 
-Provide unique observation IDs and explicit ideal/actual values in display order. The horizontal
-axis uses equally spaced observations; callers align their observation intervals. Null, negative
-or non-finite values are shown as missing, and missing observations split each plotted series.
-Zero is valid. No historical values, completion semantics or date calculations are inferred.
+Provide unique observation IDs and explicit ideal/actual/estimated values in display order. Ideal
+is dashed, actual solid and estimated dotted; each has a matching legend swatch and source-table
+column. The vertical scale includes all supplied series. For compatibility, `estimated` is optional:
+omitting it everywhere retains the two-series chart. Supply `estimated: null` to show an unavailable
+estimate; null on every observation still displays the estimated legend and missing table values.
+Omitting an estimate within an enabled series leaves a gap.
+
+The horizontal axis uses equally spaced observations; callers align their observation intervals.
+Null, negative or non-finite values are shown as missing, and missing observations split each plotted
+series. Zero is valid. No historical values, estimates, completion semantics or date calculations
+are inferred.
 Use `loading`, `empty` with message, or `error` with message/optional onRetry for other states.
-Labels and locale are caller-controlled. Chart time order stays LTR while surrounding copy,
-controls and tables follow the inherited direction.
+`labels` accepts partial overrides merged with English defaults; `locale` formats numbers only.
+Set `lang` and `dir` on the containing page for its language and direction. Chart time order stays
+LTR while surrounding copy, controls and tables follow the inherited direction.
 
 Inspection buttons support arrows/Home/End with a roving tab stop and announce the selected
-observation. Pointer hover can inspect recorded actual markers. The expandable semantic table
-contains every source observation; chart points are never editable.
+observation. Pointer hover can inspect markers from any series, including estimated values where
+actual observations are missing. The expandable semantic table contains every source observation;
+chart points are never editable.
+
+Other pages can import this module and its exported `BurndownObservation`, `BurndownData` and
+`BurndownChartProps` types directly. It requires no provider, route, storage, API client or gallery
+import. The caller maps validated API data to observations, supplies loading/error/retry state and
+owns board/sprint scope. Use a React `key` that changes with board/sprint context to reset inspection
+when observation IDs overlap across contexts. Layout is fluid with optional `className` (for example,
+`className="md:col-span-2"`); `surface="glass"` reuses the shared glass treatment. Titles, descriptions,
+units and every UI label are caller-controlled. Example Persian overrides:
+
+```tsx
+<BurndownChart
+  key={`${boardId}:${sprintId}`}
+  title="نمودار اسپرینت"
+  unit="امتیاز"
+  locale="fa-IR"
+  labels={{
+    ideal: 'ایده‌آل',
+    actual: 'واقعی',
+    estimated: 'برآوردی',
+    missing: 'ثبت نشده',
+    table: 'مشاهده داده‌ها',
+    observation: 'روز',
+    loading: 'در حال بارگذاری…',
+    empty: 'داده‌ای ثبت نشده است.',
+    retry: 'تلاش دوباره',
+  }}
+  data={chartData}
+/>
+```
+
+`boardId`, `sprintId` and `chartData` above belong to the consuming page. Fetching data and defining
+estimate/baseline/timezone semantics remain feature/API responsibilities. Gallery values are synthetic.
 
 ProgressBar/ProgressRing accept label, value, max, valueText and className. Omit value for
 indeterminate progress. Values clamp to the valid range; invalid/non-positive max defaults to 100.

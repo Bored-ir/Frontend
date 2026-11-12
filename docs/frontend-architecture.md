@@ -9,8 +9,10 @@ pending; the showcase is not a product workflow.
 The galleries share `AdvancedKitExamples` and deterministic fixtures under `src/app/pages/`.
 Domain-independent charts, progress, cards, alerts and controlled compositions live under
 `src/shared/ui/`. Their props carry data/callbacks, with no feature imports or persistence.
-The burndown chart consumes explicit ideal/actual observations; it preserves gaps and has keyboard
-inspection and an accessible data table. It never calculates history from task cards.
+The burndown chart consumes explicit ideal/actual observations and optional estimated values. It
+preserves gaps and has keyboard inspection and an accessible data table. It never calculates history
+or estimates from task cards. Its typed props, partial label overrides and layout class support reuse
+without a provider; see the [consumer contract](../src/shared/ui/README.md#charts-and-progress).
 
 Dialogs use native modal top-layer behavior with explicit Tab wrapping. Nested popups portal into
 the dialog element, outside the frosted content panel, so focus containment, viewport coordinates
