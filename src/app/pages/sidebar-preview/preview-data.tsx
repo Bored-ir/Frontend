@@ -22,11 +22,11 @@ export const designs: [SidebarDesign, ...SidebarDesign[]] = [
   {
     id: 'minimal',
     number: '01',
-    name: 'Floating Minimal',
+    name: 'Minimal Sidebar',
     short: 'Room to breathe',
     description:
-      'One quiet surface. A soft purple selection and generous negative space keep the focus on your work.',
-    details: ['Single floating surface', 'Muted selection', 'Integrated profile'],
+      'One quiet, full-height surface. A soft purple selection and generous negative space keep the focus on your work.',
+    details: ['Full-height surface', 'Muted selection', 'Integrated profile'],
   },
   {
     id: 'layered',
@@ -40,7 +40,7 @@ export const designs: [SidebarDesign, ...SidebarDesign[]] = [
   {
     id: 'glass',
     number: '03',
-    name: 'Floating Glass',
+    name: 'Glass Sidebar',
     short: 'A softer perspective',
     description:
       'The glass kit’s frosted surface lets a soft gradient scene shine through. Luminous edges, a satin highlight and translucent controls bring the same depth to your navigation.',
@@ -49,7 +49,7 @@ export const designs: [SidebarDesign, ...SidebarDesign[]] = [
   {
     id: 'compact',
     number: '04',
-    name: 'Compact Floating',
+    name: 'Compact Rail',
     short: 'More space for your work',
     description:
       'An icon rail keeps the essentials close. Expand it with the panel button to reveal every label and navigation group.',

@@ -86,8 +86,6 @@
   display: flex;
   position: relative;
   isolation: isolate;
-  gap: 0.5rem;
   block-size: 100%;
   min-inline-size: 0;
-  padding: 1rem;
 }

@@ -1,4 +1,4 @@
-# Floating sidebar design exploration
+# Full-height sidebar design exploration
 
 This user-requested design gallery lives at `/ui-kit-sidebars`, alongside `/ui-kit` and
 `/ui-kit-glass`. Start it with `bun run dev`, open `/ui-kit` and select **Sidebar designs** in
@@ -24,16 +24,19 @@ promotion flow is invented from another reference's billing section.
 
 | Configuration                 | Geometry     | Distinct treatment                                                                                           |
 | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
-| Floating Minimal (`minimal`)  | 264px        | One detached 18px-radius surface, muted purple selection, integrated profile.                                |
+| Minimal Sidebar (`minimal`)   | 264px        | Full-height surface, muted purple selection, integrated profile.                                             |
 | Layered Surfaces (`layered`)  | 264px        | Outer shell, raised workspace tile, inset navigation well, separate profile card.                            |
-| Floating Glass (`glass`)      | 264px        | Shared glass-kit panel, 24px blur, reflective edges, frosted controls and a gradient scene; opaque fallback. |
-| Compact Floating (`compact`)  | 76px / 272px | Icon rail, focus/hover tooltips and explicit expansion; stable toggle retains keyboard focus.                |
+| Glass Sidebar (`glass`)       | 264px        | Shared glass-kit panel, 24px blur, reflective edges, frosted controls and a gradient scene; opaque fallback. |
+| Compact Rail (`compact`)      | 76px / 272px | Icon rail, focus/hover tooltips and explicit expansion; stable toggle retains keyboard focus.                |
 | Workspace Context (`context`) | 280px        | Named groups, accent selection rail, current sprint and caller-supplied task-completion summary.             |
 
-All versions float 16px inside the preview. Sidebar height follows its container; navigation
-scrolls if space is constrained. The showcase uses a 736px-high workspace scene. Desktop preview
-uses available width. Mobile preview caps it at 390px; below 720px the read-only board canvas
-is hidden to prioritize inspecting the sidebar at its actual width.
+All versions run from the top to the bottom of the preview workspace, with no outer inset,
+rounded shell or floating shadow, following the attached sidebar on `feature/sprint-board`
+(the board reference available in this checkout). A logical end border separates navigation from
+content; Persian/RTL places the sidebar on the right. Sidebar height follows its container;
+navigation scrolls if space is constrained. The showcase uses a 736px-high workspace scene.
+Desktop preview uses available width. Mobile preview caps it at 390px; below 720px the read-only
+board canvas is hidden and the sidebar stays attached to the starting edge at its actual width.
 
 ## Interaction and accessibility
 
@@ -71,8 +74,9 @@ and extends its existing SVG set. Scoped CSS controls new navigation/frame layou
 the kit's internal component DOM. The route and its styles are lazy-loaded.
 
 The glass variant uses the same `glassPanelClass` as `/ui-kit-glass`: 42% white in light mode,
-48% graphite in dark mode, 24px blur, 150% saturation, a diagonal sheen and luminous border/inset
-shadows. Workspace/profile buttons use `surface="glass"`, and the sample profile opens a glass
+48% graphite in dark mode, 24px blur, 150% saturation and a diagonal sheen. Glass controls retain
+their inset shadows. The outer shell uses the same square corners and single divider as the other
+variants. Workspace/profile buttons use `surface="glass"`, and the sample profile opens a glass
 modal. Its preview reuses the kit's gradient-and-orb backdrop so color remains visible through
 the sidebar. Without backdrop-filter support, existing glass tokens supply opaque fallback fills.
 
