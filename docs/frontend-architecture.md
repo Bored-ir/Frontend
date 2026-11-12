@@ -19,8 +19,9 @@ return, logical alignment, resize/scroll and visual-viewport collision constrain
 
 The prior standalone workspace preview has been removed from application routes and source.
 An explicitly requested, lazy-loaded `/ui-kit-sidebars` gallery now compares five controlled
-navigation configurations. Its composition, screenshot-sourced identities and synthetic context
-live under `src/app/pages/sidebar-preview/`. Shared `navigation/FloatingSidebar` receives links,
+full-height navigation configurations, flush against the preview workspace edge. Its composition,
+screenshot-sourced identities and synthetic context live under `src/app/pages/sidebar-preview/`.
+Shared `navigation/FloatingSidebar` receives links,
 groups, workspace/account actions and optional progress through props. No product routes or APIs
 are introduced. URL parameters retain variant, light/dark theme, selected destination, workspace,
 direction and preview viewport across reload and browser history. The initial theme uses the shared
