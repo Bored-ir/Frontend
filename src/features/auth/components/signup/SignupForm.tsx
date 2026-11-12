@@ -8,6 +8,7 @@ import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primi
 import { PasswordInput, PhoneInput, TextInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
 import { useSignupForm } from '../../hooks/useSignupForm';
+import { formatOtpExpiry } from '../../lib/otp-expiry';
 import type { AuthApi } from '../../types/auth';
 import { KarBoardLogo } from '../login/KarBoardLogo';
 import { CaptchaChallenge } from './CaptchaChallenge';
@@ -194,27 +195,29 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
-              6-digit SMS verification code
+          {form.otpSent && form.otpSecondsLeft > 0 ? (
+            <p className="text-end text-xs font-semibold text-warning-foreground" aria-live="polite">
+              Expires in {formatOtpExpiry(form.otpSecondsLeft)}
             </p>
+          ) : null}
+          <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-start">
+            <OtpInput
+              label="SMS verification code"
+              surface="glass"
+              value={form.otp}
+              onChange={form.setOtp}
+              disabled={form.isSubmitting || form.isSendingOtp}
+              className="min-w-0 flex-1 [&_legend]:sr-only"
+            />
             <button
               type="button"
-              className="text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline disabled:opacity-60"
+              className="shrink-0 self-end text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline disabled:opacity-60 min-[420px]:self-center min-[420px]:pt-1"
               onClick={() => void form.handleSendOtp()}
               disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha}
             >
               {form.isSendingOtp ? 'Sending…' : 'Send SMS'}
             </button>
           </div>
-          <OtpInput
-            label="SMS verification code"
-            surface="glass"
-            value={form.otp}
-            onChange={form.setOtp}
-            disabled={form.isSubmitting || form.isSendingOtp}
-            className="[&_legend]:sr-only"
-          />
           {form.errors.otp ? (
             <p className="text-xs text-danger-foreground" role="alert">
               {form.errors.otp}

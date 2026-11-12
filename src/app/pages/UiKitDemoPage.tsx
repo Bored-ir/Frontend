@@ -42,6 +42,7 @@ import {
   MoreIcon,
   PlusIcon,
   QuestionIcon,
+  SidebarIcon,
   TrashIcon,
 } from '../../shared/ui/primitives/icons';
 
@@ -108,6 +109,13 @@ function UiKitContent() {
             KarBoard UI Kit
           </p>
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/ui-kit-sidebars"
+              className="inline-flex h-button-sm items-center justify-center gap-1.5 rounded-control border border-border px-3 text-xs font-medium text-text transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <SidebarIcon className="size-3.5" />
+              Sidebar designs
+            </a>
             <Button
               variant="outline"
               size="sm"
