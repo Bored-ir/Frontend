@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 
+import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
@@ -13,18 +14,21 @@ const SidebarPreviewPage = lazy(() =>
 
 /**
  * Lightweight client routing without a router package.
- * Product auth pages are not present in this repo yet and are left untouched.
  */
 export function App() {
   const pathname = usePathname();
 
   useEffect(() => {
     if (pathname === '/' || pathname === '') {
-      navigate('/ui-kit');
+      navigate('/login');
     }
   }, [pathname]);
 
-  if (pathname === '/ui-kit' || pathname === '/' || pathname === '') {
+  if (pathname === '/login' || pathname === '/' || pathname === '') {
+    return <LoginPage />;
+  }
+
+  if (pathname === '/ui-kit') {
     return <UiKitDemoPage />;
   }
 
@@ -54,7 +58,11 @@ export function App() {
     <main className="mx-auto max-w-lg px-6 py-16 text-start">
       <h1 className="text-xl font-semibold text-text">Page not found</h1>
       <p className="mt-2 text-sm text-text-muted">
-        Open the UI kit at{' '}
+        Open{' '}
+        <a className="text-primary underline" href="/login">
+          /login
+        </a>{' '}
+        or the UI kit at{' '}
         <a className="text-primary underline" href="/ui-kit">
           /ui-kit
         </a>
