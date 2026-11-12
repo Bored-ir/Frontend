@@ -817,3 +817,349 @@ separately as `e46a582` when publication was authorized. Coupling changes belong
 feature commit. Publication targets `feature/sprint-board` only. Other browser engines, physical
 devices, actual login/backend capabilities and hosted
 CI/history gates were not verified. These fixture flows establish frontend prototype behavior only.
+
+## Sprint Board API integration — 2026-11-12
+
+Environment: Linux, Bun 1.4.4, Node 26.13.0, installed Chrome through the repository's documented
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` option. The checkout has FFmpeg but lacks Playwright's pinned
+Chromium headless shell; an initial default-browser run could not launch. No browser flags, retries,
+timeouts, strictness or assertions were weakened. Browser fixtures use `page.route()`, not a new
+network library. These are mocked frontend tests, not proof of server permissions or real login flows.
+
+Final static/unit verification:
+
+| Check                           | Result                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile` | Passed; pinned graph reproduced without changes                                                                     |
+| `bun run format:check`          | Passed; README and AGENTS.md unchanged                                                                              |
+| `bun run lint`                  | Passed with zero warnings                                                                                           |
+| `bun run typecheck`             | Passed for app and tooling; also included by final build                                                            |
+| `bun run test:unit`             | Final isolated run: **90/90**, 22 files, **19.07 s**                                                                |
+| `bun run build`                 | Passed; Vite explicitly under Bun                                                                                   |
+| `bun run check:hygiene`         | Passed; populated reservation markers removed; ignored local evidence/handoffs excluded                             |
+| `git diff --check`              | Passed; nothing staged or committed                                                                                 |
+| `bun audit`                     | Failed: one preexisting moderate minimatch advisory via ESLint/typescript-eslint; no broad upgrade/override applied |
+
+A concurrent lint/format/unit attempt timed out in the existing App gallery render test (89/90).
+The same final source passed all 90 when the unit command ran alone, with the unchanged 5-second
+per-test timeout. This resource-sensitive failure is recorded rather than hidden by a gate change.
+The 19.07-second unit result does not establish the full-suite under-30-second project target;
+including browser tests, that target is not met.
+
+Browser runs and limits:
+
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check`: checkpoint aggregate **98/104 passed**, six
+  30-second visual/drag timeouts, **10.5 minutes**. This was before the final workspace/read-error
+  hardening. Static gates passed; the aggregate stopped at failed E2E, so hygiene was then run
+  independently. This is not a passing aggregate check.
+- A subsequent final-feature rerun with one worker: **40/42 passed**, **6.3 minutes**. All API cases,
+  demo creation/details/checklist/comments, keyboard/touch movement, list ordering, focus and deadline
+  editing passed. Remaining failures were mobile sprint-metrics multi-viewport screenshots and the
+  mobile glass-gallery visual case. Assertions/timeouts were unchanged. Routine failed artifacts were
+  preserved under ignored `.local/evidence/sprint-api-final42/` before the next run.
+- To compare the failures, built the unchanged `0917a30` source in an ignored isolated archive using
+  the same installed toolchain/dependencies. Mobile metrics and solid-gallery checks passed; the
+  mobile glass-gallery screenshot timeout reproduced: **2/3 passed**, **1.5 minutes**. This establishes
+  the gallery timeout on baseline; the metrics case was close to the time budget and remained under
+  investigation. No baseline source or production branch was changed.
+- Final delivery browser run after restoring compact card-date presentation is recorded below.
+
+The new mocked API cases cover all nine consumers, real integer-derived keys, raw due timestamps,
+server status, actual assignee names, workspace names, empty boards/lists, Persian RTL, search,
+category/point parameters, selected-task retention, failed list drafts, create/name/position/delete
+operations with explicit cascade confirmation, authentication/permission/not-found/server errors,
+unsupported task actions and failed-filter cache labels without losing an open list draft.
+
+Visual inspection of the final production output used 1440 px English light/dark, 393 px Persian
+dark, 320 px Persian light and 768 px Persian dark, each with selected details. All five combinations
+had no page runtime errors or document overflow. Inspected desktop dark and 320 px Persian light
+screenshots, including both category and story-point controls and the complete LTR timestamp field.
+Board-local scrolling remains intentional. These checks are not an accessibility audit, performance
+score, other-engine certification or physical-device validation. Existing focus/keyboard/RTL behavior
+is covered by the browser cases above.
+
+Live versus mocked verification:
+
+- Live OpenAPI parsed equal to supplied YAML (59 operations), checked 2026-11-12.
+- Unauthenticated live GET `/api/boards/` and GET `/api/boards/1/lists/`: **401**, as documented.
+- Started `bun run dev --port 5179` explicitly under Bun and verified same-origin `/api/boards/`
+  forwarding: **401**. The development proxy and startup were checked; browser HMR was not re-tested.
+- No authorized session or isolated backend was supplied. Authenticated reads, cookie/CSRF behavior,
+  persistent list writes and real login → action → result flows remain **not live-verified / blocked**.
+  No destructive production testing, fabricated success or automatic fixture fallback occurred.
+
+Production size measurements (Vite gzip estimates; same Linux/toolchain, baseline built from 0917a30):
+
+| Entry                        | Baseline raw / gzip kB | Final raw / gzip kB |
+| ---------------------------- | ---------------------- | ------------------- |
+| Main JavaScript              | 370.41 / 107.41        | 485.39 / 141.29     |
+| Lazy Sprint Board JavaScript | 155.66 / 51.00         | 187.93 / 61.34      |
+| Main CSS                     | 77.29 / 14.05          | 77.40 / 14.08       |
+| Sprint Board CSS             | 32.83 / 5.78           | 32.83 / 5.78        |
+
+The integration adds measured bundle cost; no performance gain is claimed. No images/fonts were
+added. Query and Zod are the only new direct packages. Routine logs, baseline archive, screenshots,
+video and local PR draft remain ignored under `.local/` or standard Playwright artifact directories.
+
+Final delivery browser result:
+
+```text
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- \
+  tests/e2e/sprint-api.spec.ts tests/e2e/sprint-board.spec.ts \
+  tests/e2e/sprint-refinement.spec.ts \
+  --grep 'mocked|local prototype|docked details|both palettes|both themes retain|task title, assignee' \
+  --workers=1 --output=.local/evidence/sprint-api-final
+```
+
+**29/30 passed in 3.1 minutes** on the final production build. All **20/20 mocked API cases** passed
+across desktop and mobile, as did demo creation/details/comments/checklists, light/dark/RTL layouts,
+selected/hover states and the timestamp-compatible metadata edits. The remaining failure is the
+mobile `both themes retain every sprint metric and controls fit all target widths in RTL` case:
+its ten navigations and screenshots exceed the unchanged 30-second case budget. It passed on the
+isolated baseline close to that budget; therefore its regression status is **unresolved**, not labelled
+as a proved baseline failure. Desktop passes. No functional assertion was removed or weakened.
+The full aggregate remains failed and should block release until browser stability is resolved.
+
+The final source also passed 90/90 unit tests in the isolated 19.07-second run, final zero-warning
+lint, final format check and the typechecking production build. The endpoint matrix was checked
+against parsed YAML: **59 expected, 59 documented, zero missing or extra method/path pairs**.
+Final logs: ignored `.local/sprint-api-browser-delivery.log`, `.local/sprint-api-unit-final-isolated.log`,
+`.local/sprint-api-build-final.log`, `.local/sprint-api-lint-final.log`, `.local/sprint-api-visual-final.log`.
+
+## Sprint Board stability, bundle and failure-path follow-up — 2026-11-12
+
+This entry reports new measurements from `feature/sprint-board` at `0917a30` plus the preserved,
+unstaged API integration. Earlier results above are historical. Environment: Linux x64, Bun 1.4.4,
+Node 26.13.0, Vite 8.3.5, Playwright 1.64.1, installed Chrome 154.0.8037.97; Desktop Chrome and
+Pixel 7 emulation. Pinned Playwright Chromium remains unavailable locally. Resource-heavy build,
+unit and browser suites ran sequentially. No real authenticated backend writes were attempted.
+
+### Browser timing diagnosis
+
+Before edits, the mobile metrics case passed in **28.0 s** (29.1 s runner). Its trace records
+**15.54 s** in four screenshots (3.23, 5.70, 3.04, 3.56 s), about **1.2 s** in ten navigations,
+and about **3.9 s** in teardown. Assertions/details readiness also contribute; no long network/font
+wait was observed. The previously reported metrics timeout itself did not reproduce in this isolated
+run, but the near-budget behavior did. The unchanged-source mobile glass-gallery case **failed**
+the 30-second budget: its first three screenshots consumed **6.58, 7.52 and 6.89 s** before a later
+RTL-tab click timed out. The timeout location was a symptom of the accumulated scenario cost.
+
+A same-page, alternating capture probe at 1440×900 with the Pixel 7's 2.625 DPR measured device-scale
+screenshots at **3.27 / 2.90 s**, versus CSS-scale at **0.43 / 0.42 s**. The original image was
+3780×2363; CSS capture is 1440×900, preserving the complete viewport and all design effects.
+CDP recorded **zero layouts** and negligible script time during capture; repeat device capture had
+about 0.011 s of main-thread task time. Navigation took 123 ms; fonts were already loaded, with no
+font resource requests. Evidence points to the screenshot capture/raster/encoding pipeline rather
+than application JS, navigation or font loading. The exact split among compositor/rasterization,
+image encoding and transfer was not instrumented; no GPU/OS/environment defect is claimed.
+
+Only the expensive metrics/gallery evidence captures now use `scale: 'css'`. Device emulation/DPR,
+all themes/viewports/interactions/assertions and full-page mobile coverage remain. Effects and
+animations are unchanged. Named metrics steps identify the theme/width in a failed report. That
+capture-only comparison kept the original case structure, timeouts, retries and assertions. On the **same pre-optimization
+production build**, mobile metrics passed in **14.2 s**, gallery in **16.7 s**, 2/2 in 32.7 s.
+Representative Persian light mobile and dark desktop screenshots were visually inspected: glass,
+complete metrics, task details, source-offset timestamp, RTL ratios and local column scrolling remain.
+
+Reproduction/comparison commands (all with `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome`):
+
+```text
+bun run test:e2e -- tests/e2e/sprint-refinement.spec.ts \
+  --grep 'both themes retain' --project=chromium-mobile --workers=1 --trace=on \
+  --output=.local/evidence/sprint-improvements/before-metrics
+bun run test:e2e -- tests/e2e/ui-kit-extension.spec.ts \
+  --grep '/ui-kit-glass theme' --project=chromium-mobile --workers=1 --trace=on \
+  --output=.local/evidence/sprint-improvements/before-gallery
+bun run test:e2e -- tests/e2e/sprint-refinement.spec.ts tests/e2e/ui-kit-extension.spec.ts \
+  --grep 'both themes retain|/ui-kit-glass theme' --project=chromium-mobile \
+  --workers=1 --trace=on --output=.local/evidence/sprint-improvements/css-capture
+```
+
+### Bundle measurements
+
+Both builds used the existing pinned tooling. Before means this session's original API integration,
+not the older fixture-only commit. No validation, forms, QueryClient or effects were removed.
+Schemas now use the existing package's `zod/mini` export; explicit mode boundaries load API adapters
+and fixtures independently. No manual chunk configuration was added.
+
+| JavaScript chunk              | Before raw / Vite gzip kB | After raw / Vite gzip kB |
+| ----------------------------- | ------------------------- | ------------------------ |
+| Main                          | 485.39 / 141.29           | 415.21 / 121.40          |
+| Shared JSX runtime            | included in main          | 8.78 / 3.33              |
+| Sprint Board route            | 187.93 / 61.34            | 1.18 / 0.61              |
+| Shared Sprint Board view      | included in route         | 160.86 / 52.72           |
+| API composition and schemas   | included in route         | 20.61 / 7.32             |
+| Demo composition and fixtures | included in route         | 6.34 / 2.52              |
+| Sidebar preview               | 6.23 / 2.16               | 6.27 / 2.18              |
+
+Main CSS remains **77.40 / 14.08 kB**; board CSS **32.83 / 5.78 kB**.
+The main chunk alone is not the route cost. A production browser resource probe with a new context
+per route recorded these complete requested-script totals (decimal kB):
+
+| Route                              | Before raw / gzip kB | After raw / gzip kB | Raw reduction    |
+| ---------------------------------- | -------------------- | ------------------- | ---------------- |
+| `/ui-kit`                          | 485.40 / 140.05      | 424.00 / 123.57     | 61.40 kB (12.6%) |
+| `/sprint-board?mode=demo&task=101` | 673.34 / 200.87      | 592.40 / 179.00     | 80.94 kB (12.0%) |
+| `/sprint-board?board=42`           | 673.34 / 200.87      | 606.67 / 183.77     | 66.67 kB (9.9%)  |
+
+Totals include shared runtime, route facade and every imported script actually requested by the
+browser, not just the named entry. Gzip totals use Node zlib's default compression for each requested
+file; they are compressed equivalents, not measured network bytes (preview serves uncompressed JS).
+Vite ran under Bun and its gzip estimates differ slightly; do not compare those two gzip algorithms.
+Demo did not request the API chunk; API did not request the demo chunk; UI-kit requested neither.
+These are byte reductions, not a measured loading-speed or performance-score claim. No API schema
+was pulled into UI-kit; the avoidable shared-entry cost came from full Zod imports in task date forms.
+
+### Failure-path and UX regressions
+
+The unit suite adds five query regressions: delayed out-of-order search even when Fetch completes
+after abort; board/account switch isolation; late mutation completion after account change; canonical
+server positions differing from both the request and immediate response; confirmed write followed by
+failed refetch while retaining cached card subsets. One component regression covers clearing a date
+error by restoring its already-saved offset timestamp without a redundant write. Existing schema,
+priority, timestamp, form-draft, transport and demo regressions remain.
+
+Five new mocked browser scenarios run in both projects: delayed search with previous rows visible;
+permission revocation after successful load; remote deletion of selected task; confirmed mutation
+with failed refresh/retry without replaying POST; unsupported API pointer/keyboard/menu/drag writes.
+Existing 400 create failure and failed-search tests already cover useful list drafts and were retained.
+No network mocking library was added; browser mocks use `page.route()`. They do not prove backend
+permissions, cookie/CSRF behavior or authenticated integration.
+
+The API subtree now resets transient state on session scope changes as well as board changes.
+Forbidden feedback names the denied action, and failed refresh copy covers both filter and mutation
+refetch failures. Date validation no longer leaves an obsolete error after correction. Existing full
+browser scenarios exercise English/Persian, LTR/RTL, both themes, 320/393/768/1024/1440 widths,
+keyboard/touch movement, reduced motion, nested menus, modal focus return and draft preservation.
+Other engines, physical devices and a full accessibility audit remain unverified.
+
+### Verification and remaining blockers
+
+Initial `bun install --frozen-lockfile` passed (265 installs / 313 packages checked, 11 ms), preserving
+manifest/lock intent. Standalone lint, strict typecheck and build passed. First new unit run was
+94/96: two new tests inspected Query observers before their scheduled notifications; condition-based
+`waitFor` corrected those test assumptions. The next run passed **96/96 in 23 files, 12.38 s**.
+
+The first `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check` passed formatting/lint, **96/96 unit
+in 8.00 s**, strict typechecking and build; browser stage was **114/116 in 5.3 min**, so that aggregate
+**failed** and did not reach its final hygiene stage. Both expensive mobile screenshot scenarios
+passed (metrics 17.5 s, gallery 21.1 s). Two failures were investigated from traces/snapshots:
+
+- The keyboard test sent drop immediately after asynchronous target navigation; it now verifies
+  pickup, target change and cancellation state before the next gesture/drop. Every ordering,
+  cancel, focus and menu assertion remains.
+- The new failed-refresh test assumed the original card remained visible on mobile after adding
+  a list. Mobile correctly activates the new list; the test now selects In progress before asserting
+  retained cards. It still asserts the confirmed new list and only one POST.
+
+Focused correction command:
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-api.spec.ts tests/e2e/sprint-refinement.spec.ts --grep 'keyboard handles|confirmed list save' --workers=2 --trace=on --output=.local/evidence/sprint-improvements/interaction-fixes`:
+**4/4 in 16.7 s**. This result alone is not a clean aggregate.
+
+`bun audit --json` still reports the existing moderate minimatch advisory. The patched major is
+excluded by all current upstream ranges; see the concrete compatibility blocker in
+[dependencies](dependencies.md). No ineffective upgrade or override was applied. Authenticated backend
+success/mutations, current-user capabilities, missing task writes, member/notification schemas and
+cookie/CSRF agreement remain external blockers. No login-branch merge, backend change or live write.
+Routine traces, screenshots, logs, route probes and the preserved before-build remain ignored under
+`.local/evidence/sprint-improvements/`, `.local/sprint-improvements-*`, or Playwright artifact paths.
+
+The second aggregate, after the two interaction-test corrections, was **115/116 in 9.0 min**;
+unit tests were **96/96 in 22.30 s**, bundling 664 ms. Desktop glass-gallery still exceeded the
+30-second case budget (35.9 s including cleanup); mobile gallery passed in 26.2 s, mobile metrics
+in 19.3 s. This is a failed aggregate, not proof that CSS capture alone fully resolved stability.
+The desktop trace shows 12.62 s across four screenshots, about 5.9 s in cleanup, and continued
+completion of the final navigation/assertion after the case deadline. No font/network bottleneck
+or production rendering defect was demonstrated by that failure.
+
+That trace also emitted 40 Canvas2D repeated-read warnings from the contrast helper. An alternating
+32-call before/after probe measured **2.11 / 2.93 s** before and **1.98 / 1.53 s** with
+`willReadFrequently: true`; all 128 computed ratios were identical (4.635239861974281), with
+32 warnings per old round and none per new round. The hint matches the helper's repeated pixel-read
+workload ([HTML canvas settings](https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently)).
+This modest helper improvement does not establish the cause of the whole gallery timeout.
+
+The gallery now isolates **theme/interactive text contrast** from **RTL/responsive/glass evidence**
+in separate fresh page contexts. The original case combined unrelated button hover/active/focus
+state, badge contrast, calendar/tab state and capture geometry, carrying scroll/focus/viewport state
+between those scenarios. Isolation gives each failure its own behavior-specific report/artifacts and
+prevents contrast interactions from influencing RTL widget evidence. Every contrast calculation and
+threshold, both theme-control interactions, all four responsive widths, RTL keys/calendar geometry,
+glass computed-style checks, four captures and missing-route assertion remain. The dark contrast
+check explicitly retains the original 1440×900 viewport. Each scenario owns its state and teardown;
+there are now 120 total browser cases. No runtime gain is attributed to allocating those independent
+scenarios separate case budgets. Timeouts, retries, workers, production animations and effects remain
+unchanged. Final aggregate evidence is reported separately below.
+
+The third aggregate (isolated gallery scenarios) passed **96/96 unit tests in 15.53 s** and the
+production build (503 ms bundling). Its browser result is recorded in the final summary below.
+The mobile column-reorder case exposed another device-scale capture: `horizontal-columns.png`
+took **11.35 s** before pointer movement exceeded the case deadline (35.6 s including cleanup).
+The same test's CSS-scale drag capture took 1.77 s. This extends the earlier demonstrated evidence
+resolution problem to another expanded mobile viewport. All manual Sprint Board captures now use
+CSS resolution consistently, preserving their full content and emulated device properties. The
+pointer movements, gesture steps, themes, widths and assertions are unchanged. No production visual
+effect or test deadline was changed.
+
+The route-byte probe was also repeated against both preserved before-build and final build with
+mocked **successful** API reads and open details, plus both UI-kit routes. It confirmed exactly the
+same totals above; `/ui-kit-glass` matches `/ui-kit`. This is mocked integration, not a live session.
+
+### Final delivery verification — completed 2026-11-12, recorded 2026-11-13
+
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check` passed end to end on the final executable
+source, with the original two workers and no retries:
+
+| Check                           | Actual result                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `bun install --frozen-lockfile` | Passed; 265 installs / 313 packages checked without changes                                      |
+| `bun run format:check`          | Passed                                                                                           |
+| `bun run lint`                  | Passed, zero warnings                                                                            |
+| `bun run test:unit`             | **96/96**, 23 files, **11.78 s**                                                                 |
+| `bun run typecheck`             | Both strict projects passed, invoked by build                                                    |
+| `bun run build`                 | Passed under Bun; 285 modules, **601 ms** bundling                                               |
+| `bun run test:e2e`              | **120/120 in 5.7 min**, installed Chrome desktop / Pixel 7, including **30/30 mocked API cases** |
+| `bun run check:hygiene`         | Passed; 277 candidates, dependency inventory and artifact checks                                 |
+| `bun audit`                     | **Failed**, exit 1: one moderate minimatch 10.2.6 advisory; no compatible upstream fix           |
+
+The third aggregate above was **119/120 in 8.7 min**, with only the mobile column-reorder timeout.
+After consistently using CSS-resolution board artifacts, that case passed in **17.6 s**. Final mobile
+metrics passed in **16.2 s**; glass-gallery contrast in **10.7 s** and responsive evidence in **15.0 s**.
+No browser failure remains in the final aggregate. Earlier red aggregates remain recorded above.
+Some prior cases approached their time limit; one successful local run is not a guarantee against
+future resource-sensitive timing failures. The full-suite under-30-second target remains unmet.
+
+The aggregate's final log is `.local/sprint-improvements-check-delivery.log`. The final advisory log
+is `.local/sprint-improvements-audit-delivery.log`. Earlier aggregate evidence is preserved under
+`.local/evidence/sprint-improvements/aggregate-first/` and `aggregate-second/`; final routine artifacts
+remain in ignored Playwright paths. No hosted CI/history gate was claimed: the local hygiene tool
+reports that history was not requested and its historical policy hash is absent. README/AGENTS.md
+were independently verified unchanged against Git. No commit, push, PR, merge or deployment occurred.
+
+The only post-aggregate changes are documentation/handoff results; final formatting, frozen install,
+hygiene and whitespace verification are recorded in the handoff. Backend authentication/CSRF and
+missing API capabilities remain unverified external prerequisites; mocks do not establish them.
+
+## Sprint Board publication review — 2026-11-13
+
+Reviewed the staged feature changes against fetched `origin/develop` at `d146c96`, with common
+baseline `f08edf1`. The branches remain separate. The merge preview reports conflicts in the
+environment example, dependency manifests/lockfile, API/asset/dependency records, shared HTTP/env,
+icons and Vite configuration. Login's HTTP interface and in-memory token state also need deliberate
+reconciliation; see the [develop review](sprint-board-api-report.md#j-develop-compatibility-review-2026-11-13).
+The preview does not establish that the resolved combination builds or authenticates successfully.
+
+`bun install --frozen-lockfile` passed without changes (265 installs / 313 packages). A fresh
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check` passed formatting, zero-warning lint,
+**96/96 unit tests in 23 files (11.31 s)**, both strict TypeScript projects, the Bun/Vite production
+build (**473 ms** bundling), **120/120 browser cases (5.9 min)** and artifact/candidate hygiene.
+This includes **30/30 mocked API cases**, with desktop Chrome and Pixel 7 emulation. Persian mobile
+light and desktop dark screenshots from this run were visually reviewed. Mobile metrics completed
+in 16.1 s, column/card reordering in 17.9 s and glass responsive evidence in 15.8 s. No executable
+source changed during this publication review; subsequent edits only clarify documentation.
+
+Fresh `bun audit` failed with the existing moderate minimatch 10.2.6 advisory
+GHSA-g3hv-75wg-m249 in lint tooling. No audit suppression or dependency override was applied.
+Real authenticated login/board integration, cookie/CSRF and missing API capabilities remain pending.
+The full-suite under-30-second target remains unmet. Logs and merge-preview output are ignored
+under `.local/sprint-board-publication-*` and `.local/sprint-board-develop-merge-preview.txt`.

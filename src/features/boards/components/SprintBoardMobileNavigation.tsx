@@ -11,6 +11,7 @@ import type { BoardLocale } from '../types/board-types';
 
 type Props = {
   locale: BoardLocale;
+  canCreate?: boolean;
   onSprints: () => void;
   onBoard: () => void;
   onCreate: () => void;
@@ -20,6 +21,7 @@ type Props = {
 
 export function SprintBoardMobileNavigation({
   locale,
+  canCreate = true,
   onSprints,
   onBoard,
   onCreate,
@@ -41,7 +43,12 @@ export function SprintBoardMobileNavigation({
         <BoardIcon />
         <span>{locale === 'fa' ? 'برد' : 'Board'}</span>
       </Button>
-      <Button className="sprint-mobile-create" aria-label={copy.create} onClick={onCreate}>
+      <Button
+        disabled={!canCreate}
+        className="sprint-mobile-create"
+        aria-label={copy.create}
+        onClick={onCreate}
+      >
         <PlusIcon />
       </Button>
       <Button variant="ghost" onClick={onProgress}>

@@ -1,9 +1,10 @@
 import type { HTMLAttributes } from 'react';
 
+import { taskPriorityConfig, type TaskPriority } from '../../lib/task-priority';
 import { cn } from '../../lib/cn';
 
 export type StatusTone = 'todo' | 'doing' | 'review' | 'done' | 'blocked';
-export type PriorityTone = 'urgent' | 'high' | 'medium' | 'low';
+export type PriorityTone = TaskPriority | 'urgent';
 
 const statusClass: Record<StatusTone, string> = {
   todo: 'bg-surface-2 text-text-muted',
@@ -14,10 +15,13 @@ const statusClass: Record<StatusTone, string> = {
 };
 
 const priorityClass: Record<PriorityTone, string> = {
-  urgent: 'bg-danger-soft text-danger-foreground',
-  high: 'bg-warning-soft text-warning-foreground',
-  medium: 'bg-accent-2/40 text-text',
-  low: 'bg-surface-2 text-text-muted',
+  critical: taskPriorityConfig.critical.className,
+  very_high: taskPriorityConfig.very_high.className,
+  high: taskPriorityConfig.high.className,
+  medium: taskPriorityConfig.medium.className,
+  low: taskPriorityConfig.low.className,
+  very_low: taskPriorityConfig.very_low.className,
+  urgent: taskPriorityConfig.critical.className,
 };
 
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
@@ -65,10 +69,7 @@ export function PriorityChip({ priority, label, className, ...props }: PriorityC
       <span
         className={cn(
           'size-1.5 rounded-full',
-          priority === 'urgent' && 'bg-danger',
-          priority === 'high' && 'bg-warning',
-          priority === 'medium' && 'bg-accent',
-          priority === 'low' && 'bg-text-muted',
+          priority === 'urgent' ? 'bg-danger' : taskPriorityConfig[priority].dotClass,
         )}
       />
       {label}

@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark']) {
     for (const locale of ['en', 'fa']) {
       for (const width of [320, 768, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
-        await page.goto(`/sprint-board?theme=${theme}&lang=${locale}&task=kb-101`);
+        await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}&task=101`);
         const panel = page.getByRole('complementary', {
           name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',
         });
@@ -106,7 +106,7 @@ test('long custom status names wrap inside the details selector and still allow 
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/sprint-board?theme=dark&task=kb-101');
+  await page.goto('/sprint-board?mode=demo&theme=dark&task=101');
   await page.getByRole('button', { name: 'In Progress actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Rename list', exact: true }).click();
   const rename = page.getByRole('dialog', { name: 'Rename list', exact: true });
@@ -120,5 +120,5 @@ test('long custom status names wrap inside the details selector and still allow 
   await status.click();
   await page.getByRole('option', { name: 'Review', exact: true }).click();
   await expect(status).toHaveText('Review');
-  await expect(page.locator('[data-column-id="review"] [data-task-id="kb-101"]')).toBeVisible();
+  await expect(page.locator('[data-column-id="3"] [data-task-id="101"]')).toBeVisible();
 });

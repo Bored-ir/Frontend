@@ -2,12 +2,13 @@ import type { SprintTask } from '../../tasks/public-api';
 import type { SprintBoardData } from '../types/board-types';
 
 // Explicitly local prototype data. No API adapter or production fallback consumes this fixture.
+const demoColumnIds: Record<string, string> = { todo: '1', doing: '2', review: '3', done: '4' };
 const tasks: Array<[string, string, string, SprintTask['priority'], string, number]> = [
   ['KB-104', 'Design onboarding flow', 'todo', 'medium', 'Design', 3],
   ['KB-112', 'API rate limiting middleware', 'todo', 'high', 'Backend', 5],
   ['KB-118', 'Write integration tests', 'todo', 'low', 'QA', 3],
   ['KB-101', 'Implement real-time updates', 'doing', 'high', 'Frontend', 5],
-  ['KB-105', 'Refactor authentication middleware', 'doing', 'urgent', 'Security', 8],
+  ['KB-105', 'Refactor authentication middleware', 'doing', 'critical', 'Security', 8],
   ['KB-108', 'Mobile responsive polish', 'doing', 'medium', 'Mobile', 3],
   ['KB-111', 'Add keyboard shortcuts', 'doing', 'low', 'Core', 2],
   ['KB-107', 'Permissions matrix', 'review', 'high', 'Security', 3],
@@ -19,13 +20,15 @@ const tasks: Array<[string, string, string, SprintTask['priority'], string, numb
 
 export function createSprintBoardFixture(): SprintBoardData {
   return {
-    projectId: 'prototype-core',
-    boardId: 'prototype-board',
-    sprintId: 'prototype-sprint-09',
+    workspaceId: 1,
+    boardId: 1,
+    sprintNumber: 9,
     workspace: 'Acme Core Engine',
     columns: [
       {
-        id: 'todo',
+        id: '1',
+        backendId: 1,
+        listType: 'todo',
         name: 'To Do',
         persian: 'برای انجام',
         order: 100,
@@ -33,7 +36,9 @@ export function createSprintBoardFixture(): SprintBoardData {
         completion: 'unfinished',
       },
       {
-        id: 'doing',
+        id: '2',
+        backendId: 2,
+        listType: 'in_progress',
         name: 'In Progress',
         persian: 'در دست انجام',
         order: 200,
@@ -41,7 +46,9 @@ export function createSprintBoardFixture(): SprintBoardData {
         completion: 'unfinished',
       },
       {
-        id: 'review',
+        id: '3',
+        backendId: 3,
+        listType: 'review',
         name: 'Review',
         persian: 'برای بررسی',
         order: 300,
@@ -49,7 +56,9 @@ export function createSprintBoardFixture(): SprintBoardData {
         completion: 'unfinished',
       },
       {
-        id: 'done',
+        id: '4',
+        backendId: 4,
+        listType: 'done',
         name: 'Done',
         persian: 'تمام‌شده',
         order: 400,
@@ -58,36 +67,22 @@ export function createSprintBoardFixture(): SprintBoardData {
       },
     ],
     people: [
-      { id: 'aria', name: 'Aria Chen', role: 'Staff Engineer' },
-      { id: 'sarah', name: 'Sarah Kim', role: 'Product Designer' },
-      { id: 'james', name: 'James Wilson', role: 'Backend Engineer' },
-      { id: 'lina', name: 'Lina Patel', role: 'Frontend Engineer' },
+      { id: '1', backendId: 1, name: 'Aria Chen', role: 'Staff Engineer' },
+      { id: '2', backendId: 2, name: 'Sarah Kim', role: 'Product Designer' },
+      { id: '3', backendId: 3, name: 'James Wilson', role: 'Backend Engineer' },
+      { id: '4', backendId: 4, name: 'Lina Patel', role: 'Frontend Engineer' },
     ],
     tasks: tasks.map(([key, title, columnId, priority, category, points], index) => ({
-      id: key.toLowerCase(),
-      key,
+      id: key.slice(3),
+      backendId: Number(key.slice(3)),
       title,
-      columnId,
+      columnId: demoColumnIds[columnId] ?? columnId,
       priority,
-      categories: [category],
+      category,
       points,
       order: (index + 1) * 100,
-      assigneeId:
-        [
-          'sarah',
-          'james',
-          'aria',
-          'aria',
-          'james',
-          'lina',
-          'aria',
-          'james',
-          'james',
-          'aria',
-          'lina',
-          'james',
-        ][index] ?? 'aria',
-      dueDate: columnId === 'done' ? '2024-10-21' : '2024-10-24',
+      assigneeId: ['2', '3', '1', '1', '3', '4', '1', '3', '3', '1', '4', '3'][index] ?? '1',
+      dueDate: columnId === 'done' ? '2024-10-21T12:00:00+03:30' : '2024-10-24T12:00:00+03:30',
       description:
         key === 'KB-101'
           ? 'Add live task synchronization so the board stays up to date across connected clients. Handle reconnects gracefully and preserve the current board and sprint context.'

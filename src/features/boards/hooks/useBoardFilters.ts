@@ -1,49 +1,68 @@
 import { useState } from 'react';
-import type { PriorityTone } from '../../../shared/ui/primitives/Badge';
-import type { SprintTask, TaskPerson } from '../../tasks/public-api';
+import { taskPriorityConfig, type TaskPriority } from '../../../shared/lib/task-priority';
+import { formatTaskKey, type SprintTask, type TaskPerson } from '../../tasks/public-api';
 import type { BoardLocale } from '../types/board-types';
 
-const priorityOrder = { urgent: 0, high: 1, medium: 2, low: 3 };
-
-/** Display filters never change board membership, manual ordering or sprint-wide totals. */
-export function useBoardFilters(allTasks: SprintTask[], people: TaskPerson[], locale: BoardLocale) {
+export function useBoardFilters() {
   const [query, setQuery] = useState('');
-  const [priority, setPriority] = useState<PriorityTone | ''>('');
+  const [priority, setPriority] = useState<TaskPriority | ''>('');
+  const [category, setCategory] = useState('');
+  const [storyPoint, setStoryPoint] = useState<number | null>(null);
   const [sort, setSort] = useState<'manual' | 'priority' | 'title'>('manual');
   const [myWork, setMyWork] = useState(false);
-  const tasks = allTasks
-    .filter((task) => {
-      const assignee = people.find((person) => person.id === task.assigneeId);
-      return (
-        (!priority || task.priority === priority) &&
-        (!myWork || task.assigneeId === 'aria') &&
-        `${task.key} ${task.title} ${task.categories.join(' ')} ${assignee?.name ?? ''}`
-          .toLocaleLowerCase()
-          .includes(query.trim().toLocaleLowerCase())
-      );
-    })
-    .sort((a, b) =>
-      sort === 'priority'
-        ? priorityOrder[a.priority] - priorityOrder[b.priority] || a.order - b.order
-        : sort === 'title'
-          ? a.title.localeCompare(b.title, locale)
-          : a.order - b.order,
-    );
   return {
     query,
     setQuery,
     priority,
     setPriority,
+    category,
+    setCategory,
+    storyPoint,
+    setStoryPoint,
     sort,
     setSort,
     myWork,
     setMyWork,
-    tasks,
-    manualOrder: sort === 'manual' && !query && !priority && !myWork,
+    request: { search: query.trim(), priority, category, story_point: storyPoint },
+    manualOrder:
+      sort === 'manual' && !query && !priority && !category && storyPoint === null && !myWork,
     clearFilters() {
       setQuery('');
       setPriority('');
+      setCategory('');
+      setStoryPoint(null);
       setMyWork(false);
     },
   };
+}
+export type BoardFilterState = ReturnType<typeof useBoardFilters>;
+export function selectBoardTasks(
+  allTasks: SprintTask[],
+  people: TaskPerson[],
+  locale: BoardLocale,
+  filters: BoardFilterState,
+  serverFiltered: boolean,
+) {
+  return allTasks
+    .filter((task) => {
+      if (serverFiltered) return true;
+      const assignee = people.find((person) => person.id === task.assigneeId);
+      return (
+        (!filters.priority || task.priority === filters.priority) &&
+        (!filters.category || task.category === filters.category) &&
+        (filters.storyPoint === null || task.points === filters.storyPoint) &&
+        (!filters.myWork || task.assigneeId === '1') &&
+        `${formatTaskKey(task.backendId)} ${task.title} ${task.category} ${assignee?.name ?? ''}`
+          .toLocaleLowerCase()
+          .includes(filters.query.trim().toLocaleLowerCase())
+      );
+    })
+    .sort((a, b) =>
+      filters.sort === 'priority'
+        ? taskPriorityConfig[a.priority].order - taskPriorityConfig[b.priority].order ||
+          a.order - b.order
+        : filters.sort === 'title'
+          ? a.title.localeCompare(b.title, locale)
+          : a.order - b.order,
+    );
 }

@@ -12,7 +12,7 @@ const SidebarPreviewPage = lazy(() =>
 );
 
 const SprintBoardPage = lazy(() =>
-  import('./pages/SprintBoardPage').then((module) => ({ default: module.SprintBoardPage })),
+  import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
 );
 
 /**

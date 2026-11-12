@@ -16,15 +16,17 @@ const pointer = PointerSensor.configure({
 
 export function BoardDragProvider({
   children,
+  persistent = false,
   locale,
   onMoveColumn,
   onMoveTask,
   onDraggingChange,
 }: {
   children: ReactNode;
+  persistent?: boolean;
   locale: BoardLocale;
   onDraggingChange: (dragging: boolean) => void;
-  onMoveColumn: (id: string, index: number) => void;
+  onMoveColumn: (id: string, index: number) => void | Promise<void>;
   onMoveTask: (id: string, columnId: string, index: number) => void;
 }) {
   const reducedMotion = useBoardMedia('(prefers-reduced-motion: reduce)');
@@ -43,7 +45,7 @@ export function BoardDragProvider({
       focusTarget.current = null;
     }
   }, [dragging, handles]);
-  function finish(event: DragEndEvent) {
+  async function finish(event: DragEndEvent) {
     setDragging(false);
     onDraggingChange(false);
     const { source, target } = event.operation;
@@ -54,8 +56,16 @@ export function BoardDragProvider({
       setAnnouncement(fa ? 'جابه‌جایی لغو شد.' : 'Move canceled.');
       return;
     }
-    const id = source.type === 'column' ? String(source.data.columnId) : String(source.id);
-    if (source.type === 'column' && isSortable(target)) onMoveColumn(id, target.index);
+    const id = source.type === 'column' ? String(source.data.columnId) : String(source.data.taskId);
+    if (source.type === 'column' && isSortable(target)) {
+      if (persistent) setAnnouncement(fa ? 'در حال ذخیره…' : 'Saving list position…');
+      try {
+        await onMoveColumn(id, target.index);
+      } catch {
+        setAnnouncement(fa ? 'ذخیره انجام نشد.' : 'List position was not saved.');
+        return;
+      }
+    }
     if (source.type === 'task') {
       const columnId =
         target.type === 'task-list'
@@ -72,7 +82,15 @@ export function BoardDragProvider({
             : 0;
       onMoveTask(id, columnId, index);
     }
-    setAnnouncement(fa ? 'ترتیب در این جلسه ذخیره شد.' : 'Arrangement saved for this session.');
+    setAnnouncement(
+      persistent
+        ? fa
+          ? 'موقعیت فهرست با سرور هماهنگ شد.'
+          : 'List position reconciled with the server.'
+        : fa
+          ? 'ترتیب در این جلسه ذخیره شد.'
+          : 'Arrangement saved for this session.',
+    );
   }
   return (
     <DragDropProvider

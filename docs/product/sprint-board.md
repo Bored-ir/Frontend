@@ -280,3 +280,18 @@ src/features/tasks/components/.gitkeep
 src/features/tasks/lib/.gitkeep
 src/features/tasks/types/.gitkeep
 ```
+
+## API integration mode (2026-11-12)
+
+The local-only scope above now describes the deliberately enabled `?mode=demo` route. Default
+`/sprint-board` uses an owned-board chooser, and `?board=<integer>` loads a specific backend board.
+Approved visual presentation remains the existing prototype; this work adds data/state adaptations,
+not new design approval. Read-only API tasks retain selection/details/dossier and display actual
+priority, single category, assignee summary, integer-derived KB key and ISO timestamps. Task writes
+and My Work are visibly unavailable; list create/name/position/delete use documented endpoints.
+Server status supplies all API progress/capacity/timing, including unlimited/null capacity.
+
+Demo retains creation, duplicate form, editing, checklists, comments and pointer/keyboard ordering.
+It now uses six priorities, integer-derived IDs, one category, integer estimates and explicit ISO
+date-time input. Dates keep offsets and are not rewritten during unrelated edits. Reload resets all
+demo changes. See [contract](../api-contract.md), [gaps](../api-gaps.md) and [all endpoint coverage](../api-coverage.md).

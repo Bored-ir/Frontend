@@ -112,3 +112,78 @@ See [ADR 0003](decisions/0003-local-compliance.md).
 Production UI still requires approved Figma, a browser support policy, agreed API/authentication/
 timezone semantics and a test environment. Full system/C4 and sequence diagrams remain team work;
 this document describes only the frontend foundation.
+
+## Sprint Board API integration (2026-11-12)
+
+The earlier local-only description above is superseded for the default Sprint Board route. The
+existing card/column/dialog/theme/RTL compositions remain; `SprintBoardRoute` selects an explicit
+mode and owns filter state. `/sprint-board?board=<integer>` uses real API responses;
+`/sprint-board` loads an owned-board chooser. Shared-board links can specify their integer ID directly.
+`?mode=demo` alone opts into fixtures, `useDemoSprintBoard` and local reducer interactions. Failures
+in API mode never select demo mode. No login page existed or was added.
+
+`src/main.tsx` composes one `ApiProvider` / QueryClient around the application. Feature hooks own
+server fetching and mutation/invalidation. Keys include session scope, integer board ID, part and
+all server filters. Search is debounced 300 ms, obsolete query signals reach Fetch, and prior list
+results are retained only within the same board/session while a replacement request runs. Sort and
+other transient filters/selection/dialog/form drafts remain local; server models are not copied into
+a reducer. Stable task identity survives refetch; missing selections are reported as removed/filtered.
+
+The request pipeline is UI → feature hooks → `board-api` → shared `apiRequest` → native Fetch.
+JSON is validated with focused Zod schemas before DTO adapters map to presentation models. List
+writes validate exact strict request fields and wait for server completion, then invalidate only
+that board's metadata/lists/status/filter queries. No speculative optimistic order or fake save is
+shown. Delete confirms the cascade. Failed writes preserve form input and display errors.
+
+`board-capabilities` separates available endpoint behavior from server authorization. API task
+writes, drag actions, duplicate forms, checklist/comments and My Work are unavailable. List controls
+attempt documented operations and honor backend denials; there is no invented current user or
+privileged owner UI role. Member/notification schemas are incomplete; actual task assignee summaries
+are distinct from a full member roster. See [API gaps](api-gaps.md).
+
+The shared session boundary accepts a replaceable token provider without storage. All requests retain
+cookie credentials; only protected requests request Bearer injection. Explicit session changes and
+401 cancel/remove private queries and reset mutation cache; scope changes prevent previous-account
+responses from becoming current data. 403 does not expire authentication. The host must call
+`setTokenProvider()` on login/logout/account changes; no refresh mechanism or cookie CSRF name is
+invented. The development proxy is separate from production serving and authentication.
+
+Workspace details are fetched only after board metadata supplies its integer workspace ID, with a
+separate session/workspace key. The sidebar uses that response's name rather than a fixture name.
+Unavailable workspace details do not block card/list reads. Board/status/filter/workspace response
+identities are checked against requested IDs so a server mismatch cannot silently cross cache scopes.
+Confirmed list mutation responses update matching cached lists before canonical refetch; failed
+requests never optimistically change those lists. Filtered caches retain their own card subsets.
+
+When a new filter request fails, the view can use an explicitly labelled prior successful result
+from that same board/session's Query cache. This keeps list drafts and selection state mounted;
+it never turns the failed query into success or represents old rows as current filter matches.
+Card footers show compact dates in the source offset; full timestamp strings remain unchanged in
+models and detail controls. API detail cycle labels use the card's actual nullable sprint number.
+
+## Sprint Board mode boundaries and account transitions — 2026-11-12 follow-up
+
+`SprintBoardRoute` owns locale and a localized Suspense boundary, then imports exactly one mode:
+`DemoSprintBoardPage` owns fixture/reducer composition; `ApiSprintBoardPage` owns the chooser,
+protected query hooks and adapters. Both reuse `SprintBoardView`. A demo visit does not request the
+API composition/schema chunk, and an API visit does not request the fixture/reducer chunk.
+The application-wide `ApiProvider` remains mounted once; no additional QueryClient/cache or HTTP
+client is created. UI-kit continues to share task forms without importing board API schemas/hooks.
+
+Board response/write schemas and date fields import `zod/mini` from the existing pinned Zod package.
+Functional constructors keep the same validation at network/form boundaries; the optimization removes
+unused validator method/locale code, not validation. No manual vendor chunks or speculative memoization
+are needed. Measured loaded script totals, including shared chunks, are in [testing](testing.md).
+
+The API composition keys its board subtree by session scope **and** integer board ID. Explicit host
+account changes reset local board selection, dialogs and filters along with the existing private-cache
+clearing. This prevents transient private UI state from surviving a session switch even if new-account
+cache data is immediately available. No login or token refresh is implemented.
+
+A failed refresh labels the last available rows without implying that a filter change caused the
+failure: confirmed mutations may also be followed by a failed read. Confirmed list fields remain
+visible, filtered card subsets survive reconciliation, and retry reissues reads rather than replaying
+the write. Forbidden feedback describes the denied action; a list-write denial does not falsely state
+that all board access is forbidden. A forbidden board/list read still hides private board content.
+Task date input clears obsolete validation feedback when corrected, including restoration of the
+already saved full timestamp without a redundant write.

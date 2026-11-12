@@ -17,6 +17,7 @@ import type { BoardLocale } from '../types/board-types';
 
 export function SprintBoardNavigation({
   open,
+  apiMode = false,
   locale,
   workspace,
   presentation,
@@ -25,6 +26,7 @@ export function SprintBoardNavigation({
   onProfile,
 }: {
   open: boolean;
+  apiMode?: boolean;
   locale: BoardLocale;
   workspace: string;
   presentation: 'inline' | 'drawer';
@@ -58,7 +60,14 @@ export function SprintBoardNavigation({
           label: copy.workspace,
           items: [
             { id: 'home', label: copy.home, href: '/ui-kit', icon: <DashboardIcon /> },
-            { id: 'sprints', label: copy.sprints, href: '/sprint-board', icon: <BoardIcon /> },
+            {
+              id: 'sprints',
+              label: copy.sprints,
+              href: apiMode
+                ? window.location.pathname + window.location.search
+                : '/sprint-board?mode=demo',
+              icon: <BoardIcon />,
+            },
             {
               id: 'roadmap',
               label: copy.roadmap,
@@ -93,8 +102,14 @@ export function SprintBoardNavigation({
         ],
       }}
       profile={{
-        name: 'Aria Chen',
-        description: locale === 'fa' ? 'مهندس ارشد · نمونه' : 'Staff Engineer · Sample',
+        name: apiMode ? '?' : 'Aria Chen',
+        description: apiMode
+          ? locale === 'fa'
+            ? 'هویت متصل نیست'
+            : 'Identity unavailable'
+          : locale === 'fa'
+            ? 'مهندس ارشد · نمونه'
+            : 'Staff Engineer · Sample',
         menuLabel: locale === 'fa' ? 'منوی حساب کاربری' : 'Account menu',
         items: [
           { id: 'profile', label: copy.profile, onSelect: onProfile },
@@ -120,9 +135,15 @@ export function SprintBoardNavigation({
           <div className="sprint-prototype-note">
             <span>
               <SprintIcon />
-              {copy.local}
+              {apiMode ? (locale === 'fa' ? 'حالت API' : 'API mode') : copy.local}
             </span>
-            <p>{copy.localDescription}</p>
+            <p>
+              {apiMode
+                ? locale === 'fa'
+                  ? 'داده‌های واقعی؛ ذخیرهٔ وظیفه هنوز پشتیبانی نمی‌شود.'
+                  : 'Live data. Task writes are unavailable.'
+                : copy.localDescription}
+            </p>
             <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>
           </div>
         ) : (

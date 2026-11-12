@@ -1,15 +1,18 @@
+import { TaskDueDateField } from './TaskDueDateField';
+import { taskPriorityConfig } from '../../../shared/lib/task-priority';
+import { formatTaskKey } from '../lib/task-key';
 import { useEffect, useRef, useState } from 'react';
 import { SidePanel } from '../../../shared/ui/overlays/SidePanel';
 import { AssignPopover } from '../../../shared/ui/overlays/Popover';
-import { DatePickerPopover } from '../../../shared/ui/overlays/DatePickerPopover';
+
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { Checklist } from '../../../shared/ui/compositions/Checklist';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
-import { CalendarIcon, ExpandIcon, MoreIcon } from '../../../shared/ui/primitives/icons';
-import { dateOnly, formatTaskDate, taskDate, taskPriorities } from '../lib/task-form';
+import { ExpandIcon, MoreIcon } from '../../../shared/ui/primitives/icons';
+import { taskPriorities } from '../lib/task-form';
 import type { SprintTask, TaskColumnOption, TaskInput, TaskPerson } from '../types/task-types';
 import { TaskActivity } from './TaskActivity';
 import { TaskDescription } from './TaskDescription';
@@ -24,6 +27,8 @@ type Props = {
   onClose: () => void;
   onUpdate: (id: string, changes: Partial<TaskInput>) => void;
   onComment: (id: string, body: string) => void;
+  readOnly?: boolean;
+  sprintNumber?: number | undefined;
   onDuplicate: (task: SprintTask, presentation?: 'sprint' | 'dossier') => void;
 };
 
@@ -37,6 +42,8 @@ export function TaskDetailsPanel({
   onUpdate,
   onComment,
   onDuplicate,
+  readOnly = false,
+  sprintNumber,
 }: Props) {
   const [dossier, setDossier] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -59,8 +66,11 @@ export function TaskDetailsPanel({
   }, [dossier, open]);
   const fa = locale === 'fa';
   if (!task) return null;
+  const cycleNumber = readOnly ? task.sprintNumber : sprintNumber;
   const assignee = people.find((person) => person.id === task.assigneeId);
-  const update = (changes: Partial<TaskInput>) => onUpdate(task.id, changes);
+  const update = (changes: Partial<TaskInput>) => {
+    if (!readOnly) onUpdate(task.id, changes);
+  };
   return (
     <SidePanel
       presentation={dossier ? 'centered' : 'docked'}
@@ -90,18 +100,14 @@ export function TaskDetailsPanel({
       header={
         <>
           <div className="sprint-detail-chips">
-            {task.categories.slice(0, 1).map((category) => (
+            {(task.category ? [task.category] : []).map((category) => (
               <Badge key={category} tone="primary">
                 {category}
               </Badge>
             ))}
             <PriorityChip
               priority={task.priority}
-              label={
-                fa
-                  ? { urgent: 'فوری', high: 'زیاد', medium: 'متوسط', low: 'کم' }[task.priority]
-                  : `${task.priority.charAt(0).toUpperCase()}${task.priority.slice(1)} Priority`
-              }
+              label={taskPriorityConfig[task.priority][locale]}
             />
           </div>
           <div className="sprint-detail-actions">
@@ -129,6 +135,7 @@ export function TaskDetailsPanel({
               items={[
                 {
                   id: 'edit',
+                  disabled: readOnly,
                   label: fa ? 'ویرایش عنوان' : 'Edit title',
                   onSelect: () => {
                     setTitle(task.title);
@@ -137,11 +144,13 @@ export function TaskDetailsPanel({
                 },
                 {
                   id: 'duplicate',
+                  disabled: readOnly,
                   label: fa ? 'کپی وظیفه' : 'Duplicate task',
                   onSelect: () => onDuplicate(task),
                 },
                 {
                   id: 'new-dossier',
+                  disabled: readOnly,
                   label: fa ? 'پروندهٔ وظیفهٔ جدید' : 'New task dossier',
                   onSelect: () => onDuplicate(task, 'dossier'),
                 },
@@ -163,7 +172,7 @@ export function TaskDetailsPanel({
             <span>{fa ? 'چرخهٔ فعال' : 'Active cycle'}</span>
           </p>
         )}
-        <bdi className="sprint-detail-key">{task.key}</bdi>
+        <bdi className="sprint-detail-key">{formatTaskKey(task.backendId)}</bdi>
         {editingId === task.id ? (
           <form
             className="sprint-title-edit"
@@ -200,7 +209,7 @@ export function TaskDetailsPanel({
               people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
               onSelect={(person) => update({ assigneeId: person.id })}
               trigger={
-                <Button variant="ghost" surface="glass" size="sm">
+                <Button variant="ghost" surface="glass" size="sm" disabled={readOnly}>
                   <Avatar
                     aria-hidden="true"
                     className="sprint-detail-assignee-avatar"
@@ -218,10 +227,13 @@ export function TaskDetailsPanel({
             <span>{fa ? 'چرخه' : 'Cycle'}</span>
             <strong>
               <i className="sprint-status-dot tone-peach" />
-              {fa ? 'اسپرینت ۰۹' : 'Sprint 09'}
+              {cycleNumber === undefined || cycleNumber === null
+                ? '—'
+                : `${fa ? 'اسپرینت' : 'Sprint'} ${cycleNumber}`}
             </strong>
           </div>
           <SelectField
+            disabled={readOnly}
             label={fa ? 'وضعیت' : 'Status'}
             surface="glass"
             containerClassName="sprint-detail-status"
@@ -234,34 +246,29 @@ export function TaskDetailsPanel({
           />
           <div className="sprint-detail-due">
             <span>{fa ? 'مهلت' : 'Due date'}</span>
-            <DatePickerPopover
-              className="sprint-detail-popover"
-              value={taskDate(task.dueDate)}
-              label={fa ? 'تغییر مهلت' : 'Change due date'}
-              locale={fa ? 'fa-IR' : 'en-US'}
-              onChange={(value) => update({ dueDate: dateOnly(value) })}
-              trigger={
-                <Button variant="ghost" surface="glass" size="sm">
-                  <CalendarIcon />
-                  <span className="sprint-detail-control-label">
-                    {formatTaskDate(task.dueDate, fa ? 'fa-IR' : 'en-US') ||
-                      (fa ? 'بدون تاریخ' : 'No date')}
-                  </span>
-                </Button>
-              }
+            <TaskDueDateField
+              key={`${task.id}:${task.dueDate}`}
+              value={task.dueDate}
+              locale={locale}
+              readOnly={readOnly}
+              onChange={(dueDate) => update({ dueDate })}
             />
           </div>
         </div>
         {dossier && (
           <div className="sprint-dossier-fields">
             <SelectField
+              disabled={readOnly}
               label={fa ? 'اولویت' : 'Priority'}
               containerClassName="sprint-detail-priority"
               controlClassName="sprint-detail-priority-control"
               valueClassName="sprint-detail-priority-value"
               surface="glass"
               value={task.priority}
-              options={taskPriorities}
+              options={taskPriorities.map((item) => ({
+                ...item,
+                label: taskPriorityConfig[item.value][locale],
+              }))}
               onValueChange={(value) => {
                 const priority = taskPriorities.find((item) => item.value === value);
                 if (priority) update({ priority: priority.value });
@@ -274,64 +281,81 @@ export function TaskDetailsPanel({
               </strong>
             </div>
             <div className="sprint-dossier-tags">
-              {task.categories.map((category) => (
+              {(task.category ? [task.category] : []).map((category) => (
                 <Badge key={category}>{category}</Badge>
               ))}
             </div>
           </div>
         )}
-        <TaskDescription
-          surface="glass"
-          task={task}
-          locale={locale}
-          dossier={dossier}
-          onSave={(id, description) => onUpdate(id, { description })}
-          drafts={descriptionDrafts}
-          onDraftsChange={setDescriptionDrafts}
-        />
-        <div className="sprint-detail-checklist">
-          <Checklist
-            surface="glass"
-            key={task.id}
-            title={fa ? 'چک‌لیست' : 'Checklist'}
-            items={task.checklist}
-            onToggle={(id, completed) =>
-              update({
-                checklist: task.checklist.map((item) =>
-                  item.id === id ? { ...item, completed } : item,
-                ),
-              })
-            }
-            onAdd={(label) =>
-              update({
-                checklist: [
-                  ...task.checklist,
-                  { id: crypto.randomUUID(), label, completed: false },
-                ],
-              })
-            }
-            {...(fa
-              ? {
-                  labels: {
-                    empty: 'زیرکاری وجود ندارد.',
-                    add: 'افزودن',
-                    newItem: 'زیرکار جدید',
-                    completed: 'تکمیل‌شده',
-                  },
+        {readOnly && (
+          <p role="status">
+            {fa
+              ? 'ویرایش وظیفه، زیرکار و دیدگاه هنوز در API پشتیبانی نمی‌شود.'
+              : 'Task edits, checklists and comments are unavailable in the API.'}
+          </p>
+        )}
+        <fieldset disabled={readOnly} className="contents">
+          {readOnly ? (
+            <p className="whitespace-pre-wrap">{task.description}</p>
+          ) : (
+            <TaskDescription
+              surface="glass"
+              task={task}
+              locale={locale}
+              dossier={dossier}
+              onSave={(id, description) => onUpdate(id, { description })}
+              drafts={descriptionDrafts}
+              onDraftsChange={setDescriptionDrafts}
+            />
+          )}
+          {!readOnly && (
+            <>
+              <div className="sprint-detail-checklist">
+                <Checklist
+                  surface="glass"
+                  key={task.id}
+                  title={fa ? 'چک‌لیست' : 'Checklist'}
+                  items={task.checklist}
+                  onToggle={(id, completed) =>
+                    update({
+                      checklist: task.checklist.map((item) =>
+                        item.id === id ? { ...item, completed } : item,
+                      ),
+                    })
+                  }
+                  onAdd={(label) =>
+                    update({
+                      checklist: [
+                        ...task.checklist,
+                        { id: crypto.randomUUID(), label, completed: false },
+                      ],
+                    })
+                  }
+                  {...(fa
+                    ? {
+                        labels: {
+                          empty: 'زیرکاری وجود ندارد.',
+                          add: 'افزودن',
+                          newItem: 'زیرکار جدید',
+                          completed: 'تکمیل‌شده',
+                        },
+                      }
+                    : {})}
+                />
+              </div>
+              <TaskActivity
+                surface="glass"
+                task={task}
+                locale={locale}
+                onComment={onComment}
+                draft={commentDrafts[task.id] ?? ''}
+                onDraftChange={(value) =>
+                  setCommentDrafts((current) => ({ ...current, [task.id]: value }))
                 }
-              : {})}
-          />
-        </div>
-        <TaskActivity
-          surface="glass"
-          task={task}
-          locale={locale}
-          onComment={onComment}
-          draft={commentDrafts[task.id] ?? ''}
-          onDraftChange={(value) =>
-            setCommentDrafts((current) => ({ ...current, [task.id]: value }))
-          }
-        />
+              />
+            </>
+          )}
+        </fieldset>
       </div>
     </SidePanel>
   );

@@ -1,9 +1,11 @@
+import { z } from 'zod/mini';
+import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { normalizeDigits } from '../../../shared/lib/normalize-digits';
 import type { TaskColumnOption, TaskInput } from '../types/task-types';
 
 export type TaskDraft = Omit<TaskInput, 'points'> & { points: string };
 export type TaskErrors = Partial<
-  Record<'title' | 'columnId' | 'points' | 'checklist' | 'submit', string>
+  Record<'title' | 'columnId' | 'points' | 'checklist' | 'submit' | 'dueDate', string>
 >;
 export const taskCategories = [
   'Frontend',
@@ -18,12 +20,10 @@ export const taskCategories = [
   'DevOps',
   'DB',
 ];
-export const taskPriorities = [
-  { value: 'urgent', label: 'Urgent' },
-  { value: 'high', label: 'High Priority' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
-] satisfies Array<{ value: TaskInput['priority']; label: string }>;
+export const taskPriorities = taskPriorityValues.map((value) => ({
+  value,
+  label: taskPriorityConfig[value].en,
+}));
 
 export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft {
   return initial
@@ -31,7 +31,7 @@ export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft 
         ...initial,
         title: initial.title,
         points: initial.points === null ? '' : String(initial.points),
-        categories: [...initial.categories],
+        category: initial.category,
         checklist: initial.checklist.map((item) => ({ ...item, id: crypto.randomUUID() })),
       }
     : {
@@ -39,8 +39,8 @@ export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft 
         columnId,
         priority: 'medium',
         assigneeId: '',
-        dueDate: '',
-        categories: [],
+        dueDate: null,
+        category: '',
         points: '',
         description: '',
         checklist: [],
@@ -68,8 +68,14 @@ export function validateTaskDraft(
   if (!columns.some((column) => column.id === draft.columnId))
     errors.columnId = fa ? 'یک فهرست موجود را انتخاب کنید.' : 'Choose an available list.';
   const value = normalizeDigits(draft.points).trim();
-  if (value && (!Number.isFinite(Number(value)) || Number(value) < 0))
-    errors.points = fa ? 'امتیاز باید عددی نامنفی باشد.' : 'Enter a non-negative number of points.';
+  if (value && (!Number.isSafeInteger(Number(value)) || Number(value) < 0))
+    errors.points = fa
+      ? 'امتیاز باید عدد صحیح نامنفی باشد.'
+      : 'Enter a non-negative integer number of points.';
+  if (draft.dueDate && !z.iso.datetime({ offset: true }).safeParse(draft.dueDate).success)
+    errors.dueDate = fa
+      ? 'تاریخ و زمان را همراه منطقهٔ زمانی وارد کنید.'
+      : 'Enter an ISO date-time including Z or a timezone offset.';
   if (draft.checklist.some((item) => !item.label.trim()))
     errors.checklist = fa
       ? 'متن زیرکار را وارد کنید یا ردیف خالی را حذف کنید.'
@@ -87,33 +93,29 @@ export function taskInputFromDraft(draft: TaskDraft): TaskInput {
   };
 }
 
-export function formatTaskDate(value: string, locale = 'en-US'): string {
+function formatAtSourceOffset(
+  value: string | null,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
   if (!value) return '';
-  const date = taskDate(value);
-  return date
-    ? new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        calendar: 'gregory',
-      }).format(date)
-    : value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const offset = value.endsWith('Z') ? 'UTC' : value.slice(-6);
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: offset }).format(date);
 }
 
-export function taskDate(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const [year, month, day] = value.split('-').map(Number);
-  if (year === undefined || month === undefined || day === undefined) return null;
-  const result = new Date(year, month - 1, day);
-  return result.getFullYear() === year &&
-    result.getMonth() === month - 1 &&
-    result.getDate() === day
-    ? result
-    : null;
+export function formatTaskDate(value: string | null, locale = 'en-US'): string {
+  return formatAtSourceOffset(value, locale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
-export function dateOnly(value: Date | null): string {
-  return value
-    ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
-    : '';
+/** A compact card label never changes the full timestamp used by details and adapters. */
+export function formatTaskCardDate(value: string | null, locale = 'en-US'): string {
+  return formatAtSourceOffset(value, locale, { month: 'short', day: 'numeric' });
 }

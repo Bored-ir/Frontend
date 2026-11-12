@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { TextInput } from '../../../shared/ui/primitives/Input';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -13,7 +13,7 @@ export function ListNameModal({
   rename = false,
 }: {
   initialName?: string;
-  onSave: (name: string) => void;
+  onSave: (name: string) => void | Promise<void>;
   onClose: () => void;
   locale: BoardLocale;
   rename?: boolean;
@@ -22,12 +22,16 @@ export function ListNameModal({
   const formId = useId();
   const [name, setName] = useState(initialName);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
   return (
     <Modal
       open
       title={rename ? copy.renameList : copy.addList}
       size="small"
-      onClose={onClose}
+      onClose={() => {
+        if (!submitting.current) onClose();
+      }}
       description={
         locale === 'fa'
           ? 'فهرست‌ها کارهای این اسپرینت را مرتب می‌کنند.'
@@ -35,10 +39,10 @@ export function ListNameModal({
       }
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button disabled={pending} variant="ghost" onClick={onClose}>
             {copy.cancel}
           </Button>
-          <Button type="submit" form={formId}>
+          <Button disabled={pending} type="submit" form={formId}>
             {rename ? copy.save : copy.addList}
           </Button>
         </>
@@ -47,14 +51,29 @@ export function ListNameModal({
       <form
         id={formId}
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
+          if (submitting.current) return;
           if (!name.trim()) {
             setError(copy.listRequired);
             return;
           }
-          onSave(name.trim());
-          onClose();
+          submitting.current = true;
+          setPending(true);
+          setError('');
+          try {
+            await onSave(name.trim());
+            onClose();
+          } catch {
+            setError(
+              locale === 'fa'
+                ? 'ذخیره انجام نشد. نام حفظ شده؛ دوباره تلاش کنید.'
+                : 'Could not save the list. Your name is preserved; please try again.',
+            );
+          } finally {
+            submitting.current = false;
+            setPending(false);
+          }
         }}
       >
         <TextInput
@@ -62,6 +81,8 @@ export function ListNameModal({
           value={name}
           autoFocus
           required
+          maxLength={255}
+          disabled={pending}
           onChange={(event) => setName(event.target.value)}
           {...(error ? { error } : {})}
         />

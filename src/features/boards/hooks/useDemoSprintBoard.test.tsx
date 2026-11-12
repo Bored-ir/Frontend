@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { useSprintBoard } from './useSprintBoard';
+import { useDemoSprintBoard } from './useDemoSprintBoard';
 
-test('creates real ordered lists and tasks, preserving stable completion when lists change', () => {
-  const { result } = renderHook(useSprintBoard);
+test('creates demo ordered lists and tasks, preserving stable completion when lists change', () => {
+  const { result } = renderHook(useDemoSprintBoard);
   const original = result.current.columns.map((column) => ({ ...column }));
   let id = '';
   act(() => {
@@ -22,7 +22,7 @@ test('creates real ordered lists and tasks, preserving stable completion when li
       priority: 'medium',
       assigneeId: '',
       dueDate: '',
-      categories: [],
+      category: '',
       points: 5,
       description: '',
       checklist: [],
@@ -34,10 +34,10 @@ test('creates real ordered lists and tasks, preserving stable completion when li
     points: 5,
   });
   act(() => {
-    result.current.renameColumn('done', 'Archived');
-    result.current.reorderColumn('done', -1);
+    result.current.renameColumn('4', 'Archived');
+    result.current.reorderColumn('4', -1);
   });
-  expect(result.current.columns.find((column) => column.id === 'done')).toMatchObject({
+  expect(result.current.columns.find((column) => column.id === '4')).toMatchObject({
     name: 'Archived',
     completion: 'complete',
   });
@@ -45,27 +45,25 @@ test('creates real ordered lists and tasks, preserving stable completion when li
 });
 
 test('keeps task updates, checklist and comments on the selected entity', () => {
-  const { result } = renderHook(useSprintBoard);
-  const task = result.current.data.tasks.find((item) => item.id === 'kb-101');
+  const { result } = renderHook(useDemoSprintBoard);
+  const task = result.current.data.tasks.find((item) => item.id === '101');
   expect(task).toBeDefined();
   act(() => {
-    result.current.updateTask('kb-101', { columnId: 'review' });
-    result.current.addComment('kb-101', '  Ready for review.  ');
+    result.current.updateTask('101', { columnId: '3' });
+    result.current.addComment('101', '  Ready for review.  ');
   });
-  expect(result.current.data.tasks.find((item) => item.id === 'kb-101')).toMatchObject({
-    columnId: 'review',
+  expect(result.current.data.tasks.find((item) => item.id === '101')).toMatchObject({
+    columnId: '3',
   });
+  expect(result.current.data.tasks.find((item) => item.id === '101')?.comments.at(-1)?.body).toBe(
+    'Ready for review.',
+  );
   expect(
-    result.current.data.tasks.find((item) => item.id === 'kb-101')?.comments.at(-1)?.body,
-  ).toBe('Ready for review.');
-  expect(
-    result.current.data.tasks
-      .filter((item) => item.id !== 'kb-101')
-      .flatMap((item) => item.comments),
+    result.current.data.tasks.filter((item) => item.id !== '101').flatMap((item) => item.comments),
   ).toHaveLength(0);
   act(() => {
-    result.current.updateTask('kb-101', { columnId: 'missing' });
+    result.current.updateTask('101', { columnId: 'missing' });
   });
-  expect(result.current.data.tasks.find((item) => item.id === 'kb-101')?.columnId).toBe('review');
+  expect(result.current.data.tasks.find((item) => item.id === '101')?.columnId).toBe('3');
   expect(() => result.current.addColumn('   ')).toThrow('Enter a list name.');
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function openBoard(page: Page) {
-  await page.goto('/sprint-board?theme=dark');
+  await page.goto('/sprint-board?mode=demo&theme=dark');
   await expect(page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true })).toBeVisible();
 }
 async function addList(page: Page, name: string) {
@@ -50,7 +50,7 @@ test('description save, cancel, empty values and per-task drafts update the sele
   await description.getByRole('button', { name: 'Edit description' }).click();
   await expect(description.getByRole('textbox')).toHaveValue(original);
   await description.getByRole('textbox').fill('First task draft\nPersian: توضیحات');
-  await page.screenshot({ path: info.outputPath('description-editing.png') });
+  await page.screenshot({ path: info.outputPath('description-editing.png'), scale: 'css' });
   await second.click();
   await expect(description.getByRole('textbox')).toHaveCount(0);
   await description.getByRole('button', { name: 'Edit description' }).click();
@@ -95,7 +95,7 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
   await page.keyboard.press('Escape');
   await expect(profile).toBeHidden();
   await expect(nav.getByRole('button', { name: 'Account menu' })).toBeFocused();
-  await nav.screenshot({ path: info.outputPath('expanded-sidebar.png') });
+  await nav.screenshot({ path: info.outputPath('expanded-sidebar.png'), scale: 'css' });
   if (isMobile) {
     await page.keyboard.press('Escape');
     await expect(nav).toBeHidden();
@@ -140,23 +140,23 @@ test('minimum-width columns scroll locally and lists and cards reorder without a
     node.scrollLeft = node.scrollWidth;
   });
   await expect(page.getByRole('region', { name: 'Another empty list', exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('horizontal-columns.png') });
+  await page.screenshot({ path: info.outputPath('horizontal-columns.png'), scale: 'css' });
   await viewport.evaluate((node) => {
     node.scrollLeft = 0;
   });
   await drag(
     page,
     page.getByRole('button', { name: 'Drag task: KB-104', exact: true }),
-    page.locator('[data-task-id="kb-112"]'),
+    page.locator('[data-task-id="112"]'),
     info.outputPath('dragging-card.png'),
   );
-  await expect.poll(() => taskIds(page, 'todo')).toEqual(['kb-112', 'kb-104', 'kb-118']);
+  await expect.poll(() => taskIds(page, '1')).toEqual(['112', '104', '118']);
   await drag(
     page,
     page.getByRole('button', { name: 'Drag task: KB-104', exact: true }),
-    page.locator('[data-task-id="kb-101"]'),
+    page.locator('[data-task-id="101"]'),
   );
-  await expect.poll(async () => (await taskIds(page, 'doing')).includes('kb-104')).toBe(true);
+  await expect.poll(async () => (await taskIds(page, '2')).includes('104')).toBe(true);
   await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
   await drag(
     page,
@@ -166,7 +166,7 @@ test('minimum-width columns scroll locally and lists and cards reorder without a
   );
   await expect(page.locator('.sprint-column-slot').first()).not.toHaveAttribute(
     'data-column-id',
-    'todo',
+    '1',
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -189,7 +189,7 @@ test('cards drop into an empty list and still open the correct details', async (
     page.getByRole('button', { name: 'Drag task: KB-104', exact: true }),
     empty.locator('p'),
   );
-  await expect(empty.locator('[data-task-id="kb-104"]')).toHaveCount(1);
+  await expect(empty.locator('[data-task-id="104"]')).toHaveCount(1);
   await empty.getByRole('button', { name: 'Design onboarding flow', exact: true }).click();
   await expect(
     page
@@ -205,18 +205,28 @@ test('keyboard handles and menu alternatives preserve ordering and cancel a drag
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
   const key = isMobile ? 'KB-101' : 'KB-104';
-  const column = isMobile ? 'doing' : 'todo';
+  const column = isMobile ? '2' : '1';
   const before = await taskIds(page, column);
   const handle = page.getByRole('button', { name: `Drag task: ${key}`, exact: true });
   await handle.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'true');
   await page.keyboard.press('ArrowDown');
+  await expect(page.locator(`[data-task-id="${before[1]}"]`)).toHaveAttribute(
+    'data-drop-target',
+    'true',
+  );
   await page.keyboard.press('Escape');
+  await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   await expect.poll(() => taskIds(page, column)).toEqual(before);
   await handle.focus();
   await page.keyboard.press('Space');
+  await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'true');
   await page.keyboard.press('ArrowDown');
+  await expect(page.locator(`[data-task-id="${before[1]}"]`)).toHaveAttribute(
+    'data-drop-target',
+    'true',
+  );
   await page.keyboard.press('Space');
   await expect.poll(async () => (await taskIds(page, column))[0]).not.toBe(before[0]);
   await expect(handle).toBeFocused();
@@ -224,7 +234,7 @@ test('keyboard handles and menu alternatives preserve ordering and cancel a drag
   await page.getByRole('menuitem', { name: 'Move to Review', exact: true }).click();
   await expect(
     page
-      .locator('[data-column-id="review"] [data-task-id]')
+      .locator('[data-column-id="3"] [data-task-id]')
       .filter({ has: page.getByRole('button', { name: `Drag task: ${key}`, exact: true }) }),
   ).toHaveCount(1);
 });
@@ -237,37 +247,45 @@ test('both themes retain every sprint metric and controls fit all target widths 
   page.on('pageerror', (error) => errors.push(error.message));
   for (const theme of ['dark', 'light']) {
     for (const width of [320, 393, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/sprint-board?theme=${theme}&lang=fa&task=kb-101`);
-      await expect(page.locator('.sprint-task-details')).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
-      const buttons = await page.locator('.sprint-detail-metadata button').evaluateAll((nodes) =>
-        nodes.map((node) => ({
-          width: node.clientWidth,
-          scroll: node.scrollWidth,
-          padding: parseFloat(getComputedStyle(node).paddingInlineStart),
-        })),
-      );
-      expect(
-        buttons.every((button) => button.padding >= 8 && button.scroll <= button.width + 1),
-      ).toBe(true);
-      if (width < 768) {
-        const summary = page.locator('.sprint-mobile-summary');
-        await expect(summary.getByText('امتیاز تکمیل‌شده', { exact: true }).first()).toBeVisible();
-        await expect(summary.getByText('10', { exact: true })).toBeVisible();
-        await expect(summary.getByText('روز ۸ از ۱۴', { exact: true })).toBeVisible();
-        await expect(summary).toContainText('45 / 56');
-        await expect(summary).toContainText('25%');
-        if (width === 393)
+      await test.step(`${theme}, ${width}px RTL`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=fa&task=101`);
+        await expect(page.locator('.sprint-task-details')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        const buttons = await page.locator('.sprint-detail-metadata button').evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            width: node.clientWidth,
+            scroll: node.scrollWidth,
+            padding: parseFloat(getComputedStyle(node).paddingInlineStart),
+          })),
+        );
+        expect(
+          buttons.every((button) => button.padding >= 8 && button.scroll <= button.width + 1),
+        ).toBe(true);
+        if (width < 768) {
+          const summary = page.locator('.sprint-mobile-summary');
+          await expect(
+            summary.getByText('امتیاز تکمیل‌شده', { exact: true }).first(),
+          ).toBeVisible();
+          await expect(summary.getByText('10', { exact: true })).toBeVisible();
+          await expect(summary.getByText('روز ۸ از ۱۴', { exact: true })).toBeVisible();
+          await expect(summary).toContainText('45 / 56');
+          await expect(summary).toContainText('25%');
+          if (width === 393)
+            await page.screenshot({
+              path: info.outputPath(`mobile-${theme}-metrics.png`),
+              fullPage: true,
+              scale: 'css',
+            });
+        }
+        if (width === 1440)
           await page.screenshot({
-            path: info.outputPath(`mobile-${theme}-metrics.png`),
-            fullPage: true,
+            path: info.outputPath(`desktop-${theme}-details.png`),
+            scale: 'css',
           });
-      }
-      if (width === 1440)
-        await page.screenshot({ path: info.outputPath(`desktop-${theme}-details.png`) });
+      });
     }
   }
   expect(errors).toEqual([]);
@@ -304,13 +322,13 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   }
-  const originalTasks = await taskIds(page, 'doing');
+  const originalTasks = await taskIds(page, '2');
   await touchDrag(
     page.getByRole('button', { name: 'Drag task: KB-101', exact: true }),
-    page.locator('[data-task-id="kb-105"]'),
+    page.locator('[data-task-id="105"]'),
   );
-  await expect.poll(async () => (await taskIds(page, 'doing'))[0]).not.toBe(originalTasks[0]);
-  expect((await taskIds(page, 'doing')).sort()).toEqual([...originalTasks].sort());
+  await expect.poll(async () => (await taskIds(page, '2'))[0]).not.toBe(originalTasks[0]);
+  expect((await taskIds(page, '2')).sort()).toEqual([...originalTasks].sort());
   await page.locator('.sprint-status-navigation').scrollIntoViewIfNeeded();
   await touchDrag(
     page.getByRole('button', { name: 'Drag list: To Do', exact: true }),
@@ -318,10 +336,7 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
       .getByRole('navigation', { name: 'Task statuses' })
       .getByRole('button', { name: /^In Progress/ }),
   );
-  await expect(page.locator('.sprint-status-tab').first()).toHaveAttribute(
-    'data-status-id',
-    'doing',
-  );
+  await expect(page.locator('.sprint-status-tab').first()).toHaveAttribute('data-status-id', '2');
   await addList(page, 'Touch destination');
   const statuses = page.getByRole('navigation', { name: 'Task statuses' });
   await statuses.getByRole('button', { name: /^In Progress/ }).click();
@@ -336,7 +351,7 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
   await expect(
     page
       .getByRole('region', { name: 'Touch destination', exact: true })
-      .locator('[data-task-id="kb-105"]'),
+      .locator('[data-task-id="105"]'),
   ).toBeVisible();
   await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
   await session.detach();
@@ -362,12 +377,10 @@ test('task title, assignee and deadline edits stay functional in the refined con
   await people.getByRole('button', { name: /Sarah Kim/ }).click();
   await expect(assignee).toContainText('Sarah Kim');
   await expect(assignee).toBeFocused();
-  const date = panel.locator('.sprint-detail-metadata button[aria-haspopup="dialog"]').last();
-  await date.click();
-  const calendar = page.getByRole('dialog', { name: 'Change due date' });
-  await calendar.getByRole('button', { name: 'Clear', exact: true }).click();
-  await expect(date).toHaveText('No date');
-  await expect(date).toBeFocused();
+  const date = panel.getByLabel('Due date-time');
+  await date.fill('2026-11-12T00:15:00+03:30');
+  await date.press('Tab');
+  await expect(date).toHaveValue('2026-11-12T00:15:00+03:30');
   await page.keyboard.press('Escape');
   await expect(
     page.getByRole('button', { name: 'Updated task title for acceptance', exact: true }),

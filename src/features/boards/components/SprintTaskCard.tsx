@@ -1,6 +1,7 @@
+import type { TaskPriority } from '../../../shared/lib/task-priority';
 import type { ReactNode, Ref } from 'react';
 import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
-import { Badge, PriorityChip, type PriorityTone } from '../../../shared/ui/primitives/Badge';
+import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
 import { CommentIcon } from '../../../shared/ui/primitives/icons';
 import './sprint-task-card.css';
@@ -12,7 +13,7 @@ type Props = {
   selected: boolean;
   onOpen: () => void;
   openRef: Ref<HTMLButtonElement>;
-  priority: { value: PriorityTone; label: string };
+  priority: { value: TaskPriority; label: string };
   tags: Array<{ label: string; className?: string }>;
   people: Array<{ name: string }>;
   commentCount?: number;

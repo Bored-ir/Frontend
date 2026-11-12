@@ -1,3 +1,6 @@
+import { formatTaskCardDate } from '../../tasks/public-api';
+import { taskPriorityConfig } from '../../../shared/lib/task-priority';
+import { formatTaskKey } from '../../tasks/public-api';
 import type { Ref } from 'react';
 import { BoardColumnSlot, BoardStatusTab, BoardTaskSlot } from './BoardDragTargets';
 import type { SprintTask, TaskPerson } from '../../tasks/public-api';
@@ -17,6 +20,9 @@ import { boardCopy, categoryClass } from '../lib/board-copy';
 
 type Props = {
   columns: BoardColumn[];
+  apiMode?: boolean;
+  mutationPending?: boolean;
+  onDelete?: (column: BoardColumn) => void;
   tasks: SprintTask[];
   people: TaskPerson[];
   selectedId: string | null;
@@ -36,6 +42,9 @@ type Props = {
 
 export function BoardColumns({
   columns,
+  apiMode = false,
+  mutationPending = false,
+  onDelete,
   tasks,
   people,
   selectedId,
@@ -68,14 +77,21 @@ export function BoardColumns({
             count={tasks.filter((task) => task.columnId === column.id).length}
             active={column.id === activeColumnId}
             locale={locale}
+            disabled={mutationPending}
             onSelect={() => onActiveColumnChange(column.id)}
           />
         ))}
-        <Button variant="ghost" size="icon" onClick={onAddList} aria-label={copy.addList}>
+        <Button
+          variant="ghost"
+          size="icon"
+          disabled={mutationPending}
+          onClick={onAddList}
+          aria-label={copy.addList}
+        >
           <PlusIcon />
         </Button>
       </nav>
-      {!manualOrder && (
+      {!manualOrder && !apiMode && (
         <p className="sprint-order-hint" role="status">
           {locale === 'fa'
             ? 'برای مرتب‌سازی کارت‌ها، فیلترها را پاک کنید و ترتیب دستی را انتخاب کنید.'
@@ -98,6 +114,7 @@ export function BoardColumns({
               count={columnTasks.length}
               active={column.id === activeColumnId}
               locale={locale}
+              disabled={mutationPending}
             >
               {(handle) => (
                 <KanbanColumn
@@ -116,7 +133,7 @@ export function BoardColumns({
                   emptyMessage={copy.empty}
                   className={`sprint-column tone-${column.tone}`}
                   indicator={<span className={`sprint-status-dot tone-${column.tone}`} />}
-                  onAdd={() => onCreate(column.id)}
+                  {...(!apiMode ? { onAdd: () => onCreate(column.id) } : {})}
                   addLabel={`+ ${copy.addTask}`}
                   headerActions={
                     <div className="sprint-column-actions">
@@ -134,22 +151,38 @@ export function BoardColumns({
                           </Button>
                         }
                         items={[
-                          { id: 'add', label: copy.addTask, onSelect: () => onCreate(column.id) },
+                          {
+                            id: 'add',
+                            disabled: apiMode,
+                            label: copy.addTask,
+                            onSelect: () => onCreate(column.id),
+                          },
                           {
                             id: 'rename',
+                            disabled: mutationPending,
                             label: copy.renameList,
                             onSelect: () => onRename(column),
                           },
+                          ...(onDelete
+                            ? [
+                                {
+                                  id: 'delete',
+                                  label: locale === 'fa' ? 'حذف فهرست' : 'Delete list',
+                                  disabled: mutationPending,
+                                  onSelect: () => onDelete(column),
+                                },
+                              ]
+                            : []),
                           {
                             id: 'earlier',
                             label: copy.movePrevious,
-                            disabled: index === 0,
+                            disabled: mutationPending || index === 0,
                             onSelect: () => onReorder(column.id, -1),
                           },
                           {
                             id: 'later',
                             label: copy.moveNext,
-                            disabled: index === columns.length - 1,
+                            disabled: mutationPending || index === columns.length - 1,
                             onSelect: () => onReorder(column.id, 1),
                           },
                         ]}
@@ -164,7 +197,7 @@ export function BoardColumns({
                       <BoardTaskSlot
                         key={task.id}
                         id={task.id}
-                        taskKey={task.key}
+                        taskKey={formatTaskKey(task.backendId)}
                         title={task.title}
                         columnId={column.id}
                         index={taskIndex}
@@ -174,18 +207,18 @@ export function BoardColumns({
                         <SprintTaskCard
                           openRef={(element) => onTaskOpenRef(task.id, element)}
                           title={task.title}
-                          taskId={task.key}
+                          taskId={formatTaskKey(task.backendId)}
                           selected={selectedId === task.id}
                           onOpen={() => onSelect(task)}
                           completed={column.completion === 'complete'}
                           actions={
                             <DropdownMenu
-                              label={`Actions for ${task.key}`}
+                              label={`Actions for ${formatTaskKey(task.backendId)}`}
                               trigger={
                                 <Button
                                   variant="outline"
                                   size="icon"
-                                  aria-label={`Actions for ${task.key}`}
+                                  aria-label={`Actions for ${formatTaskKey(task.backendId)}`}
                                 >
                                   <MoreIcon />
                                 </Button>
@@ -198,6 +231,7 @@ export function BoardColumns({
                                 },
                                 {
                                   id: 'add',
+                                  disabled: apiMode,
                                   label: copy.addTask,
                                   onSelect: () => onCreate(column.id),
                                 },
@@ -205,19 +239,21 @@ export function BoardColumns({
                                   id: 'earlier',
                                   label:
                                     locale === 'fa' ? 'انتقال کارت به قبل' : 'Move card earlier',
-                                  disabled: !manualOrder || taskIndex === 0,
+                                  disabled: apiMode || !manualOrder || taskIndex === 0,
                                   onSelect: () => onMoveTask(task.id, column.id, taskIndex - 1),
                                 },
                                 {
                                   id: 'later',
                                   label: locale === 'fa' ? 'انتقال کارت به بعد' : 'Move card later',
-                                  disabled: !manualOrder || taskIndex === columnTasks.length - 1,
+                                  disabled:
+                                    apiMode || !manualOrder || taskIndex === columnTasks.length - 1,
                                   onSelect: () => onMoveTask(task.id, column.id, taskIndex + 1),
                                 },
                                 ...columns
                                   .filter((item) => item.id !== column.id)
                                   .map((item) => ({
                                     id: `move-${item.id}`,
+                                    disabled: apiMode,
                                     label: `${locale === 'fa' ? 'انتقال به' : 'Move to'} ${locale === 'fa' ? item.persian : item.name}`,
                                     onSelect: () =>
                                       onMoveTask(task.id, item.id, Number.MAX_SAFE_INTEGER),
@@ -227,14 +263,9 @@ export function BoardColumns({
                           }
                           priority={{
                             value: task.priority,
-                            label:
-                              locale === 'fa'
-                                ? { urgent: 'فوری', high: 'زیاد', medium: 'متوسط', low: 'کم' }[
-                                    task.priority
-                                  ]
-                                : task.priority.charAt(0).toUpperCase() + task.priority.slice(1),
+                            label: taskPriorityConfig[task.priority][locale],
                           }}
-                          tags={task.categories.map((label) => ({
+                          tags={(task.category ? [task.category] : []).map((label) => ({
                             label,
                             className: categoryClass(label),
                           }))}
@@ -257,6 +288,16 @@ export function BoardColumns({
                                   {task.points}
                                 </span>
                               )}
+                              {apiMode && task.checklistSummary && (
+                                <span
+                                  aria-label={
+                                    locale === 'fa' ? 'خلاصهٔ زیرکارها' : 'Checklist summary'
+                                  }
+                                >
+                                  <CheckIcon />
+                                  {task.checklistSummary.completed}/{task.checklistSummary.total}
+                                </span>
+                              )}
                               {task.checklist.length > 0 && (
                                 <span
                                   aria-label={`${checked} of ${task.checklist.length} subtasks complete`}
@@ -268,7 +309,12 @@ export function BoardColumns({
                               {task.dueDate && (
                                 <span aria-label={`Due ${task.dueDate}`}>
                                   <CalendarIcon />
-                                  <bdi>{task.dueDate.slice(5).replace('-', '/')}</bdi>
+                                  <bdi>
+                                    {formatTaskCardDate(
+                                      task.dueDate,
+                                      locale === 'fa' ? 'fa-IR' : 'en-US',
+                                    )}
+                                  </bdi>
                                 </span>
                               )}
                             </>
@@ -285,6 +331,7 @@ export function BoardColumns({
         <Button
           variant="ghost"
           className="sprint-add-list"
+          disabled={mutationPending}
           onClick={onAddList}
           aria-label={copy.addList}
         >

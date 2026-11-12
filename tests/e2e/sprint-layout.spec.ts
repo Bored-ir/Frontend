@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark']) {
       page,
     }, info) => {
       await page.setViewportSize({ width: 1440, height: 1000 });
-      await page.goto(`/sprint-board?theme=${theme}&lang=${locale}`);
+      await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}`);
       const navigation = page.locator('.sprint-navigation-slot');
       const sidebar = navigation.locator('.floating-sidebar');
       const opener = page.locator('.sprint-navigation-toggle');
@@ -79,7 +79,7 @@ for (const theme of ['light', 'dark']) {
       await page.keyboard.press('Escape');
       await expect(navigation.locator('.sidebar-profile')).toBeFocused();
       if (locale === 'en')
-        await page.screenshot({ path: info.outputPath(`${theme}-icon-rail.png`) });
+        await page.screenshot({ path: info.outputPath(`${theme}-icon-rail.png`), scale: 'css' });
       for (let cycle = 0; cycle < 2; cycle++) {
         await opener.focus();
         await opener.press('Space');
@@ -105,7 +105,7 @@ for (const theme of ['light', 'dark']) {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(`/sprint-board?theme=${theme}`);
+    await page.goto(`/sprint-board?mode=demo&theme=${theme}`);
     await expect(page.locator('.sprint-task-card[data-completed="true"]').first()).toBeVisible();
     const typography = await page.locator('.sprint-columns').evaluate((node) => {
       const title = node.querySelector(
@@ -137,12 +137,11 @@ test('columns and cards fill spare space and preserve their minimum when details
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const locale of ['en', 'fa']) {
     await page.setViewportSize({ width: 1920, height: 1000 });
-    await page.goto(`/sprint-board?lang=${locale}&theme=dark`);
+    await page.goto(`/sprint-board?mode=demo&lang=${locale}&theme=dark`);
     for (const width of [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const detailsOpen of [false, true]) {
-        if (detailsOpen)
-          await page.locator('[data-task-id="kb-101"] .sprint-task-card__open').click();
+        if (detailsOpen) await page.locator('[data-task-id="101"] .sprint-task-card__open').click();
         const geometry = await page.locator('.sprint-columns').evaluate((node) => {
           const style = getComputedStyle(node);
           const slots = [...node.querySelectorAll<HTMLElement>('.sprint-column-slot')];
@@ -197,7 +196,7 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   page,
 }) => {
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.goto('/sprint-board?theme=light');
+  await page.goto('/sprint-board?mode=demo&theme=light');
   const navigation = page.locator('.sprint-navigation-slot');
   const opener = page.locator('.sprint-navigation-toggle');
   const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
@@ -228,7 +227,7 @@ test('tablet overview text stays inside its surfaces while navigation and detail
   await page.setViewportSize({ width: 768, height: 1000 });
   for (const theme of ['light', 'dark']) {
     for (const locale of ['en', 'fa']) {
-      await page.goto(`/sprint-board?theme=${theme}&lang=${locale}&task=kb-101`);
+      await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}&task=101`);
       await expect(
         page.getByRole('complementary', {
           name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',

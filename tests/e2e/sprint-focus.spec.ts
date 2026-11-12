@@ -4,12 +4,12 @@ test('search and task focus survive closing details and transferring a card to a
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/sprint-board?theme=dark');
+  await page.goto('/sprint-board?mode=demo&theme=dark');
   await expect(page.getByRole('region', { name: 'Sprint board lists' })).toBeVisible();
   const search = page.getByRole('searchbox', { name: 'Search board tasks' });
   await page.keyboard.press('Control+k');
   await expect(search).toBeFocused();
-  await search.fill('kb-101');
+  await search.fill('101');
   await expect(
     page.getByRole('button', { name: 'Implement real-time updates', exact: true }),
   ).toBeVisible();

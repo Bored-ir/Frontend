@@ -11,6 +11,7 @@ import type { BoardColumn, BoardLocale } from '../types/board-types';
 
 type ColumnProps = {
   column: BoardColumn;
+  disabled?: boolean;
   index: number;
   count: number;
   active: boolean;
@@ -19,6 +20,7 @@ type ColumnProps = {
 
 export function BoardStatusTab({
   column,
+  disabled = false,
   index,
   count,
   active,
@@ -36,14 +38,17 @@ export function BoardStatusTab({
     group: 'columns',
     data: { columnId: column.id, title: locale === 'fa' ? column.persian : column.name },
     plugins: [SortableKeyboardPlugin],
-    disabled: { draggable: !mobile, droppable: !mobile || source?.id === `tab:${column.id}` },
+    disabled: {
+      draggable: disabled || !mobile,
+      droppable: disabled || !mobile || source?.id === `tab:${column.id}`,
+    },
   });
   const { ref: dropRef, isDropTarget: listDropTarget } = useDroppable({
     collisionDetector: pointerIntersection,
     id: `tab-list:${column.id}`,
     type: 'task-list',
     accept: 'task',
-    disabled: !mobile,
+    disabled: disabled || !mobile,
     data: { columnId: column.id, count },
   });
   const registeredHandle = useBoardDragHandle(`tab:${column.id}`, handleRef);
@@ -71,6 +76,7 @@ export function BoardStatusTab({
       </div>
       <Button
         ref={registeredHandle}
+        disabled={disabled}
         variant="ghost"
         size="icon"
         className="sprint-drag-handle"
@@ -84,6 +90,7 @@ export function BoardStatusTab({
 
 export function BoardColumnSlot({
   column,
+  disabled = false,
   index,
   count,
   active,
@@ -95,14 +102,17 @@ export function BoardColumnSlot({
   const reduced = useBoardMedia('(prefers-reduced-motion: reduce)');
   const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
     collisionDetector: pointerIntersection,
-    id: column.id,
+    id: `column:${column.id}`,
     index,
     type: 'column',
     accept: 'column',
     group: 'columns',
     data: { columnId: column.id, title: locale === 'fa' ? column.persian : column.name },
     plugins: [SortableKeyboardPlugin],
-    disabled: { draggable: mobile, droppable: mobile || source?.id === column.id },
+    disabled: {
+      draggable: disabled || mobile,
+      droppable: disabled || mobile || source?.id === `column:${column.id}`,
+    },
     transition: reduced ? null : { duration: 180 },
   });
   const { ref: dropRef, isDropTarget: listDropTarget } = useDroppable({
@@ -112,9 +122,9 @@ export function BoardColumnSlot({
     accept: 'task',
     collisionPriority: -1,
     data: { columnId: column.id, count },
-    disabled: mobile && !active,
+    disabled: disabled || (mobile && !active),
   });
-  const registeredHandle = useBoardDragHandle(column.id, handleRef);
+  const registeredHandle = useBoardDragHandle(`column:${column.id}`, handleRef);
   const name = locale === 'fa' ? column.persian : column.name;
   return (
     <div
@@ -131,6 +141,7 @@ export function BoardColumnSlot({
         {children(
           <Button
             ref={registeredHandle}
+            disabled={disabled}
             variant="ghost"
             size="icon"
             className="sprint-drag-handle sprint-column-handle sprint-column-action"
@@ -167,17 +178,17 @@ export function BoardTaskSlot({
   const reduced = useBoardMedia('(prefers-reduced-motion: reduce)');
   const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
     collisionDetector: pointerIntersection,
-    id,
+    id: `task:${id}`,
     index,
     group: columnId,
     type: 'task',
     accept: 'task',
     plugins: [SortableKeyboardPlugin],
-    disabled: { draggable: disabled, droppable: disabled || source?.id === id },
-    data: { taskKey, title },
+    disabled: { draggable: disabled, droppable: disabled || source?.id === `task:${id}` },
+    data: { taskId: id, taskKey, title },
     transition: reduced ? null : { duration: 180 },
   });
-  const registeredHandle = useBoardDragHandle(id, handleRef);
+  const registeredHandle = useBoardDragHandle(`task:${id}`, handleRef);
   return (
     <div
       ref={ref}
@@ -192,10 +203,10 @@ export function BoardTaskSlot({
       {children}
       <Button
         ref={registeredHandle}
+        disabled={disabled}
         variant="ghost"
         size="icon"
         className="sprint-drag-handle sprint-card-handle"
-        disabled={disabled}
         aria-label={`${locale === 'fa' ? 'جابه‌جایی وظیفه' : 'Drag task'}: ${taskKey}`}
       >
         <GripIcon />

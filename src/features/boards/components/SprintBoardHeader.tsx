@@ -1,3 +1,8 @@
+import {
+  taskPriorityValues,
+  taskPriorityConfig,
+  type TaskPriority,
+} from '../../../shared/lib/task-priority';
 import type { Ref } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
@@ -17,12 +22,12 @@ import {
   SidebarIcon,
   SunIcon,
 } from '../../../shared/ui/primitives/icons';
-import type { PriorityTone } from '../../../shared/ui/primitives/Badge';
 import type { TaskPerson } from '../../tasks/public-api';
 import { boardCopy } from '../lib/board-copy';
 import type { BoardLocale } from '../types/board-types';
 
 type TopbarProps = {
+  apiMode?: boolean;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef: Ref<HTMLInputElement>;
   locale: BoardLocale;
@@ -86,7 +91,13 @@ export function SprintBoardTopbar(props: TopbarProps) {
         <SearchInput
           ref={searchRef}
           aria-label={copy.searchLabel}
-          placeholder={copy.search}
+          placeholder={
+            props.apiMode
+              ? locale === 'fa'
+                ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
+                : 'Search task titles and descriptions…'
+              : copy.search
+          }
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />
@@ -94,7 +105,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
       </div>
       <div className="sprint-cycle-switch">
         <span>{copy.activeCycle}</span>
-        <button type="button" aria-pressed={myWork} onClick={onMyWork}>
+        <button type="button" disabled={props.apiMode} aria-pressed={myWork} onClick={onMyWork}>
           {copy.myWork}
         </button>
       </div>
@@ -143,7 +154,13 @@ export function SprintBoardTopbar(props: TopbarProps) {
         items={[
           {
             id: 'empty',
-            label: locale === 'fa' ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
+            label: props.apiMode
+              ? locale === 'fa'
+                ? 'قرارداد اعلان‌ها کامل نیست.'
+                : 'Notifications API contract is incomplete.'
+              : locale === 'fa'
+                ? 'اعلان جدیدی وجود ندارد.'
+                : 'You’re all caught up.',
             disabled: true,
           },
         ]}
@@ -153,21 +170,30 @@ export function SprintBoardTopbar(props: TopbarProps) {
         size="sm"
         leadingIcon={<PlusIcon />}
         onClick={onCreate}
+        disabled={props.apiMode}
       >
         {copy.create}
       </Button>
       <Button variant="ghost" size="icon" aria-label={copy.profile} onClick={onProfile}>
-        <Avatar name="Aria Chen" size="sm" />
+        <Avatar name={props.apiMode ? '?' : 'Aria Chen'} size="sm" />
       </Button>
     </header>
   );
 }
 
 type HeaderProps = {
+  apiMode?: boolean;
+  boardName?: string | undefined;
+  boardCategory?: string | undefined;
+  backgroundColor?: string | undefined;
+  sprintDurationDays?: number | undefined;
+  sprintNumber?: number | undefined;
+  isArchived?: boolean | undefined;
+  availablePriorities?: TaskPriority[] | undefined;
   locale: BoardLocale;
   people: TaskPerson[];
-  priority: PriorityTone | '';
-  onPriority: (value: PriorityTone | '') => void;
+  priority: TaskPriority | '';
+  onPriority: (value: TaskPriority | '') => void;
   sort: string;
   onSort: (value: 'manual' | 'priority' | 'title') => void;
   myWork: boolean;
@@ -182,25 +208,51 @@ export function SprintBoardHeader({
   onSort,
   myWork,
   onMyWork,
+  apiMode = false,
+  boardName,
+  boardCategory,
+  backgroundColor,
+  sprintDurationDays,
+  sprintNumber,
+  isArchived,
+  availablePriorities,
 }: HeaderProps) {
   const copy = boardCopy[locale];
   return (
-    <section className="sprint-board-heading" aria-label={copy.sprint}>
+    <section className="sprint-board-heading" aria-label={apiMode ? boardName : copy.sprint}>
       <div className="sprint-heading-copy">
         <p>
           {locale === 'fa' ? 'اسپرینت‌ها' : 'SPRINTS'} <span>/</span>{' '}
           <span>{copy.activeCycle}</span>
         </p>
         <h1>
-          {copy.sprint} <Badge>{copy.active}</Badge>
+          {apiMode
+            ? `${boardName} · ${locale === 'fa' ? 'اسپرینت' : 'Sprint'} ${sprintNumber ?? '—'}`
+            : copy.sprint}{' '}
+          <Badge>
+            {apiMode && isArchived ? (locale === 'fa' ? 'بایگانی‌شده' : 'Archived') : copy.active}
+          </Badge>
         </h1>
-        <div>
-          <span>
-            <CalendarIcon />
-            <bdi>Oct 14 – Oct 28, 2024</bdi>
-          </span>
-          <strong>{copy.remaining}</strong>
-        </div>
+        {apiMode && (
+          <p>
+            {boardCategory && <Badge>{boardCategory}</Badge>}{' '}
+            <span
+              style={{ backgroundColor }}
+              className="inline-block size-4 rounded-full border border-line"
+              aria-label={locale === 'fa' ? 'رنگ پس‌زمینهٔ برد' : 'Board background color'}
+            />{' '}
+            <bdi>{backgroundColor}</bdi> · {sprintDurationDays} {locale === 'fa' ? 'روز' : 'days'}
+          </p>
+        )}
+        {!apiMode && (
+          <div>
+            <span>
+              <CalendarIcon />
+              <bdi>Oct 14 – Oct 28, 2024</bdi>
+            </span>
+            <strong>{copy.remaining}</strong>
+          </div>
+        )}
       </div>
       <div className="sprint-board-tools">
         <AvatarGroup people={people} max={3} />
@@ -212,6 +264,7 @@ export function SprintBoardHeader({
               aria-label={copy.myWork}
               aria-pressed={myWork}
               onClick={onMyWork}
+              disabled={apiMode}
             >
               <BoardIcon />
             </Button>
@@ -236,9 +289,9 @@ export function SprintBoardHeader({
                 label: `${copy.allPriorities}${!priority ? ' ✓' : ''}`,
                 onSelect: () => onPriority(''),
               },
-              ...(['urgent', 'high', 'medium', 'low'] as const).map((value) => ({
+              ...(availablePriorities ?? (apiMode ? [] : taskPriorityValues)).map((value) => ({
                 id: value,
-                label: `${value.charAt(0).toUpperCase()}${value.slice(1)}${priority === value ? ' ✓' : ''}`,
+                label: `${taskPriorityConfig[value][locale]}${priority === value ? ' ✓' : ''}`,
                 onSelect: () => onPriority(value),
               })),
             ]}

@@ -111,3 +111,39 @@ test('validates malformed points, missing destinations and blank subtasks withou
     taskInputFromDraft({ ...makeTaskDraft('todo'), title: 'Localized points', points: '۰' }).points,
   ).toBe(0);
 });
+
+test('submits one category, an exact backend priority and the unchanged offset timestamp', async () => {
+  const create = vi.fn();
+  render(
+    <CreateTaskModal
+      open
+      columns={columns}
+      initialColumnId="todo"
+      onCreate={create}
+      onClose={() => {}}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Task summary'), {
+    target: { value: 'API-shaped demo task' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Frontend' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Backend' }));
+  expect(screen.getByRole('button', { name: 'Frontend' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'Backend' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Priority' }));
+  expect(screen.getAllByRole('option')).toHaveLength(6);
+  fireEvent.click(screen.getByRole('option', { name: 'Very High' }));
+  fireEvent.change(screen.getByLabelText('Due date-time'), {
+    target: { value: '2026-11-12T00:15:00+03:30' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: 'Backend',
+        priority: 'very_high',
+        dueDate: '2026-11-12T00:15:00+03:30',
+      }),
+    ),
+  );
+});

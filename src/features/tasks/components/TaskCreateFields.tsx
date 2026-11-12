@@ -1,21 +1,14 @@
+import { taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { AssignPopover } from '../../../shared/ui/overlays/Popover';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
-import { DatePickerPopover } from '../../../shared/ui/overlays/DatePickerPopover';
+
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { SelectField, Textarea, TextInput } from '../../../shared/ui/primitives/Input';
-import { CalendarIcon, PlusIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { PlusIcon, XIcon } from '../../../shared/ui/primitives/icons';
 import type { UiSurface } from '../../../shared/ui/glass';
-import {
-  dateOnly,
-  formatTaskDate,
-  taskCategories,
-  taskDate,
-  taskPriorities,
-  type TaskDraft,
-  type TaskErrors,
-} from '../lib/task-form';
+import { taskCategories, taskPriorities, type TaskDraft, type TaskErrors } from '../lib/task-form';
 import type { TaskPerson } from '../types/task-types';
 
 type Props = {
@@ -41,7 +34,9 @@ export function TaskCreateFields({
   const assignee = people.find((person) => person.id === draft.assigneeId);
   const visibleCategories = [
     ...taskCategories.slice(0, 3),
-    ...draft.categories.filter((category) => !taskCategories.slice(0, 3).includes(category)),
+    ...(draft.category && !taskCategories.slice(0, 3).includes(draft.category)
+      ? [draft.category]
+      : []),
   ];
   return (
     <>
@@ -52,9 +47,7 @@ export function TaskCreateFields({
         surface={surface}
         options={taskPriorities.map((item) => ({
           ...item,
-          label: fa
-            ? { urgent: 'فوری', high: 'زیاد', medium: 'متوسط', low: 'کم' }[item.value]
-            : item.label,
+          label: taskPriorityConfig[item.value][locale],
         }))}
         onValueChange={(value) => {
           const priority = taskPriorities.find((item) => item.value === value);
@@ -77,18 +70,15 @@ export function TaskCreateFields({
       </div>
       <div className="task-form-control">
         <span>{fa ? 'مهلت' : 'Due date'}</span>
-        <DatePickerPopover
-          label={fa ? 'انتخاب مهلت' : 'Choose due date'}
-          value={taskDate(draft.dueDate)}
-          onChange={(date) => onChange({ ...draft, dueDate: dateOnly(date) })}
-          locale={fa ? 'fa-IR' : 'en-US'}
-          trigger={
-            <Button variant="outline" surface={surface} disabled={disabled}>
-              <CalendarIcon className="size-4" />
-              {formatTaskDate(draft.dueDate, fa ? 'fa-IR' : 'en-US') ||
-                (fa ? 'انتخاب تاریخ' : 'Set due date')}
-            </Button>
-          }
+        <TextInput
+          dir="ltr"
+          label={fa ? 'تاریخ و زمان مهلت' : 'Due date-time'}
+          value={draft.dueDate ?? ''}
+          disabled={disabled}
+          surface={surface}
+          placeholder="2026-11-12T15:30:00+03:30"
+          onChange={(event) => onChange({ ...draft, dueDate: event.target.value || null })}
+          {...(errors.dueDate ? { error: errors.dueDate } : {})}
         />
       </div>
       <fieldset className="task-form-categories" disabled={disabled}>
@@ -100,13 +90,11 @@ export function TaskCreateFields({
               size="sm"
               variant="ghost"
               surface={surface}
-              aria-pressed={draft.categories.includes(category)}
+              aria-pressed={draft.category === category}
               onClick={() =>
                 onChange({
                   ...draft,
-                  categories: draft.categories.includes(category)
-                    ? draft.categories.filter((value) => value !== category)
-                    : [...draft.categories, category],
+                  category: draft.category === category ? '' : category,
                 })
               }
             >
@@ -125,7 +113,7 @@ export function TaskCreateFields({
               .map((category) => ({
                 id: category,
                 label: category,
-                onSelect: () => onChange({ ...draft, categories: [...draft.categories, category] }),
+                onSelect: () => onChange({ ...draft, category }),
               }))}
           />
         </div>
@@ -134,7 +122,7 @@ export function TaskCreateFields({
         <TextInput
           label={fa ? 'برآورد / امتیاز' : 'Estimate / points'}
           name="points"
-          inputMode="decimal"
+          inputMode="numeric"
           value={draft.points}
           disabled={disabled}
           surface={surface}

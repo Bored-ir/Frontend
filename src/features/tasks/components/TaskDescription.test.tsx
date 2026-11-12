@@ -13,7 +13,7 @@ function DescriptionExample(
 
 const first: SprintTask = {
   id: 'first',
-  key: 'KB-1',
+  backendId: 1,
   title: 'First task',
   description: 'Original\nmultiline description',
   columnId: 'todo',
@@ -21,7 +21,7 @@ const first: SprintTask = {
   priority: 'low',
   assigneeId: '',
   dueDate: '',
-  categories: [],
+  category: '',
   points: null,
   checklist: [],
   comments: [],

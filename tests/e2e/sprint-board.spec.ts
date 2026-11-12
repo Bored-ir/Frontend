@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function openBoard(page: Page, theme = 'dark') {
-  await page.goto(`/sprint-board?theme=${theme}`);
+  await page.goto(`/sprint-board?mode=demo&theme=${theme}`);
   await expect(page.locator('.sprint-columns')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
@@ -38,7 +38,7 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await create.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(create.getByRole('alert')).toContainText('non-negative');
   await expect(create.getByRole('alert')).toContainText('each subtask');
-  await create.screenshot({ path: testInfo.outputPath('create-validation.png') });
+  await create.screenshot({ path: testInfo.outputPath('create-validation.png'), scale: 'css' });
   await create.getByLabel('Estimate / points').fill('۵');
   await create.getByRole('textbox', { name: 'Subtask 1 title' }).fill('Review keyboard behavior');
   await create.getByRole('button', { name: 'Frontend', exact: true }).click();
@@ -101,7 +101,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   await panel.getByRole('button', { name: 'Open task dossier' }).click();
   const dossier = page.getByRole('dialog', { name: 'Task details', exact: true });
   await expect(dossier).toContainText('Technical brief');
-  await dossier.screenshot({ path: testInfo.outputPath('task-dossier.png') });
+  await dossier.screenshot({ path: testInfo.outputPath('task-dossier.png'), scale: 'css' });
   await page.keyboard.press('Escape');
   await expect(dossier).toBeHidden();
   await expect(panel.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
@@ -159,7 +159,11 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
       await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.mouse.move(0, 0);
-    await page.screenshot({ path: testInfo.outputPath(`${theme}-closed.png`), fullPage: isMobile });
+    await page.screenshot({
+      path: testInfo.outputPath(`${theme}-closed.png`),
+      fullPage: isMobile,
+      scale: 'css',
+    });
     await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
     const card = page.locator('.sprint-task-card[data-selected="true"]');
     await expect(card).toHaveCount(1);
@@ -167,7 +171,11 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     await expect(card).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await expect(card).toHaveAttribute('data-selected', 'true');
-    await page.screenshot({ path: testInfo.outputPath(`${theme}-open.png`), fullPage: isMobile });
+    await page.screenshot({
+      path: testInfo.outputPath(`${theme}-open.png`),
+      fullPage: isMobile,
+      scale: 'css',
+    });
     await page.keyboard.press('Escape');
     await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
   }

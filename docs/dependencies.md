@@ -104,3 +104,67 @@ Node 26.13.0 LTS and npm 12.2.1 are pinned in the runtime manifest. npm is insta
 toolchain utility, not a project dependency or a second dependency manager. The Windows bootstrap
 verifies the official Node archive checksum and registry integrity for npm and the official
 `@oven/bun-windows-x64` binary package. These files stay in ignored `.local/toolchain/`.
+
+## Sprint Board API integration — 2026-11-12
+
+Owner: frontend maintainers / user-requested Sprint Board integration (no issue ID supplied).
+The previous dependency graph had no server-state cache or runtime schema library. TanStack Query v5
+and Zod are explicitly required for this task. Native Fetch supplies HTTP; no HTTP package is added.
+No additional state, schema, generation or mocking library is installed.
+
+| Package                 | Version | Kind    | Using files / justification                                                                          | Alternatives / overlap                                                                                        | License | Costs / removal                                                                                                                   | Official compatibility / identity                                                                                                                                                                         |
+| ----------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@tanstack/react-query` | 5.107.1 | runtime | `ApiProvider`, `query-client`, `useBoardQueries`: server cache, cancellation, mutations/invalidation | Reducer remains demo-only; handwritten caching would duplicate complex behavior; SWR/Redux/Zustand prohibited | MIT     | Query core transitive; app provider and board runtime. Remove provider/hooks and package together. No paid service/native binary. | [Registry](https://registry.npmjs.org/@tanstack/react-query/5.107.1), [v5 docs](https://tanstack.com/query/v5/docs/framework/react/overview); React and types peers `^18` or `^19` include installed 19.3 |
+| `zod`                   | 4.6.7   | runtime | `board-schemas`, request validation, ISO date-time form validation                                   | TS alone cannot validate network data; another validator prohibited; no overlapping validator                 | MIT     | Runtime validation on consumed endpoints only. Remove schemas/parsing/form checks together; no paid service/native binary         | [Registry](https://registry.npmjs.org/zod/4.6.7), [official docs](https://zod.dev/api)                                                                                                                    |
+
+Registry identities, licenses, peers, scripts and latest stable metadata checked 2026-11-12. Neither
+new package has an install/postinstall script; trustedDependencies remains empty. Direct versions
+are exact and Bun owns the manifest/lock change. Frozen installation succeeds on Bun 1.4.4, Node
+26.13.0, Linux. Type/build/browser results and bundle measurements are recorded in testing.md;
+Windows/macOS and other engines are unverified. No broad upgrades or overrides were made.
+
+`bun audit` on 2026-11-12 reports one existing moderate advisory for minimatch 10.2.6 through ESLint /
+typescript-eslint ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). No new
+package was named in that result. This is a failed advisory check, not a clean audit. Fixing that
+existing tooling path requires a focused compatibility update outside this API integration diff.
+
+## Sprint Board stability and bundle follow-up — 2026-11-12
+
+Owner: frontend maintainers / user-requested Sprint Board improvements (no issue ID supplied).
+This review supersedes the integration entry's suggestion of a routine lint-chain update.
+`bun audit --json` still reports **GHSA-g3hv-75wg-m249**, moderate, for minimatch 10.2.6.
+The [reviewed advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) affects
+`>=7.0.0 <11.0.1`; the first patched release is **11.0.1**. It describes glob-pattern amplification
+at optimization level 2, resulting in excessive CPU/memory use. The installed paths from
+`bun why minimatch` are all development tooling:
+
+| Consumer                                                         | Installed version | Allowed minimatch |
+| ---------------------------------------------------------------- | ----------------- | ----------------- |
+| ESLint                                                           | 10.13.0           | `^10.2.5`         |
+| `@eslint/config-array` through ESLint                            | 0.23.5            | `^10.2.4`         |
+| `@typescript-eslint/typescript-estree` through typescript-eslint | 8.72.1            | `^10.2.2`         |
+
+Official npm registry metadata checked 2026-11-12 also shows
+[ESLint 10.14.0](https://registry.npmjs.org/eslint/10.14.0) using `^10.2.6`,
+[config-array 0.23.5](https://registry.npmjs.org/@eslint/config-array/0.23.5) using `^10.2.4`, and
+[typescript-estree 8.72.2](https://registry.npmjs.org/@typescript-eslint/typescript-estree/8.72.2)
+using `^10.2.2`. Latest stable typescript-eslint is 8.72.2. None permits the patched major.
+A patch/minor update of those parents therefore cannot remove the advisory. A transitive update
+within the existing ranges also cannot reach the fix. No ineffective parent update, direct
+minimatch dependency, prerelease, downgrade, forced override or broad upgrade was introduced.
+
+**Blocker:** upstream compatible dependency ranges/backport, or a separately reviewed major-version
+override/toolchain decision with glob-behavior compatibility evidence. The advisory remains open;
+passing lint does not resolve it. Direct pins and the API integration's manifest/text lockfile changes
+are preserved exactly. No dependency was added or upgraded during this follow-up. Frozen installation
+passes with Bun 1.4.4; advisory verification remains failed and must not be called a clean audit.
+
+Zod 4.6.7 now uses its supported `zod/mini` export in board schemas/adapters and task date validation.
+The [official Mini documentation](https://zod.dev/packages/mini) describes the functional,
+tree-shakable API. This reuses the same package, owner, MIT license and runtime role; no parallel
+validator or dependency graph is introduced. Constraints, strict write objects, response parsing,
+error field paths, integer checks, offsets and localized form copy are retained. Mini's generic
+internal issue messages are not displayed as form feedback. Removing this optimization means
+switching those imports/schema constructors back together. No install scripts, native binaries,
+service cost or platform requirements change. Actual production and route-loaded byte reductions,
+unit/schema/browser verification and remaining integration limits are in [testing](testing.md).
