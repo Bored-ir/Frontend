@@ -40,3 +40,19 @@ test('renders the signup page at /signup', () => {
     screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
   ).toBeVisible();
 });
+
+test('renders the reset password page at /reset-password', () => {
+  window.history.pushState({}, '', '/reset-password');
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reset password' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Return to KarBoard Login/i })).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  expect(
+    screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
+  ).toBeVisible();
+});

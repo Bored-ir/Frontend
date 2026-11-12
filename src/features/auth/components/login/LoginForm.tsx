@@ -112,7 +112,7 @@ export function LoginForm({ className, authApi }: LoginFormProps) {
             onChange={(event) => form.setRememberMe(event.target.checked)}
           />
           <a
-            href="#forgot-password"
+            href="/reset-password"
             className="text-sm font-medium text-primary-foreground underline-offset-2 hover:underline"
           >
             Forgot password?
