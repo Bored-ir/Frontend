@@ -19,6 +19,11 @@ See [the current CI implementation](../ci-requirements.md) and
 recovery states and tests independently. Product approvals, backend contracts and human reviews
 require their respective owners; missing evidence must not be replaced with invented approvals.
 
+The user's floating-sidebar exploration request supplies six local PNG references and authorizes
+five isolated, reusable design configurations. See [the gallery scope](sidebar-designs.md).
+This design-review work does not establish Figma approval, select a production variation or add
+product/API workflows.
+
 `sources/` is reserved with a marker. No original FS/rubric was available to copy, and no unrelated
 replacement was downloaded. Add supplied originals byte-for-byte when appropriate, recording their
 revision and provenance. Confirm permissions before committing design/source files. Product screens

@@ -21,7 +21,17 @@ and layering agree. A shared popup lifecycle and placement hook handle entry, di
 return, logical alignment, resize/scroll and visual-viewport collision constraints.
 
 The prior standalone workspace preview has been removed from application routes and source.
-The galleries demonstrate components, including Persian/RTL fixtures, rather than full product flows.
+An explicitly requested, lazy-loaded `/ui-kit-sidebars` gallery now compares five controlled
+full-height navigation configurations, flush against the preview workspace edge. Its composition,
+screenshot-sourced identities and synthetic context live under `src/app/pages/sidebar-preview/`.
+Shared `navigation/FloatingSidebar` receives links,
+groups, workspace/account actions and optional progress through props. No product routes or APIs
+are introduced. URL parameters retain variant, light/dark theme, selected destination, workspace,
+direction and preview viewport across reload and browser history. The initial theme uses the shared
+saved-preference/system resolver unless overridden by the URL. The gallery temporarily applies the
+selected document tokens (including portaled controls), restores them on unmount and never changes
+saved theme preferences. The default route and original galleries are unchanged.
+See [the sidebar design guide](product/sidebar-designs.md).
 
 Dependency direction is app → features/shared and features → shared. Shared code cannot import app
 or features. App owns composition, future routing/providers and error boundaries. Each feature owns
