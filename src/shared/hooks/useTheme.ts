@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { applyTheme, isTheme, themeStorageKey, type Theme } from '../config/theme';
-
-function readInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light';
-  const stored = window.localStorage.getItem(themeStorageKey);
-  if (isTheme(stored)) return stored;
-  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-  return media?.matches ? 'dark' : 'light';
-}
+import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../config/theme';
 
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => readInitialTheme());
