@@ -45,6 +45,23 @@ for (const theme of ['light', 'dark']) {
       await expect(active).toHaveAttribute('aria-current', 'page');
       await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(4);
       await expect(navigation.locator('.sidebar-link__label')).toHaveCount(0);
+      const railGeometry = await sidebar.evaluate((node) => {
+        const bounds = node.getBoundingClientRect();
+        const center = bounds.x + bounds.width / 2;
+        return [
+          ...node.querySelectorAll('.sidebar-link, .sidebar-workspace, .sidebar-profile'),
+        ].map((control) => {
+          const rectangle = control.getBoundingClientRect();
+          return {
+            offset: Math.abs(rectangle.x + rectangle.width / 2 - center),
+            width: rectangle.width,
+          };
+        });
+      });
+      for (const control of railGeometry) {
+        expect(control.offset).toBeLessThan(1);
+        expect(control.width).toBeGreaterThanOrEqual(44);
+      }
       await active.focus();
       await expect(page.getByRole('tooltip')).toHaveText(
         locale === 'fa' ? 'اسپرینت‌ها' : 'Sprints',
@@ -74,8 +91,44 @@ for (const theme of ['light', 'dark']) {
         await expect(opener).toBeFocused();
         await expect.poll(() => navigation.evaluate((node) => node.clientWidth)).toBe(76);
       }
+      const railOpener = navigation.locator('.sprint-navigation-expand button');
+      await railOpener.focus();
+      await page.keyboard.press('Enter');
+      await expect(opener).toBeFocused();
+      await expect.poll(() => sidebarAppearance(sidebar)).toEqual(initial);
     });
   }
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`completed card titles keep the same readable text as unfinished tasks (${theme})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`/sprint-board?theme=${theme}`);
+    await expect(page.locator('.sprint-task-card[data-completed="true"]').first()).toBeVisible();
+    const typography = await page.locator('.sprint-columns').evaluate((node) => {
+      const title = node.querySelector(
+        '.sprint-task-card:not([data-completed]) .sprint-task-card__title',
+      );
+      const heading = node.querySelector('.sprint-column > header h3');
+      if (!title || !heading) throw new Error('Missing board typography');
+      return {
+        titleColor: getComputedStyle(title).color,
+        titleSize: parseFloat(getComputedStyle(title).fontSize),
+        headingSize: parseFloat(getComputedStyle(heading).fontSize),
+        completedColors: [
+          ...node.querySelectorAll(
+            '.sprint-task-card[data-completed="true"] .sprint-task-card__title',
+          ),
+        ].map((element) => getComputedStyle(element).color),
+      };
+    });
+    expect(typography.completedColors.length).toBeGreaterThan(0);
+    for (const color of typography.completedColors) expect(color).toBe(typography.titleColor);
+    expect(typography.titleSize).toBeGreaterThanOrEqual(16);
+    expect(typography.headingSize).toBeGreaterThanOrEqual(14);
+  });
 }
 
 test('columns and cards fill spare space and preserve their minimum when details reduce room', async ({

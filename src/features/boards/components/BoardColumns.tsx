@@ -95,6 +95,7 @@ export function BoardColumns({
             >
               {(handle) => (
                 <KanbanColumn
+                  surface="glass"
                   title={locale === 'fa' ? column.persian : column.name}
                   count={columnTasks.length}
                   emptyMessage={copy.empty}

@@ -1,26 +1,26 @@
 .sprint-board {
-  --board-nav-width: 13rem;
+  --board-nav-width: 16.5rem;
+  --board-text-xs: 0.75rem;
+  --board-text-sm: 0.875rem;
+  --board-text-base: 1rem;
   --board-detail-width: 20rem;
   --board-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --board-edge: color-mix(in srgb, var(--kb-border) 48%, transparent);
+  position: relative;
+  isolation: isolate;
   display: flex;
   block-size: 100dvh;
   min-block-size: 35rem;
   overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse at 18% 12%,
-      color-mix(in srgb, var(--kb-primary) 9%, transparent),
-      transparent 48%
-    ),
-    radial-gradient(
-      ellipse at 88% 82%,
-      color-mix(in srgb, var(--kb-accent) 7%, transparent),
-      transparent 50%
-    ),
-    var(--kb-bg);
+  background: var(--kb-bg);
   color: var(--kb-text);
-  font-size: 0.8125rem;
+  font-size: var(--board-text-base, 1rem);
+}
+.sprint-board-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 .sprint-board svg {
   flex-shrink: 0;
@@ -60,10 +60,10 @@
 .sprint-navigation-close {
   position: absolute;
   z-index: 2;
-  inset-block-start: 0.75rem;
-  inset-inline-end: 0.5rem;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inset-block-start: 1.25rem;
+  inset-inline-end: 0.75rem;
+  inline-size: 2rem;
+  block-size: 2rem;
   color: var(--kb-text-muted);
 }
 .sprint-prototype-note {
@@ -78,17 +78,17 @@
   align-items: center;
   gap: 0.375rem;
   color: var(--kb-primary-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   font-weight: 600;
 }
 .sprint-prototype-note p {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
   line-height: 1.65;
   margin-block: 0.5rem;
 }
 .sprint-prototype-note a {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -125,7 +125,7 @@
   min-inline-size: 6rem;
   --spacing-field: 2rem;
   --spacing-field-px: 0.75rem;
-  --text-control: 0.75rem;
+  --text-control: var(--board-text-sm, 0.875rem);
 }
 .sprint-global-search > div {
   max-inline-size: none;
@@ -134,7 +134,7 @@
   position: absolute;
   inset-inline-end: 0.5rem;
   inset-block-start: 0.45rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
   border: 1px solid var(--board-edge);
   border-radius: 0.25rem;
@@ -146,7 +146,7 @@
   align-items: center;
   gap: 0.25rem;
   white-space: nowrap;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
 }
 .sprint-cycle-switch > span,
 .sprint-cycle-switch > button {
@@ -167,11 +167,11 @@
 .sprint-topbar > .sprint-topbar-create {
   inline-size: auto;
   padding-inline: 0.75rem;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   gap: 0.25rem;
 }
 .sprint-topbar .sprint-language-switch {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   padding: 0.25rem;
 }
 .sprint-mobile-brand,
@@ -222,7 +222,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 600;
   letter-spacing: 0.07em;
   color: var(--kb-text-muted);
@@ -236,14 +236,14 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 650;
   letter-spacing: -0.04em;
   margin-block: 0.375rem;
 }
 .sprint-heading-copy h1 > span {
   block-size: 1.25rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   letter-spacing: 0.04em;
   color: var(--kb-warning-foreground);
   background: var(--kb-warning-soft);
@@ -254,7 +254,7 @@
   align-items: center;
   gap: 1rem;
   color: var(--kb-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
 }
 .sprint-heading-copy > div > span {
   display: inline-flex;
@@ -278,7 +278,7 @@
 .sprint-board-tools [title] {
   inline-size: 1.5rem;
   block-size: 1.5rem;
-  font-size: 0.5rem;
+  font-size: var(--board-text-xs, 0.75rem);
   border-color: var(--kb-surface);
 }
 .sprint-tool-actions {
@@ -289,7 +289,7 @@
 .sprint-tool-actions button {
   block-size: 1.75rem;
   min-inline-size: 1.75rem;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   padding-inline: 0.5rem;
   border-color: var(--board-edge);
 }
@@ -326,7 +326,7 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.055em;
@@ -338,19 +338,19 @@
 }
 .sprint-metric > div:first-child > span:nth-child(2) {
   block-size: 1.125rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   padding-inline: 0.375rem;
   background: var(--kb-primary-soft);
   color: var(--kb-primary-foreground);
 }
 .sprint-metric > div:first-child > strong {
   margin-inline-start: auto;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 550;
   white-space: nowrap;
 }
 .sprint-metric small {
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 400;
   margin-inline-start: 0.5rem;
   color: var(--kb-text-muted);
@@ -406,13 +406,6 @@
 .sprint-column {
   padding: 0.5rem;
   border-radius: 0.625rem;
-  border-color: var(--board-edge);
-  background-color: color-mix(in srgb, var(--kb-surface-2) 64%, transparent);
-  background-image: var(--kb-glass-sheen);
-  backdrop-filter: blur(18px) saturate(125%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--kb-glass-border) 55%, transparent),
-    var(--kb-shadow-sm);
 }
 .sprint-column > * + * {
   margin-block-start: 0.625rem;
@@ -423,7 +416,7 @@
   padding-inline: 0.125rem;
 }
 .sprint-column > header h3 {
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   font-weight: 550;
 }
 .sprint-column > header > div:first-child {
@@ -431,7 +424,7 @@
 }
 .sprint-column > header > div:first-child > span:last-child {
   padding-inline: 0.3rem;
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   block-size: 1rem;
   background: var(--kb-surface-2);
 }
@@ -459,16 +452,15 @@
 .sprint-column > button {
   block-size: 1.875rem;
   color: var(--kb-text-muted);
-  font-size: 0.625rem;
-  border: 1px dashed var(--board-edge);
-  background: color-mix(in srgb, var(--kb-surface) 50%, transparent);
+  font-size: var(--board-text-xs, 0.75rem);
+  border: 1px dashed var(--kb-glass-border);
 }
 .sprint-column > button:hover {
   color: var(--kb-primary-foreground);
   border-color: var(--kb-secondary);
 }
 .sprint-column > p {
-  font-size: 0.75rem;
+  font-size: var(--board-text-sm, 0.875rem);
   text-align: center;
   line-height: 1.7;
   padding: 1.25rem 0.25rem;
@@ -513,13 +505,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   color: var(--kb-text-muted);
   flex-shrink: 0;
 }
 .sprint-filter-summary > button {
   block-size: 1.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
 }
 .sprint-details-slot {
   overflow: hidden;
@@ -527,9 +519,10 @@
   min-block-size: 0;
 }
 .sprint-task-details {
+  --kb-text-muted: var(--kb-glass-text-muted);
   inline-size: var(--board-detail-width);
   max-block-size: 100%;
-  border-color: var(--board-edge);
+  border-color: var(--kb-glass-border);
 }
 .sprint-task-details > .docked-side-panel__header {
   gap: 0.25rem;
@@ -556,7 +549,7 @@
   min-inline-size: 0;
 }
 .sprint-detail-chips > span {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   block-size: auto;
   padding: 0.15rem 0.35rem;
   border-radius: 0.25rem;
@@ -580,11 +573,11 @@
 }
 .sprint-detail-key {
   color: var(--kb-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   letter-spacing: 0.035em;
 }
 .sprint-detail-title {
-  font-size: 0.875rem;
+  font-size: var(--board-text-base, 1rem);
   line-height: 1.6;
   font-weight: 600;
   margin-block: 0.375rem 0.75rem;
@@ -595,20 +588,32 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem 0.5rem;
   padding: 0.75rem;
-  border: 1px solid var(--board-edge);
+  border: 1px solid var(--kb-glass-border);
   border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--kb-surface-2) 32%, var(--kb-surface));
+  background: var(--kb-glass-field);
+  box-shadow: var(--kb-glass-field-shadow);
   --spacing-field: 2rem;
   --spacing-field-px: 0.625rem;
-  --text-control: 0.6875rem;
+  --text-control: var(--board-text-sm, 0.875rem);
 }
 .sprint-detail-metadata > div {
   min-inline-size: 0;
 }
+.sprint-detail-status,
+.sprint-detail-due {
+  grid-column: 1 / -1;
+}
+.sprint-detail-status {
+  --spacing-field: auto;
+}
+.sprint-detail-status > div > div {
+  min-block-size: 2.75rem;
+  padding-block: 0.25rem;
+}
 .sprint-detail-metadata > div > span:first-child,
 .sprint-detail-metadata label {
   display: block;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
   margin-block-end: 0.375rem;
 }
@@ -617,13 +622,22 @@
   block-size: auto;
   inline-size: 100%;
   max-inline-size: 100%;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   line-height: 1.5;
   padding: 0.375rem 0.5rem;
   gap: 0.375rem;
   justify-content: center;
   text-align: center;
   border-radius: 0.375rem;
+}
+.sprint-detail-status button {
+  justify-content: space-between;
+  text-align: start;
+}
+.sprint-detail-status button > span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
 }
 .sprint-detail-metadata svg {
   inline-size: 0.75rem;
@@ -632,14 +646,14 @@
 .sprint-detail-metadata [title] {
   inline-size: 1.125rem;
   block-size: 1.125rem;
-  font-size: 0.4375rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-detail-metadata strong {
   display: flex;
   align-items: center;
   gap: 0.375rem;
   min-block-size: 1.75rem;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 500;
 }
 .sprint-task-description {
@@ -648,7 +662,7 @@
 .sprint-task-description h3,
 .sprint-task-activity h3,
 .sprint-detail-checklist h3 {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.075em;
@@ -656,7 +670,7 @@
 }
 .sprint-task-description p {
   margin-block-start: 0.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   line-height: 1.8;
   color: var(--kb-text-muted);
   overflow-wrap: anywhere;
@@ -667,10 +681,10 @@
   --radius-sm: 0.1875rem;
   margin-block: 1rem;
   --spacing-field: 1.875rem;
-  --text-control: 0.6875rem;
+  --text-control: var(--board-text-sm, 0.875rem);
 }
 .sprint-detail-checklist [role='status'] {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-warning-foreground);
 }
 .sprint-detail-checklist [role='progressbar'] {
@@ -686,7 +700,7 @@
 }
 .sprint-detail-checklist li {
   margin: 0;
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
 }
 .sprint-detail-checklist li label {
   gap: 0.5rem;
@@ -698,7 +712,7 @@
   margin-block-start: 0.125rem;
 }
 .sprint-detail-checklist form label {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
 }
 .sprint-detail-checklist form {
@@ -706,11 +720,11 @@
 }
 .sprint-detail-checklist form button {
   block-size: 1.875rem;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   padding-inline: 0.625rem;
 }
 .sprint-detail-checklist section > p {
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
 }
 .sprint-task-activity > header {
   display: flex;
@@ -720,29 +734,29 @@
 }
 .sprint-task-activity > header > span {
   color: var(--kb-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-activity article {
   padding: 0.625rem;
   gap: 0.5rem;
-  background: color-mix(in srgb, var(--kb-surface-2) 40%, var(--kb-surface));
+  background: var(--kb-glass-field);
   border-radius: 0.5rem;
-  border: 1px solid var(--board-edge);
+  border: 1px solid var(--kb-glass-border);
   margin-block-end: 0.5rem;
 }
 .sprint-task-activity article > span {
   inline-size: 1.25rem;
   block-size: 1.25rem;
-  font-size: 0.5rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-activity article p {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-activity article time {
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-activity article > div > div {
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   line-height: 1.7;
 }
 .sprint-task-activity > form {
@@ -751,7 +765,7 @@
   gap: 0.375rem;
   --spacing-field: 2rem;
   --spacing-field-px: 0.625rem;
-  --text-control: 0.6875rem;
+  --text-control: var(--board-text-sm, 0.875rem);
 }
 .sprint-task-activity > form > div {
   flex: 1;
@@ -768,7 +782,7 @@
   block-size: 0.875rem;
 }
 .sprint-detail-empty {
-  font-size: 0.6875rem;
+  font-size: var(--board-text-sm, 0.875rem);
   color: var(--kb-text-muted);
   margin-block-end: 0.625rem;
 }
@@ -778,12 +792,12 @@
   color: var(--kb-primary-foreground);
   text-transform: uppercase;
   letter-spacing: 0.075em;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   margin-block-end: 0.75rem;
 }
 .sprint-dossier-eyebrow span {
   color: var(--kb-text-muted);
-  font-size: 0.5625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-dossier-fields {
   margin-block: 1rem;
@@ -792,11 +806,11 @@
   align-items: center;
   gap: 0.75rem;
   --spacing-field: 2rem;
-  --text-control: 0.6875rem;
+  --text-control: var(--board-text-sm, 0.875rem);
 }
 .sprint-dossier-fields label,
 .sprint-dossier-fields > div > span {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
 }
 .sprint-dossier-fields strong {
@@ -811,11 +825,7 @@
   gap: 0.375rem;
 }
 .sprint-task-dossier {
-  background-image: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--kb-primary) 5%, transparent),
-    transparent 30%
-  );
+  background-image: var(--kb-glass-sheen);
 }
 .sprint-title-edit {
   display: flex;
@@ -827,7 +837,7 @@
   flex-basis: 100%;
 }
 .sprint-title-edit label {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-mobile-summary,
 .sprint-status-navigation,
@@ -837,7 +847,7 @@
 
 @media (min-width: 768px) and (max-width: 1100px) {
   .sprint-board {
-    --board-nav-width: 11rem;
+    --board-nav-width: 15rem;
     --board-detail-width: 18rem;
   }
   .sprint-topbar {
@@ -892,7 +902,7 @@
     flex: 1;
     gap: 0.375rem;
     min-inline-size: 0;
-    font-size: 0.6875rem;
+    font-size: var(--board-text-sm, 0.875rem);
   }
   .sprint-mobile-brand > svg {
     background: var(--kb-primary);
@@ -903,7 +913,7 @@
     padding: 0.25rem;
   }
   .sprint-mobile-brand > span {
-    font-size: 0.4375rem;
+    font-size: var(--board-text-xs, 0.75rem);
     padding-inline: 0.375rem;
     block-size: 1.125rem;
   }
@@ -950,7 +960,7 @@
     border: 0;
   }
   .sprint-heading-copy > p {
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-heading-copy h1,
   .sprint-heading-copy > div {
@@ -967,7 +977,7 @@
   }
   .sprint-tool-actions > button,
   .sprint-tool-actions button {
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-metrics {
     display: none;
@@ -995,12 +1005,12 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
     font-weight: 650;
     letter-spacing: -0.05em;
   }
   .sprint-mobile-heading h1 > span {
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     block-size: 1.25rem;
     padding-inline: 0.5rem;
     background: color-mix(in srgb, var(--kb-accent) 25%, var(--kb-surface));
@@ -1009,13 +1019,13 @@
   .sprint-mobile-heading [title] {
     inline-size: 1.25rem;
     block-size: 1.25rem;
-    font-size: 0.4375rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-mobile-summary > p {
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     color: var(--kb-text-muted);
     margin-block-start: 0.5rem;
   }
@@ -1034,7 +1044,7 @@
     block-size: 6rem;
   }
   .sprint-mobile-ring > [role='progressbar'] > span {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
     font-weight: 650;
   }
   .sprint-mobile-ring > div:last-child {
@@ -1048,14 +1058,14 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     background: color-mix(in srgb, var(--kb-surface) 65%, transparent);
     border: 1px solid var(--board-edge);
     border-radius: 0.25rem;
     padding: 0.375rem;
   }
   .sprint-mobile-ring strong {
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     margin-inline-start: auto;
   }
   .sprint-mobile-deadline {
@@ -1065,7 +1075,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.625rem;
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     color: var(--kb-text-muted);
   }
   .sprint-mobile-deadline strong {
@@ -1115,13 +1125,13 @@
     box-shadow: none;
   }
   .sprint-mobile-grid > div > div:not([role='progressbar']) > div p {
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-mobile-grid > div > div:not([role='progressbar']) > p:nth-child(2) {
     font-size: 1rem;
   }
   .sprint-mobile-grid > div > div:not([role='progressbar']) > p:last-child {
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     line-height: 1.5;
     padding-block-end: 0.375rem;
   }
@@ -1149,7 +1159,7 @@
     block-size: 2rem;
     border-radius: 1.5rem;
     padding-inline: 0.75rem;
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     color: var(--kb-text-muted);
   }
   .sprint-status-navigation > button[aria-pressed='true'] {
@@ -1161,7 +1171,7 @@
     border-radius: 1rem;
     background: var(--kb-primary-soft);
     padding-inline: 0.25rem;
-    font-size: 0.5625rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-columns {
     display: flex;
@@ -1179,11 +1189,6 @@
   .sprint-column-slot[data-mobile-active='true'] {
     display: block;
   }
-  .sprint-column {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
   .sprint-column > header {
     display: none;
   }
@@ -1194,23 +1199,23 @@
   .sprint-column > button {
     block-size: 2.75rem;
     margin-block-start: 0.875rem;
-    font-size: 0.6875rem;
+    font-size: var(--board-text-sm, 0.875rem);
   }
   .sprint-task-card {
     padding: 1rem;
     border-radius: 0.875rem;
   }
   .sprint-task-card__title {
-    font-size: 0.875rem;
+    font-size: var(--board-text-base, 1rem);
   }
   .sprint-task-card__key {
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-task-card__bottom {
     margin-block-start: 0.75rem;
   }
   .sprint-task-card__metadata {
-    font-size: 0.625rem;
+    font-size: var(--board-text-xs, 0.75rem);
     gap: 0.625rem;
   }
   .sprint-task-card__bottom [title] {
@@ -1220,7 +1225,7 @@
   .sprint-add-list {
     inline-size: 100%;
     block-size: 2.5rem;
-    font-size: 0.6875rem;
+    font-size: var(--board-text-sm, 0.875rem);
   }
   .sprint-add-list > span {
     display: inline;
@@ -1269,14 +1274,14 @@
     font-size: 1.125rem;
   }
   .sprint-task-description p {
-    font-size: 0.75rem;
+    font-size: var(--board-text-sm, 0.875rem);
   }
   .sprint-detail-checklist li {
     padding: 0.625rem;
     border-radius: 0.5rem;
-    border: 1px solid var(--board-edge);
-    background: color-mix(in srgb, var(--kb-surface-2) 40%, var(--kb-surface));
-    font-size: 0.75rem;
+    border: 1px solid var(--kb-glass-border);
+    background: var(--kb-glass-field);
+    font-size: var(--board-text-sm, 0.875rem);
   }
   .sprint-bottom-navigation {
     position: fixed;
@@ -1310,7 +1315,7 @@
     block-size: 1rem;
   }
   .sprint-bottom-navigation > button > span {
-    font-size: 0.5rem;
+    font-size: var(--board-text-xs, 0.75rem);
   }
   .sprint-bottom-navigation > button[aria-current] {
     color: var(--kb-primary-foreground);
@@ -1342,7 +1347,7 @@
     gap: 0.25rem;
   }
   .sprint-mobile-heading h1 {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
   }
   .sprint-mobile-ring {
     gap: 0.625rem;

@@ -18,8 +18,6 @@ export type SidebarGroup = { id: string; label: string; items: readonly SidebarL
 
 export type FloatingSidebarProps = {
   variant: SidebarVariant;
-  /** The board uses the same navigation in an attached application frame. */
-  layout?: 'floating' | 'board';
   footer?: ReactNode;
   brand: { name: string; icon: ReactNode };
   groups: readonly SidebarGroup[];

@@ -15,6 +15,8 @@ switches between English and Persian. `?task=kb-101` opens a reference task on e
 
 - Use the header navigation button to collapse the initial desktop FloatingSidebar to the sidebar
   gallery's **76 px** icon rail. Its named links, tooltips, workspace and profile menus remain usable.
+  The collapsed rail also has its own keyboard-accessible reopen button above the profile, returning
+  focus to the persistent header toggle. Rail controls are centered with 44 px targets.
   Reopening restores the original attached layout, dimensions and glass surface with the same width
   transition. Mobile navigation opens in an animated drawer; the existing Modal owns backdrop
   dismissal, Escape, focus containment and return to the exact opener. Profile/workspace menus
@@ -33,6 +35,9 @@ switches between English and Persian. `?task=kb-101` opens a reference task on e
   digits and non-empty subtask titles are validated without clearing the draft. Title length is a
   documented prototype input limit of 160 characters, not a claimed backend constraint. Empty points
   remain null. Due dates are local Gregorian date-only values, never inferred UTC instants.
+- Subtasks are optional checklist steps inside the parent card, with a title and completion flag.
+  They are not separate board cards and do not have independent assignees or statuses. The creation
+  form explains this explicitly; checking all items does not automatically move the parent to Done.
 - Cards open docked task details. Change status to move a task (also keyboard-accessible), choose
   an assignee/date, toggle/add checklist items, edit the title/description or add a comment. Description
   editing starts from read-only text, keeps multiline content, and supplies Save/Cancel with local
@@ -66,12 +71,28 @@ server ordering/concurrency/capability contract; no remote ordering or persisten
 
 The screen reuses FloatingSidebar, Button, Input controls, Badge/PriorityChip, Avatar/AvatarGroup,
 ProgressBar/ProgressRing, DropdownMenu, AssignPopover, DatePickerPopover, Modal, SidePanel, Checklist
-and ActivityItem. It uses the kit's glass fill/blur/sheens on navigation and floating mobile controls,
-with subtly translucent list/card layers above a quiet palette-based background, and solid details
-and form surfaces. Cards remain much denser than the glass navigation/list planes to preserve reading
+and ActivityItem. Navigation, list containers and docked task details use the kit's shared glass
+fill/blur/sheens above the gallery's gradient and two decorative circles. Creation forms keep their
+existing surface. Cards remain much denser than the glass navigation/list planes to preserve reading
 contrast and the reference's distinction between materials. The original galleries retain their default card,
 column and modal behavior. Their title/status demonstration uses the extracted task form in example
 presentation, with its original labels and validation copy.
+
+The expanded navigation uses the shared glass variant directly: 42% white / 48% graphite fills,
+24 px blur, 150% saturation, frosted workspace/profile controls and a translucent selected link.
+Its full-height shell follows `develop`; desktop width is 264 px (240 px on tablet), collapsing to
+the existing 76 px rail. Board-specific sizing lives in `src/app/styles/sprint-board-navigation.css`.
+The obsolete shared `layout="board"` mode and its dense, opaque selection overrides were removed.
+
+List containers use `KanbanColumn surface="glass"` on desktop and mobile. Docked details now honor
+`SidePanel surface="glass"`; the centered dossier uses the existing stronger glass-modal surface.
+Metadata, comments and checklist fields reuse shared glass controls. Status and due-date controls
+span full rows, with status names wrapping instead of truncating or crowding the dropdown arrow.
+
+Board typography uses three scoped sizes: 12 px metadata, 14 px controls/column headings and
+16 px body/card titles, with larger page headings. Task forms and details follow the same readable
+scale, including body-portaled presentations. Done-card titles use the same semantic text token as
+unfinished tasks; completion flags, counts, task ordering and status colors are unchanged.
 
 SidePanel's default stays modal. Its new docked presentation has no backdrop or focus trap, leaves
 the board interactive, supports Escape and focus return, and becomes inert while closing. Desktop
@@ -97,9 +118,12 @@ All implementation and refinement work belongs to `feature/sprint-board`. The or
 base was UI-kit commit `996a5fa27aa23ca0baf2c227ceb8bc4747362822`. After the UI kit was merged into
 `develop`, the user authorized checking and publishing this feature branch. Its publication base is
 `919a2fa128d670b69eacd5cb8594cf53855dcd64` from `origin/develop`, which has the identical source tree.
-The branch advanced without a merge commit, rebase or file/index changes. `feature/ui-kit` remains at
-its original pointer. The feature is prepared for human review against `develop`; no PR submission,
-integration merge or release is implied.
+That initial publication advanced without a merge commit, rebase or file/index changes.
+
+The November 12 alignment uses fetched `origin/develop` at `f08edf1`, including the latest header
+gallery and full-height sidebar changes. A local merge preserves both routes and both verification
+records; its conflicts are resolved. The merge and subsequent board changes remain uncommitted for
+human review. No integration-branch write, PR submission, push or release is implied.
 
 - Desktop columns and their cards share available space equally, with a **216 px column minimum**.
   Adding lists or opening details reduces spare space; columns stop shrinking at that minimum.
@@ -187,6 +211,7 @@ docs/product/sprint-board.md
 src/app/pages/SprintBoardPage.tsx
 src/app/styles/sprint-board-interactions.css
 src/app/styles/sprint-board.css
+src/app/styles/sprint-board-navigation.css
 src/features/boards/components/BoardColumns.tsx
 src/features/boards/components/BoardDragProvider.tsx
 src/features/boards/components/BoardDragTargets.tsx

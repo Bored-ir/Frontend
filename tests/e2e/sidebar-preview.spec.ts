@@ -55,10 +55,10 @@ test('all five sidebar designs preserve navigation and provide working keyboard 
   ).toBeVisible();
   await page.getByRole('link', { name: 'Burndown Chart' }).click();
   for (const [variant, name] of [
-    ['minimal', 'Floating Minimal'],
+    ['minimal', 'Minimal Sidebar'],
     ['layered', 'Layered Surfaces'],
-    ['glass', 'Floating Glass'],
-    ['compact', 'Compact Floating'],
+    ['glass', 'Glass Sidebar'],
+    ['compact', 'Compact Rail'],
     ['context', 'Workspace Context'],
   ]) {
     await page

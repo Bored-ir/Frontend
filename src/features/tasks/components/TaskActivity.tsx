@@ -1,4 +1,5 @@
 import { ActivityItem } from '../../../shared/ui/compositions/ActivityItem';
+import type { UiSurface } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { TextInput } from '../../../shared/ui/primitives/Input';
 import { SendIcon } from '../../../shared/ui/primitives/icons';
@@ -10,12 +11,14 @@ export function TaskActivity({
   onComment,
   draft,
   onDraftChange,
+  surface = 'solid',
 }: {
   task: SprintTask;
   locale: 'en' | 'fa';
   onComment: (id: string, body: string) => void;
   draft: string;
   onDraftChange: (value: string) => void;
+  surface?: UiSurface;
 }) {
   const fa = locale === 'fa';
   return (
@@ -58,6 +61,7 @@ export function TaskActivity({
         }}
       >
         <TextInput
+          surface={surface}
           aria-label={fa ? 'نظر جدید' : 'Add a comment'}
           value={draft}
           placeholder={fa ? 'نظر خود را بنویسید…' : 'Add a comment…'}

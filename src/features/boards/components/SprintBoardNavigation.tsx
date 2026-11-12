@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/ui/overlays/Modal';
+import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -8,6 +9,7 @@ import {
   ChartIcon,
   DashboardIcon,
   SprintIcon,
+  SidebarIcon,
   XIcon,
 } from '../../../shared/ui/primitives/icons';
 import { boardCopy } from '../lib/board-copy';
@@ -18,6 +20,7 @@ export function SprintBoardNavigation({
   locale,
   workspace,
   presentation,
+  onOpen,
   onClose,
   onProfile,
 }: {
@@ -25,6 +28,7 @@ export function SprintBoardNavigation({
   locale: BoardLocale;
   workspace: string;
   presentation: 'inline' | 'drawer';
+  onOpen: () => void;
   onClose: () => void;
   onProfile: () => void;
 }) {
@@ -43,7 +47,7 @@ export function SprintBoardNavigation({
   }, [closing, onClose]);
   const sidebar = (
     <FloatingSidebar
-      layout="board"
+      className="sprint-sidebar"
       variant="glass"
       collapsed={presentation === 'inline' && !open}
       brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
@@ -112,7 +116,7 @@ export function SprintBoardNavigation({
         collapse: copy.closeNavigation,
       }}
       footer={
-        open && (
+        open ? (
           <div className="sprint-prototype-note">
             <span>
               <SprintIcon />
@@ -121,6 +125,19 @@ export function SprintBoardNavigation({
             <p>{copy.localDescription}</p>
             <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>
           </div>
+        ) : (
+          <Tooltip content={copy.openNavigation} className="sprint-navigation-expand">
+            <Button
+              variant="ghost"
+              surface="glass"
+              size="icon"
+              aria-label={copy.openNavigation}
+              aria-expanded={false}
+              onClick={onOpen}
+            >
+              <SidebarIcon />
+            </Button>
+          </Tooltip>
         )
       }
     />

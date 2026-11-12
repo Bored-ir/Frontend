@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
 
 const SidebarPreviewPage = lazy(() =>
   import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
@@ -47,6 +48,10 @@ export function App() {
         <SprintBoardPage />
       </Suspense>
     );
+  }
+
+  if (pathname === '/ui-kit-header') {
+    return <HeaderPreviewPage />;
   }
 
   if (pathname === '/ui-kit-sidebars') {

@@ -1,12 +1,17 @@
 # Shared UI kit
 
-The Sprint Board consumes these same components. `Button` accepts an optional React 19 ref for native drag handles; its default styles and other consumers are preserved. `FloatingSidebar` accepts `layout="board"` and
-an optional footer without changing its five gallery variants. `SidebarLink.disabled` represents
+The Sprint Board consumes these same components. `Button` accepts an optional React 19 ref for native
+drag handles; its default styles and other consumers are preserved. `FloatingSidebar` accepts a
+controlled collapsed state and an optional footer without changing its five gallery variants.
+The board reuses the gallery's glass variant directly; application geometry lives in scoped board CSS.
+`SidebarLink.disabled` represents
 unavailable destinations without fake navigation. `TaskCard layout="sprint"` supports priority,
 progress, persistent selection, a stretched title action and independent menu actions; the default
 layout is preserved. `KanbanColumn` accepts indicator/headerActions/className. `ProgressBar` accepts
 fillClassName for semantic gradients. `SidePanel presentation="docked"` is an inert-when-closed,
-non-modal aside with slide/opacity and focus lifecycle; the default remains a native modal.
+non-modal aside with slide/opacity and focus lifecycle. It honors `surface="glass"`, while its
+default surface remains solid. Checklist fields also accept the optional shared `surface` prop;
+existing gallery defaults are preserved. SidePanel's default presentation remains a native modal.
 `presentation="centered"` reuses Modal for expanded task details. Modal's optional custom header and
 close label preserve its accessible title and existing consumer defaults.
 
@@ -39,15 +44,16 @@ permissions, API calls and persistence in the caller. The galleries at `/ui-kit`
 
 ## Surfaces, sizing and tokens
 
-`navigation/FloatingSidebar` provides five controlled floating navigation configurations:
+`navigation/FloatingSidebar` provides five controlled full-height navigation configurations:
 `minimal`, `layered`, `glass`, `compact` and `context`. Import types from
 `navigation/sidebar-types`. Callers provide the brand, grouped links, active ID, workspace menu,
 profile menu, localized labels and optional context/progress. `onNavigate` handles ordinary
 clicks while modified clicks retain the supplied href. Compact mode uses `expanded` and
 `onExpandedChange`; its persistent toggle preserves keyboard focus. It is disabled without a
 callback. Long labels wrap; workspace/profile identities truncate visually with accessible names.
-Navigation scrolls within constrained heights. Place the component in a sized flex container with
-16px external spacing. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
+Navigation scrolls within constrained heights. Place the component in a sized flex container;
+it fills the container height with square outer corners and a logical end divider, flush against
+the starting edge. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
 demonstrates all configurations without API calls or production workflow changes.
 The `glass` variant reuses `glassPanelClass` and glass workspace/profile buttons; place it over
 visual content to reveal the same frosted depth as the glass UI kit.

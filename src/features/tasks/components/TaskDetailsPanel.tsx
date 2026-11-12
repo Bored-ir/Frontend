@@ -63,6 +63,7 @@ export function TaskDetailsPanel({
   return (
     <SidePanel
       presentation={dossier ? 'centered' : 'docked'}
+      surface="glass"
       open={open}
       title={fa ? 'جزئیات وظیفه' : 'Task details'}
       onClose={dossier ? () => setDossier(false) : onClose}
@@ -164,6 +165,7 @@ export function TaskDetailsPanel({
             }}
           >
             <TextInput
+              surface="glass"
               label={fa ? 'عنوان وظیفه' : 'Task title'}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -187,7 +189,7 @@ export function TaskDetailsPanel({
               people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
               onSelect={(person) => update({ assigneeId: person.id })}
               trigger={
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost" surface="glass" size="sm">
                   <Avatar name={assignee?.name ?? '?'} size="sm" />
                   <span>{assignee?.name ?? (fa ? 'بدون مسئول' : 'Unassigned')}</span>
                 </Button>
@@ -203,11 +205,13 @@ export function TaskDetailsPanel({
           </div>
           <SelectField
             label={fa ? 'وضعیت' : 'Status'}
+            surface="glass"
+            containerClassName="sprint-detail-status"
             value={task.columnId}
             options={columns.map((column) => ({ value: column.id, label: column.name }))}
             onValueChange={(columnId) => update({ columnId })}
           />
-          <div>
+          <div className="sprint-detail-due">
             <span>{fa ? 'مهلت' : 'Due date'}</span>
             <DatePickerPopover
               value={taskDate(task.dueDate)}
@@ -215,7 +219,7 @@ export function TaskDetailsPanel({
               locale={fa ? 'fa-IR' : 'en-US'}
               onChange={(value) => update({ dueDate: dateOnly(value) })}
               trigger={
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost" surface="glass" size="sm">
                   <CalendarIcon />
                   <span>
                     {formatTaskDate(task.dueDate, fa ? 'fa-IR' : 'en-US') ||
@@ -230,6 +234,7 @@ export function TaskDetailsPanel({
           <div className="sprint-dossier-fields">
             <SelectField
               label={fa ? 'اولویت' : 'Priority'}
+              surface="glass"
               value={task.priority}
               options={taskPriorities}
               onValueChange={(value) => {
@@ -251,6 +256,7 @@ export function TaskDetailsPanel({
           </div>
         )}
         <TaskDescription
+          surface="glass"
           task={task}
           locale={locale}
           dossier={dossier}
@@ -260,6 +266,7 @@ export function TaskDetailsPanel({
         />
         <div className="sprint-detail-checklist">
           <Checklist
+            surface="glass"
             key={task.id}
             title={fa ? 'چک‌لیست' : 'Checklist'}
             items={task.checklist}
@@ -291,6 +298,7 @@ export function TaskDetailsPanel({
           />
         </div>
         <TaskActivity
+          surface="glass"
           task={task}
           locale={locale}
           onComment={onComment}

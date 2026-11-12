@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
+import { glassPanelClass } from '../glass';
 import { Button } from '../primitives/Button';
 import { XIcon } from '../primitives/icons';
 import { Modal, type ModalProps } from './Modal';
@@ -36,6 +37,7 @@ function DockedPanel({
   footer,
   className,
   closeLabel,
+  surface = 'solid',
 }: SidePanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -51,7 +53,8 @@ function DockedPanel({
   return (
     <aside
       ref={panelRef}
-      className={cn('docked-side-panel', className)}
+      className={cn('docked-side-panel', surface === 'glass' && glassPanelClass, className)}
+      data-surface={surface}
       aria-label={title}
       aria-hidden={!open}
       inert={!open}

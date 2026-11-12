@@ -1,5 +1,86 @@
 # Frontend verification
 
+## Glass details, lists and readable status labels (2026-11-12)
+
+The follow-up found a solid docked details panel, a separate 64% list fill and a status selector
+sharing half of a narrow metadata row. Earlier overflow checks inspected the button box, missing
+the truncated label inside it. Docked SidePanel now honors its existing optional surface contract;
+the board opts into shared glass panels/fields for details and columns, including mobile. Status
+and due date span full rows, and status text wraps without overlapping its dropdown arrow.
+The selector popup also had conflicting solid/glass background utilities. It now selects exactly
+one surface bundle, using the existing stronger glass material for an open options menu.
+
+The creation form identifies subtasks as optional checklist steps within the same card. Its add
+button now stays inside the section flow, avoiding the floating-border/legend overlap. Checklist
+data and behavior are unchanged. Shared solid defaults and existing staged develop/board work are
+preserved; no dependencies, lockfile, policy, API or backend changes.
+
+- Production build, strict application/tooling types, lint, full formatting and source/artifact
+  hygiene passed on Bun 1.4.4 / Node 26.13.0, Linux. Unit/tooling suite: **51/51**, 19 files,
+  **18.84 seconds** in the final run. Hygiene inspected 238 candidate files; no new history check
+  was requested.
+- Final command: `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-materials.spec.ts tests/e2e/ui-kit-extension.spec.ts --grep 'details and lists|long custom|chart, voting' --output .local/evidence/sprint-materials/final`.
+  **10/10 in 1.3 minutes**, desktop/Pixel 7. New regressions check actual label bounds, no
+  ellipsis/arrow collision, 320/768/1440 px, English/Persian, both themes, matching 42%/48% panel
+  fills and 24 px blur, actual translucent popup colors, menu focus return and changing a long
+  custom status to Review without losing the task. Both original gallery interaction cases also pass.
+- Existing affected board/refinement/solid-and-glass gallery flows: **20/20 in 2.7 minutes**.
+  Covers creation/subtask validation and checklist use, details/status/comment updates, per-task
+  drafts, list/card movement, all target widths, assignee/deadline edits, centered expansion and
+  default shared-gallery interactions. This run preceded the final selector-popup utility fix.
+  The filter and full command are retained in the local handoff.
+- Final bundles: board JS **152.55 kB / 49.55 kB gzip**, CSS **37.62 kB / 6.32 kB gzip**;
+  main JS **370.91 kB / 107.46 kB gzip**, CSS **71.80 kB / 13.30 kB gzip**. No runtime performance
+  improvement or full-suite pass is claimed. Routine evidence: `.local/evidence/sprint-materials/`.
+- Visually reviewed light/dark desktop details and lists, centered dossier, 320 px Persian details
+  and creation forms. A development-browser probe measured a 242 px status control with complete
+  “In Progress” text and shared glass fill/blur in both themes; screenshots remain ignored.
+
+The previous resolved develop merge remains uncommitted. These are synthetic frontend checks;
+unrelated full browser suites, other engines, backend authentication and server permissions were
+not rerun or established by this styling follow-up.
+
+## Develop alignment and Sprint Board glass refinement (2026-11-12)
+
+Started from clean `feature/sprint-board` at `8e7ca82`. Fetched `origin/develop` at `f08edf1` and
+prepared a local merge without committing. Conflicts in `src/app/App.tsx` and this verification
+record preserve both the sprint/header routes and both sets of prior evidence. Header formatting
+was corrected with a one-line whitespace change. No dependencies, lockfile or policy changes.
+
+The board now reuses the gallery's gradient/circle backdrop and glass sidebar directly. Board-only
+sidebar geometry lives in a scoped stylesheet; the obsolete shared board variant was removed.
+The 76 px rail has centered 44 px controls, larger icons, no overlapping selection dot, and a
+keyboard-accessible reopen action with focus return. Fonts use a 12/14/16 px scale, including
+forms and portaled details. Done titles share the normal semantic text color.
+
+- Bun 1.4.4 / Node 26.13.0, Linux. Frozen installation passed: 263 installs / 311 packages,
+  unchanged. Strict application/tooling types and production build, zero-warning lint, full
+  formatting, source/artifact/dependency hygiene and whitespace checks passed.
+- Unit/tooling tests: **51/51**, 19 files, **21.96 seconds**.
+- Production browser command:
+  `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-board.spec.ts tests/e2e/sprint-layout.spec.ts tests/e2e/sprint-refinement.spec.ts tests/e2e/sidebar-preview.spec.ts --output .local/evidence/sprint-glass/browser`.
+  **56/56 passed in 5.7 minutes**, installed Chrome, desktop and Pixel 7 projects. Covers both
+  palettes, English/Persian, narrow layouts, rail centering/reopening/focus, consistent Done text,
+  larger type, forms/validation, task details/drafts, column geometry, pointer/touch/keyboard
+  movement, cancellation, autoscroll and all five sidebar gallery configurations.
+- Browser measurements confirm 16 px card titles, 14 px column/navigation labels, matching
+  unfinished/Done title colors in both themes, 42%/48% glass fills and 24 px blur. Visually reviewed
+  light/dark desktop, the collapsed rail and mobile Persian screenshots. Local evidence:
+  `.local/evidence/sprint-glass/`; screenshots/probes remain ignored.
+- A final development-browser probe checked eight Persian layouts at 320/393/768/1440 px across
+  both themes, the decorative/non-interactive circles, 14 px form inputs and the 320 px modal fit.
+  Header/sidebar/original gallery routes all render after the merge. Drawer/form screenshots were
+  also reviewed; no page overflow was measured.
+- Final build: board JS **152.53 kB / 49.54 kB gzip**, CSS **37.82 kB / 6.31 kB gzip**;
+  main JS **370.50 kB / 107.35 kB gzip**, CSS **71.70 kB / 13.29 kB gzip**. The merged header
+  gallery eagerly shares navigation assets, affecting chunk boundaries. No performance score claimed.
+
+The resolved merge and implementation remain uncommitted for human review. No publication or
+integration-branch write was performed. No new history validation was claimed for the uncommitted
+merge; the optional local policy hash is absent, and `AGENTS.md` independently matches HEAD.
+These are local fixture checks. Unrelated gallery/browser suites, other engines, real backend
+login/permissions and full-suite timing were not verified for this change.
+
 ## Sidebar and flexible columns follow-up (2026-11-07)
 
 The user requested consistent initial/reopened desktop navigation, the sidebar gallery's collapsed
@@ -275,6 +356,43 @@ The complete frontend suite is not green because of the glass visual timeout, an
 does not meet the under-30-second project target. The aggregate command was not rerun after its
 individual stages; no aggregate success is claimed. Backend/API/authentication/capability enforcement,
 real login flows, remote concurrency and real persistence remain unimplemented integration work.
+
+## Full-height sidebar designs (2026-11-12)
+
+On `feature/ui-kit` at `996a5fa`, all five sidebar designs now fill the preview workspace height
+and attach to its starting edge, following the available `feature/sprint-board` reference.
+The outer inset, shell rounding and floating shadow were removed; a logical end divider follows
+LTR/RTL. Existing surfaces, menus, compact expansion and constrained-height scrolling remain.
+
+- Bun 1.4.4 / Node 26.13.0 on Linux. `bun install --frozen-lockfile` passed without changes.
+- `bun run format:check`, `bun run lint`, `bun run build` (including strict application/tooling
+  types), `bun run check:hygiene` and `git diff --check` passed. Hygiene checked 198 candidate
+  files and artifact exclusions; no history check was requested. The optional local policy
+  baseline is absent; `AGENTS.md` independently matches HEAD.
+- `bun run test:unit`: 38/38 tests across 14 files passed in 20.29 seconds.
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sidebar-preview.spec.ts
+--output .local/evidence/full-height-sidebars/browser`: 14/14 passed in 54.7 seconds using
+  installed Chrome with desktop and Pixel 7 projects. Covers five variants, both themes,
+  320/393/768/1440px widths, Persian/RTL, keyboard menus, focus return, compact expansion,
+  constrained heights, URL/history and profile dialogs.
+- An ignored production-preview probe measured 24 layouts (five variants plus compact expansion
+  at four viewport/theme/direction combinations) and the 390px mobile preview. Each sidebar
+  reaches the workspace top/bottom and starting edge, has square corners, no outer shadow,
+  a 1px logical end divider and no page overflow. Visually inspected desktop minimal/glass and
+  mobile Persian context screenshots. Evidence: `.local/evidence/full-height-sidebars/`.
+- Production sidebar chunk: JS 18.40 kB (5.90 kB gzip), CSS 18.51 kB (3.38 kB gzip). Main JS
+  326.05 kB (94.91 kB gzip), CSS 42.84 kB (8.58 kB gzip). No dependency or asset changes.
+
+These are isolated gallery checks. Unrelated browser suites, authenticated integration and
+other browser engines were not run for this layout change.
+
+Before publication, the branch was fast-forwarded to the existing remote header commit `e820faa`.
+Production build (including types) and lint passed again. Full formatting now reports existing
+issues in `src/app/App.tsx` and `src/shared/ui/navigation/Header.tsx`; both files are unchanged by
+the sidebar patch. The sidebar's changed files pass focused formatting. On the combined tree,
+main JS is 347.62 kB (100.87 kB gzip), CSS 62.55 kB (11.71 kB gzip); lazy sidebar JS is 6.22 kB
+(2.15 kB gzip), CSS 6.23 kB (1.50 kB gzip). The header route eagerly shares navigation assets,
+so these chunk boundaries differ from the preceding sidebar-only measurements.
 
 ## AGENTS.md audit of the sidebar changes (2026-11-02)
 

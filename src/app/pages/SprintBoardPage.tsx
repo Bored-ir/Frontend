@@ -32,6 +32,7 @@ import { boardCopy } from '../../features/boards/lib/board-copy';
 import type { BoardColumn, BoardLocale } from '../../features/boards/types/board-types';
 import type { PriorityTone } from '../../shared/ui/primitives/Badge';
 import '../styles/sprint-board.css';
+import '../styles/sprint-board-navigation.css';
 import '../styles/sprint-board-interactions.css';
 
 export function SprintBoardPage() {
@@ -128,6 +129,12 @@ export function SprintBoardPage() {
   function toggleNavigation() {
     setLeftOpen((value) => !value);
   }
+  function openNavigation() {
+    setLeftOpen(true);
+    requestAnimationFrame(() =>
+      mainRef.current?.querySelector<HTMLButtonElement>('.sprint-navigation-toggle')?.focus(),
+    );
+  }
   function openCreate(columnId = 'todo') {
     setTemplate(undefined);
     setCreatePresentation('sprint');
@@ -176,6 +183,7 @@ export function SprintBoardPage() {
         }
       }}
     >
+      <div className="sprint-board-backdrop glass-showcase-backdrop" aria-hidden="true" />
       <a href="#sprint-workspace" className="sprint-skip-link">
         {locale === 'fa' ? 'رفتن به برد' : 'Skip to sprint board'}
       </a>
@@ -184,6 +192,7 @@ export function SprintBoardPage() {
         locale={locale}
         workspace={board.data.workspace}
         presentation={navigationDrawer ? 'drawer' : 'inline'}
+        onOpen={openNavigation}
         onClose={closeNavigation}
         onProfile={() => setProfileOpen(true)}
       />

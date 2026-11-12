@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import type { UiSurface } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Textarea } from '../../../shared/ui/primitives/Input';
 import type { SprintTask } from '../types/task-types';
@@ -7,6 +8,7 @@ export function TaskDescription({
   task,
   locale,
   dossier,
+  surface = 'solid',
   onSave,
   drafts,
   onDraftsChange: setDrafts,
@@ -14,6 +16,7 @@ export function TaskDescription({
   task: SprintTask;
   locale: 'en' | 'fa';
   dossier: boolean;
+  surface?: UiSurface;
   onSave: (id: string, description: string) => void;
   drafts: Record<string, string>;
   onDraftsChange: Dispatch<SetStateAction<Record<string, string>>>;
@@ -43,6 +46,7 @@ export function TaskDescription({
         {!editing && (
           <Button
             variant="ghost"
+            surface={surface}
             size="sm"
             onClick={() => {
               setFeedback(null);
@@ -61,6 +65,7 @@ export function TaskDescription({
           }}
         >
           <Textarea
+            surface={surface}
             label={fa ? 'توضیحات وظیفه' : 'Task description'}
             value={draft}
             rows={5}
@@ -77,7 +82,7 @@ export function TaskDescription({
             <Button type="submit" size="sm">
               {fa ? 'ذخیرهٔ توضیحات' : 'Save description'}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => finish(false)}>
+            <Button variant="outline" surface={surface} size="sm" onClick={() => finish(false)}>
               {fa ? 'انصراف' : 'Cancel description'}
             </Button>
           </div>

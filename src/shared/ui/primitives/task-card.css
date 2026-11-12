@@ -34,12 +34,12 @@
 }
 .sprint-task-card__key {
   color: var(--kb-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   font-weight: 500;
   letter-spacing: 0.025em;
 }
 .sprint-task-card .sprint-priority {
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   padding: 0.15rem 0.35rem;
   border-radius: 0.25rem;
   gap: 0.25rem;
@@ -56,7 +56,8 @@
   background: var(--kb-danger);
 }
 .sprint-task-card__title {
-  font-size: 0.8125rem;
+  font-size: var(--board-text-base, 1rem);
+  color: var(--kb-text);
   font-weight: 560;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -91,7 +92,7 @@
   min-block-size: 1.25rem;
   padding: 0.1rem 0.35rem;
   border-radius: 0.25rem;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-card__bottom {
   min-block-size: 1.5rem;
@@ -99,7 +100,7 @@
 .sprint-task-card__bottom [title] {
   inline-size: 1.375rem;
   block-size: 1.375rem;
-  font-size: 0.5rem;
+  font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-card__metadata {
   max-inline-size: calc(100% - 3.5rem);
@@ -107,7 +108,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  font-size: 0.625rem;
+  font-size: var(--board-text-xs, 0.75rem);
   color: var(--kb-text-muted);
 }
 .sprint-task-card__metadata > span {
@@ -149,9 +150,6 @@
 }
 .sprint-task-card[data-completed='true'] {
   background: color-mix(in srgb, var(--kb-surface) 60%, var(--kb-bg));
-}
-.sprint-task-card[data-completed='true'] .sprint-task-card__title {
-  color: var(--kb-text-muted);
 }
 @media (hover: hover) and (pointer: fine) {
   .sprint-task-card:hover {

@@ -66,7 +66,7 @@ export function SidebarPreviewPage() {
               <h1>
                 Navigation, elevated<span>.</span>
               </h1>
-              <p>Five ways to give your workspace a little breathing room.</p>
+              <p>Five full-height sidebar designs for your workspace.</p>
             </div>
             <div className="studio-edition">
               <span className="studio-edition__line" />

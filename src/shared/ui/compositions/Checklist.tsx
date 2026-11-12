@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import type { UiSurface } from '../glass';
 import { Button } from '../primitives/Button';
 import { Checkbox } from '../primitives/Checkbox';
 import { TextInput } from '../primitives/Input';
@@ -11,6 +12,7 @@ export type ChecklistProps = {
   onToggle: (id: string, completed: boolean) => void;
   onAdd?: (label: string) => void;
   disabled?: boolean;
+  surface?: UiSurface;
   labels?: { empty: string; add: string; newItem: string; completed: string };
 };
 const defaultLabels = {
@@ -25,6 +27,7 @@ export function Checklist({
   onToggle,
   onAdd,
   disabled,
+  surface = 'solid',
   labels = defaultLabels,
 }: ChecklistProps) {
   const titleId = useId();
@@ -75,13 +78,14 @@ export function Checklist({
           }}
         >
           <TextInput
+            surface={surface}
             label={labels.newItem}
             value={draft}
             disabled={disabled}
             onChange={(event) => setDraft(event.target.value)}
             containerClassName="min-w-0 flex-1"
           />
-          <Button type="submit" size="sm" disabled={disabled || !draft.trim()}>
+          <Button type="submit" surface={surface} size="sm" disabled={disabled || !draft.trim()}>
             {labels.add}
           </Button>
         </form>

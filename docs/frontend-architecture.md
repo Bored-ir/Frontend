@@ -16,10 +16,13 @@ owns comment and description drafts partitioned by task ID so replacing the pres
 unsaved content. The reducer owns saved task content and explicit movement/order updates. Shared code still imports no features/app modules.
 
 SidePanel keeps its original modal behavior and adds a docked aside presentation. The page owns
-animated available width; the shared panel owns entry opacity/position and focus lifecycle. Native
+animated available width; the shared panel owns entry opacity/position and focus lifecycle.
+Docked panels honor the same optional solid/glass surface contract as modal panels. The board opts
+into glass for its columns, details and editable fields; shared solid defaults are retained. Native
 Modal and nested-popup infrastructure remain intact. The theme hook applies existing document tokens
-before paint to prevent a mixed-theme frame. The sidebar's optional board layout preserves all five
-existing gallery configurations. See [scope and interactions](product/sprint-board.md).
+before paint to prevent a mixed-theme frame. The board shares the gallery's glass sidebar and
+decorative circle backdrop. Its application geometry and typography live in scoped board styles,
+without a separate shared-sidebar board mode. See [scope and interactions](product/sprint-board.md).
 
 The board drag provider uses the existing reducer only at drop completion. dnd-kit owns sensors,
 collisions, keyboard target navigation, overlay and autoscroll; React retains DOM ownership by omitting
@@ -50,8 +53,9 @@ return, logical alignment, resize/scroll and visual-viewport collision constrain
 
 The prior standalone workspace preview has been removed from application routes and source.
 An explicitly requested, lazy-loaded `/ui-kit-sidebars` gallery now compares five controlled
-navigation configurations. Its composition, screenshot-sourced identities and synthetic context
-live under `src/app/pages/sidebar-preview/`. Shared `navigation/FloatingSidebar` receives links,
+full-height navigation configurations, flush against the preview workspace edge. Its composition,
+screenshot-sourced identities and synthetic context live under `src/app/pages/sidebar-preview/`.
+Shared `navigation/FloatingSidebar` receives links,
 groups, workspace/account actions and optional progress through props. No product routes or APIs
 are introduced. URL parameters retain variant, light/dark theme, selected destination, workspace,
 direction and preview viewport across reload and browser history. The initial theme uses the shared

@@ -69,7 +69,6 @@ function NavigationLink({
 /** Controlled presentation only. The caller owns routes, capabilities and workspace/sprint data. */
 export function FloatingSidebar({
   variant,
-  layout = 'floating',
   footer,
   brand,
   groups,
@@ -89,7 +88,6 @@ export function FloatingSidebar({
     <aside
       className={cn('floating-sidebar', variant === 'glass' && glassPanelClass, className)}
       data-variant={variant}
-      data-layout={layout}
       data-collapsed={collapsed}
       aria-label={labels.navigation}
     >

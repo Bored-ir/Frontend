@@ -9,7 +9,7 @@ import {
 } from 'react';
 
 import { cn } from '../../lib/cn';
-import { glassFieldClass, type UiSurface } from '../glass';
+import { glassFieldClass, glassPanelStrongClass, type UiSurface } from '../glass';
 import { useAnchoredPanel } from '../overlays/useAnchoredPanel';
 import { OverlayPortal } from '../overlays/OverlayPortal';
 import { usePopup } from '../overlays/usePopup';
@@ -577,8 +577,8 @@ export function SelectField({
             }}
             style={{ ...panelStyle, width: 'var(--anchor-width)' }}
             className={cn(
-              'max-h-56 overflow-auto rounded-control border border-border bg-surface py-1 shadow-md',
-              surface === 'glass' && 'border-glass-border bg-glass-strong backdrop-blur-glass',
+              'max-h-56 overflow-auto rounded-control border py-1',
+              surface === 'glass' ? glassPanelStrongClass : 'border-border bg-surface shadow-md',
             )}
           >
             {options.map((option) => {

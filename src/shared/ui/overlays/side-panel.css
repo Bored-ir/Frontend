@@ -16,6 +16,12 @@
   opacity: 1;
   transform: translateX(0);
 }
+.docked-side-panel[data-surface='glass'] {
+  background-color: var(--kb-glass);
+  background-image: var(--kb-glass-sheen);
+  border-color: var(--kb-glass-border);
+  box-shadow: var(--kb-glass-shadow);
+}
 .docked-side-panel__header {
   display: flex;
   align-items: center;

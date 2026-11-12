@@ -1,0 +1,202 @@
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  inline-size: 100%;
+  min-block-size: 4.75rem;
+  padding: 0.75rem 1.25rem;
+  color: var(--kb-text);
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--kb-shadow-sm);
+}
+.header-search {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 31.25rem;
+}
+.header-search__field > div {
+  max-inline-size: none;
+}
+.header-search__mobile-panel,
+.header-search__toggle,
+.header-mobile-account {
+  display: none;
+}
+.header-search__mobile-panel > div {
+  max-inline-size: none;
+}
+.header-search__input {
+  text-align: start;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+.header-desktop-action,
+.header-desktop-account {
+  display: inline-flex;
+}
+.header-action-button {
+  position: relative;
+}
+.header-avatar-trigger {
+  display: inline-flex;
+  padding: 0.125rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+}
+.header-avatar-trigger:focus-visible {
+  outline: 2px solid var(--kb-focus-ring);
+  outline-offset: 2px;
+}
+.header-notification-dot {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border: 1px solid var(--kb-surface);
+  border-radius: 50%;
+  background: var(--kb-warning);
+}
+.app-header--minimal {
+  border-block: 0;
+  border-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--kb-bg);
+}
+.app-header--layered {
+  border-color: color-mix(in srgb, var(--kb-border) 55%, transparent);
+  background: color-mix(in srgb, var(--kb-surface) 86%, var(--kb-bg));
+  box-shadow: var(--kb-shadow-md);
+}
+.app-header--layered .header-search__field > div {
+  border-radius: 9999px;
+}
+.app-header--glass {
+  border-color: var(--kb-glass-border);
+  background: var(--kb-glass);
+  box-shadow: var(--kb-glass-shadow);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.app-header--glass .header-search__field > div > div,
+.app-header--glass .header-search__mobile-panel > div > div {
+  border-color: var(--kb-glass-border);
+  border-radius: var(--radius-control);
+  background-color: var(--kb-glass-field);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.app-header--compact {
+  min-block-size: 3.75rem;
+  padding: 0.5rem 0.875rem;
+  gap: 0.625rem;
+}
+.app-header--compact .header-actions {
+  gap: 0.125rem;
+}
+.app-header--context {
+  border-inline-start: 3px solid var(--kb-secondary);
+  background: color-mix(in srgb, var(--kb-primary-soft) 18%, var(--kb-surface));
+}
+@media (max-width: 640px) {
+  .app-header {
+    min-block-size: auto;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+  }
+  .header-search {
+    display: flex;
+    flex: 0 0 auto;
+    order: 1;
+    max-inline-size: none;
+  }
+  .header-search__field {
+    display: none;
+  }
+  .header-search__toggle {
+    display: inline-flex;
+  }
+  .header-search[data-open='true'] {
+    flex: 1 0 100%;
+    order: 2;
+  }
+  .header-search__mobile-panel:not([hidden]) {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .header-search__mobile-panel:not([hidden]) > div {
+    max-inline-size: none;
+  }
+  .header-actions {
+    order: 1;
+    inline-size: auto;
+    gap: 0.25rem;
+  }
+  .header-desktop-action,
+  .header-desktop-account {
+    display: none;
+  }
+  .header-mobile-account {
+    display: inline-flex;
+  }
+  [dir='rtl'] .header-actions {
+    justify-content: flex-start;
+  }
+}
+
+@container sidebar-stage (max-width: 720px) {
+  .app-header {
+    min-block-size: auto;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+  }
+  .header-search {
+    display: flex;
+    flex: 0 0 auto;
+    order: 1;
+    max-inline-size: none;
+  }
+  .header-search__field {
+    display: none;
+  }
+  .header-search__toggle {
+    display: inline-flex;
+  }
+  .header-search[data-open='true'] {
+    flex: 1 0 100%;
+    order: 2;
+  }
+  .header-search__mobile-panel:not([hidden]) {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .header-search__mobile-panel:not([hidden]) > div {
+    max-inline-size: none;
+  }
+  .header-actions {
+    order: 1;
+    inline-size: auto;
+    gap: 0.25rem;
+  }
+  .header-desktop-action,
+  .header-desktop-account {
+    display: none;
+  }
+  .header-mobile-account {
+    display: inline-flex;
+  }
+  [dir='rtl'] .header-actions {
+    justify-content: flex-start;
+  }
+}

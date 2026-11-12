@@ -179,7 +179,7 @@ export function TaskCreateFields({
         aria-describedby={errors.checklist ? 'task-checklist-error' : undefined}
       >
         <legend>
-          {fa ? 'زیرکارها' : 'Subtasks'} <span>({draft.checklist.length})</span>
+          {fa ? 'زیرکارهای اختیاری' : 'Subtasks (optional)'} <span>({draft.checklist.length})</span>
         </legend>
         <Button
           variant="ghost"
@@ -200,7 +200,9 @@ export function TaskCreateFields({
         </Button>
         {!draft.checklist.length && (
           <p className="task-subtasks-empty">
-            {fa ? 'کار را به گام‌های کوچک‌تر تقسیم کنید.' : 'Break this task into smaller steps.'}
+            {fa
+              ? 'گام‌های اختیاری در چک‌لیست همین کارت نمایش داده می‌شوند.'
+              : 'Optional checklist steps shown inside this card.'}
           </p>
         )}
         {draft.checklist.map((item, index) => (
