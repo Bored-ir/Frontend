@@ -10,6 +10,9 @@ const mockAuthApi: AuthApi = {
     ok: true,
     user: { id: phone, displayName: 'KarBoard Member', phone },
   })),
+  fetchCaptcha: vi.fn(),
+  sendOtp: vi.fn(),
+  register: vi.fn(),
 };
 
 function renderLoginForm() {
