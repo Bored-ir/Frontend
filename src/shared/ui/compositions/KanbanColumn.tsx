@@ -13,6 +13,9 @@ export type KanbanColumnProps = {
   addLabel?: string;
   surface?: UiSurface;
   className?: string;
+  classNames?: Partial<
+    Record<'header' | 'titleGroup' | 'title' | 'count' | 'body' | 'empty' | 'addButton', string>
+  >;
   headerActions?: ReactNode;
   indicator?: ReactNode;
 };
@@ -25,6 +28,7 @@ export function KanbanColumn({
   addLabel = 'Add task',
   surface = 'solid',
   className,
+  classNames = {},
   headerActions,
   indicator,
 }: KanbanColumnProps) {
@@ -38,35 +42,41 @@ export function KanbanColumn({
         className,
       )}
     >
-      <header className="flex items-center justify-between gap-2">
+      <header className={cn('flex items-center justify-between gap-2', classNames.header)}>
         {headerActions ? (
           <>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className={cn('flex min-w-0 items-center gap-2', classNames.titleGroup)}>
               {indicator}
-              <h3 id={titleId} className="text-sm font-semibold text-text">
+              <h3 id={titleId} className={cn('text-sm font-semibold text-text', classNames.title)}>
                 {title}
               </h3>
-              <Badge>{count}</Badge>
+              <Badge className={classNames.count}>{count}</Badge>
             </div>
             {headerActions}
           </>
         ) : (
           <>
-            <h3 id={titleId} className="text-sm font-semibold text-text">
+            <h3 id={titleId} className={cn('text-sm font-semibold text-text', classNames.title)}>
               {indicator}
               {title}
             </h3>
-            <Badge>{count}</Badge>
+            <Badge className={classNames.count}>{count}</Badge>
           </>
         )}
       </header>
       {count ? (
-        <div className="space-y-3">{children}</div>
+        <div className={cn('space-y-3', classNames.body)}>{children}</div>
       ) : (
-        <p className="py-6 text-sm text-text-muted">{emptyMessage}</p>
+        <p className={cn('py-6 text-sm text-text-muted', classNames.empty)}>{emptyMessage}</p>
       )}
       {onAdd ? (
-        <Button variant="ghost" size="sm" surface={surface} onClick={onAdd} className="w-full">
+        <Button
+          variant="ghost"
+          size="sm"
+          surface={surface}
+          onClick={onAdd}
+          className={cn('w-full', classNames.addButton)}
+        >
           {addLabel}
         </Button>
       ) : null}

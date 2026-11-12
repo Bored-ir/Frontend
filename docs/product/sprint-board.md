@@ -78,6 +78,15 @@ contrast and the reference's distinction between materials. The original galleri
 column and modal behavior. Their title/status demonstration uses the extracted task form in example
 presentation, with its original labels and validation copy.
 
+Sprint card markup/styles are owned by `features/boards/components/SprintTaskCard`; the shared
+TaskCard no longer contains a sprint-only mode. Task detail styles are owned by the task feature.
+Columns, panels and selectors expose named styling slots, and native refs identify task/search/
+navigation focus targets. The document search shortcut works from initial body focus as well as
+from board controls. On tablet, overview headings and metrics wrap to the actual space left by the
+sidebar and details. Assignee initials stay on one line, narrow dossier priority values wrap, and
+numeric ratios retain their reading order in Persian. These changes preserve the same local data,
+completion metadata and movement behavior.
+
 The expanded navigation uses the shared glass variant directly: 42% white / 48% graphite fills,
 24 px blur, 150% saturation, frosted workspace/profile controls and a translucent selected link.
 Its full-height shell follows `develop`; desktop width is 264 px (240 px on tablet), collapsing to
@@ -122,8 +131,10 @@ That initial publication advanced without a merge commit, rebase or file/index c
 
 The November 12 alignment uses fetched `origin/develop` at `f08edf1`, including the latest header
 gallery and full-height sidebar changes. A local merge preserves both routes and both verification
-records; its conflicts are resolved. The merge and subsequent board changes remain uncommitted for
-human review. No integration-branch write, PR submission, push or release is implied.
+records; its conflicts are resolved. The previously prepared merge was completed as `e46a582` after
+the user's publication instruction. Coupling and visual fixes are kept in a separate feature commit.
+Publication targets `feature/sprint-board` only; integration-branch merging and release remain human
+decisions.
 
 - Desktop columns and their cards share available space equally, with a **216 px column minimum**.
   Adding lists or opening details reduces spare space; columns stop shrinking at that minimum.
@@ -219,7 +230,13 @@ src/features/boards/components/ListNameModal.tsx
 src/features/boards/components/SprintBoardHeader.tsx
 src/features/boards/components/SprintBoardNavigation.tsx
 src/features/boards/components/SprintSummary.tsx
+src/features/boards/components/SprintTaskCard.tsx
+src/features/boards/components/SprintBoardMobileNavigation.tsx
+src/features/boards/components/sprint-task-card.css
 src/features/boards/hooks/useBoardMedia.ts
+src/features/boards/hooks/useBoardFilters.ts
+src/features/boards/hooks/useBoardFocus.ts
+src/features/boards/hooks/board-drag-focus.ts
 src/features/boards/hooks/useSprintBoard.test.tsx
 src/features/boards/hooks/useSprintBoard.ts
 src/features/boards/lib/board-copy.ts
@@ -235,14 +252,15 @@ src/features/tasks/components/TaskDescription.test.tsx
 src/features/tasks/components/TaskDescription.tsx
 src/features/tasks/components/TaskDetailsPanel.tsx
 src/features/tasks/components/task-form.css
+src/features/tasks/components/task-details.css
 src/features/tasks/lib/task-form.ts
 src/features/tasks/public-api.ts
 src/features/tasks/types/task-types.ts
 src/shared/ui/overlays/SidePanel.test.tsx
 src/shared/ui/overlays/side-panel.css
-src/shared/ui/primitives/task-card.css
 tests/e2e/sprint-board.spec.ts
 tests/e2e/sprint-refinement.spec.ts
+tests/e2e/sprint-focus.spec.ts
 ```
 
 Preserved user-supplied untracked reference (not bundled):

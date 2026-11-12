@@ -1,7 +1,8 @@
+import type { Ref } from 'react';
 import { BoardColumnSlot, BoardStatusTab, BoardTaskSlot } from './BoardDragTargets';
 import type { SprintTask, TaskPerson } from '../../tasks/public-api';
 import { KanbanColumn } from '../../../shared/ui/compositions/KanbanColumn';
-import { TaskCard } from '../../../shared/ui/primitives/TaskCard';
+import { SprintTaskCard } from './SprintTaskCard';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import {
@@ -29,6 +30,8 @@ type Props = {
   onReorder: (id: string, direction: -1 | 1) => void;
   onMoveTask: (id: string, columnId: string, index: number) => void;
   manualOrder: boolean;
+  statusRef: Ref<HTMLElement>;
+  onTaskOpenRef: (id: string, element: HTMLButtonElement | null) => void;
 };
 
 export function BoardColumns({
@@ -46,11 +49,14 @@ export function BoardColumns({
   onReorder,
   onMoveTask,
   manualOrder,
+  statusRef,
+  onTaskOpenRef,
 }: Props) {
   const copy = boardCopy[locale];
   return (
     <>
       <nav
+        ref={statusRef}
         className="sprint-status-navigation"
         aria-label={locale === 'fa' ? 'وضعیت وظایف' : 'Task statuses'}
       >
@@ -95,6 +101,15 @@ export function BoardColumns({
             >
               {(handle) => (
                 <KanbanColumn
+                  classNames={{
+                    header: 'sprint-column-header',
+                    titleGroup: 'sprint-column-title-group',
+                    title: 'sprint-column-title',
+                    count: 'sprint-column-count',
+                    body: 'sprint-column-body',
+                    empty: 'sprint-column-empty',
+                    addButton: 'sprint-column-add',
+                  }}
                   surface="glass"
                   title={locale === 'fa' ? column.persian : column.name}
                   count={columnTasks.length}
@@ -109,7 +124,12 @@ export function BoardColumns({
                       <DropdownMenu
                         label={`${column.name} actions`}
                         trigger={
-                          <Button variant="ghost" size="icon" aria-label={`${column.name} actions`}>
+                          <Button
+                            className="sprint-column-action"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`${column.name} actions`}
+                          >
                             <MoreIcon />
                           </Button>
                         }
@@ -151,8 +171,8 @@ export function BoardColumns({
                         locale={locale}
                         disabled={!manualOrder}
                       >
-                        <TaskCard
-                          layout="sprint"
+                        <SprintTaskCard
+                          openRef={(element) => onTaskOpenRef(task.id, element)}
                           title={task.title}
                           taskId={task.key}
                           selected={selectedId === task.id}

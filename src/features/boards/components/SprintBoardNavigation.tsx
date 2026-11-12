@@ -171,10 +171,16 @@ export function SprintBoardNavigation({
         onClose={() => setClosing(true)}
         title={copy.workspace}
         placement="end"
+        classNames={{
+          header: 'sprint-navigation-drawer-header',
+          body: 'sprint-navigation-drawer-body',
+        }}
         surface="glass"
         className={`sprint-navigation-drawer${closing ? ' is-closing' : ''}`}
       >
-        <div dir={locale === 'fa' ? 'rtl' : 'ltr'}>{sidebar}</div>
+        <div className="sprint-navigation-drawer-content" dir={locale === 'fa' ? 'rtl' : 'ltr'}>
+          {sidebar}
+        </div>
       </Modal>
     </div>
   );

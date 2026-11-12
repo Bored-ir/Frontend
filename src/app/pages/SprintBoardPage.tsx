@@ -5,19 +5,15 @@ import { Button } from '../../shared/ui/primitives/Button';
 import { Avatar } from '../../shared/ui/primitives/Avatar';
 import { Modal } from '../../shared/ui/overlays/Modal';
 import {
-  BoardIcon,
-  ChartIcon,
-  PlusIcon,
-  SidebarIcon,
-  SprintIcon,
-} from '../../shared/ui/primitives/icons';
-import {
   CreateTaskModal,
   TaskDetailsPanel,
   type SprintTask,
   type TaskInput,
 } from '../../features/tasks/public-api';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
+import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
+import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
+import { SprintBoardMobileNavigation } from '../../features/boards/components/SprintBoardMobileNavigation';
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import { BoardDragProvider } from '../../features/boards/components/BoardDragProvider';
 import { BoardColumns } from '../../features/boards/components/BoardColumns';
@@ -30,7 +26,6 @@ import {
 import { SprintSummary } from '../../features/boards/components/SprintSummary';
 import { boardCopy } from '../../features/boards/lib/board-copy';
 import type { BoardColumn, BoardLocale } from '../../features/boards/types/board-types';
-import type { PriorityTone } from '../../shared/ui/primitives/Badge';
 import '../styles/sprint-board.css';
 import '../styles/sprint-board-navigation.css';
 import '../styles/sprint-board-interactions.css';
@@ -53,38 +48,40 @@ export function SprintBoardPage() {
   const [createPresentation, setCreatePresentation] = useState<'sprint' | 'dossier'>('sprint');
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
   const [activeColumn, setActiveColumn] = useState('doing');
-  const [query, setQuery] = useState('');
-  const [priority, setPriority] = useState<PriorityTone | ''>('');
-  const [sort, setSort] = useState<'manual' | 'priority' | 'title'>('manual');
-  const [myWork, setMyWork] = useState(false);
+  const {
+    query,
+    setQuery,
+    priority,
+    setPriority,
+    sort,
+    setSort,
+    myWork,
+    setMyWork,
+    tasks,
+    clearFilters,
+    manualOrder,
+  } = useBoardFilters(board.data.tasks, board.data.people, locale);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const mainRef = useRef<HTMLDivElement>(null);
+  const {
+    navigationToggleRef,
+    searchRef,
+    statusRef,
+    summaryRef,
+    detailsRef,
+    registerTaskOpener,
+    focusTask,
+    focusNavigation,
+    focusSearch,
+    scrollToDetails,
+  } = useBoardFocus();
+  const draggingRef = useRef(false);
   const copy = boardCopy[locale];
   const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
   const columnOptions = board.columns.map((column) => ({
     id: column.id,
     name: locale === 'fa' ? column.persian : column.name,
   }));
-  const priorityOrder = { urgent: 0, high: 1, medium: 2, low: 3 };
-  const tasks = board.data.tasks
-    .filter((task) => {
-      const assignee = board.data.people.find((person) => person.id === task.assigneeId);
-      return (
-        (!priority || task.priority === priority) &&
-        (!myWork || task.assigneeId === 'aria') &&
-        `${task.key} ${task.title} ${task.categories.join(' ')} ${assignee?.name ?? ''}`
-          .toLocaleLowerCase()
-          .includes(query.trim().toLocaleLowerCase())
-      );
-    })
-    .sort((a, b) =>
-      sort === 'priority'
-        ? priorityOrder[a.priority] - priorityOrder[b.priority] || a.order - b.order
-        : sort === 'title'
-          ? a.title.localeCompare(b.title, locale)
-          : a.order - b.order,
-    );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -108,32 +105,33 @@ export function SprintBoardPage() {
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
+  useEffect(() => {
+    function searchShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[open]') || draggingRef.current)
+        return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+        focusSearch();
+      }
+    }
+    document.addEventListener('keydown', searchShortcut);
+    return () => document.removeEventListener('keydown', searchShortcut);
+  }, [focusSearch]);
   function closeDetails() {
     setDetailsOpen(false);
-    requestAnimationFrame(() => {
-      if (selectedTask)
-        mainRef.current
-          ?.querySelector<HTMLButtonElement>(
-            `.sprint-task-card[data-task-key="${CSS.escape(selectedTask.key)}"] .sprint-task-card__open`,
-          )
-          ?.focus({ preventScroll: true });
-    });
+    if (selectedTask) focusTask(selectedTask.id);
   }
   function closeNavigation() {
     setLeftOpen(false);
-    if (!navigationDrawer)
-      requestAnimationFrame(() =>
-        mainRef.current?.querySelector<HTMLButtonElement>('.sprint-navigation-toggle')?.focus(),
-      );
+    if (!navigationDrawer) focusNavigation();
   }
   function toggleNavigation() {
     setLeftOpen((value) => !value);
   }
   function openNavigation() {
     setLeftOpen(true);
-    requestAnimationFrame(() =>
-      mainRef.current?.querySelector<HTMLButtonElement>('.sprint-navigation-toggle')?.focus(),
-    );
+    focusNavigation();
   }
   function openCreate(columnId = 'todo') {
     setTemplate(undefined);
@@ -143,15 +141,7 @@ export function SprintBoardPage() {
   function selectTask(task: SprintTask) {
     setSelectedId(task.id);
     setDetailsOpen(true);
-    if (window.matchMedia('(max-width: 767px)').matches)
-      requestAnimationFrame(() =>
-        mainRef.current?.querySelector('.sprint-task-details')?.scrollIntoView({
-          block: 'start',
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'instant'
-            : 'smooth',
-        }),
-      );
+    if (navigationDrawer) scrollToDetails();
   }
   return (
     <div
@@ -162,24 +152,11 @@ export function SprintBoardPage() {
       lang={locale}
       dir="ltr"
       onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          document.querySelector('dialog[open]') ||
-          mainRef.current?.querySelector('.sprint-drag-workspace[data-dragging="true"]')
-        )
+        if (event.defaultPrevented || document.querySelector('dialog[open]') || draggingRef.current)
           return;
         if (event.key === 'Escape') {
           if (detailsOpen) closeDetails();
           else if (leftOpen) closeNavigation();
-        }
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-          event.preventDefault();
-          setSearchOpen(true);
-          requestAnimationFrame(() =>
-            mainRef.current
-              ?.querySelector<HTMLInputElement>('.sprint-global-search input')
-              ?.focus(),
-          );
         }
       }}
     >
@@ -196,8 +173,10 @@ export function SprintBoardPage() {
         onClose={closeNavigation}
         onProfile={() => setProfileOpen(true)}
       />
-      <div className="sprint-app-main" ref={mainRef}>
+      <div className="sprint-app-main">
         <SprintBoardTopbar
+          navigationToggleRef={navigationToggleRef}
+          searchRef={searchRef}
           locale={locale}
           theme={theme}
           navigationOpen={leftOpen}
@@ -229,27 +208,22 @@ export function SprintBoardPage() {
               myWork={myWork}
               onMyWork={() => setMyWork((value) => !value)}
             />
-            <SprintSummary data={board.data} locale={locale} />
+            <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
             {(query || priority || myWork) && (
               <div className="sprint-filter-summary" role="status">
                 <span>
                   {tasks.length} {locale === 'fa' ? 'وظیفه' : 'matching tasks'}
                   {tasks.length === 0 ? ` · ${copy.noMatches}` : ''}
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setQuery('');
-                    setPriority('');
-                    setMyWork(false);
-                  }}
-                >
+                <Button size="sm" variant="ghost" onClick={clearFilters}>
                   {copy.clear}
                 </Button>
               </div>
             )}
             <BoardDragProvider
+              onDraggingChange={(dragging) => {
+                draggingRef.current = dragging;
+              }}
               locale={locale}
               onMoveColumn={board.moveColumn}
               onMoveTask={(id, columnId, index) => {
@@ -258,6 +232,8 @@ export function SprintBoardPage() {
               }}
             >
               <BoardColumns
+                statusRef={statusRef}
+                onTaskOpenRef={registerTaskOpener}
                 columns={board.columns}
                 tasks={tasks}
                 people={board.data.people}
@@ -273,19 +249,17 @@ export function SprintBoardPage() {
                 onMoveTask={(id, columnId, index) => {
                   board.moveTask(id, columnId, index);
                   setActiveColumn(columnId);
-                  requestAnimationFrame(() =>
-                    mainRef.current
-                      ?.querySelector<HTMLButtonElement>(
-                        `[data-task-id="${CSS.escape(id)}"] .sprint-task-card__open`,
-                      )
-                      ?.focus({ preventScroll: true }),
-                  );
+                  focusTask(id);
                 }}
-                manualOrder={sort === 'manual' && !query && !priority && !myWork}
+                manualOrder={manualOrder}
               />
             </BoardDragProvider>
           </div>
-          <div className="sprint-details-slot" data-open={detailsOpen && Boolean(selectedTask)}>
+          <div
+            ref={detailsRef}
+            className="sprint-details-slot"
+            data-open={detailsOpen && Boolean(selectedTask)}
+          >
             <TaskDetailsPanel
               task={selectedTask}
               open={detailsOpen}
@@ -306,57 +280,20 @@ export function SprintBoardPage() {
             />
           </div>
         </main>
-        <nav
-          className="sprint-bottom-navigation"
-          dir={locale === 'fa' ? 'rtl' : 'ltr'}
-          aria-label={locale === 'fa' ? 'ناوبری همراه' : 'Mobile navigation'}
-        >
-          <Button
-            variant="ghost"
-            aria-current="page"
-            onClick={() => {
-              setDetailsOpen(false);
-              window.scrollTo({ top: 0, behavior: 'instant' });
-            }}
-          >
-            <SprintIcon />
-            <span>{copy.sprints}</span>
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDetailsOpen(false);
-              mainRef.current
-                ?.querySelector('.sprint-status-navigation')
-                ?.scrollIntoView({ block: 'start' });
-            }}
-          >
-            <BoardIcon />
-            <span>{locale === 'fa' ? 'برد' : 'Board'}</span>
-          </Button>
-          <Button
-            className="sprint-mobile-create"
-            aria-label={copy.create}
-            onClick={() => openCreate(activeColumn)}
-          >
-            <PlusIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() =>
-              mainRef.current
-                ?.querySelector('.sprint-mobile-summary')
-                ?.scrollIntoView({ block: 'start' })
-            }
-          >
-            <ChartIcon />
-            <span>{locale === 'fa' ? 'پیشرفت' : 'Progress'}</span>
-          </Button>
-          <Button variant="ghost" aria-label={copy.openNavigation} onClick={toggleNavigation}>
-            <SidebarIcon />
-            <span>{locale === 'fa' ? 'بیشتر' : 'More'}</span>
-          </Button>
-        </nav>
+        <SprintBoardMobileNavigation
+          locale={locale}
+          onSprints={() => {
+            setDetailsOpen(false);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onBoard={() => {
+            setDetailsOpen(false);
+            statusRef.current?.scrollIntoView({ block: 'start' });
+          }}
+          onCreate={() => openCreate(activeColumn)}
+          onProgress={() => summaryRef.current?.scrollIntoView({ block: 'start' })}
+          onNavigation={toggleNavigation}
+        />
       </div>
       <CreateTaskModal
         open={createTarget !== null}

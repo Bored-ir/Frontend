@@ -22,12 +22,13 @@ export function TaskDescription({
   onDraftsChange: Dispatch<SetStateAction<Record<string, string>>>;
 }) {
   const [feedback, setFeedback] = useState<{ id: string; saved: boolean } | null>(null);
-  const sectionRef = useRef<HTMLElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const draft = drafts[task.id];
   const editing = draft !== undefined;
   const fa = locale === 'fa';
   useEffect(() => {
-    if (editing) sectionRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+    if (editing) inputRef.current?.focus({ preventScroll: true });
   }, [editing, task.id]);
   function finish(saved: boolean) {
     if (saved && draft !== undefined) onSave(task.id, draft);
@@ -37,14 +38,15 @@ export function TaskDescription({
       return next;
     });
     setFeedback({ id: task.id, saved });
-    requestAnimationFrame(() => sectionRef.current?.querySelector('button')?.focus());
+    requestAnimationFrame(() => editRef.current?.focus());
   }
   return (
-    <section ref={sectionRef} className="sprint-task-description">
+    <section className="sprint-task-description">
       <header>
         <h3>{fa ? 'توضیحات' : dossier ? 'Technical brief' : 'Description'}</h3>
         {!editing && (
           <Button
+            ref={editRef}
             variant="ghost"
             surface={surface}
             size="sm"
@@ -65,6 +67,7 @@ export function TaskDescription({
           }}
         >
           <Textarea
+            ref={inputRef}
             surface={surface}
             label={fa ? 'توضیحات وظیفه' : 'Task description'}
             value={draft}

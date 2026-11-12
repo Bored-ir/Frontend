@@ -760,3 +760,60 @@ flows. Add behavior/failure coverage for permissions, malformed input, async rac
 optimistic rollback as those behaviors are implemented. Do not invent backend coverage quotas or
 count these smoke tests as real integration. Full-project under-30-second evidence is still pending;
 the unit timing alone is insufficient. Client reporting/error capture also awaits an agreed service.
+
+## Sprint board coupling and visual review — 2026-11-12
+
+The sprint-only card and its stylesheet now belong to the board feature; task-detail styling belongs
+to the task feature. Shared columns/panels/selects expose named styling slots, and task/search/
+navigation/drag focus uses registered native refs. Display filtering and mobile navigation are
+extracted from the page. The local reducer, fixtures, completion flags and explicit ordering remain
+the data boundary. No API, package, lockfile or policy change was made.
+
+New browser coverage exercises initial-body search shortcuts, focus after closing details and moving
+a card between lists, visible overview text containment with navigation/details open at 768 px,
+single-line assignee initials, and full priority labels in a 320 px dossier. The overview test measures
+visible text ranges and excludes intentional screen-reader-only labels. Existing assertions and
+30-second browser timeouts are retained.
+
+Verification on Linux, Bun 1.4.4 / Node 26.13.0, installed Chrome:
+
+- Production build and both strict TypeScript projects passed; ESLint passed with zero warnings.
+  Formatting, source/artifact/dependency hygiene and staged/unstaged whitespace checks passed.
+- Unit/tooling suite: **51/51**, 19 files, **15.80 seconds**. This is not full-project timing evidence.
+- Final focused browser run: **22/22 in 2.9 minutes**, one worker, both desktop and Pixel 7 projects.
+  It covers both palettes, search/focus, tablet overview, glass surfaces/status labels/avatars/dossier
+  priority, empty-list drops, keyboard/touch movement, RTL metrics, metadata edits and expansion.
+  Command:
+  `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sprint-focus.spec.ts tests/e2e/sprint-materials.spec.ts tests/e2e/sprint-layout.spec.ts tests/e2e/sprint-board.spec.ts tests/e2e/sprint-refinement.spec.ts --grep 'search and task focus|details and lists|tablet overview|both palettes|both themes retain|keyboard handles|touch handles|cards drop|task title|task details expand' --workers 1 --output .local/evidence/sprint-coupling/verified`
+- Broader two-worker assessment before the final adjustments: **72/78 in 7.5 minutes**. Two failures
+  came from the new overview test's ambiguous unnamed complementary-role selector; naming the task
+  panel corrected it and the final focused run passes both projects. Four failures were screenshot
+  timeouts: both glass-gallery visual cases and two mobile board visual/metric cases. The board cases
+  pass in the final one-worker run. A separately built, isolated copy of the initial source reproduces
+  the mobile glass-gallery timeout with the original 30-second limit: desktop passed in 24.5 seconds,
+  mobile timed out, **1 passed / 1 failed in 1.0 minute**. Concurrent screenshot timing remains
+  unresolved; the broader run is not a full-suite pass. No retry, timeout or required gate was relaxed.
+- A production-browser matrix checked **16 combinations**: light/dark, English/Persian and
+  **320/393/768/1440 px**, with reduced motion. It checks page/panel overflow, overview text bounds,
+  topbar overlap, status alignment, avatar initials, desktop column minimums, dossier/create views,
+  and collapsed/drawer navigation. No page errors were observed. Screenshots were visually reviewed
+  for desktop/tablet/mobile boards, task details, expanded dossiers, creation and navigation.
+- Visual fixes include tablet overview wrapping, one-line assignee initials, narrow priority-label
+  wrapping and numeric ratio isolation in RTL. The status-selector alignment remains unchanged.
+  The initial-body Ctrl/Cmd+K shortcut now works and respects active dialogs and drag operations.
+- Static import analysis: **91 non-test source modules, 366 local module edges**, no detected import
+  cycles and no shared-to-feature/app imports. Import checks do not detect CSS/DOM/runtime coupling.
+
+Final production output: board JS **155.66 kB / 51.00 gzip**, board CSS **32.83 kB / 5.78 gzip**;
+main JS **370.41 kB / 107.41 gzip**, main CSS **77.29 kB / 14.05 gzip**. The initial-source baseline
+was board JS 152.55 / 49.55 gzip, CSS 37.62 / 6.32 gzip; main JS 370.91 / 107.46 gzip, CSS 71.80 /
+13.30 gzip. Style ownership shifts CSS between chunks; these measurements do not establish a
+performance-score improvement.
+
+Ignored evidence: `.local/evidence/sprint-coupling/`, including initial screenshots/source snapshot,
+final visual measurements, browser reports/traces, focused-run log and isolated baseline. The
+original 42 staged paths/index contents were preserved throughout verification and then committed
+separately as `e46a582` when publication was authorized. Coupling changes belong to the subsequent
+feature commit. Publication targets `feature/sprint-board` only. Other browser engines, physical
+devices, actual login/backend capabilities and hosted
+CI/history gates were not verified. These fixture flows establish frontend prototype behavior only.

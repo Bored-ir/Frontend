@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
 import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
@@ -22,6 +23,8 @@ import { boardCopy } from '../lib/board-copy';
 import type { BoardLocale } from '../types/board-types';
 
 type TopbarProps = {
+  navigationToggleRef: Ref<HTMLButtonElement>;
+  searchRef: Ref<HTMLInputElement>;
   locale: BoardLocale;
   theme: 'light' | 'dark';
   navigationOpen: boolean;
@@ -39,6 +42,8 @@ type TopbarProps = {
 };
 export function SprintBoardTopbar(props: TopbarProps) {
   const {
+    navigationToggleRef,
+    searchRef,
     locale,
     theme,
     navigationOpen,
@@ -65,6 +70,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
         variant="ghost"
         size="icon"
         className="sprint-navigation-toggle"
+        ref={navigationToggleRef}
         aria-label={navigationOpen ? copy.closeNavigation : copy.openNavigation}
         aria-expanded={navigationOpen}
         onClick={onNavigation}
@@ -78,6 +84,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
       </a>
       <div className="sprint-global-search">
         <SearchInput
+          ref={searchRef}
           aria-label={copy.searchLabel}
           placeholder={copy.search}
           value={query}

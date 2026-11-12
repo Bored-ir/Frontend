@@ -13,6 +13,7 @@ import { dateOnly, formatTaskDate, taskDate, taskPriorities } from '../lib/task-
 import type { SprintTask, TaskColumnOption, TaskInput, TaskPerson } from '../types/task-types';
 import { TaskActivity } from './TaskActivity';
 import { TaskDescription } from './TaskDescription';
+import './task-details.css';
 
 type Props = {
   task: SprintTask | null;
@@ -64,6 +65,15 @@ export function TaskDetailsPanel({
     <SidePanel
       presentation={dossier ? 'centered' : 'docked'}
       surface="glass"
+      classNames={
+        dossier
+          ? {}
+          : {
+              header: 'sprint-detail-header',
+              body: 'sprint-detail-body',
+              closeButton: 'sprint-detail-close',
+            }
+      }
       open={open}
       title={fa ? 'جزئیات وظیفه' : 'Task details'}
       onClose={dossier ? () => setDossier(false) : onClose}
@@ -185,13 +195,21 @@ export function TaskDetailsPanel({
           <div>
             <span>{fa ? 'مسئول' : 'Assignee'}</span>
             <AssignPopover
+              className="sprint-detail-popover"
               label={fa ? 'تغییر مسئول' : 'Change assignee'}
               people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
               onSelect={(person) => update({ assigneeId: person.id })}
               trigger={
                 <Button variant="ghost" surface="glass" size="sm">
-                  <Avatar name={assignee?.name ?? '?'} size="sm" />
-                  <span>{assignee?.name ?? (fa ? 'بدون مسئول' : 'Unassigned')}</span>
+                  <Avatar
+                    aria-hidden="true"
+                    className="sprint-detail-assignee-avatar"
+                    name={assignee?.name ?? '?'}
+                    size="sm"
+                  />
+                  <span className="sprint-detail-control-label">
+                    {assignee?.name ?? (fa ? 'بدون مسئول' : 'Unassigned')}
+                  </span>
                 </Button>
               }
             />
@@ -207,6 +225,9 @@ export function TaskDetailsPanel({
             label={fa ? 'وضعیت' : 'Status'}
             surface="glass"
             containerClassName="sprint-detail-status"
+            controlClassName="sprint-detail-status-control"
+            valueClassName="sprint-detail-status-value"
+            className="sprint-detail-status-button"
             value={task.columnId}
             options={columns.map((column) => ({ value: column.id, label: column.name }))}
             onValueChange={(columnId) => update({ columnId })}
@@ -214,6 +235,7 @@ export function TaskDetailsPanel({
           <div className="sprint-detail-due">
             <span>{fa ? 'مهلت' : 'Due date'}</span>
             <DatePickerPopover
+              className="sprint-detail-popover"
               value={taskDate(task.dueDate)}
               label={fa ? 'تغییر مهلت' : 'Change due date'}
               locale={fa ? 'fa-IR' : 'en-US'}
@@ -221,7 +243,7 @@ export function TaskDetailsPanel({
               trigger={
                 <Button variant="ghost" surface="glass" size="sm">
                   <CalendarIcon />
-                  <span>
+                  <span className="sprint-detail-control-label">
                     {formatTaskDate(task.dueDate, fa ? 'fa-IR' : 'en-US') ||
                       (fa ? 'بدون تاریخ' : 'No date')}
                   </span>
@@ -234,6 +256,9 @@ export function TaskDetailsPanel({
           <div className="sprint-dossier-fields">
             <SelectField
               label={fa ? 'اولویت' : 'Priority'}
+              containerClassName="sprint-detail-priority"
+              controlClassName="sprint-detail-priority-control"
+              valueClassName="sprint-detail-priority-value"
               surface="glass"
               value={task.priority}
               options={taskPriorities}

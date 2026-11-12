@@ -36,6 +36,7 @@ function DockedPanel({
   header,
   footer,
   className,
+  classNames = {},
   closeLabel,
   surface = 'solid',
 }: SidePanelProps) {
@@ -67,13 +68,19 @@ function DockedPanel({
         }
       }}
     >
-      <header className="docked-side-panel__header">
+      <header className={cn('docked-side-panel__header', classNames.header)}>
         {header ?? <h2>{title}</h2>}
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label={closeLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className={classNames.closeButton}
+        >
           <XIcon />
         </Button>
       </header>
-      <div className="docked-side-panel__body">{children}</div>
+      <div className={cn('docked-side-panel__body', classNames.body)}>{children}</div>
       {footer && <footer className="docked-side-panel__footer">{footer}</footer>}
     </aside>
   );

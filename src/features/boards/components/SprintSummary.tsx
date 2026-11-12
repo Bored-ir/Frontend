@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { ProgressBar, ProgressRing } from '../../../shared/ui/primitives/Progress';
 import { StatCard } from '../../../shared/ui/primitives/StatCard';
 import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
@@ -6,7 +7,15 @@ import { CalendarIcon, CheckIcon, SprintIcon } from '../../../shared/ui/primitiv
 import type { SprintBoardData, BoardLocale } from '../types/board-types';
 import { boardCopy } from '../lib/board-copy';
 
-export function SprintSummary({ data, locale }: { data: SprintBoardData; locale: BoardLocale }) {
+export function SprintSummary({
+  data,
+  locale,
+  mobileRef,
+}: {
+  data: SprintBoardData;
+  locale: BoardLocale;
+  mobileRef: Ref<HTMLDivElement>;
+}) {
   const copy = boardCopy[locale];
   const completedIds = new Set(
     data.columns.filter((column) => column.completion === 'complete').map((column) => column.id),
@@ -17,6 +26,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
   const percent = data.tasks.length ? Math.round((completed.length / data.tasks.length) * 100) : 0;
   const metrics = [
     {
+      id: 'progress',
       label: copy.progress,
       badge: locale === 'fa' ? 'در مسیر' : 'On track',
       value: completed.length,
@@ -26,6 +36,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
       color: 'purple',
     },
     {
+      id: 'capacity',
       label: copy.capacity,
       badge: locale === 'fa' ? 'برنامه‌ریزی‌شده' : 'Allocated',
       value: points,
@@ -35,6 +46,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
       color: 'mixed',
     },
     {
+      id: 'completed',
       label: copy.velocity,
       badge: locale === 'fa' ? 'چرخهٔ جاری' : 'This cycle',
       value: completedPoints,
@@ -44,6 +56,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
       color: 'peach',
     },
     {
+      id: 'timeline',
       label: copy.timeline,
       badge: locale === 'fa' ? '۱۴ روز' : '14-day cycle',
       value: 8,
@@ -55,7 +68,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
   ];
   return (
     <>
-      <div className="sprint-mobile-summary">
+      <div className="sprint-mobile-summary" ref={mobileRef}>
         <div className="sprint-mobile-heading">
           <h1>
             {copy.sprint} <Badge tone="primary">{copy.active}</Badge>
@@ -82,33 +95,32 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
             <span>
               <i className="sprint-status-dot tone-purple" />
               {locale === 'fa' ? 'امتیازها' : 'Workload'}
-              <strong>{points} / 56</strong>
+              <strong>
+                <bdi dir="ltr">{points} / 56</bdi>
+              </strong>
             </span>
             <span>
               <i className="sprint-status-dot tone-peach" />
               {locale === 'fa' ? 'تکمیل‌شده' : 'Completed'}
               <strong>
-                {completed.length} / {data.tasks.length}
+                <bdi dir="ltr">
+                  {completed.length} / {data.tasks.length}
+                </bdi>
               </strong>
             </span>
           </div>
         </div>
         <div className="sprint-mobile-grid">
           {metrics.map((metric) => (
-            <div
-              key={metric.label}
-              data-metric={
-                metric.color === 'purple'
-                  ? 'progress'
-                  : metric.label === copy.capacity
-                    ? 'capacity'
-                    : 'detail'
-              }
-            >
+            <div key={metric.id} data-metric={metric.id}>
               <StatCard
                 label={metric.label}
-                value={metric.text}
-                supportingText={metric.label === copy.timeline ? copy.remaining : metric.detail}
+                value={<bdi dir={metric.id === 'timeline' ? 'auto' : 'ltr'}>{metric.text}</bdi>}
+                supportingText={
+                  <bdi dir={metric.id === 'progress' ? 'ltr' : 'auto'}>
+                    {metric.id === 'timeline' ? copy.remaining : metric.detail}
+                  </bdi>
+                }
                 density="compact"
               />
               <ProgressBar label={metric.label} value={metric.value} max={metric.max} />
@@ -121,7 +133,7 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
         aria-label={locale === 'fa' ? 'آمار اسپرینت' : 'Sprint statistics'}
       >
         {metrics.map((metric, index) => (
-          <div key={metric.label} className="sprint-metric">
+          <div key={metric.id} className="sprint-metric">
             <div>
               <span>
                 {index === 0 ? <CheckIcon /> : <SprintIcon />}
@@ -129,8 +141,10 @@ export function SprintSummary({ data, locale }: { data: SprintBoardData; locale:
               </span>
               <Badge>{metric.badge}</Badge>
               <strong>
-                {metric.text}
-                <small>{metric.detail}</small>
+                <bdi dir={metric.id === 'timeline' ? 'auto' : 'ltr'}>{metric.text}</bdi>
+                <small>
+                  <bdi dir={metric.id === 'progress' ? 'ltr' : 'auto'}>{metric.detail}</bdi>
+                </small>
               </strong>
             </div>
             <ProgressBar

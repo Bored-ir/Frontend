@@ -8,6 +8,21 @@ an isolated fixture; `useSprintBoard` owns their in-memory reducer. Stable colum
 and completion metadata are independent of display labels and colors. Search/sort filters derive
 views without mutating membership or changing sprint-wide metrics. No API is added. The refinement uses dnd-kit for board-local drag interactions.
 
+`useBoardFilters` owns the display filters, while `useBoardFocus` owns native refs for search,
+navigation, task openers and scroll destinations. The page composes an extracted mobile navigation.
+Task openers register by stable task ID; drag handles register by the drag entity ID in a board-local
+context. Focus restoration survives a cross-list remount without querying child CSS classes. The
+document search shortcut also works when initial focus is on the body and respects open dialogs.
+
+`boards/components/SprintTaskCard.tsx` and its stylesheet own the sprint card presentation. The shared
+TaskCard keeps its gallery presentation without a sprint mode. `tasks/components/task-details.css`
+owns docking, dossier and task content styling; the app supplies only the available detail width.
+KanbanColumn exposes named styling slots for its header, title group/title, count, body, empty message
+and add button. Modal/SidePanel expose header/body/close-button slots, and SelectField exposes control
+and value classes. Board consumers use these contracts rather than positional selectors into shared
+markup. Overview container queries wrap headings/metrics when navigation and details reduce their
+available width. Numeric ratios are isolated for RTL without changing their values or calculations.
+
 `features/tasks/public-api.ts` is the narrow task boundary used by board code. The Create Task JSX
 previously embedded in AdvancedKitExamples is extracted once, with shared validation and existing
 Modal/fields. Gallery and board callbacks own the resulting updates. Same task details/checklist/

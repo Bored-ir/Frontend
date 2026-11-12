@@ -41,6 +41,16 @@ for (const theme of ['light', 'dark']) {
         });
         await expect(status).toHaveText(locale === 'fa' ? 'در دست انجام' : 'In Progress');
         await expectFullStatusLabel(status);
+        const initials = await panel
+          .locator('.sprint-detail-metadata [title="Aria Chen"]')
+          .evaluate((avatar) => {
+            const text = avatar.querySelector('[aria-hidden]');
+            if (!text) throw new Error('The sample assignee must have visible initials');
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return { text: text.textContent, lines: range.getClientRects().length };
+          });
+        expect(initials).toEqual({ text: 'AC', lines: 1 });
         const material = await panel.evaluate((element) => {
           const column = document.querySelector('.sprint-column');
           if (!column) throw new Error('Board must retain its lists');
@@ -69,6 +79,20 @@ for (const theme of ['light', 'dark']) {
         );
         await page.keyboard.press('Escape');
         await expect(status).toBeFocused();
+        if (width === 320) {
+          await panel.getByRole('button', { name: 'Open task dossier', exact: true }).click();
+          const dossier = page.getByRole('dialog', {
+            name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',
+            exact: true,
+          });
+          await expectFullStatusLabel(
+            dossier.getByRole('button', {
+              name: locale === 'fa' ? 'اولویت' : 'Priority',
+              exact: true,
+            }),
+          );
+          await page.keyboard.press('Escape');
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );

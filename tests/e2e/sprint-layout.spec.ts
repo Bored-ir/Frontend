@@ -220,3 +220,48 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('tablet overview text stays inside its surfaces while navigation and details share the workspace', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 768, height: 1000 });
+  for (const theme of ['light', 'dark']) {
+    for (const locale of ['en', 'fa']) {
+      await page.goto(`/sprint-board?theme=${theme}&lang=${locale}&task=kb-101`);
+      await expect(
+        page.getByRole('complementary', {
+          name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',
+          exact: true,
+        }),
+      ).toBeVisible();
+      const overflow = await page
+        .locator('.sprint-board-heading, .sprint-metrics')
+        .evaluateAll((surfaces) =>
+          surfaces.flatMap((surface) => {
+            const bounds = surface.getBoundingClientRect();
+            const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+            const overflowing: string[] = [];
+            while (walker.nextNode()) {
+              const node = walker.currentNode;
+              if (!node.textContent?.trim() || node.parentElement?.closest('.sr-only')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              for (const rectangle of range.getClientRects()) {
+                if (
+                  rectangle.width &&
+                  (rectangle.left < bounds.left - 1 || rectangle.right > bounds.right + 1)
+                )
+                  overflowing.push(node.textContent);
+              }
+            }
+            return overflowing;
+          }),
+        );
+      expect(overflow).toEqual([]);
+      await expect(
+        page.locator('.sprint-metrics bdi[dir="ltr"]').filter({ hasText: /^45 \/ 56$/ }),
+      ).toHaveCount(1);
+    }
+  }
+});

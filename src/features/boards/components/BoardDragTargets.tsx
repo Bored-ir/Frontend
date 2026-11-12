@@ -5,6 +5,7 @@ import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { GripIcon } from '../../../shared/ui/primitives/icons';
+import { useBoardDragHandle } from '../hooks/board-drag-focus';
 import { useBoardMedia } from '../hooks/useBoardMedia';
 import type { BoardColumn, BoardLocale } from '../types/board-types';
 
@@ -45,6 +46,7 @@ export function BoardStatusTab({
     disabled: !mobile,
     data: { columnId: column.id, count },
   });
+  const registeredHandle = useBoardDragHandle(`tab:${column.id}`, handleRef);
   const name = locale === 'fa' ? column.persian : column.name;
   return (
     <div
@@ -68,7 +70,7 @@ export function BoardStatusTab({
         </Button>
       </div>
       <Button
-        ref={handleRef}
+        ref={registeredHandle}
         variant="ghost"
         size="icon"
         className="sprint-drag-handle"
@@ -112,6 +114,7 @@ export function BoardColumnSlot({
     data: { columnId: column.id, count },
     disabled: mobile && !active,
   });
+  const registeredHandle = useBoardDragHandle(column.id, handleRef);
   const name = locale === 'fa' ? column.persian : column.name;
   return (
     <div
@@ -127,10 +130,10 @@ export function BoardColumnSlot({
       <div ref={dropRef} className="sprint-list-dropzone" data-drop-target={listDropTarget}>
         {children(
           <Button
-            ref={handleRef}
+            ref={registeredHandle}
             variant="ghost"
             size="icon"
-            className="sprint-drag-handle sprint-column-handle"
+            className="sprint-drag-handle sprint-column-handle sprint-column-action"
             aria-label={`${locale === 'fa' ? 'جابه‌جایی فهرست' : 'Drag list'}: ${name}`}
           >
             <GripIcon />
@@ -174,6 +177,7 @@ export function BoardTaskSlot({
     data: { taskKey, title },
     transition: reduced ? null : { duration: 180 },
   });
+  const registeredHandle = useBoardDragHandle(id, handleRef);
   return (
     <div
       ref={ref}
@@ -187,7 +191,7 @@ export function BoardTaskSlot({
     >
       {children}
       <Button
-        ref={handleRef}
+        ref={registeredHandle}
         variant="ghost"
         size="icon"
         className="sprint-drag-handle sprint-card-handle"

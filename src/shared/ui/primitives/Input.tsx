@@ -5,6 +5,7 @@ import {
   useState,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type TextareaHTMLAttributes,
 } from 'react';
 
@@ -105,6 +106,7 @@ function FieldShell({
 }
 
 export type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
+  ref?: Ref<HTMLInputElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -273,6 +275,7 @@ export function SearchInput({
 }
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  ref?: Ref<HTMLTextAreaElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -442,6 +445,8 @@ export type SelectFieldProps = {
   required?: boolean;
   requiredLabel?: string;
   className?: string;
+  controlClassName?: string;
+  valueClassName?: string;
   containerClassName?: string;
 };
 
@@ -462,6 +467,8 @@ export function SelectField({
   required,
   requiredLabel = 'Required',
   className,
+  controlClassName,
+  valueClassName,
   containerClassName,
 }: SelectFieldProps) {
   const generatedId = useId();
@@ -494,6 +501,7 @@ export function SelectField({
         error={error}
         density={density}
         surface={surface}
+        controlClassName={controlClassName}
       >
         <button
           id={fieldId}
@@ -524,7 +532,7 @@ export function SelectField({
             }
           }}
         >
-          <span className="truncate">{selectedLabel}</span>
+          <span className={cn('truncate', valueClassName)}>{selectedLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-text-muted" />
         </button>
         {name ? (
