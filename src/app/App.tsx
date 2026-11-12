@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-
+import { RetrospectivePreview } from '../features/retrospectives/dev/RetrospectivePreview';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
@@ -43,6 +43,10 @@ export function App() {
         <SidebarPreviewPage />
       </Suspense>
     );
+  }
+
+  if (import.meta.env.DEV && pathname === '/dev/retrospective') {
+    return <RetrospectivePreview />;
   }
 
   return (
