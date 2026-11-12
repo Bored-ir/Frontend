@@ -1,0 +1,329 @@
+/* Login marketing surface — scoped; does not alter shared kit tokens. */
+
+/*
+ * Pin kit ToastProvider region to top-right on auth pages only.
+ * !important beats Tailwind bottom-0 utilities (v4 layers) without editing Toast.tsx.
+ */
+.login-toast-scope > .pointer-events-none.fixed {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: 0 !important;
+  align-items: flex-end !important;
+  z-index: 100 !important;
+}
+
+/* One rounded captcha field: image edge-to-edge, refresh overlaid on the right. */
+.signup-captcha-challenge {
+  padding: 0 !important;
+  min-height: 2.875rem;
+  border-color: color-mix(in srgb, var(--kb-border) 55%, transparent) !important;
+  background: #f3efe8 !important;
+  box-shadow: none !important;
+}
+
+.signup-captcha-image {
+  margin: 0;
+  display: block;
+  width: calc(100% - 2.5rem);
+  height: 100%;
+  background: #f3efe8;
+  transform: scale(1.45);
+  transform-origin: center;
+}
+
+.signup-captcha-noise {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.28;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(90 70 110 / 0.06) 0 1px,
+      transparent 1px 3px
+    ),
+    radial-gradient(circle, rgb(70 50 90 / 0.2) 0.45px, transparent 0.6px);
+  background-size:
+    auto,
+    4px 4px;
+  mix-blend-mode: multiply;
+}
+
+.signup-captcha-scribbles {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+
+.signup-captcha-scribbles path {
+  fill: none;
+  stroke: rgb(70 50 100 / 0.28);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.signup-captcha-scribbles circle {
+  fill: rgb(70 50 100 / 0.32);
+}
+
+.signup-captcha-refresh {
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--kb-border) 65%, transparent);
+  background: #f3efe8;
+  box-shadow: none;
+}
+
+/* Dark theme: keep captcha readable on Graphite Sunset without a light strip. */
+[data-theme='dark'] .signup-captcha-challenge {
+  border-color: color-mix(in srgb, var(--kb-border) 70%, transparent) !important;
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #12141c) !important;
+}
+
+[data-theme='dark'] .signup-captcha-image,
+[data-theme='dark'] .signup-captcha-refresh {
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #12141c);
+}
+
+[data-theme='dark'] .signup-captcha-noise {
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+[data-theme='dark'] .signup-captcha-scribbles path {
+  stroke: rgb(196 181 253 / 0.35);
+}
+
+[data-theme='dark'] .signup-captcha-scribbles circle {
+  fill: rgb(196 181 253 / 0.4);
+}
+
+[data-theme='dark'] .login-auth-panel {
+  box-shadow:
+    0 16px 48px -16px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme='dark'] .login-auth-panel {
+    background: color-mix(in srgb, var(--kb-surface) 92%, black);
+  }
+}
+
+/* Continuous RTL loop. Soft masks hide the copy join; blurred base fills gaps. */
+.login-wave-track {
+  width: 200%;
+  animation: login-wave-rtl 30s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.login-wave-slide {
+  /* Wide feathered edges dissolve the meeting line between copies */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 18%,
+    #000 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+
+.login-panel-enter {
+  animation: login-panel-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-float {
+  animation: login-float-y 5.5s ease-in-out infinite;
+}
+
+.login-float-delayed {
+  animation: login-float-y 6.5s ease-in-out infinite;
+  animation-delay: -2.4s;
+}
+
+.login-sprint-card-active {
+  animation: login-sprint-pulse 1.2s ease-in-out 1;
+}
+
+.login-sprint-board {
+  background: color-mix(in srgb, var(--kb-surface-2) 72%, white);
+  border-color: color-mix(in srgb, white 55%, var(--kb-border));
+}
+
+[data-theme='dark'] .login-sprint-board {
+  background: color-mix(in srgb, var(--kb-surface) 78%, #0f1218);
+  border-color: var(--kb-glass-border);
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.55);
+}
+
+[data-theme='dark'] .login-sprint-card {
+  background: color-mix(in srgb, var(--kb-surface-2) 88%, #151821);
+  border-color: var(--kb-glass-border);
+}
+
+.login-sprint-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 0%,
+    color-mix(in srgb, white 70%, var(--kb-surface-2)) 45%,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 100%
+  );
+  background-size: 180% 100%;
+  animation: login-sprint-shimmer 2.4s ease-in-out infinite;
+}
+
+[data-theme='dark'] .login-sprint-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 0%,
+    color-mix(in srgb, white 22%, var(--kb-surface-2)) 45%,
+    color-mix(in srgb, var(--kb-surface-2) 100%, transparent) 100%
+  );
+}
+
+@keyframes login-sprint-pulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@keyframes login-sprint-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+.login-auth-panel {
+  max-inline-size: min(100%, 440px);
+  /* Keep kit glass tokens; boost frost so the marble backdrop reads through */
+  backdrop-filter: blur(24px) saturate(1.55);
+  -webkit-backdrop-filter: blur(24px) saturate(1.55);
+  box-shadow:
+    0 16px 48px -16px rgb(71 46 108 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(255 255 255 / 0.2);
+}
+
+@media (min-width: 600px) {
+  .login-auth-panel {
+    inline-size: 440px;
+    max-inline-size: 440px;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-auth-panel {
+    background: color-mix(in srgb, white 88%, var(--kb-surface-2));
+  }
+}
+
+.login-page-shell {
+  padding-inline: max(1rem, env(safe-area-inset-left, 0px))
+    max(1rem, env(safe-area-inset-right, 0px));
+  padding-block: max(1.25rem, env(safe-area-inset-top, 0px))
+    max(1.25rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 40rem) {
+  .login-page-shell {
+    padding-inline: max(1.5rem, env(safe-area-inset-left, 0px))
+      max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  .login-page-shell {
+    padding-inline: max(2.5rem, env(safe-area-inset-left, 0px))
+      max(2.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Prefer scroll over vertical clipping when stacked content is taller than the viewport. */
+@media (max-height: 48rem) {
+  .login-page-shell {
+    align-content: start;
+    min-block-size: auto;
+    padding-block: 1.25rem 2rem;
+  }
+
+  .login-float-delayed {
+    animation: none;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 48rem) {
+  .login-page-shell {
+    align-content: center;
+    min-block-size: 100dvh;
+  }
+}
+
+@keyframes login-panel-enter {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes login-wave-rtl {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes login-float-y {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-wave-track,
+  .login-float,
+  .login-float-delayed,
+  .login-panel-enter,
+  .login-sprint-card-active,
+  .login-sprint-shimmer {
+    animation: none !important;
+  }
+
+  .login-wave-track {
+    width: 100%;
+  }
+
+  .login-wave-slide {
+    width: 100%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

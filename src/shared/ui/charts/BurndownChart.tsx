@@ -9,6 +9,7 @@ export type BurndownObservation = {
   label: string;
   ideal: number | null;
   actual: number | null;
+  estimated?: number | null;
 };
 export type BurndownData =
   | { state: 'ready'; observations: readonly BurndownObservation[] }
@@ -21,21 +22,24 @@ export type BurndownChartProps = {
   unit: string;
   data: BurndownData;
   surface?: UiSurface;
+  className?: string;
   locale?: string;
-  labels?: {
+  labels?: Partial<{
     ideal: string;
     actual: string;
+    estimated: string;
     missing: string;
     table: string;
     observation: string;
     loading: string;
     empty: string;
     retry: string;
-  };
+  }>;
 };
 const defaultLabels = {
   ideal: 'Ideal',
   actual: 'Actual',
+  estimated: 'Estimated',
   missing: 'Not observed',
   table: 'View source data',
   observation: 'Observation',
@@ -43,7 +47,14 @@ const defaultLabels = {
   empty: 'No observations yet.',
   retry: 'Retry',
 };
-const valid = (value: number | null) => value !== null && Number.isFinite(value) && value >= 0;
+type BurndownSeries = 'ideal' | 'actual' | 'estimated';
+const seriesStyles = {
+  ideal: { className: 'text-text-muted stroke-text-muted', dash: '6 5' },
+  actual: { className: 'text-primary-foreground stroke-primary-foreground', dash: undefined },
+  estimated: { className: 'text-warning-foreground stroke-warning-foreground', dash: '2 5' },
+};
+const valid = (value: number | null | undefined): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 export function BurndownChart({
   title,
@@ -51,37 +62,40 @@ export function BurndownChart({
   unit,
   data,
   surface = 'solid',
+  className,
   locale = 'en',
-  labels = defaultLabels,
+  labels: labelOverrides,
 }: BurndownChartProps) {
   const titleId = useId();
   const [selected, setSelected] = useState<string | null>(null);
   const inspectors = useRef<HTMLDivElement>(null);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const labels = { ...defaultLabels, ...labelOverrides };
   const observations = data.state === 'ready' ? data.observations : [];
+  const series: BurndownSeries[] = ['ideal', 'actual'];
+  if (observations.some((point) => point.estimated !== undefined)) series.push('estimated');
+  const columns: ('observation' | BurndownSeries)[] = ['observation', ...series];
   const active = observations.find((point) => point.id === selected) ?? observations[0];
-  const format = (value: number | null) =>
-    valid(value) ? number.format(value ?? 0) : labels.missing;
+  const format = (value: number | null | undefined) =>
+    valid(value) ? number.format(value) : labels.missing;
   const ceiling = Math.max(
     4,
     Math.ceil(
       Math.max(
         0,
-        ...observations
-          .flatMap((point) => [point.ideal, point.actual])
-          .filter((value): value is number => valid(value)),
+        ...observations.flatMap((point) => series.map((key) => point[key])).filter(valid),
       ) / 4,
     ) * 4,
   );
   const x = (index: number) =>
     observations.length < 2 ? 50 : (index / (observations.length - 1)) * 100;
   const y = (value: number) => 100 - (value / ceiling) * 100;
-  function segments(series: 'ideal' | 'actual') {
+  function segments(series: BurndownSeries) {
     const result: string[][] = [];
     let run: string[] = [];
     observations.forEach((point, index) => {
       const value = point[series];
-      if (valid(value) && value !== null) run.push(x(index) + ',' + y(value));
+      if (valid(value)) run.push(x(index) + ',' + y(value));
       else if (run.length) {
         result.push(run);
         run = [];
@@ -96,6 +110,7 @@ export function BurndownChart({
       className={cn(
         'min-w-0 space-y-4 rounded-card p-4 sm:p-5',
         surface === 'glass' ? glassPanelClass : 'border border-border bg-surface shadow-sm',
+        className,
       )}
     >
       <figcaption>
@@ -127,8 +142,24 @@ export function BurndownChart({
       ) : (
         <>
           <div className="flex flex-wrap gap-4 text-xs text-text-muted">
-            <span>┄ {labels.ideal}</span>
-            <span className="text-primary-foreground">━ {labels.actual}</span>
+            {series.map((key) => (
+              <span
+                key={key}
+                className={cn('inline-flex items-center gap-2', seriesStyles[key].className)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 8" className="h-2 w-6 shrink-0">
+                  <line
+                    x1="1"
+                    x2="23"
+                    y1="4"
+                    y2="4"
+                    strokeWidth="2"
+                    strokeDasharray={seriesStyles[key].dash}
+                  />
+                </svg>
+                {labels[key]}
+              </span>
+            ))}
             <span>{unit}</span>
           </div>
           <div dir="ltr" className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
@@ -160,37 +191,35 @@ export function BurndownChart({
                     vectorEffect="non-scaling-stroke"
                   />
                 ))}
-                {(['ideal', 'actual'] as const).flatMap((series) =>
-                  segments(series).map((segment, index) => (
-                    <polyline
-                      key={series + index}
-                      points={segment.join(' ')}
-                      fill="none"
-                      className={
-                        series === 'ideal' ? 'stroke-text-muted' : 'stroke-primary-foreground'
-                      }
-                      strokeWidth="2"
-                      strokeDasharray={series === 'ideal' ? '6 5' : undefined}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )),
-                )}
-                {observations.map((point, index) =>
-                  valid(point.actual) && point.actual !== null ? (
-                    <line
-                      key={point.id}
-                      x1={x(index)}
-                      x2={x(index)}
-                      y1={y(point.actual)}
-                      y2={y(point.actual)}
-                      strokeWidth="6"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                      className="stroke-primary-foreground"
-                      onPointerEnter={() => setSelected(point.id)}
-                    />
-                  ) : null,
-                )}
+                {series.map((key) => (
+                  <g key={key} data-series={key} className={seriesStyles[key].className}>
+                    {segments(key).map((segment, index) => (
+                      <polyline
+                        key={index}
+                        points={segment.join(' ')}
+                        fill="none"
+                        strokeWidth="2"
+                        strokeDasharray={seriesStyles[key].dash}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                    {observations.map((point, index) =>
+                      valid(point[key]) ? (
+                        <line
+                          key={point.id}
+                          x1={x(index)}
+                          x2={x(index)}
+                          y1={y(point[key])}
+                          y2={y(point[key])}
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                          onPointerEnter={() => setSelected(point.id)}
+                        />
+                      ) : null,
+                    )}
+                  </g>
+                ))}
                 {active ? (
                   <line
                     x1={x(observations.indexOf(active))}
@@ -259,8 +288,8 @@ export function BurndownChart({
             ))}
           </div>
           <p role="status" aria-live="polite" className="text-sm text-text">
-            {active?.label}: {labels.ideal} {format(active?.ideal ?? null)} · {labels.actual}{' '}
-            {format(active?.actual ?? null)} ({unit})
+            {active?.label}:{' '}
+            {series.map((key) => labels[key] + ' ' + format(active?.[key])).join(' · ')} ({unit})
           </p>
           <details className="text-sm text-text-muted">
             <summary className="cursor-pointer text-primary-foreground">{labels.table}</summary>
@@ -271,13 +300,13 @@ export function BurndownChart({
                 </caption>
                 <thead>
                   <tr>
-                    {[labels.observation, labels.ideal, labels.actual].map((label) => (
+                    {columns.map((key) => (
                       <th
-                        key={label}
+                        key={key}
                         scope="col"
                         className="border-b border-border px-2 py-2 text-start font-medium"
                       >
-                        {label}
+                        {labels[key]}
                       </th>
                     ))}
                   </tr>
@@ -291,8 +320,11 @@ export function BurndownChart({
                       >
                         {point.label}
                       </th>
-                      <td className="border-b border-border px-2 py-2">{format(point.ideal)}</td>
-                      <td className="border-b border-border px-2 py-2">{format(point.actual)}</td>
+                      {series.map((key) => (
+                        <td key={key} className="border-b border-border px-2 py-2">
+                          {format(point[key])}
+                        </td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>

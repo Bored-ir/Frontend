@@ -356,6 +356,34 @@ The complete frontend suite is not green because of the glass visual timeout, an
 does not meet the under-30-second project target. The aggregate command was not rerun after its
 individual stages; no aggregate success is claimed. Backend/API/authentication/capability enforcement,
 real login flows, remote concurrency and real persistence remain unimplemented integration work.
+## Three-series burndown and consumer reuse (2026-11-13)
+
+On `feature/ui-kit` based on `9c5c979`, the shared chart accepts optional estimated values alongside
+ideal/actual observations. Both synthetic galleries show the third series, matching legend, source
+table and inspection values. Existing two-series callers remain compatible. Partial label overrides
+and a layout class support direct reuse; see the [consumer examples](../src/shared/ui/README.md#charts-and-progress).
+
+- Linux, Bun 1.4.4, Node 26.13.0. Frozen install passed without dependency or lockfile changes.
+- `bun run test:unit`: 41/41 across 14 files passed in 9.47 seconds. Chart coverage includes estimated
+  scale, missing/invalid values, preserved actual gaps, zero, pointer/keyboard inspection, explicit
+  null estimates, Persian numbers, partial labels, data replacement and existing states/retry.
+- Lint, strict application/tooling types, production build, focused formatting, hygiene and
+  `git diff --check` passed. Full formatting still fails in unchanged `src/app/App.tsx` and
+  `src/shared/ui/navigation/Header.tsx`; the aggregate gate is not reported as passed.
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/ui-kit-extension.spec.ts
+--grep 'chart, voting|three chart series' --output .local/evidence/burndown-estimated/passing`:
+  8/8 selected cases passed in 1.1 minutes on installed Chrome with desktop and Pixel 7 projects.
+  Both surfaces, light/dark themes, 320/768/1440px widths, inherited RTL/LTR, keyboard focus,
+  native pointer inspection, distinct stroke patterns/colors, estimated legend contrast, source
+  data, missing actuals, state/retry interactions, overflow and page errors were checked.
+- Visually reviewed solid desktop light and 320px dark solid/glass chart captures. Evidence is
+  ignored under `.local/evidence/burndown-estimated/`. Initial pointer probes were corrected to
+  target the center of a point's visible stroke; zero-length SVG geometry prevents locator hover.
+- Production main assets: JS 348.07 kB (101.05 kB gzip), CSS 62.69 kB (11.73 kB gzip).
+  No packages or external assets were added. Policy, manifests and lockfile match HEAD.
+
+These are synthetic UI checks. Backend estimate semantics, authenticated integration, other browser
+engines and the unrelated browser suites were not tested. The full-project timing target is unproven.
 
 ## Full-height sidebar designs (2026-11-12)
 

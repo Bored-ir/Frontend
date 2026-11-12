@@ -145,7 +145,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
         </div>
         <BurndownChart
           title="Sprint burndown"
-          description="Synthetic example · daily observations in display order"
+          description="Synthetic example · ideal, actual and estimated daily values in display order"
           unit="points"
           data={data}
           surface={surface}
