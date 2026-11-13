@@ -224,6 +224,18 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
           theme + ' ' + label,
         ).toBeGreaterThanOrEqual(4.5);
       }
+      // Match the original dark-theme desktop-width contrast check, with state isolated
+      // from the separate RTL widgets and screenshot scenario.
+      if (theme === 'light') await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
+  test(path + ' RTL, glass and responsive visual evidence', async ({ page }, testInfo) => {
+    await page.goto(path);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['light', 'dark']) {
+      if (theme === 'dark')
+        await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
       for (const width of [320, 393, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const rtl = page.locator('[data-advanced-kit] [dir="rtl"]');
@@ -255,6 +267,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
         if (width === 393 || width === 1440) {
           await page.locator('[data-advanced-kit]').screenshot({
             path: testInfo.outputPath(theme + '-' + width + '-advanced.png'),
+            scale: 'css',
             style: 'header.sticky { visibility: hidden; }',
           });
         }

@@ -7,14 +7,14 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     strictPort: true,
-    // Local-only proxy so the browser can call same-origin `/api` during development.
-    // Production CORS/auth remain backend responsibilities.
+    // Same-origin API and captcha requests during local development.
+    // Production CORS and authentication remain backend responsibilities.
     proxy: {
       '/api': {
         target: 'https://api.karboard.fpna.ir',
         changeOrigin: true,
       },
-      // django-simple-captcha image paths are outside /api
+      // django-simple-captcha serves images outside /api.
       '/captcha': {
         target: 'https://api.karboard.fpna.ir',
         changeOrigin: true,

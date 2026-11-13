@@ -6,12 +6,16 @@ import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
-import {HeaderPreviewPage} from './pages/header-preview/HeaderPreviewPage';
+import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
 
 const SidebarPreviewPage = lazy(() =>
   import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
     default: module.SidebarPreviewPage,
   })),
+);
+
+const SprintBoardPage = lazy(() =>
+  import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
 );
 
 /**
@@ -44,6 +48,20 @@ export function App() {
 
   if (pathname === '/ui-kit-glass') {
     return <GlassKitDemoPage />;
+  }
+
+  if (pathname === '/sprint-board') {
+    return (
+      <Suspense
+        fallback={
+          <main className="p-6 text-text" role="status">
+            Loading sprint board…
+          </main>
+        }
+      >
+        <SprintBoardPage />
+      </Suspense>
+    );
   }
 
   if (pathname === '/ui-kit-header') {
