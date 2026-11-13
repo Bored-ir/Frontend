@@ -4,6 +4,7 @@ import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { SelectField, TextInput, Textarea } from '../../../shared/ui/primitives/Input';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { CalendarIcon, PlusIcon, TrashIcon } from '../../../shared/ui/primitives/icons';
+import { Modal } from '../../../shared/ui/overlays/Modal';
 import { previewSprints } from '../lib/mock-data';
 import { translations } from '../lib/translations';
 import { useRetrospectiveBoard } from '../hooks/useRetrospectiveBoard';
@@ -16,6 +17,11 @@ import { EditAccessIcon, LockAccessIcon, ViewAccessIcon } from './RetrospectiveI
 
 export type RetrospectivePageProps = PreviewConfiguration;
 
+type PendingConfirmation =
+  | { type: 'delete-list'; listId: string }
+  | { type: 'delete-card'; columnId: string; cardId: string }
+  | { type: 'reject-card'; cardId: string };
+
 export function RetrospectivePage(props: RetrospectivePageProps) {
   return <RetrospectivePageContent key={props.pageState} {...props} />;
 }
@@ -27,6 +33,7 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
   const developerForbidden = !isOwner && board.accessMode === 'disable';
   const [sprintId, setSprintId] = useState(previewSprints[0]!.id);
   const [modal, setModal] = useState<'comment' | 'column' | 'edit-column' | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [commentColumn, setCommentColumn] = useState('');
   const [commentText, setCommentText] = useState('');
   const [anonymous, setAnonymous] = useState(false);
@@ -83,6 +90,60 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
     const currentIndex = accessModeOrder.indexOf(board.accessMode);
     board.setAccessMode(accessModeOrder[(currentIndex + 1) % accessModeOrder.length]!);
   }
+
+  function deleteColumn(columnId: string) {
+    if (mobileColumnId === columnId) {
+      const index = board.columns.findIndex((column) => column.id === columnId);
+      const nextColumn = board.columns[index + 1] ?? board.columns[index - 1];
+      setMobileColumnId(nextColumn?.id ?? '');
+    }
+    board.deleteColumn(columnId);
+  }
+
+  function confirmPendingAction() {
+    if (!pendingConfirmation) return;
+
+    switch (pendingConfirmation.type) {
+      case 'delete-list':
+        deleteColumn(pendingConfirmation.listId);
+        break;
+      case 'delete-card':
+        board.deleteComment(
+          pendingConfirmation.columnId,
+          pendingConfirmation.cardId,
+          currentUserId,
+        );
+        break;
+      case 'reject-card':
+        board.setApproval(pendingConfirmation.cardId, 'rejected');
+        break;
+    }
+
+    setPendingConfirmation(null);
+  }
+
+  const confirmationCopy = pendingConfirmation
+    ? {
+        title:
+          copy[
+            pendingConfirmation.type === 'delete-list'
+              ? 'deleteListTitle'
+              : pendingConfirmation.type === 'delete-card'
+                ? 'deleteCardTitle'
+                : 'rejectCardTitle'
+          ],
+        message:
+          copy[
+            pendingConfirmation.type === 'delete-list'
+              ? 'deleteListMessage'
+              : pendingConfirmation.type === 'delete-card'
+                ? 'deleteCardMessage'
+                : 'rejectCardMessage'
+          ],
+        confirmLabel:
+          pendingConfirmation.type === 'reject-card' ? copy.confirmReject : copy.confirmDelete,
+      }
+    : null;
 
   function openModal(which: 'comment' | 'column', columnId?: string) {
     setFormError('');
@@ -263,6 +324,16 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
                     {renderColumnTitle(column.title)}
                   </button>
                 ))}
+                {isOwner ? (
+                  <button
+                    type="button"
+                    className="retro-category-tab retro-category-tab--add"
+                    onClick={() => openModal('column')}
+                  >
+                    <PlusIcon className="size-3.5" />
+                    {copy.addList}
+                  </button>
+                ) : null}
               </div>
               <div className="retro-board-track">
                 {board.columns.map((column) => (
@@ -290,7 +361,9 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
                             type="button"
                             aria-label={`${copy.deleteColumn} ${column.title}`}
                             title={`${copy.deleteColumn} ${column.title}`}
-                            onClick={() => board.deleteColumn(column.id)}
+                            onClick={() =>
+                              setPendingConfirmation({ type: 'delete-list', listId: column.id })
+                            }
                             className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-danger-soft hover:text-danger-foreground focus-visible:shadow-focus"
                           >
                             <TrashIcon className="size-4" />
@@ -309,9 +382,19 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
                           canReact={canReact}
                           copy={copy}
                           language={language}
-                          onApproval={(approval) => board.setApproval(card.id, approval)}
+                          onApproval={(approval) =>
+                            approval === 'rejected'
+                              ? setPendingConfirmation({ type: 'reject-card', cardId: card.id })
+                              : board.setApproval(card.id, approval)
+                          }
                           onReaction={(reaction) => board.toggleReaction(card.id, role, reaction)}
-                          onDelete={() => board.deleteComment(column.id, card.id, currentUserId)}
+                          onDelete={() =>
+                            setPendingConfirmation({
+                              type: 'delete-card',
+                              columnId: column.id,
+                              cardId: card.id,
+                            })
+                          }
                         />
                       ))}
                     </div>
@@ -446,6 +529,25 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
             ) : null}
           </form>
         </RetrospectiveModal>
+
+        <Modal
+          open={pendingConfirmation !== null}
+          onClose={() => setPendingConfirmation(null)}
+          title={confirmationCopy?.title ?? ''}
+          {...(confirmationCopy ? { description: confirmationCopy.message } : {})}
+          surface="glass"
+          tone="danger"
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setPendingConfirmation(null)}>
+                {copy.cancel}
+              </Button>
+              <Button variant="danger" size="sm" onClick={confirmPendingAction}>
+                {confirmationCopy?.confirmLabel}
+              </Button>
+            </>
+          }
+        />
       </main>
     </RetrospectiveShell>
   );
