@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { authApi } from '../api/auth-api';
 import { OTP_TTL_SECONDS } from '../lib/otp-expiry';
@@ -26,7 +26,18 @@ export type UseSignupFormOptions = {
 export function useSignupForm(options: UseSignupFormOptions = {}) {
   const api = options.authApi ?? authApi;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+
+  // Invalidate pending mutations on unmount, including Strict Mode effect replay.
+  const lifecycleId = useRef(0);
+  useEffect(
+    () => () => {
+      lifecycleId.current += 1;
+    },
+    [],
+  );
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -38,57 +49,63 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
   const [status, setStatus] = useState<SignupFormStatus>('loading_captcha');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
-  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [otpCountdown, setOtpCountdown] = useState<{
+    expiresAt: number;
+    observedAt: number;
+  } | null>(null);
+  const otpExpiresAt = otpCountdown?.expiresAt;
+  const otpSecondsLeft = otpCountdown
+    ? Math.max(0, Math.ceil((otpCountdown.expiresAt - otpCountdown.observedAt) / 1000))
+    : 0;
   const captchaRequestId = useRef(0);
 
-  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
-    const requestId = captchaRequestId.current + 1;
-    captchaRequestId.current = requestId;
+  const requestCaptcha = useCallback(
+    (mode: 'blocking' | 'quiet') => {
+      const requestId = captchaRequestId.current + 1;
+      captchaRequestId.current = requestId;
 
-    if (mode === 'blocking') setStatus('loading_captcha');
+      return api.fetchCaptcha().then((result) => {
+        if (requestId !== captchaRequestId.current) return;
 
-    const result = await api.fetchCaptcha();
-    if (requestId !== captchaRequestId.current) return;
+        if (!result.ok) {
+          setCaptcha(null);
+          setCaptchaInput('');
+          setStatus('error');
+          setErrors({ form: result.message });
+          return;
+        }
 
-    if (!result.ok) {
-      setCaptcha(null);
-      setCaptchaInput('');
-      setStatus('error');
-      setErrors({ form: result.message });
-      return;
-    }
-
-    // Replace challenge and clear the answer only when a new image is ready.
-    setCaptcha(result.challenge);
-    setCaptchaInput('');
-    if (mode === 'blocking') setStatus('idle');
-  }
-
-  useEffect(() => {
-    void loadCaptcha('blocking');
-    // Initial captcha load only; refresh is explicit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once fetch
-  }, []);
+        // Replace challenge and clear the answer only when a new image is ready.
+        setCaptcha(result.challenge);
+        setCaptchaInput('');
+        if (mode === 'blocking') setStatus('idle');
+      });
+    },
+    [api],
+  );
 
   useEffect(() => {
-    if (otpExpiresAt === null) {
-      setOtpSecondsLeft(0);
-      return;
-    }
+    // Loading is the initial state; only the asynchronous response updates it.
+    void requestCaptcha('blocking');
+    return () => {
+      captchaRequestId.current += 1;
+    };
+  }, [requestCaptcha]);
 
-    const expiresAt = otpExpiresAt;
-
-    function tick() {
-      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-      setOtpSecondsLeft(left);
-      if (left <= 0) setOtpExpiresAt(null);
-    }
-
-    tick();
-    const id = window.setInterval(tick, 250);
+  useEffect(() => {
+    if (otpExpiresAt === undefined) return;
+    const id = window.setInterval(() => {
+      const observedAt = Date.now();
+      setOtpCountdown(observedAt < otpExpiresAt ? { expiresAt: otpExpiresAt, observedAt } : null);
+      if (observedAt >= otpExpiresAt) window.clearInterval(id);
+    }, 250);
     return () => window.clearInterval(id);
   }, [otpExpiresAt]);
+
+  async function loadCaptcha(mode: 'blocking' | 'quiet') {
+    if (mode === 'blocking') setStatus('loading_captcha');
+    await requestCaptcha(mode);
+  }
 
   async function refreshCaptcha() {
     await loadCaptcha('blocking');
@@ -113,18 +130,20 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     setErrors({});
     setStatus('sending_otp');
 
+    const requestLifecycle = lifecycleId.current;
     const result = await api.sendOtp({
       phone,
       captchaKey: activeCaptcha.captchaKey,
       captchaValue: activeCaptchaValue,
     });
+    if (requestLifecycle !== lifecycleId.current) return;
 
     if (!result.ok) {
       setStatus('error');
       setErrors({ form: result.message });
       setOtp('');
       setOtpSent(false);
-      setOtpExpiresAt(null);
+      setOtpCountdown(null);
       optionsRef.current.onOtpError?.(result.message);
       // One-time server captcha — refresh image after failure only.
       await loadCaptcha('quiet');
@@ -134,7 +153,8 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     // Fresh SMS code — clear any previous 6-digit entry.
     setOtp('');
     setOtpSent(true);
-    setOtpExpiresAt(Date.now() + OTP_TTL_SECONDS * 1000);
+    const observedAt = Date.now();
+    setOtpCountdown({ expiresAt: observedAt + OTP_TTL_SECONDS * 1000, observedAt });
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
   }
@@ -159,21 +179,23 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     setStatus('submitting');
     setUser(null);
 
+    const requestLifecycle = lifecycleId.current;
     const result = await api.register({ phone, password, confirmPassword, otp });
+    if (requestLifecycle !== lifecycleId.current) return;
     if (!result.ok) {
       setStatus('error');
       setErrors({ form: result.message });
       // Wrong/expired OTP — clear digits so the user can request SMS again.
       setOtp('');
       setOtpSent(false);
-      setOtpExpiresAt(null);
+      setOtpCountdown(null);
       await loadCaptcha('quiet');
       return;
     }
 
     setStatus('success');
     setUser(result.user);
-    setOtpExpiresAt(null);
+    setOtpCountdown(null);
     optionsRef.current.onSuccess?.(result.user);
   }
 

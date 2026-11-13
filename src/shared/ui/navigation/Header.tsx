@@ -78,7 +78,6 @@ export function Header({
         {...(onProfile ? { onProfile } : {})}
         {...(onLogout ? { onLogout } : {})}
       />
-
     </header>
   );
 }

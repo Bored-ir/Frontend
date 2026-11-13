@@ -23,7 +23,12 @@ function RefreshIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path d="M18 3v5h-5M6 21v-5h5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="M18 3v5h-5M6 21v-5h5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

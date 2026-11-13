@@ -19,7 +19,7 @@ test('login page posts to accounts login and shows success', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
   await page.getByLabel('PHONE NUMBER').fill('09123334444');
-  await page.getByLabel('PASSWORD').fill('secret12');
+  await page.getByLabel('PASSWORD', { exact: true }).fill('secret12');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByText('Logged in successfully')).toBeVisible({ timeout: 5000 });
   await expect(page.getByText('Welcome back to KarBoard.')).toBeVisible();

@@ -1,5 +1,59 @@
 # Frontend verification
 
+## Develop CI stabilization (2026-11-13)
+
+Starting `origin/develop`: `01071e020a28adbc7ce7a603e9eeb9f8a5669853`; working branch
+`fix/develop-ci-stability` in an isolated Windows x64 worktree. Bun 1.4.4, Node 26.13.0,
+Prettier 3.9.10, ESLint 10.13.0, React 19.3.1 / hooks plugin 7.1.1, Vitest 5.0.5,
+Playwright 1.64.1. Original-checkout untracked files were preserved.
+
+Before editing, independent checks reproduced all 20 formatting failures and eight hooks lint
+errors. Types/build and 61 tests in 21 files passed. A preliminary test attempt during installation
+was invalid because a native binding had not finished provisioning; the completed frozen install
+and subsequent baseline tests passed. Hosted job logs confirm formatting stopped
+[run 43309887499](https://github.com/Bored-ir/Frontend/actions/runs/43309887499) after successful
+browser provisioning. The baseline browser suite on installed Edge passed 42/44: both login cases
+failed because `getByLabel('PASSWORD')` also matched the Show password button.
+
+Fixes move callback-ref updates to commit effects, remove render-time toast refs, initialize
+CAPTCHA loading in state, apply fetched results with obsolete-response cleanup, derive OTP seconds
+from deadline/clock observations, and clean up countdown/navigation timers. Retry notifications
+and late mutation responses after unmount have focused regressions. The login browser locator
+now matches the exact field label. Other changes in the original formatting-failure list are
+Prettier-only, except the auth lifecycle files and API documentation. No policy, dependencies,
+lockfile, rules, ignores, browser configuration, assertions or timeout thresholds were weakened.
+
+- `bun install --frozen-lockfile`: passed, 256 packages; manifest/lockfile unchanged.
+- `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test:unit`,
+  `bun run build`: passed. Final aggregate unit result: **83/83 across 23 files**, 1.95s.
+- `bun run test:e2e:install`: **blocked** by the Chromium CDN's HTTP 403 location denial.
+  Default `bun run test:e2e` could not launch its missing browser; no application assertions ran.
+  `bun scripts/playwright.ts install ffmpeg` provisioned the pinned video helper and Winldd.
+- Final `bun run check` with `PLAYWRIGHT_CHROMIUM_CHANNEL=msedge`,
+  `HYGIENE_BASE=origin/develop`, `HYGIENE_HEAD=HEAD`, `HYGIENE_REQUIRE_HISTORY=1`: **passed**.
+  All **44/44** browser cases passed in 52.6s on Edge **157.0.4341.46**, using desktop and Pixel 7
+  projects. No skipped cases. E2E reused the aggregate's production build. Suites exercise mocked
+  login/signup/reset, themes, keyboard/focus, RTL, overlays, charts and responsive galleries at
+  320/393/768/1440px. These are browser-emulated viewports, not physical-device evidence.
+- `bun run check:hygiene --base origin/develop --head HEAD --require-history`: passed for
+  239 candidate files, ignores, dependency inventory, reservations and production artifacts.
+  This branch has no new commits, so the range has zero commits; uncommitted edits receive
+  working-tree checks only. A separate check from `81768fa81077deeb02977c5c5d825ca9b6c48030`
+  to `HEAD` passed for the four commits in the latest develop push. The real index is unchanged.
+  Policy preservation was independently checked against HEAD; no local bootstrap hash exists.
+- `git diff --check`, source/config conflict-marker scan and formatting-only diff review passed.
+  Routine reports, baseline failure screenshots/video/traces and logs stay ignored under `.local/`,
+  `test-results/` and `playwright-report/`; none ship in `dist/` or integration changes.
+- Main JS: **533.37 kB / 157.85 kB gzip**, versus baseline 532.61 / 157.69 kB. The nonfatal
+  500 kB warning remains; no threshold was raised. CSS remains 81.45 / 14.75 kB gzip.
+
+Pinned Chromium, Linux execution of this diff, other engines/platforms, hosted CI confirmation,
+full visual/accessibility certification and real backend integration remain unverified. E2E alone
+exceeds the full-suite under-30-second target. No real SMS, accounts or passwords were used.
+See [API dependencies](api-contract.md#read-only-schema-recheck-2026-11-13) for the reset CAPTCHA,
+schema drift and absent post-login route, and [maintainer activation](ci-requirements.md#maintainer-activation-and-remaining-integration)
+for branch-protection access limits. Humans must submit/review the diff and verify hosted checks.
+
 ## Three-series burndown and consumer reuse (2026-11-13)
 
 On `feature/ui-kit` based on `9c5c979`, the shared chart accepts optional estimated values alongside

@@ -30,7 +30,12 @@ function RefreshIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path d="M18 3v5h-5M6 21v-5h5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="M18 3v5h-5M6 21v-5h5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -44,7 +49,12 @@ function ShieldIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinejoin="round"
       />
-      <path d="m9.5 12 1.8 1.8L15 10" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="m9.5 12 1.8 1.8L15 10"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -54,15 +64,13 @@ const fieldLabelClass =
 
 export function SignupForm({ className, authApi, onSuccessNavigate }: SignupFormProps) {
   const toast = useToast();
-  const toastRef = useRef(toast);
-  toastRef.current = toast;
   const lastFormErrorKey = useRef<string | null>(null);
   const suppressNextFormErrorToast = useRef(false);
 
   const form = useSignupForm({
     ...(authApi ? { authApi } : {}),
     onOtpSent: () => {
-      toastRef.current.push({
+      toast.push({
         title: 'SMS sent',
         description: 'Enter the 6-digit verification code we sent to your phone.',
         tone: 'success',
@@ -70,24 +78,26 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
     },
     onOtpError: (message) => {
       suppressNextFormErrorToast.current = true;
-      toastRef.current.push({
+      toast.push({
         title: 'Could not send SMS',
         description: message,
         tone: 'error',
       });
     },
     onSuccess: () => {
-      toastRef.current.push({
+      toast.push({
         title: 'Account created',
         description: 'Your KarBoard account is ready. You can sign in now.',
         tone: 'success',
       });
-      window.setTimeout(() => onSuccessNavigate?.(), 900);
     },
   });
 
   useEffect(() => {
-    if (!form.errors.form) return;
+    if (!form.errors.form) {
+      lastFormErrorKey.current = null;
+      return;
+    }
     if (suppressNextFormErrorToast.current) {
       suppressNextFormErrorToast.current = false;
       lastFormErrorKey.current = `error:${form.errors.form}`;
@@ -96,12 +106,18 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
     const key = `error:${form.errors.form}`;
     if (lastFormErrorKey.current === key) return;
     lastFormErrorKey.current = key;
-    toastRef.current.push({
+    toast.push({
       title: 'Sign-up failed',
       description: form.errors.form,
       tone: 'error',
     });
-  }, [form.errors.form]);
+  }, [form.errors.form, toast]);
+
+  useEffect(() => {
+    if (form.status !== 'success') return;
+    const timer = window.setTimeout(() => onSuccessNavigate?.(), 900);
+    return () => window.clearTimeout(timer);
+  }, [form.status, onSuccessNavigate]);
 
   return (
     <section
@@ -114,7 +130,10 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
     >
       <KarBoardLogo className="mb-4 sm:mb-5" />
       <div className="mb-4 space-y-1 sm:mb-5">
-        <h1 id="signup-heading" className="text-[1.45rem] font-bold tracking-tight text-text sm:text-[1.6rem]">
+        <h1
+          id="signup-heading"
+          className="text-[1.45rem] font-bold tracking-tight text-text sm:text-[1.6rem]"
+        >
           Create your account
         </h1>
         <p className="text-sm text-text-muted">Start planning and tracking your work in minutes.</p>
@@ -196,7 +215,10 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
 
         <div className="space-y-2">
           {form.otpSent && form.otpSecondsLeft > 0 ? (
-            <p className="text-end text-xs font-semibold text-warning-foreground" aria-live="polite">
+            <p
+              className="text-end text-xs font-semibold text-warning-foreground"
+              aria-live="polite"
+            >
               Expires in {formatOtpExpiry(form.otpSecondsLeft)}
             </p>
           ) : null}
@@ -213,7 +235,9 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
               type="button"
               className="shrink-0 self-end text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline disabled:opacity-60 min-[420px]:self-center min-[420px]:pt-1"
               onClick={() => void form.handleSendOtp()}
-              disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha}
+              disabled={
+                form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha
+              }
             >
               {form.isSendingOtp ? 'Sending…' : 'Send SMS'}
             </button>
@@ -239,7 +263,10 @@ export function SignupForm({ className, authApi, onSuccessNavigate }: SignupForm
 
       <p className="mt-5 text-center text-sm text-text-muted sm:mt-6">
         Already have an account?{' '}
-        <a href="/login" className="font-semibold text-primary-foreground underline-offset-2 hover:underline">
+        <a
+          href="/login"
+          className="font-semibold text-primary-foreground underline-offset-2 hover:underline"
+        >
           Sign in
         </a>
       </p>

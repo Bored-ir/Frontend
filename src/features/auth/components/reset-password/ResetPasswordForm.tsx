@@ -30,7 +30,12 @@ function RefreshIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path d="M18 3v5h-5M6 21v-5h5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="M18 3v5h-5M6 21v-5h5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -44,7 +49,12 @@ function ShieldIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinejoin="round"
       />
-      <path d="m9.5 12 1.8 1.8L15 10" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="m9.5 12 1.8 1.8L15 10"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -52,17 +62,19 @@ function ShieldIcon(props: MiniIconProps) {
 const fieldLabelClass =
   'max-w-none [&_label]:text-[0.7rem] [&_label]:font-semibold [&_label]:tracking-[0.04em] [&_label]:text-text-muted';
 
-export function ResetPasswordForm({ className, authApi, onSuccessNavigate }: ResetPasswordFormProps) {
+export function ResetPasswordForm({
+  className,
+  authApi,
+  onSuccessNavigate,
+}: ResetPasswordFormProps) {
   const toast = useToast();
-  const toastRef = useRef(toast);
-  toastRef.current = toast;
   const lastFormErrorKey = useRef<string | null>(null);
   const suppressNextFormErrorToast = useRef(false);
 
   const form = useResetPasswordForm({
     ...(authApi ? { authApi } : {}),
     onOtpSent: () => {
-      toastRef.current.push({
+      toast.push({
         title: 'SMS sent',
         description: 'Enter the 6-digit verification code we sent to your phone.',
         tone: 'success',
@@ -70,24 +82,26 @@ export function ResetPasswordForm({ className, authApi, onSuccessNavigate }: Res
     },
     onOtpError: (message) => {
       suppressNextFormErrorToast.current = true;
-      toastRef.current.push({
+      toast.push({
         title: 'Could not send SMS',
         description: message,
         tone: 'error',
       });
     },
     onSuccess: () => {
-      toastRef.current.push({
+      toast.push({
         title: 'Password reset',
         description: 'Your password was updated. You can sign in now.',
         tone: 'success',
       });
-      window.setTimeout(() => onSuccessNavigate?.(), 900);
     },
   });
 
   useEffect(() => {
-    if (!form.errors.form) return;
+    if (!form.errors.form) {
+      lastFormErrorKey.current = null;
+      return;
+    }
     if (suppressNextFormErrorToast.current) {
       suppressNextFormErrorToast.current = false;
       lastFormErrorKey.current = `error:${form.errors.form}`;
@@ -96,12 +110,18 @@ export function ResetPasswordForm({ className, authApi, onSuccessNavigate }: Res
     const key = `error:${form.errors.form}`;
     if (lastFormErrorKey.current === key) return;
     lastFormErrorKey.current = key;
-    toastRef.current.push({
+    toast.push({
       title: 'Password reset failed',
       description: form.errors.form,
       tone: 'error',
     });
-  }, [form.errors.form]);
+  }, [form.errors.form, toast]);
+
+  useEffect(() => {
+    if (form.status !== 'success') return;
+    const timer = window.setTimeout(() => onSuccessNavigate?.(), 900);
+    return () => window.clearTimeout(timer);
+  }, [form.status, onSuccessNavigate]);
 
   const showExpiry = form.otpSent && form.otpSecondsLeft > 0;
 
@@ -174,7 +194,10 @@ export function ResetPasswordForm({ className, authApi, onSuccessNavigate }: Res
 
         <div className="space-y-2">
           {showExpiry ? (
-            <p className="text-end text-xs font-semibold text-warning-foreground" aria-live="polite">
+            <p
+              className="text-end text-xs font-semibold text-warning-foreground"
+              aria-live="polite"
+            >
               Expires in {formatOtpExpiry(form.otpSecondsLeft)}
             </p>
           ) : null}
@@ -191,7 +214,9 @@ export function ResetPasswordForm({ className, authApi, onSuccessNavigate }: Res
               type="button"
               className="shrink-0 self-end text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline disabled:opacity-60 min-[420px]:self-center min-[420px]:pt-1"
               onClick={() => void form.handleSendOtp()}
-              disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha}
+              disabled={
+                form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha
+              }
             >
               {form.isSendingOtp ? 'Sending…' : 'Send SMS'}
             </button>

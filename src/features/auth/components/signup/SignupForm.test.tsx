@@ -7,23 +7,19 @@ import { SignupForm } from './SignupForm';
 
 const mockAuthApi: AuthApi = {
   login: vi.fn(),
-  fetchCaptcha: vi.fn(
-    async (): Promise<FetchCaptchaResult> => ({
-      ok: true,
-      challenge: {
-        captchaKey: 'test-key',
-        captchaImageUrl:
-          'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>',
-      },
-    }),
-  ),
+  fetchCaptcha: vi.fn(async (): Promise<FetchCaptchaResult> => ({
+    ok: true,
+    challenge: {
+      captchaKey: 'test-key',
+      captchaImageUrl:
+        'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>',
+    },
+  })),
   sendOtp: vi.fn(async (): Promise<SendOtpResult> => ({ ok: true, phone: '09123334444' })),
-  register: vi.fn(
-    async ({ phone }): Promise<RegisterResult> => ({
-      ok: true,
-      user: { id: '1', displayName: phone, phone },
-    }),
-  ),
+  register: vi.fn(async ({ phone }): Promise<RegisterResult> => ({
+    ok: true,
+    user: { id: '1', displayName: phone, phone },
+  })),
   forgotPassword: vi.fn(),
   verifyPasswordOtp: vi.fn(),
   resetPassword: vi.fn(),

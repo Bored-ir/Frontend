@@ -27,7 +27,9 @@ const INITIAL_TASKS: DemoTask[] = [
     tagClass: 'bg-accent/35 text-text',
     meta: 'due',
     metaLabel: '2d',
-    people: [{ name: 'Alex Lee', className: 'border-primary/30 bg-primary-soft text-primary-foreground' }],
+    people: [
+      { name: 'Alex Lee', className: 'border-primary/30 bg-primary-soft text-primary-foreground' },
+    ],
   },
   {
     id: 'core-api',
@@ -62,7 +64,14 @@ const COLUMNS: Array<{
   dotClass: string;
   ghosts: number;
 }> = [
-  { id: 'todo', title: 'To Do', shortTitle: 'To Do', count: 3, dotClass: 'bg-text-muted/50', ghosts: 1 },
+  {
+    id: 'todo',
+    title: 'To Do',
+    shortTitle: 'To Do',
+    count: 3,
+    dotClass: 'bg-text-muted/50',
+    ghosts: 1,
+  },
   {
     id: 'doing',
     title: 'In Progress',
@@ -168,10 +177,7 @@ function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
           {task.metaLabel}
         </span>
         {task.people.length > 1 ? (
-          <AvatarGroup
-            people={task.people.map((person) => ({ name: person.name }))}
-            max={2}
-          />
+          <AvatarGroup people={task.people.map((person) => ({ name: person.name }))} max={2} />
         ) : (
           <Avatar
             name={task.people[0]?.name ?? 'Member'}
@@ -272,9 +278,7 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
                       layout={false}
                       initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      {...(reduceMotion
-                        ? {}
-                        : { exit: { opacity: 0, y: -10, scale: 0.97 } })}
+                      {...(reduceMotion ? {} : { exit: { opacity: 0, y: -10, scale: 0.97 } })}
                       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                     >
                       <TaskCard

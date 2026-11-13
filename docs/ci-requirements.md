@@ -2,8 +2,10 @@
 
 [The workflow](../.github/workflows/frontend.yml) runs on pull requests, pushes to `develop` or
 `main`, and merge queues. The stable job name for branch rules is **Frontend checks**. It is
-prepared locally; hosted execution and required-check activation remain unverified until humans
-submit the change and verify a run. The origin is [Bored-ir/Frontend](https://github.com/Bored-ir/Frontend).
+implemented and has hosted runs. The latest inspected
+[develop run](https://github.com/Bored-ir/Frontend/actions/runs/43309887499) failed at formatting;
+hosted verification of the stabilization diff requires a subsequent human-authorized push/run.
+The origin is [Bored-ir/Frontend](https://github.com/Bored-ir/Frontend).
 
 ## Required job
 
@@ -53,12 +55,18 @@ excluded. Filename checks do not detect every secret.
 
 ## Maintainer activation and remaining integration
 
-After a human submits and verifies the workflow, require `Frontend checks` for `develop`, `main`
+After a human submits and verifies the fixes, require `Frontend checks` for `develop`, `main`
 and other integration/release branches. Require teammate approval and the team's bypass/push
-restrictions. Remote settings have not been inspected or changed. Humans retain submission,
+restrictions. A read-only recheck on 2026-11-13 returned `protected: false` for `develop`, with no
+required status contexts. The protection endpoint returned 403 (integration administration access
+unavailable); ruleset listing returned 403 requiring a plan upgrade or public repository. Effective
+rules could not be fully verified. A maintainer must resolve hosting/plan eligibility as necessary,
+require this job plus at least one teammate approval, and verify enforcement. No settings were changed.
+Humans retain submission,
 approval, integration and release decisions.
 
-Current browser tests are UI-kit flows. The three real login → action → result flows still need
+Current browser tests cover UI-kit flows and intercepted, mocked auth requests. The three real
+login → action → result flows still need
 approved product/design inputs, an API/authentication contract and an isolated authorized backend.
 Make those flows required integration checks with their services when available. Gallery success
 cannot establish backend compatibility or server permissions.

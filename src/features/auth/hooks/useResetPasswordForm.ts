@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { authApi } from '../api/auth-api';
 import {
@@ -26,7 +26,18 @@ export type UseResetPasswordFormOptions = {
 export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) {
   const api = options.authApi ?? authApi;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+
+  // Invalidate pending mutations on unmount, including Strict Mode effect replay.
+  const lifecycleId = useRef(0);
+  useEffect(
+    () => () => {
+      lifecycleId.current += 1;
+    },
+    [],
+  );
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -37,55 +48,62 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   const [errors, setErrors] = useState<ResetPasswordFormErrors>({});
   const [status, setStatus] = useState<ResetPasswordFormStatus>('loading_captcha');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
-  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [otpCountdown, setOtpCountdown] = useState<{
+    expiresAt: number;
+    observedAt: number;
+  } | null>(null);
+  const otpExpiresAt = otpCountdown?.expiresAt;
+  const otpSecondsLeft = otpCountdown
+    ? Math.max(0, Math.ceil((otpCountdown.expiresAt - otpCountdown.observedAt) / 1000))
+    : 0;
   const captchaRequestId = useRef(0);
 
-  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
-    const requestId = captchaRequestId.current + 1;
-    captchaRequestId.current = requestId;
+  const requestCaptcha = useCallback(
+    (mode: 'blocking' | 'quiet') => {
+      const requestId = captchaRequestId.current + 1;
+      captchaRequestId.current = requestId;
 
-    if (mode === 'blocking') setStatus('loading_captcha');
+      return api.fetchCaptcha().then((result) => {
+        if (requestId !== captchaRequestId.current) return;
 
-    const result = await api.fetchCaptcha();
-    if (requestId !== captchaRequestId.current) return;
+        if (!result.ok) {
+          setCaptcha(null);
+          setCaptchaInput('');
+          setStatus('error');
+          setErrors({ form: result.message });
+          return;
+        }
 
-    if (!result.ok) {
-      setCaptcha(null);
-      setCaptchaInput('');
-      setStatus('error');
-      setErrors({ form: result.message });
-      return;
-    }
-
-    setCaptcha(result.challenge);
-    setCaptchaInput('');
-    if (mode === 'blocking') setStatus('idle');
-  }
-
-  useEffect(() => {
-    void loadCaptcha('blocking');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once fetch
-  }, []);
+        setCaptcha(result.challenge);
+        setCaptchaInput('');
+        if (mode === 'blocking') setStatus('idle');
+      });
+    },
+    [api],
+  );
 
   useEffect(() => {
-    if (otpExpiresAt === null) {
-      setOtpSecondsLeft(0);
-      return;
-    }
+    // Loading is the initial state; only the asynchronous response updates it.
+    void requestCaptcha('blocking');
+    return () => {
+      captchaRequestId.current += 1;
+    };
+  }, [requestCaptcha]);
 
-    const expiresAt = otpExpiresAt;
-
-    function tick() {
-      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-      setOtpSecondsLeft(left);
-      if (left <= 0) setOtpExpiresAt(null);
-    }
-
-    tick();
-    const id = window.setInterval(tick, 250);
+  useEffect(() => {
+    if (otpExpiresAt === undefined) return;
+    const id = window.setInterval(() => {
+      const observedAt = Date.now();
+      setOtpCountdown(observedAt < otpExpiresAt ? { expiresAt: otpExpiresAt, observedAt } : null);
+      if (observedAt >= otpExpiresAt) window.clearInterval(id);
+    }, 250);
     return () => window.clearInterval(id);
   }, [otpExpiresAt]);
+
+  async function loadCaptcha(mode: 'blocking' | 'quiet') {
+    if (mode === 'blocking') setStatus('loading_captcha');
+    await requestCaptcha(mode);
+  }
 
   async function refreshCaptcha() {
     await loadCaptcha('blocking');
@@ -96,9 +114,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     if (nextErrors.phone || nextErrors.captcha || !captcha) {
       setErrors({
         ...nextErrors,
-        ...(nextErrors.captcha || captcha
-          ? {}
-          : { captcha: 'Refresh the captcha and try again.' }),
+        ...(nextErrors.captcha || captcha ? {} : { captcha: 'Refresh the captcha and try again.' }),
       });
       setStatus('error');
       return;
@@ -108,14 +124,16 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setStatus('sending_otp');
 
     // OpenAPI forgot body is phone-only; captcha is required in UI (Figma) before send.
+    const requestLifecycle = lifecycleId.current;
     const result = await api.forgotPassword({ phone });
+    if (requestLifecycle !== lifecycleId.current) return;
 
     if (!result.ok) {
       setStatus('error');
       setErrors({ form: result.message });
       setOtp('');
       setOtpSent(false);
-      setOtpExpiresAt(null);
+      setOtpCountdown(null);
       optionsRef.current.onOtpError?.(result.message);
       await loadCaptcha('quiet');
       return;
@@ -123,7 +141,8 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
 
     setOtp('');
     setOtpSent(true);
-    setOtpExpiresAt(Date.now() + RESET_OTP_TTL_SECONDS * 1000);
+    const observedAt = Date.now();
+    setOtpCountdown({ expiresAt: observedAt + RESET_OTP_TTL_SECONDS * 1000, observedAt });
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
   }
@@ -146,18 +165,21 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setErrors({});
     setStatus('submitting');
 
+    const requestLifecycle = lifecycleId.current;
     const verifyResult = await api.verifyPasswordOtp({ phone, otp });
+    if (requestLifecycle !== lifecycleId.current) return;
     if (!verifyResult.ok) {
       setStatus('error');
       setErrors({ form: verifyResult.message });
       setOtp('');
       setOtpSent(false);
-      setOtpExpiresAt(null);
+      setOtpCountdown(null);
       await loadCaptcha('quiet');
       return;
     }
 
     const resetResult = await api.resetPassword({ phone, password, passwordConfirm });
+    if (requestLifecycle !== lifecycleId.current) return;
     if (!resetResult.ok) {
       setStatus('error');
       setErrors({ form: resetResult.message });
@@ -166,7 +188,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     }
 
     setStatus('success');
-    setOtpExpiresAt(null);
+    setOtpCountdown(null);
     optionsRef.current.onSuccess?.(resetResult.phone);
   }
 
