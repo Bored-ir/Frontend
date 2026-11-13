@@ -1,5 +1,71 @@
 # Frontend verification
 
+## Three-series burndown and consumer reuse (2026-11-13)
+
+On `feature/ui-kit` based on `9c5c979`, the shared chart accepts optional estimated values alongside
+ideal/actual observations. Both synthetic galleries show the third series, matching legend, source
+table and inspection values. Existing two-series callers remain compatible. Partial label overrides
+and a layout class support direct reuse; see the [consumer examples](../src/shared/ui/README.md#charts-and-progress).
+
+- Linux, Bun 1.4.4, Node 26.13.0. Frozen install passed without dependency or lockfile changes.
+- `bun run test:unit`: 41/41 across 14 files passed in 9.47 seconds. Chart coverage includes estimated
+  scale, missing/invalid values, preserved actual gaps, zero, pointer/keyboard inspection, explicit
+  null estimates, Persian numbers, partial labels, data replacement and existing states/retry.
+- Lint, strict application/tooling types, production build, focused formatting, hygiene and
+  `git diff --check` passed. Full formatting still fails in unchanged `src/app/App.tsx` and
+  `src/shared/ui/navigation/Header.tsx`; the aggregate gate is not reported as passed.
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/ui-kit-extension.spec.ts
+--grep 'chart, voting|three chart series' --output .local/evidence/burndown-estimated/passing`:
+  8/8 selected cases passed in 1.1 minutes on installed Chrome with desktop and Pixel 7 projects.
+  Both surfaces, light/dark themes, 320/768/1440px widths, inherited RTL/LTR, keyboard focus,
+  native pointer inspection, distinct stroke patterns/colors, estimated legend contrast, source
+  data, missing actuals, state/retry interactions, overflow and page errors were checked.
+- Visually reviewed solid desktop light and 320px dark solid/glass chart captures. Evidence is
+  ignored under `.local/evidence/burndown-estimated/`. Initial pointer probes were corrected to
+  target the center of a point's visible stroke; zero-length SVG geometry prevents locator hover.
+- Production main assets: JS 348.07 kB (101.05 kB gzip), CSS 62.69 kB (11.73 kB gzip).
+  No packages or external assets were added. Policy, manifests and lockfile match HEAD.
+
+These are synthetic UI checks. Backend estimate semantics, authenticated integration, other browser
+engines and the unrelated browser suites were not tested. The full-project timing target is unproven.
+
+## Full-height sidebar designs (2026-11-12)
+
+On `feature/ui-kit` at `996a5fa`, all five sidebar designs now fill the preview workspace height
+and attach to its starting edge, following the available `feature/sprint-board` reference.
+The outer inset, shell rounding and floating shadow were removed; a logical end divider follows
+LTR/RTL. Existing surfaces, menus, compact expansion and constrained-height scrolling remain.
+
+- Bun 1.4.4 / Node 26.13.0 on Linux. `bun install --frozen-lockfile` passed without changes.
+- `bun run format:check`, `bun run lint`, `bun run build` (including strict application/tooling
+  types), `bun run check:hygiene` and `git diff --check` passed. Hygiene checked 198 candidate
+  files and artifact exclusions; no history check was requested. The optional local policy
+  baseline is absent; `AGENTS.md` independently matches HEAD.
+- `bun run test:unit`: 38/38 tests across 14 files passed in 20.29 seconds.
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/sidebar-preview.spec.ts
+--output .local/evidence/full-height-sidebars/browser`: 14/14 passed in 54.7 seconds using
+  installed Chrome with desktop and Pixel 7 projects. Covers five variants, both themes,
+  320/393/768/1440px widths, Persian/RTL, keyboard menus, focus return, compact expansion,
+  constrained heights, URL/history and profile dialogs.
+- An ignored production-preview probe measured 24 layouts (five variants plus compact expansion
+  at four viewport/theme/direction combinations) and the 390px mobile preview. Each sidebar
+  reaches the workspace top/bottom and starting edge, has square corners, no outer shadow,
+  a 1px logical end divider and no page overflow. Visually inspected desktop minimal/glass and
+  mobile Persian context screenshots. Evidence: `.local/evidence/full-height-sidebars/`.
+- Production sidebar chunk: JS 18.40 kB (5.90 kB gzip), CSS 18.51 kB (3.38 kB gzip). Main JS
+  326.05 kB (94.91 kB gzip), CSS 42.84 kB (8.58 kB gzip). No dependency or asset changes.
+
+These are isolated gallery checks. Unrelated browser suites, authenticated integration and
+other browser engines were not run for this layout change.
+
+Before publication, the branch was fast-forwarded to the existing remote header commit `e820faa`.
+Production build (including types) and lint passed again. Full formatting now reports existing
+issues in `src/app/App.tsx` and `src/shared/ui/navigation/Header.tsx`; both files are unchanged by
+the sidebar patch. The sidebar's changed files pass focused formatting. On the combined tree,
+main JS is 347.62 kB (100.87 kB gzip), CSS 62.55 kB (11.71 kB gzip); lazy sidebar JS is 6.22 kB
+(2.15 kB gzip), CSS 6.23 kB (1.50 kB gzip). The header route eagerly shares navigation assets,
+so these chunk boundaries differ from the preceding sidebar-only measurements.
+
 ## AGENTS.md audit of the sidebar changes (2026-11-02)
 
 Reviewed the current day-mode/glass patch against `AGENTS.md` on `feature/ui-kit`, based on

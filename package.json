@@ -24,6 +24,7 @@
     "check": "bun scripts/check.ts"
   },
   "dependencies": {
+    "motion": "14.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
