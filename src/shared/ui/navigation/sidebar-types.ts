@@ -11,12 +11,14 @@ export type SidebarLink = {
   href: string;
   icon: ReactNode;
   badge?: string;
+  disabled?: boolean;
 };
 
 export type SidebarGroup = { id: string; label: string; items: readonly SidebarLink[] };
 
 export type FloatingSidebarProps = {
   variant: SidebarVariant;
+  footer?: ReactNode;
   brand: { name: string; icon: ReactNode };
   groups: readonly SidebarGroup[];
   activeId: string;
@@ -30,6 +32,8 @@ export type FloatingSidebarProps = {
     progress?: { label: string; value: number; max: number; valueText: string };
   };
   expanded?: boolean;
+  /** Reuse the icon rail independently of the surface variant. */
+  collapsed?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   labels: { navigation: string; expand: string; collapse: string };
   className?: string;

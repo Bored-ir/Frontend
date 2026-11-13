@@ -15,7 +15,7 @@ for (const demo of [
 
     const response = await page.goto(demo.path);
     expect(response?.ok()).toBe(true);
-    await expect(page).toHaveTitle('KarBoard — UI Kit');
+    await expect(page).toHaveTitle('KarBoard');
     await expect(page.getByRole('heading', { level: 1, name: demo.heading })).toBeVisible();
     await expect(page.getByRole('heading', { name: '3. Form components' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -52,15 +52,15 @@ for (const demo of [
   });
 }
 
-test('root opens the original solid kit and unknown routes remain explicit', async ({ page }) => {
+test('root opens login and unknown routes remain explicit', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/ui-kit$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await page.goto('/missing-page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '/ui-kit', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '/login', exact: true })).toHaveAttribute(
     'href',
-    '/ui-kit',
+    '/login',
   );
 });
 

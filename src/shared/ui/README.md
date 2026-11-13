@@ -1,5 +1,30 @@
 # Shared UI kit
 
+The Sprint Board consumes these same components. `Button` accepts an optional React 19 ref for native
+drag handles; its default styles and other consumers are preserved. `FloatingSidebar` accepts a
+controlled collapsed state and an optional footer without changing its five gallery variants.
+The board reuses the gallery's glass variant directly; application geometry lives in scoped board CSS.
+`SidebarLink.disabled` represents
+unavailable destinations without fake navigation. The shared `TaskCard` owns its gallery layout;
+the board's `SprintTaskCard` and stylesheet live in `features/boards/components/`.
+`KanbanColumn` accepts indicator/headerActions/className and optional `classNames` for header,
+titleGroup, title, count, body, empty and addButton. Consumers can style those slots without depending
+on element positions. `ProgressBar` accepts
+fillClassName for semantic gradients. `SidePanel presentation="docked"` is an inert-when-closed,
+non-modal aside with slide/opacity and focus lifecycle. It honors `surface="glass"`, while its
+default surface remains solid. Checklist fields also accept the optional shared `surface` prop;
+existing gallery defaults are preserved. SidePanel's default presentation remains a native modal.
+`presentation="centered"` reuses Modal for expanded task details. Modal's optional custom header and
+close label preserve its accessible title and existing consumer defaults.
+Modal and SidePanel accept optional `classNames` for header, body and closeButton. SelectField accepts
+controlClassName/valueClassName in addition to its existing button/container classes. TextInput,
+SearchInput and Textarea accept native React refs. StatCard supportingText accepts a React node,
+allowing callers to isolate numeric ratios with `bdi` while retaining the surrounding language.
+
+The gallery creation form is extracted to `features/tasks/components/CreateTaskModal.tsx`, reused
+in example, sprint and dossier presentations. It is a feature composition of existing shared
+controls, not a second modal infrastructure. Shared UI never imports it or other feature modules.
+
 Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,
 permissions, API calls and persistence in the caller. The galleries at `/ui-kit` and
 `/ui-kit-glass` share synthetic examples; they are not product screens.
@@ -25,15 +50,16 @@ permissions, API calls and persistence in the caller. The galleries at `/ui-kit`
 
 ## Surfaces, sizing and tokens
 
-`navigation/FloatingSidebar` provides five controlled floating navigation configurations:
+`navigation/FloatingSidebar` provides five controlled full-height navigation configurations:
 `minimal`, `layered`, `glass`, `compact` and `context`. Import types from
 `navigation/sidebar-types`. Callers provide the brand, grouped links, active ID, workspace menu,
 profile menu, localized labels and optional context/progress. `onNavigate` handles ordinary
 clicks while modified clicks retain the supplied href. Compact mode uses `expanded` and
 `onExpandedChange`; its persistent toggle preserves keyboard focus. It is disabled without a
 callback. Long labels wrap; workspace/profile identities truncate visually with accessible names.
-Navigation scrolls within constrained heights. Place the component in a sized flex container with
-16px external spacing. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
+Navigation scrolls within constrained heights. Place the component in a sized flex container;
+it fills the container height with square outer corners and a logical end divider, flush against
+the starting edge. The [isolated design gallery](../../../docs/product/sidebar-designs.md)
 demonstrates all configurations without API calls or production workflow changes.
 The `glass` variant reuses `glassPanelClass` and glass workspace/profile buttons; place it over
 visual content to reveal the same frosted depth as the glass UI kit.
@@ -135,25 +161,66 @@ import { BurndownChart } from '../../shared/ui/charts/BurndownChart';
   data={{
     state: 'ready',
     observations: [
-      { id: 'd1', label: 'Day 1', ideal: 10, actual: 10 },
-      { id: 'd2', label: 'Day 2', ideal: 5, actual: null },
-      { id: 'd3', label: 'Day 3', ideal: 0, actual: 0 },
+      { id: 'd1', label: 'Day 1', ideal: 10, actual: 10, estimated: 10 },
+      { id: 'd2', label: 'Day 2', ideal: 5, actual: null, estimated: 6 },
+      { id: 'd3', label: 'Day 3', ideal: 0, actual: null, estimated: 2 },
     ],
   }}
 />;
 ```
 
-Provide unique observation IDs and explicit ideal/actual values in display order. The horizontal
-axis uses equally spaced observations; callers align their observation intervals. Null, negative
-or non-finite values are shown as missing, and missing observations split each plotted series.
-Zero is valid. No historical values, completion semantics or date calculations are inferred.
+Provide unique observation IDs and explicit ideal/actual/estimated values in display order. Ideal
+is dashed, actual solid and estimated dotted; each has a matching legend swatch and source-table
+column. The vertical scale includes all supplied series. For compatibility, `estimated` is optional:
+omitting it everywhere retains the two-series chart. Supply `estimated: null` to show an unavailable
+estimate; null on every observation still displays the estimated legend and missing table values.
+Omitting an estimate within an enabled series leaves a gap.
+
+The horizontal axis uses equally spaced observations; callers align their observation intervals.
+Null, negative or non-finite values are shown as missing, and missing observations split each plotted
+series. Zero is valid. No historical values, estimates, completion semantics or date calculations
+are inferred.
 Use `loading`, `empty` with message, or `error` with message/optional onRetry for other states.
-Labels and locale are caller-controlled. Chart time order stays LTR while surrounding copy,
-controls and tables follow the inherited direction.
+`labels` accepts partial overrides merged with English defaults; `locale` formats numbers only.
+Set `lang` and `dir` on the containing page for its language and direction. Chart time order stays
+LTR while surrounding copy, controls and tables follow the inherited direction.
 
 Inspection buttons support arrows/Home/End with a roving tab stop and announce the selected
-observation. Pointer hover can inspect recorded actual markers. The expandable semantic table
-contains every source observation; chart points are never editable.
+observation. Pointer hover can inspect markers from any series, including estimated values where
+actual observations are missing. The expandable semantic table contains every source observation;
+chart points are never editable.
+
+Other pages can import this module and its exported `BurndownObservation`, `BurndownData` and
+`BurndownChartProps` types directly. It requires no provider, route, storage, API client or gallery
+import. The caller maps validated API data to observations, supplies loading/error/retry state and
+owns board/sprint scope. Use a React `key` that changes with board/sprint context to reset inspection
+when observation IDs overlap across contexts. Layout is fluid with optional `className` (for example,
+`className="md:col-span-2"`); `surface="glass"` reuses the shared glass treatment. Titles, descriptions,
+units and every UI label are caller-controlled. Example Persian overrides:
+
+```tsx
+<BurndownChart
+  key={`${boardId}:${sprintId}`}
+  title="نمودار اسپرینت"
+  unit="امتیاز"
+  locale="fa-IR"
+  labels={{
+    ideal: 'ایده‌آل',
+    actual: 'واقعی',
+    estimated: 'برآوردی',
+    missing: 'ثبت نشده',
+    table: 'مشاهده داده‌ها',
+    observation: 'روز',
+    loading: 'در حال بارگذاری…',
+    empty: 'داده‌ای ثبت نشده است.',
+    retry: 'تلاش دوباره',
+  }}
+  data={chartData}
+/>
+```
+
+`boardId`, `sprintId` and `chartData` above belong to the consuming page. Fetching data and defining
+estimate/baseline/timezone semantics remain feature/API responsibilities. Gallery values are synthetic.
 
 ProgressBar/ProgressRing accept label, value, max, valueText and className. Omit value for
 indeterminate progress. Values clamp to the valid range; invalid/non-positive max defaults to 100.

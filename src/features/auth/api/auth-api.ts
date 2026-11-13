@@ -1,0 +1,372 @@
+import { ApiHttpError, apiRequest } from '../../../shared/api/http';
+import { normalizeOtpDigits } from '../lib/validate-signup';
+import { normalizePhoneDigits } from '../lib/validate-login';
+import type {
+  AuthApi,
+  AuthUser,
+  CaptchaChallenge,
+  FetchCaptchaResult,
+  ForgotPasswordCredentials,
+  ForgotPasswordResult,
+  LoginCredentials,
+  LoginResult,
+  RegisterCredentials,
+  RegisterResult,
+  ResetPasswordCredentials,
+  ResetPasswordResult,
+  SendOtpCredentials,
+  SendOtpResult,
+  VerifyPasswordOtpCredentials,
+  VerifyPasswordOtpResult,
+} from '../types/auth';
+
+/**
+ * KarBoard Auth adapters — follow the live OpenAPI contract.
+ * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_captcha_retrieve
+ * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/accounts/accounts_send_otp_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/accounts/accounts_password_forgot_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/accounts/accounts_password_verify_otp_create
+ * @see https://api.karboard.fpna.ir/api/docs/#/accounts/accounts_password_reset_create
+ */
+export type LoginRequestDto = {
+  phone: string;
+  password: string;
+};
+
+export type LoginResponseDto = {
+  phone: string;
+  access?: string;
+  refresh?: string;
+};
+
+/** Observed live GET /api/accounts/captcha/ body (schema response body is incomplete). */
+export type CaptchaResponseDto = {
+  captcha_key: string;
+  captcha_image: string;
+};
+
+export type SendOtpRequestDto = {
+  phone: string;
+  captcha_key: string;
+  captcha_value: string;
+};
+
+export type SendOtpResponseDto = {
+  phone: string;
+};
+
+export type RegisterRequestDto = {
+  phone: string;
+  otp: string;
+  password: string;
+  confirm_password: string;
+};
+
+export type RegisterResponseDto = {
+  id: number;
+  phone_number: string;
+  created_at: string;
+};
+
+export type ForgotPasswordRequestDto = {
+  phone: string;
+};
+
+export type ForgotPasswordResponseDto = {
+  phone: string;
+};
+
+export type VerifyPasswordOtpRequestDto = {
+  phone: string;
+  otp: string;
+};
+
+export type VerifyPasswordOtpResponseDto = {
+  phone: string;
+  otp: string;
+};
+
+export type ResetPasswordRequestDto = {
+  phone: string;
+  password: string;
+  password_confirm: string;
+};
+
+export type ResetPasswordResponseDto = {
+  phone: string;
+};
+
+let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
+
+export function getAccessToken(): string | null {
+  return memoryAccessToken;
+}
+
+export function getRefreshToken(): string | null {
+  return memoryRefreshToken;
+}
+
+export function clearAuthTokens(): void {
+  memoryAccessToken = null;
+  memoryRefreshToken = null;
+}
+
+/** Prefer same-origin `/captcha/...` so the Vite proxy can serve the image in local dev. */
+export function toCaptchaImageUrl(imageUrl: string): string {
+  try {
+    const parsed = new URL(imageUrl, window.location.origin);
+    if (parsed.pathname.startsWith('/captcha/')) {
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // Keep absolute URL if parsing fails.
+  }
+  return imageUrl.replace(/^http:\/\//i, 'https://');
+}
+
+function toLoginUser(dto: LoginResponseDto, fallbackPhone: string): AuthUser {
+  const phone = dto.phone || fallbackPhone;
+  return {
+    id: phone,
+    displayName: phone,
+    phone,
+  };
+}
+
+function toRegisterUser(dto: RegisterResponseDto): AuthUser {
+  return {
+    id: String(dto.id),
+    displayName: dto.phone_number,
+    phone: dto.phone_number,
+  };
+}
+
+function toChallenge(dto: CaptchaResponseDto): CaptchaChallenge {
+  return {
+    captchaKey: dto.captcha_key,
+    captchaImageUrl: toCaptchaImageUrl(dto.captcha_image),
+  };
+}
+
+function failureMessage(error: ApiHttpError, fallback: string): string {
+  return error.message || fallback;
+}
+
+function mapHttpFailure(
+  error: unknown,
+  invalidFallback: string,
+): { code: 'invalid_input' | 'network'; message: string } | null {
+  if (!(error instanceof ApiHttpError)) return null;
+  if (error.status === 0) {
+    return {
+      code: 'network',
+      message: 'Could not reach the server. Check your connection and try again.',
+    };
+  }
+  if (error.status === 400 || error.status === 401 || error.status === 409) {
+    return {
+      code: 'invalid_input',
+      message: failureMessage(error, invalidFallback),
+    };
+  }
+  return {
+    code: 'network',
+    message: 'Something went wrong. Please try again.',
+  };
+}
+
+export const authApi: AuthApi = {
+  async login(credentials: LoginCredentials): Promise<LoginResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: LoginRequestDto = {
+      phone,
+      password: credentials.password,
+    };
+
+    try {
+      const dto = await apiRequest<LoginResponseDto>('/api/accounts/login/', {
+        method: 'POST',
+        body,
+      });
+
+      memoryAccessToken = typeof dto.access === 'string' ? dto.access : null;
+      memoryRefreshToken = typeof dto.refresh === 'string' ? dto.refresh : null;
+
+      return { ok: true, user: toLoginUser(dto, phone) };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Invalid phone number or password.');
+      if (mapped) {
+        return {
+          ok: false,
+          code: mapped.code === 'invalid_input' ? 'invalid_credentials' : 'network',
+          message: mapped.message,
+        };
+      }
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async fetchCaptcha(): Promise<FetchCaptchaResult> {
+    try {
+      const dto = await apiRequest<CaptchaResponseDto>('/api/accounts/captcha/', {
+        method: 'GET',
+      });
+      if (!dto.captcha_key || !dto.captcha_image) {
+        return {
+          ok: false,
+          code: 'network',
+          message: 'Could not load captcha. Please try again.',
+        };
+      }
+      return { ok: true, challenge: toChallenge(dto) };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Could not load captcha. Please try again.');
+      if (mapped) {
+        return { ok: false, code: 'network', message: mapped.message };
+      }
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Could not load captcha. Please try again.',
+      };
+    }
+  },
+
+  async sendOtp(credentials: SendOtpCredentials): Promise<SendOtpResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: SendOtpRequestDto = {
+      phone,
+      captcha_key: credentials.captchaKey,
+      // django-simple-captcha compares the raw typed value (ignore spaces users may add).
+      captcha_value: credentials.captchaValue.replace(/\s+/g, ''),
+    };
+
+    try {
+      const dto = await apiRequest<SendOtpResponseDto>('/api/accounts/send-otp/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, phone: dto.phone || phone };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Could not send the SMS code. Try again.');
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async register(credentials: RegisterCredentials): Promise<RegisterResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: RegisterRequestDto = {
+      phone,
+      otp: normalizeOtpDigits(credentials.otp),
+      password: credentials.password,
+      confirm_password: credentials.confirmPassword,
+    };
+
+    try {
+      const dto = await apiRequest<RegisterResponseDto>('/api/accounts/register/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, user: toRegisterUser(dto) };
+    } catch (error) {
+      const mapped = mapHttpFailure(
+        error,
+        'Could not create your account. Check the details and try again.',
+      );
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async forgotPassword(credentials: ForgotPasswordCredentials): Promise<ForgotPasswordResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: ForgotPasswordRequestDto = { phone };
+
+    try {
+      const dto = await apiRequest<ForgotPasswordResponseDto>('/api/accounts/password/forgot/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, phone: dto.phone || phone };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Could not send the reset SMS. Try again.');
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async verifyPasswordOtp(
+    credentials: VerifyPasswordOtpCredentials,
+  ): Promise<VerifyPasswordOtpResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const otp = normalizeOtpDigits(credentials.otp);
+    const body: VerifyPasswordOtpRequestDto = { phone, otp };
+
+    try {
+      const dto = await apiRequest<VerifyPasswordOtpResponseDto>(
+        '/api/accounts/password/verify-otp/',
+        {
+          method: 'POST',
+          body,
+        },
+      );
+      return { ok: true, phone: dto.phone || phone, otp: dto.otp || otp };
+    } catch (error) {
+      const mapped = mapHttpFailure(error, 'Invalid or expired verification code.');
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+
+  async resetPassword(credentials: ResetPasswordCredentials): Promise<ResetPasswordResult> {
+    const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
+    const body: ResetPasswordRequestDto = {
+      phone,
+      password: credentials.password,
+      password_confirm: credentials.passwordConfirm,
+    };
+
+    try {
+      const dto = await apiRequest<ResetPasswordResponseDto>('/api/accounts/password/reset/', {
+        method: 'POST',
+        body,
+      });
+      return { ok: true, phone: dto.phone || phone };
+    } catch (error) {
+      const mapped = mapHttpFailure(
+        error,
+        'Could not reset your password. Check the details and try again.',
+      );
+      if (mapped) return { ok: false, ...mapped };
+      return {
+        ok: false,
+        code: 'network',
+        message: 'Something went wrong. Please try again.',
+      };
+    }
+  },
+};

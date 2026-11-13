@@ -39,11 +39,10 @@
   border-radius: var(--radius-card);
 }
 
-/* Map shell tokens to the shared glass panel's fill, edge and elevation.
+/* Map shell tokens to the shared glass panel's fill and edge.
    Its utilities supply the same sheen, blur and saturation as the glass UI kit. */
 .floating-sidebar[data-variant='glass'] {
   --sidebar-edge: var(--kb-glass-border);
-  --sidebar-elevation: var(--kb-glass-shadow);
   --kb-text-muted: var(--kb-glass-text-muted);
   background-color: var(--kb-glass);
 }

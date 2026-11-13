@@ -58,13 +58,16 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
     await page.goto(path);
     const advanced = page.locator('[data-advanced-kit]');
     const chart = page.getByRole('figure', { name: 'Sprint burndown' });
+    await expect(chart.locator('span').filter({ hasText: /^Estimated$/ })).toBeVisible();
     await chart.getByRole('button', { name: 'Day 1', exact: true }).focus();
     await page.keyboard.press('ArrowRight');
     await expect(chart.getByRole('button', { name: 'Day 2', exact: true })).toBeFocused();
     await chart.getByRole('button', { name: 'Day 4', exact: true }).click();
     await expect(chart.getByRole('status')).toContainText('Actual Not observed');
+    await expect(chart.getByRole('status')).toContainText('Estimated 23');
     await chart.getByText('View source data', { exact: true }).click();
-    await expect(chart.getByRole('row', { name: 'Day 4 20 Not observed' })).toBeVisible();
+    await expect(chart.getByRole('columnheader', { name: 'Estimated', exact: true })).toBeVisible();
+    await expect(chart.getByRole('row', { name: 'Day 4 20 Not observed 23' })).toBeVisible();
     const states = advanced.getByRole('group', { name: 'Chart data state' });
     await states.getByRole('button', { name: 'Error', exact: true }).click();
     await expect(chart.getByText('Example observations could not be loaded.')).toBeVisible();
@@ -115,6 +118,75 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
     expect(errors).toEqual([]);
   });
 
+  test(
+    path + ' three chart series support responsive themes and RTL inspection',
+    async ({ page }, testInfo) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(path);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const chart = page.getByRole('figure', { name: 'Sprint burndown' });
+      const legend = chart.locator('span').filter({ hasText: /^Estimated$/ });
+      const ideal = chart.locator('[data-series="ideal"] polyline').first();
+      const actual = chart.locator('[data-series="actual"] polyline').first();
+      const estimated = chart.locator('[data-series="estimated"] polyline').first();
+      await expect(ideal).toHaveAttribute('stroke-dasharray', '6 5');
+      await expect(actual).not.toHaveAttribute('stroke-dasharray');
+      await expect(estimated).toHaveAttribute('stroke-dasharray', '2 5');
+      for (const theme of ['light', 'dark']) {
+        if (theme === 'dark')
+          await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+        expect(await textContrast(legend), theme + ' estimated legend').toBeGreaterThanOrEqual(4.5);
+        const colors = await Promise.all(
+          [ideal, actual, estimated].map((line) =>
+            line.evaluate((element) => getComputedStyle(element).stroke),
+          ),
+        );
+        expect(new Set(colors).size).toBe(3);
+        expect(colors).not.toContain('none');
+        for (const width of [320, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const rtl = width !== 768;
+          // Exercise the reusable chart under a caller-supplied direction.
+          await chart.evaluate(
+            (element, direction) => element.setAttribute('dir', direction),
+            rtl ? 'rtl' : 'ltr',
+          );
+          await chart.getByRole('button', { name: 'Day 1', exact: true }).focus();
+          await page.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight');
+          await expect(chart.getByRole('button', { name: 'Day 2', exact: true })).toBeFocused();
+          await chart.getByRole('button', { name: 'Day 4', exact: true }).click();
+          await expect(chart.getByRole('status')).toContainText(
+            'Actual Not observed · Estimated 23',
+          );
+          await expect(chart.getByRole('img')).toHaveCSS('direction', 'ltr');
+          const marker = chart.locator('[data-series="estimated"] > line').nth(7);
+          await chart.getByRole('img').scrollIntoViewIfNeeded();
+          // SVG point markers have zero-area bounds; move onto the visible round stroke.
+          const bounds = await marker.boundingBox();
+          if (!bounds) throw new Error('Expected an estimated marker in the rendered chart');
+          await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+          await expect(chart.getByRole('status')).toContainText(
+            'Day 8: Ideal 4 · Actual Not observed · Estimated 8',
+          );
+          const source = chart.getByText('View source data', { exact: true });
+          await source.click();
+          await expect(chart.getByRole('row', { name: 'Day 4 20 Not observed 23' })).toBeVisible();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          ).toBe(true);
+          if (width !== 768)
+            await chart.screenshot({
+              path: testInfo.outputPath(theme + '-' + width + '-chart.png'),
+              style: 'header.sticky { visibility: hidden; }',
+            });
+          await source.click();
+        }
+      }
+      expect(errors).toEqual([]);
+    },
+  );
+
   test(path + ' theme, RTL, glass and responsive visual evidence', async ({ page }, testInfo) => {
     await page.goto(path);
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -152,6 +224,18 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
           theme + ' ' + label,
         ).toBeGreaterThanOrEqual(4.5);
       }
+      // Match the original dark-theme desktop-width contrast check, with state isolated
+      // from the separate RTL widgets and screenshot scenario.
+      if (theme === 'light') await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
+  test(path + ' RTL, glass and responsive visual evidence', async ({ page }, testInfo) => {
+    await page.goto(path);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['light', 'dark']) {
+      if (theme === 'dark')
+        await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
       for (const width of [320, 393, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const rtl = page.locator('[data-advanced-kit] [dir="rtl"]');
@@ -183,6 +267,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
         if (width === 393 || width === 1440) {
           await page.locator('[data-advanced-kit]').screenshot({
             path: testInfo.outputPath(theme + '-' + width + '-advanced.png'),
+            scale: 'css',
             style: 'header.sticky { visibility: hidden; }',
           });
         }

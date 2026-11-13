@@ -1,5 +1,10 @@
 # Bored frontend / KarBoard UI kit
 
+The reference-based, interactive Sprint Board prototype is available at `/sprint-board`, with links
+from both kit headers. Use `?theme=dark`, `?theme=light`, `?lang=fa` or `?task=kb-101` to inspect
+reference states. Lists, tasks, comments and checklist changes are local-only and reset on reload;
+no board/task API is connected. See the [Sprint Board guide](docs/product/sprint-board.md).
+
 React, TypeScript and Tailwind frontend, using the foundation from `main` and the original UI kit
 from `feature/ui-kit` (`b3cdc62`). Product screens and backend integration are pending.
 
@@ -55,7 +60,7 @@ bun run dev
 
 - Original solid showcase: <http://127.0.0.1:5173/ui-kit>
 - Original glass showcase: <http://127.0.0.1:5173/ui-kit-glass>
-- Floating sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
+- Full-height sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
   light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
   in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
 - `/` redirects to `/ui-kit`.
