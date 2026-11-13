@@ -5,11 +5,12 @@ import {
   useState,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type TextareaHTMLAttributes,
 } from 'react';
 
 import { cn } from '../../lib/cn';
-import { glassFieldClass, type UiSurface } from '../glass';
+import { glassFieldClass, glassPanelStrongClass, type UiSurface } from '../glass';
 import { useAnchoredPanel } from '../overlays/useAnchoredPanel';
 import { OverlayPortal } from '../overlays/OverlayPortal';
 import { usePopup } from '../overlays/usePopup';
@@ -105,6 +106,7 @@ function FieldShell({
 }
 
 export type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
+  ref?: Ref<HTMLInputElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -273,6 +275,7 @@ export function SearchInput({
 }
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  ref?: Ref<HTMLTextAreaElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -442,6 +445,8 @@ export type SelectFieldProps = {
   required?: boolean;
   requiredLabel?: string;
   className?: string;
+  controlClassName?: string;
+  valueClassName?: string;
   containerClassName?: string;
 };
 
@@ -462,6 +467,8 @@ export function SelectField({
   required,
   requiredLabel = 'Required',
   className,
+  controlClassName,
+  valueClassName,
   containerClassName,
 }: SelectFieldProps) {
   const generatedId = useId();
@@ -494,6 +501,7 @@ export function SelectField({
         error={error}
         density={density}
         surface={surface}
+        controlClassName={controlClassName}
       >
         <button
           id={fieldId}
@@ -524,7 +532,7 @@ export function SelectField({
             }
           }}
         >
-          <span className="truncate">{selectedLabel}</span>
+          <span className={cn('truncate', valueClassName)}>{selectedLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-text-muted" />
         </button>
         {name ? (
@@ -577,8 +585,8 @@ export function SelectField({
             }}
             style={{ ...panelStyle, width: 'var(--anchor-width)' }}
             className={cn(
-              'max-h-56 overflow-auto rounded-control border border-border bg-surface py-1 shadow-md',
-              surface === 'glass' && 'border-glass-border bg-glass-strong backdrop-blur-glass',
+              'max-h-56 overflow-auto rounded-control border py-1',
+              surface === 'glass' ? glassPanelStrongClass : 'border-border bg-surface shadow-md',
             )}
           >
             {options.map((option) => {
