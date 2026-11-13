@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+import { ProfilePage } from '../features/profile/components/ProfilePage';
+import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
 
 const SidebarPreviewPage = lazy(() =>
   import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
@@ -25,6 +27,15 @@ export function App() {
 
   if (pathname === '/ui-kit' || pathname === '/' || pathname === '') {
     return <UiKitDemoPage />;
+  }
+
+  if (pathname === '/profile') {
+    return <ProfilePage />;
+  }
+
+  const otherUserProfileMatch = pathname.match(/^\/users\/([^/]+)$/);
+  if (otherUserProfileMatch?.[1]) {
+    return <OtherUserProfilePage userId={otherUserProfileMatch[1]} />;
   }
 
   if (pathname === '/ui-kit-glass') {
