@@ -2,7 +2,7 @@ import {
   entityIconColorClasses,
   entityIconOptions,
   entityIconRegistry,
-} from '../lib/entity-icon-registry';
+} from '../../../shared/ui/entity-icons/entity-icon-registry';
 
 export function EntityAccentIcon({
   iconId,
