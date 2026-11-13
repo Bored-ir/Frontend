@@ -1,5 +1,75 @@
 # Frontend verification
 
+## PR #11 Chromium geometry follow-up (2026-11-13)
+
+Continued `fix/develop-ci-stability` at `89543a6cdd7adaf07d10f145dd57605c36fd63cb`.
+Fetched refs and [PR #11](https://github.com/Bored-ir/Frontend/pull/11) still identify that head,
+base `01071e020a28adbc7ce7a603e9eeb9f8a5669853`, and merge candidate
+`cf10353e1355b67859e879b6a12c6a88f6b9a222`. The latest
+[hosted run](https://github.com/Bored-ir/Frontend/actions/runs/43402845267) passes the preceding
+gates and 83 unit tests, then fails two of 44 browser cases; final hygiene is not reached.
+
+The [retained artifact](https://github.com/Bored-ir/Frontend/actions/runs/43402845267/artifacts/14025862670)
+was downloaded and both screenshots, traces and error contexts inspected. Both glass-gallery
+failures immediately follow **393 → 768px** resizing at **768×900**, with the RTL switch checked.
+Desktop fails in light theme; Pixel 7 emulation fails in dark theme, not at its initial mobile width.
+The traces identify Linux and Chromium **156.0.8078.4** (Playwright 1.64.1).
+
+The assertion sampled the track and thumb through separate `boundingBox()` calls. It compared
+track left **691** from an earlier layout with thumb left **678** from the updated one. A controlled
+Windows/Edge browser diagnostic isolates the responsive ancestor padding: `main` and the example
+panel each change from 16px to 24px at `sm`. At 768px, the old padding gives track **691–735** and
+thumb **694–714**; current padding gives track **675–719** and thumb **678–698**. Each coherent
+layout contains its thumb. Together with the trace's separate calls and the contained thumb in
+the failure screenshot, this supports a responsive layout sampling race. The precise Chromium
+scheduling/compositor behavior was not reproduced locally and is not claimed as an engine defect.
+
+Native LTR/RTL switch measurements on both galleries at 320/393/768/1440px confirm a 44×24 track,
+20×20 thumb, 1px track border, zero track padding, and correct checked/unchecked
+positions. Computed thumb translations are ±20px checked and ±2px unchecked; `transform` is none.
+Track `flex-shrink` is 0; the thumb's default 1 does not shrink its measured size in this layout.
+Reduced motion still has a nonzero 0.01ms transition duration. The glass ancestor has
+`blur(24px) saturate(1.5)`; the solid ancestor has no backdrop filter. Scroll changes vertical
+coordinates, while the demonstrated horizontal change comes from responsive padding.
+
+`expectSwitchGeometry` now reads both DOM rectangles synchronously in one browser evaluation and
+uses `expect.poll` for the observed state, direction, containment, dimensions and logical side.
+Both horizontal and vertical edges are checked with zero overflow tolerance. No sleep, test retry,
+animation override or CI/browser configuration change was added. `Switch.tsx` and all auth fixes
+remain unchanged. New browser regressions cover both galleries/themes, native LTR/RTL, checked and
+unchecked states, Space/Enter operation and focus through forward/reverse breakpoint changes.
+
+Verification uses Windows x64, Bun 1.4.4, Node 26.13.0, Playwright 1.64.1 and installed Edge
+157.0.4341.46. The documented Windows toolchain also verifies npm 12.2.1; npm is not used to install.
+
+- Frozen installation and production build passed without manifest/lockfile changes.
+- `bun run test:e2e:install` is **blocked**: Chromium v1248 download returns HTTP 403 location denial.
+  The requested focused Chromium command cannot launch its missing executable. Final default
+  `bun run check` passes format, lint, 83/83 unit tests (23 files), strict types and build, then is
+  **blocked** at browser launch. Its 48 launch errors are environment failures, not failed UI assertions;
+  hygiene is not reached by that invocation.
+- Baseline Edge comparison of the original solid/glass evidence cases: **4/4 passed**, 9.2s.
+- Repaired evidence cases plus new switch regressions, both projects, with `--repeat-each 3`:
+  **24/24 passed**, 1.1 minutes, using Edge explicitly. This is a targeted repeat run, not test retries.
+  Command: `bun run test:e2e tests/e2e/ui-kit-extension.spec.ts tests/e2e/switch.spec.ts
+--grep 'theme, RTL, glass and responsive visual evidence|switch thumbs' --repeat-each 3`
+  with `PLAYWRIGHT_CHROMIUM_CHANNEL=msedge`.
+- Final full `bun run check` with `PLAYWRIGHT_CHROMIUM_CHANNEL=msedge`,
+  `HYGIENE_BASE=origin/develop`, `HYGIENE_HEAD=HEAD`, `HYGIENE_REQUIRE_HISTORY=1`: **passed**.
+  Formatting, zero-warning lint, **83/83 tests in 23 files** (1.89s), strict types, production build,
+  **48/48 browser cases** (1.1 minutes, no skips/retries) and hygiene all passed. E2E reused that
+  aggregate's production output. This is Edge/Windows evidence, not pinned Chromium/Linux evidence.
+- Hygiene passed for 241 candidate files, ignores, dependency records, reservations and artifacts;
+  committed history checks cover the existing one-commit PR. Pending follow-up edits receive
+  working-tree checks and remain outside committed-history evidence. `git diff --check` passed.
+- Main JS remains 533.37 kB / 157.85 kB gzip; the existing nonfatal warning is unchanged.
+
+Logs, downloaded hosted artifacts and controlled diagnostic output remain ignored under
+`.local/evidence/pr11-chromium/`. Temporary diagnostic scripts were removed. Pinned Chromium/Linux
+verification of this repair and hosted CI confirmation remain pending; Edge results do not establish
+that the hosted Chromium failure was a flake. No commit, push, PR mutation or repository-settings
+change was performed for this follow-up.
+
 ## Develop CI stabilization (2026-11-13)
 
 Starting `origin/develop`: `01071e020a28adbc7ce7a603e9eeb9f8a5669853`; working branch

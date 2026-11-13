@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { textContrast } from './contrast';
+import { expectSwitchGeometry } from './switch-geometry';
 
 for (const path of ['/ui-kit', '/ui-kit-glass']) {
   test(path + ' nested overlays, keyboard entry and viewport collisions', async ({ page }) => {
@@ -228,12 +229,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
         await page.setViewportSize({ width, height: 900 });
         const rtl = page.locator('[data-advanced-kit] [dir="rtl"]');
         const toggle = rtl.getByRole('switch');
-        const track = await toggle.boundingBox();
-        const thumb = await toggle.locator('span').boundingBox();
-        expect(thumb?.x).toBeGreaterThanOrEqual(track?.x ?? Infinity);
-        expect((thumb?.x ?? 0) + (thumb?.width ?? 0)).toBeLessThanOrEqual(
-          (track?.x ?? 0) + (track?.width ?? 0),
-        );
+        await expectSwitchGeometry(toggle, { checked: true, direction: 'rtl' });
         await rtl.getByRole('tab', { name: 'نمای کلی' }).focus();
         await page.keyboard.press('ArrowLeft');
         await expect(rtl.getByRole('tab', { name: 'جزئیات' })).toBeFocused();
