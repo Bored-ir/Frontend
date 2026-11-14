@@ -1,12 +1,14 @@
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import type { SharedBoard } from '../types/profile';
+import { useProfileText } from './profile-language';
 
 type SharedBoardsCardProps = {
   boards: SharedBoard[];
 };
 
 export function SharedBoardsCard({ boards }: SharedBoardsCardProps) {
+  const t = useProfileText();
   return (
     <div className={`${glassPanelClass} divide-y divide-glass-border rounded-glass px-4 sm:px-5`}>
       {boards.length ? (
@@ -20,12 +22,12 @@ export function SharedBoardsCard({ boards }: SharedBoardsCardProps) {
               {board.name}
             </span>
             <Badge tone="primary" className="shrink-0">
-              Sprint {board.sprintNumber}
+              {t('Sprint')} {board.sprintNumber}
             </Badge>
           </div>
         ))
       ) : (
-        <p className="py-4 text-sm text-text-muted">No shared boards yet.</p>
+        <p className="py-4 text-sm text-text-muted">{t('No shared boards yet.')}</p>
       )}
     </div>
   );

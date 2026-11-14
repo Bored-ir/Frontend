@@ -9,6 +9,7 @@ import type { ProfileEditValues, UserProfile } from '../types/profile';
 import { ProfilePhotoField } from './ProfilePhotoField';
 import { ResumeField } from './ResumeField';
 import { SkillsField } from './SkillsField';
+import { useProfileText } from './profile-language';
 
 type EditProfileModalProps = {
   profile: UserProfile;
@@ -28,6 +29,7 @@ const RESUME_TYPES = [
 ];
 
 export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalProps) {
+  const t = useProfileText();
   const [fullName, setFullName] = useState(profile.fullName);
   const [bio, setBio] = useState(profile.bio);
   const [skills, setSkills] = useState(() => [...new Set(profile.skills)]);
@@ -56,12 +58,12 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
     if (!file) return;
 
     if (!IMAGE_TYPES.includes(file.type)) {
-      setAvatarError('Choose a JPG, PNG or GIF image.');
+      setAvatarError(t('Choose a JPG, PNG or GIF image.'));
       return;
     }
 
     if (file.size > MAX_AVATAR_SIZE) {
-      setAvatarError('Maximum image size is 5 MB.');
+      setAvatarError(t('Maximum image size is 5 MB.'));
       return;
     }
 
@@ -86,12 +88,12 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
     const validType = !file.type || RESUME_TYPES.includes(file.type);
 
     if (!validExtension || !validType) {
-      setResumeError('Choose a PDF, DOC or DOCX file.');
+      setResumeError(t('Choose a PDF, DOC or DOCX file.'));
       return;
     }
 
     if (file.size > MAX_RESUME_SIZE) {
-      setResumeError('Maximum resume size is 10 MB.');
+      setResumeError(t('Maximum resume size is 10 MB.'));
       return;
     }
 
@@ -112,7 +114,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
     const name = fullName.trim();
 
     if (!name) {
-      setNameError('Full name is required.');
+      setNameError(t('Full name is required.'));
       return;
     }
 
@@ -132,18 +134,18 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
     <Modal
       open
       onClose={onClose}
-      title="Edit Profile"
-      description="Update your personal information."
+      title={t('Edit Profile')}
+      description={t('Update your personal information.')}
       surface="glass"
       size="large"
       className="w-[min(94vw,820px)]! max-w-205! max-h-[calc(100dvh-24px)]!"
       footer={
         <div className="flex items-center justify-end gap-2">
           <Button type="button" variant="outline" surface="glass" size="sm" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form={formId} size="sm">
-            Save Changes
+            {t('Save Changes')}
           </Button>
         </div>
       }
@@ -168,7 +170,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
 
         <TextInput
           {...(nameError ? { error: nameError } : {})}
-          label="Full Name"
+          label={t('Full Name')}
           surface="glass"
           value={fullName}
           onChange={(event) => {
@@ -181,7 +183,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
 
         <div className="flex min-h-0 flex-col sm:col-start-1 sm:row-start-3">
           <label htmlFor="profile-bio" className="mb-1.5 block text-sm font-medium text-text">
-            Bio
+            {t('Bio')}
           </label>
           <Textarea
             id="profile-bio"

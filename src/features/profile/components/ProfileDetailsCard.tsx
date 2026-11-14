@@ -4,6 +4,7 @@ import { glassPanelClass } from '../../../shared/ui/glass';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { ArrowRightIcon, PaperclipIcon } from '../../../shared/ui/primitives/icons';
 import type { UserProfile } from '../types/profile';
+import { useProfileText } from './profile-language';
 
 type ProfileDetailsCardProps = {
   profile: UserProfile;
@@ -28,27 +29,28 @@ function DetailRow({ label, children, className }: DetailRowProps) {
 }
 
 export function ProfileDetailsCard({ profile }: ProfileDetailsCardProps) {
+  const t = useProfileText();
   return (
     <div className={`${glassPanelClass} divide-y divide-glass-border rounded-glass px-4 sm:px-5`}>
-      <DetailRow label="Bio" className="py-2.5">
+      <DetailRow label={t('Bio')} className="py-2.5">
         <p className="max-w-5xl">{profile.bio}</p>
       </DetailRow>
 
-      <DetailRow label="Skills" className="py-2">
-        <p>{profile.skills.length ? profile.skills.join(', ') : 'No skills added yet'}</p>
+      <DetailRow label={t('Skills')} className="py-2">
+        <p>{profile.skills.length ? profile.skills.join(', ') : t('No skills added yet')}</p>
       </DetailRow>
 
-      <DetailRow label="Member Since" className="py-2">
+      <DetailRow label={t('Member Since')} className="py-2">
         <p className="font-semibold">{profile.memberSince}</p>
       </DetailRow>
 
-      <DetailRow label="Phone Number" className="py-2">
+      <DetailRow label={t('Phone Number')} className="py-2">
         <p className="font-semibold" dir="ltr">
           {profile.phoneNumber}
         </p>
       </DetailRow>
 
-      <DetailRow label="Resume" className="py-2">
+      <DetailRow label={t('Resume')} className="py-2">
         {profile.resume ? (
           <div className="flex min-h-[50px] flex-wrap items-center justify-between gap-2 rounded-xl border border-glass-border bg-glass-field/80 p-2 sm:px-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -63,7 +65,7 @@ export function ProfileDetailsCard({ profile }: ProfileDetailsCardProps) {
 
                 {profile.resume.uploaded ? (
                   <Badge tone="primary" className="h-5 rounded px-2 text-[0.625rem]">
-                    Uploaded
+                    {t('Uploaded')}
                   </Badge>
                 ) : null}
               </div>
@@ -76,15 +78,15 @@ export function ProfileDetailsCard({ profile }: ProfileDetailsCardProps) {
                 rel="noreferrer"
                 className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline sm:text-sm"
               >
-                View Resume
+                {t('View Resume')}
                 <ArrowRightIcon className="size-3" />
               </a>
             ) : (
-              <span className="text-xs text-text-muted">Preview unavailable</span>
+              <span className="text-xs text-text-muted">{t('Preview unavailable')}</span>
             )}
           </div>
         ) : (
-          <p className="text-text-muted">No resume uploaded</p>
+          <p className="text-text-muted">{t('No resume uploaded')}</p>
         )}
       </DetailRow>
     </div>

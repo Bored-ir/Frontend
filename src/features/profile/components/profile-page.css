@@ -1,4 +1,3 @@
-
 /* ============================================
    Profile Page - Scroll Management
    ============================================ */
@@ -11,6 +10,11 @@
 .profile-main-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+.profile-change-password-modal {
+  inline-size: min(100%, 450px) !important;
+  max-inline-size: 450px !important;
 }
 
 .profile-main-scroll::-webkit-scrollbar {

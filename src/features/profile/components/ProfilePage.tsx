@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 
-import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 
 import { mockProfile } from '../api/mock-profile';
 import type { ProfileDialog, ProfileEditValues, UserProfile } from '../types/profile';
 
 import { AccountSecurityCard } from './AccountSecurityCard';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import { EditProfileModal } from './EditProfileModal';
 import { ProfileDetailsCard } from './ProfileDetailsCard';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfilePageLayout } from './ProfilePageLayout';
+import { useProfileText } from './profile-language';
 
 export function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile>(mockProfile);
@@ -60,63 +61,70 @@ export function ProfilePage() {
   }
 
   return (
+    <ProfilePageLayout sidebarProfile={profile}>
+      <ProfileContent
+        profile={profile}
+        dialog={dialog}
+        setDialog={setDialog}
+        onSave={handleProfileSave}
+      />
+    </ProfilePageLayout>
+  );
+}
+
+function ProfileContent({
+  profile,
+  dialog,
+  setDialog,
+  onSave,
+}: {
+  profile: UserProfile;
+  dialog: ProfileDialog;
+  setDialog: (dialog: ProfileDialog) => void;
+  onSave: (values: ProfileEditValues) => void;
+}) {
+  const t = useProfileText();
+  return (
     <>
-      <ProfilePageLayout sidebarProfile={profile}>
-        <ProfileIdentityCard profile={profile} />
+      <ProfileIdentityCard profile={profile} />
 
-        {/* Profile */}
-        <section aria-labelledby="profile-heading" className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2
-              id="profile-heading"
-              className="text-lg font-semibold tracking-tight text-text sm:text-xl"
-            >
-              Profile
-            </h2>
-
-            <Button size="sm" onClick={() => setDialog('edit-profile')}>
-              Edit Profile
-            </Button>
-          </div>
-
-          <ProfileDetailsCard profile={profile} />
-        </section>
-
-        {/* Account & Security */}
-        <section aria-labelledby="security-heading" className="space-y-2.5">
+      {/* Profile */}
+      <section aria-labelledby="profile-heading" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2
-            id="security-heading"
+            id="profile-heading"
             className="text-lg font-semibold tracking-tight text-text sm:text-xl"
           >
-            Account &amp; Security
+            {t('Profile')}
           </h2>
 
-          <AccountSecurityCard onChangePassword={() => setDialog('change-password')} />
-        </section>
-      </ProfilePageLayout>
+          <Button size="sm" onClick={() => setDialog('edit-profile')}>
+            {t('Edit Profile')}
+          </Button>
+        </div>
 
-      {/* Edit Profile Modal */}
+        <ProfileDetailsCard profile={profile} />
+      </section>
+
+      {/* Account & Security */}
+      <section aria-labelledby="security-heading" className="space-y-2.5">
+        <h2
+          id="security-heading"
+          className="text-lg font-semibold tracking-tight text-text sm:text-xl"
+        >
+          {t('Account & Security')}
+        </h2>
+
+        <AccountSecurityCard onChangePassword={() => setDialog('change-password')} />
+      </section>
       {dialog === 'edit-profile' ? (
-        <EditProfileModal
-          profile={profile}
-          onClose={() => setDialog(null)}
-          onSave={handleProfileSave}
-        />
+        <EditProfileModal profile={profile} onClose={() => setDialog(null)} onSave={onSave} />
       ) : null}
 
       {/* Change Password Modal */}
-      <Modal
-        open={dialog === 'change-password'}
-        onClose={() => setDialog(null)}
-        title="Change Password"
-        description="This action will be implemented in a later development step."
-        surface="glass"
-        size="standard"
-      >
-        <div className="rounded-xl border border-glass-border bg-glass-field/70 p-4 text-sm text-text-muted">
-          The form is not available yet.
-        </div>
-      </Modal>
+      {dialog === 'change-password' ? (
+        <ChangePasswordModal onClose={() => setDialog(null)} />
+      ) : null}
     </>
   );
 }
