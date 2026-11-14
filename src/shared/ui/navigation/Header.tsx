@@ -24,6 +24,7 @@ export function Header({
   onProfile,
   onLogout,
   onSearch,
+  showNotifications = true,
   className,
 }: HeaderProps) {
   const [localTheme, setLocalTheme] = useState<Theme>(readInitialTheme);
@@ -73,12 +74,12 @@ export function Header({
         theme={resolvedTheme}
         surface={resolvedSurface}
         user={user}
+        showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
         onLanguageToggle={toggleLanguage}
         {...(onProfile ? { onProfile } : {})}
         {...(onLogout ? { onLogout } : {})}
       />
-
     </header>
   );
 }

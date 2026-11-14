@@ -2,28 +2,26 @@ export type HomeDestination =
   | { type: 'workspaces' }
   | { type: 'boards' }
   | { type: 'starred-boards' }
-  | { type: 'create-workspace'; name: string; description: string; iconId: number }
-  | { type: 'workspace'; workspaceId: string }
-  | { type: 'board'; boardId: string; workspaceId: string }
-  | { type: 'delete-workspace'; workspaceId: string }
-  | { type: 'delete-board'; boardId: string };
+  | { type: 'workspace'; workspaceId: number }
+  | { type: 'board'; boardId: number; workspaceId: number };
 
 export type HomeAction = (destination: HomeDestination) => void;
 
 export type Workspace = {
-  id: string;
+  id: number;
   name: string;
   iconId: number;
-  boardCount: number;
+  boardCount?: number | undefined;
   lastVisitedAt: string;
 };
 
 export type Board = {
-  id: string;
+  id: number;
   name: string;
   iconId: number;
-  workspaceId: string;
-  workspaceName: string;
+  workspaceId: number;
+  workspaceName: string | undefined;
+  isArchived?: boolean;
   starred: boolean;
   lastVisitedAt: string;
 };

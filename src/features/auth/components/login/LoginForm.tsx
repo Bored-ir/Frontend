@@ -8,20 +8,24 @@ import { Checkbox } from '../../../../shared/ui/primitives/Checkbox';
 import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primitives/icons';
 import { PasswordInput, PhoneInput } from '../../../../shared/ui/primitives/Input';
 import { useLoginForm } from '../../hooks/useLoginForm';
-import type { AuthApi } from '../../types/auth';
+import type { AuthApi, AuthUser } from '../../types/auth';
 import { KarBoardLogo } from './KarBoardLogo';
 
 type LoginFormProps = {
   className?: string;
   authApi?: AuthApi;
+  onSuccess?: (user: AuthUser) => void;
 };
 
 const fieldLabelClass =
   'max-w-none [&_label]:text-[0.7rem] [&_label]:font-semibold [&_label]:tracking-[0.08em] [&_label]:text-text-muted';
 
-export function LoginForm({ className, authApi }: LoginFormProps) {
+export function LoginForm({ className, authApi, onSuccess }: LoginFormProps) {
   const toast = useToast();
-  const form = useLoginForm(authApi ? { authApi } : {});
+  const form = useLoginForm({
+    ...(authApi ? { authApi } : {}),
+    ...(onSuccess ? { onSuccess } : {}),
+  });
   const phoneError = form.errors.phone;
   const passwordError = form.errors.password;
   const lastToastKey = useRef<string | null>(null);

@@ -90,6 +90,30 @@ export const entityIconRegistry = {
     path: 'M14 4c3-2 6-2 6-2s0 3-2 6l-6 6-4-4 6-6ZM8 10l-4 1-2 4 6-1m6 2-1 4-4 2 1-6m5-10h.01M5 19l-2 2',
     color: 'primary',
   },
+  'workspace-heart': {
+    id: 17,
+    label: 'Heart',
+    path: 'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 8 15 8 15S25 10 20 5Z',
+    color: 'danger',
+  },
+  'workspace-briefcase': {
+    id: 18,
+    label: 'Briefcase',
+    path: 'M3 7h18v14H3zM8 7V3h8v4M3 12h18m-11 0v3h4v-3',
+    color: 'warning',
+  },
+  'workspace-shield': {
+    id: 19,
+    label: 'Shield',
+    path: 'm12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6l9-4Zm-4 10 3 3 5-6',
+    color: 'success',
+  },
+  'workspace-star': {
+    id: 20,
+    label: 'Star',
+    path: 'm12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1 3-6Z',
+    color: 'warning',
+  },
 } as const;
 
 export type EntityIconId = (typeof entityIconRegistry)[keyof typeof entityIconRegistry]['id'];

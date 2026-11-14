@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { ApiProvider } from './app/providers/ApiProvider';
 import { App } from './app/App';
 import { AppErrorBoundary } from './app/AppErrorBoundary';
 import './app/styles/global.css';
@@ -15,7 +16,9 @@ createRoot(root, {
 }).render(
   <StrictMode>
     <AppErrorBoundary locale={document.documentElement.lang === 'fa' ? 'fa' : 'en'}>
-      <App />
+      <ApiProvider>
+        <App />
+      </ApiProvider>
     </AppErrorBoundary>
   </StrictMode>,
 );

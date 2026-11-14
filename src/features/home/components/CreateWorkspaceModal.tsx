@@ -1,22 +1,14 @@
-import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { FolderIcon, PlusIcon } from '../../../shared/ui/primitives/icons';
 import { TextInput, Textarea } from '../../../shared/ui/primitives/Input';
 import { Modal } from '../../../shared/ui/overlays/Modal';
-import {
-  entityIconOptions,
-  type EntityIconId,
-} from '../../../shared/ui/entity-icons/entity-icon-registry';
-import { EntityAccentIcon } from './EntityAccentIcon';
+import { EntityIconPicker } from '../../../shared/ui/entity-icons/EntityIconPicker';
+import type { EntityIconId } from '../../../shared/ui/entity-icons/entity-icon-registry';
 import { homeCopy, type HomeLanguage } from '../lib/home-copy';
+import { formErrors } from '../../../shared/lib/form-errors';
+import { tr } from '../../../shared/config/locale';
 
-export type CreateWorkspaceValues = {
-  name: string;
-  description: string;
-  iconId: EntityIconId;
-};
-
+export type CreateWorkspaceValues = { name: string; description: string; iconId: EntityIconId };
 export function CreateWorkspaceModal({
   open,
   onClose,
@@ -25,109 +17,107 @@ export function CreateWorkspaceModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreate: (values: CreateWorkspaceValues) => void;
+  onCreate: (values: CreateWorkspaceValues) => Promise<void>;
   language: HomeLanguage;
 }) {
   const copy = homeCopy[language];
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [selectedIconId, setSelectedIconId] = useState<EntityIconId>(1);
-
+  const [iconId, setIconId] = useState<EntityIconId>(1);
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   function close() {
+    if (submitting.current) return;
     setName('');
     setDescription('');
-    setSelectedIconId(1);
+    setIconId(1);
+    setErrors({});
     onClose();
   }
-
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) return;
-    onCreate({ name: trimmedName, description: description.trim(), iconId: selectedIconId });
-    close();
+    if (submitting.current) return;
+    if (!name.trim() || name.trim().length > 150) {
+      setErrors({
+        name: tr(
+          language,
+          'Enter a name of 1–150 characters.',
+          'نامی بین ۱ تا ۱۵۰ نویسه وارد کنید.',
+        ),
+      });
+      return;
+    }
+    submitting.current = true;
+    setPending(true);
+    setErrors({});
+    try {
+      await onCreate({ name: name.trim(), description: description.trim(), iconId });
+      submitting.current = false;
+      close();
+    } catch (error) {
+      setErrors(formErrors(error));
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
   }
-
   return (
     <Modal
       open={open}
       onClose={close}
       title={copy.createTitle}
       description={copy.createDescription}
-      size="small"
+      size="standard"
       surface="glass"
-      className="home-workspace-modal !max-w-[452px]"
       footer={
         <>
-          <Button variant="outline" surface="glass" onClick={close}>
+          <Button variant="outline" disabled={pending} onClick={close}>
             {copy.cancel}
           </Button>
-          <Button
-            type="submit"
-            form="create-workspace-form"
-            surface="glass"
-            leadingIcon={<PlusIcon className="size-4" />}
-          >
+          <Button type="submit" form="create-workspace-form" loading={pending}>
             {copy.createWorkspace}
           </Button>
         </>
       }
     >
-      <form id="create-workspace-form" onSubmit={submit} className="mx-auto w-full space-y-5">
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold">
-            <label htmlFor="workspace-name">
-              {copy.workspaceName} <span className="text-primary">*</span>
-            </label>
-            <span className="font-normal text-text-muted">{copy.required}</span>
-          </div>
+      <form
+        id="create-workspace-form"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+        noValidate
+        aria-busy={pending}
+      >
+        <fieldset disabled={pending} className="space-y-4">
           <TextInput
+            label={copy.workspaceName}
             id="workspace-name"
-            surface="glass"
-            required
-            autoComplete="off"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            maxLength={150}
+            required
+            autoComplete="off"
+            {...(errors.name ? { error: errors.name } : {})}
             placeholder={copy.namePlaceholder}
-            leading={<FolderIcon className="size-5 shrink-0 text-text-muted" />}
             containerClassName="max-w-none"
           />
-        </div>
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold">
-            <label htmlFor="workspace-description">{copy.description}</label>
-            <span className="font-normal text-text-muted">{copy.optional}</span>
-          </div>
           <Textarea
+            label={copy.description}
             id="workspace-description"
-            surface="glass"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
+            {...(errors.description ? { error: errors.description } : {})}
             placeholder={copy.descriptionPlaceholder}
             containerClassName="max-w-none"
-            className="min-h-[120px] resize-none"
           />
-        </div>
-        <fieldset>
-          <legend className="mb-3 text-sm font-semibold">{copy.accentIcon}</legend>
-          <div className="mx-auto grid w-fit grid-cols-[repeat(4,3rem)] gap-x-1 gap-y-2 sm:grid-cols-[repeat(8,3rem)]">
-            {entityIconOptions.map(({ id: iconId, label }) => {
-              const selected = selectedIconId === iconId;
-              return (
-                <button
-                  key={iconId}
-                  type="button"
-                  aria-label={`${label} icon`}
-                  aria-pressed={selected}
-                  onClick={() => setSelectedIconId(iconId)}
-                  className={`flex size-12 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:shadow-focus ${selected ? 'ring-2 ring-primary' : ''}`}
-                >
-                  <EntityAccentIcon iconId={iconId} size="picker" />
-                </button>
-              );
-            })}
-          </div>
+          <EntityIconPicker value={iconId} onChange={setIconId} language={language} />
         </fieldset>
+        {errors.form && (
+          <p role="alert" className="mt-3 text-sm text-danger-foreground">
+            {errors.form}
+          </p>
+        )}
       </form>
     </Modal>
   );

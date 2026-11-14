@@ -432,3 +432,56 @@ flows. Add behavior/failure coverage for permissions, malformed input, async rac
 optimistic rollback as those behaviors are implemented. Do not invent backend coverage quotas or
 count these smoke tests as real integration. Full-project under-30-second evidence is still pending;
 the unit timing alone is insufficient. Client reporting/error capture also awaits an agreed service.
+
+## 2026-11-14 — API-backed home and directories
+
+Scope: the six supplied KarBoard reference panels, shared authenticated shell, home integration,
+create workspace/board persistence and a minimal live board landing route. Normal routes do not
+import fixtures. Tests use synthetic data under `tests/fixtures/catalog.ts`; no live production
+records or credentials were used.
+
+Environment: Linux, Bun 1.4.4, Node 26.13.0, Google Chrome 154.0.8037.97 via the existing
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` option. Pinned Chromium 156 download failed with regional CDN
+403; installed Chrome is a documented fallback, not pinned-Chromium evidence. Existing local FFmpeg
+was reused for failure video capture. Windows/macOS and live backend integration remain unverified.
+
+| Check                                                 | Actual result                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile`                       | Passed; 262 installs / 310 packages, no changes after the intentional two-package update.                                                                                                                                                                                                                                                                        |
+| `bun run typecheck`                                   | Passed through the final production build, covering app and tooling projects.                                                                                                                                                                                                                                                                                    |
+| `bun run test:unit`                                   | 93 tests in 30 files passed. Runs measured 19.91s in isolation and 42.95s alongside browser work. Two subsequently added session identity/rotation tests were typechecked, but their execution was deferred at the user's request.                                                                                                                               |
+| `bun run build`                                       | Passed after final source changes; Vite 1.37s, with the existing >500kB chunk warning still visible.                                                                                                                                                                                                                                                             |
+| `bun run check:hygiene`                               | Passed before final documentation additions; no local paths, credentials or competing lockfile in the candidate files.                                                                                                                                                                                                                                           |
+| `bun run format:check`                                | Failed on baseline files and two then-unformatted edited docs. Edited/new files were subsequently formatted. Unrelated baseline formatting remains (16 files); no mass-format or exclusion was applied.                                                                                                                                                          |
+| `bun run lint`                                        | Failed on eight existing signup/reset ref/effect violations, plus a temporary unused test parameter which was corrected. Baseline violations were left intact.                                                                                                                                                                                                   |
+| `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e` | Initial full run: 38 passed / 16 failed in 5.8m. Twelve new-flow failures came from an ambiguous password selector, corrected afterward; four existing mobile gallery cases timed out at the existing 30s limit.                                                                                                                                                 |
+| Targeted mocked directory/login E2E rerun             | 7 passed / 5 failed in 1.6m. Workspace creation, starring and partial metrics passed; remaining failures were locator ambiguity, early mobile navigation selection and differing existing Persian dialog copy. Those test selectors/readiness checks were corrected, but the final rerun and three new edge-case scenarios were explicitly deferred by the user. |
+| `bun run check`                                       | Not completed: the user requested stopping remaining checks and pushing. Format/lint baseline failures prevent a clean aggregate gate. No check was weakened or skipped inside the scripts.                                                                                                                                                                      |
+| `bun audit --json`                                    | Reported the existing moderate tooling minimatch advisory; see the dependency record. No unrelated upgrade/override.                                                                                                                                                                                                                                             |
+
+Focused regressions cover DTO mapping (workspace versus workspace_id and ID-less dashboard groups),
+malformed statistics, create limits/defaults and unsupported fields, search cancellation/races,
+mutation invalidation, denied writes, local favorite/account isolation, auth response validation,
+coordinated refresh, session expiry versus permission denial and logout clearing. Browser coverage
+is explicitly mocked: login → workspace creation; login → board creation and actual destination;
+My Boards → star/unstar → starred results/empty; history/query filters, keyboard dialogs,
+English/Persian RTL, themes and 390/768/1440px layouts. Added edge cases cover the no-workspace path,
+forbidden/expired states, unavailable saved IDs and 404 resources; final execution remains pending.
+
+Separate visual inspection captured all six target states plus home in dark mode at 1440px,
+workspace light/RTL at 1440px and light/RTL at 390/768px. Actual browser output was inspected for navy
+surfaces, purple accents, grouped rows/cards, summary/activity hierarchy, modal layout and mobile
+stacking; the visual script reported no page errors or document overflow at the inspected widths.
+Routine screenshots remain ignored in `.local/evidence/`; they are synthetic review evidence, not
+live integration proof. A mixed-direction progress fraction found during inspection was isolated
+with `bdi`. The full suite under-30-second objective is not met or redefined as unit-only timing.
+
+Bundle measurement against an archived source-only build of base `043909f`, using the same toolchain:
+base main JS 558.60kB / 164.78kB gzip; current main JS 647.58kB / 190.80kB gzip. The lazy directory
+chunk adds 78.43kB / 23.23kB gzip plus 3.13kB CSS / 0.93kB gzip. Main CSS is 84.25kB / 15.24kB gzip
+versus base 85.35kB / 15.46kB. The main chunk already exceeded Vite's warning threshold before this
+feature; this work adds query/validation runtime and does not claim a performance improvement.
+
+Before merge: rerun final changed tests and the full required gates, address the existing baseline
+lint/format failures through the agreed review process, and obtain authorized live API evidence.
+The user's request to push does not turn failed, deferred or mocked checks into passed integration.

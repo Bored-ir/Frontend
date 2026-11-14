@@ -6,8 +6,10 @@ import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
-import { HomePage } from '../features/home/HomePage';
-import {HeaderPreviewPage} from './pages/header-preview/HeaderPreviewPage';
+const CatalogApp = lazy(() =>
+  import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
+);
+import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
 
 const SidebarPreviewPage = lazy(() =>
   import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
@@ -43,8 +45,24 @@ export function App() {
     return <UiKitDemoPage />;
   }
 
-  if (pathname === '/home') {
-    return <HomePage/>
+  if (
+    pathname === '/home' ||
+    pathname === '/workspaces' ||
+    pathname.startsWith('/workspaces/') ||
+    pathname === '/boards' ||
+    pathname.startsWith('/boards/')
+  ) {
+    return (
+      <Suspense
+        fallback={
+          <main role="status" className="p-6 text-text">
+            Loading…
+          </main>
+        }
+      >
+        <CatalogApp />
+      </Suspense>
+    );
   }
 
   if (pathname === '/ui-kit-glass') {
