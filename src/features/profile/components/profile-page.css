@@ -1,0 +1,57 @@
+/* ============================================
+   Profile Page - Scroll Management
+   ============================================ */
+
+/*
+ * Main content:
+ * Keep scrolling enabled while hiding the scrollbar.
+ */
+
+.profile-main-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.profile-change-password-modal {
+  inline-size: min(100%, 450px) !important;
+  max-inline-size: 450px !important;
+}
+
+.profile-main-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/*
+ * Sidebar:
+ * Keep its own scrolling available when its content
+ * exceeds the available viewport height.
+ */
+
+.profile-sidebar-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/*
+ * Prevent scroll chaining between the page sections.
+ */
+
+.profile-main-scroll,
+.profile-sidebar-scroll {
+  overscroll-behavior-y: contain;
+}
+
+/* Hide sidebar scrollbar while keeping scrolling enabled */
+
+.profile-sidebar-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.profile-sidebar-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
