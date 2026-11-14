@@ -121,3 +121,19 @@ Dependencies, toolchains, caches, reports, `dist/` and contributor handoffs rema
 text Bun lockfile as the only dependency lockfile in this repository. See [AGENTS.md](AGENTS.md),
 [architecture](docs/frontend-architecture.md), [testing](docs/testing.md) and
 [local development](docs/local-development.md).
+
+## Workspace and board directories
+
+The authenticated shell supports `/home`, `/workspaces`, `/boards`, `/boards/starred`,
+`/workspaces/:workspaceId` and `/boards/:boardId`. Log in first; JWT tokens stay in memory and a
+hard reload requires login again. All normal product routes use the configured API. `/boards/:id`
+is an API-backed landing page; full Kanban is separate. No production fixture fallback exists.
+Stars are local device preferences scoped to a numeric account identity (session-only otherwise),
+not server favorites. Theme/language preferences are shared across pages and portaled dialogs.
+
+See [API contracts](docs/api-contract.md), [integration gaps](docs/api-gaps.md),
+[design adaptations](docs/product/catalog.md) and [verification](docs/testing.md).
+Mocked browser tests require no live account and create no real data. If pinned Chromium downloads
+are unavailable, the existing `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` option runs installed Chrome
+(document the actual version); provision FFmpeg for failure videos. This does not verify pinned
+Chromium or replace real backend integration evidence.

@@ -7,6 +7,9 @@ import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+const CatalogApp = lazy(() =>
+  import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
+);
 import { ProfilePage } from '../features/profile/components/ProfilePage';
 import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
 import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
@@ -49,6 +52,24 @@ export function App() {
     return <UiKitDemoPage />;
   }
 
+  if (
+    pathname === '/home' ||
+    pathname === '/workspaces' ||
+    pathname.startsWith('/workspaces/') ||
+    pathname === '/boards' ||
+    pathname.startsWith('/boards/')
+  ) {
+    return (
+      <Suspense
+        fallback={
+          <main role="status" className="p-6 text-text">
+            Loading…
+          </main>
+        }
+      >
+        <CatalogApp />
+      </Suspense>
+    );
   if (pathname === '/profile') {
     return <ProfilePage />;
   }

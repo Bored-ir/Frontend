@@ -14,6 +14,7 @@ export type HeaderProps = {
   user?: { name: string; avatarUrl?: string };
   onProfile?: () => void;
   onLogout?: () => void;
+  showNotifications?: boolean;
   onSearch?: (query: string) => void;
   className?: string;
 };
