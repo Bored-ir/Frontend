@@ -6,7 +6,7 @@ export type StatCardProps = {
   label: string;
   value: ReactNode;
   unit?: string;
-  supportingText?: string;
+  supportingText?: ReactNode;
   icon?: ReactNode;
   surface?: UiSurface;
   density?: 'compact' | 'comfortable';

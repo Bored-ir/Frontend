@@ -52,6 +52,8 @@ export function TaskCard({
           : 'border border-border bg-surface shadow-sm',
         className,
       )}
+      data-task-key={taskId}
+      data-completed={completed || undefined}
     >
       <div className="flex items-start gap-2">
         {onCompletedChange ? (

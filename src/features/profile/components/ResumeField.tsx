@@ -1,0 +1,132 @@
+import { useRef, type ChangeEvent } from 'react';
+
+import { Badge } from '../../../shared/ui/primitives/Badge';
+import { Button } from '../../../shared/ui/primitives/Button';
+import { PaperclipIcon, TrashIcon, UploadIcon } from '../../../shared/ui/primitives/icons';
+import { cn } from '../../../shared/lib/cn';
+
+import type { UserProfile } from '../types/profile';
+
+type ResumeFieldProps = {
+  resume: UserProfile['resume'];
+  selectedFile: File | null;
+  error: string | null;
+  onSelect: (file: File | null) => void;
+  onRemove: () => void;
+  className?: string;
+};
+
+const ACCEPT =
+  '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function ResumeField({
+  resume,
+  selectedFile,
+  error,
+  onSelect,
+  onRemove,
+  className,
+}: ResumeFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const fileName = selectedFile?.name ?? resume?.fileName;
+  const fileSize = selectedFile?.size ?? resume?.sizeBytes;
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    onSelect(event.currentTarget.files?.[0] ?? null);
+    event.currentTarget.value = '';
+  }
+
+  return (
+    <div className={cn('flex min-h-0 flex-col gap-1.5', className)}>
+      <label className="block text-sm font-medium text-text">Resume</label>
+
+      <div className="flex min-h-0 flex-1 flex-col rounded-control border border-glass-border bg-glass-field/80 p-2.5">
+        {fileName ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-primary">
+                <PaperclipIcon className="size-4" />
+              </span>
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="break-all text-xs font-semibold text-text">{fileName}</span>
+
+                  <Badge tone="primary" className="h-5 rounded px-2 text-[10px]">
+                    {selectedFile ? 'Ready' : 'Uploaded'}
+                  </Badge>
+                </div>
+
+                <p className="mt-0.5 text-[11px] text-text-muted">
+                  {fileSize !== undefined ? `${formatFileSize(fileSize)} · ` : ''}
+                  PDF / Word document
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-auto flex shrink-0 items-center gap-1 self-end">
+              <Button
+                type="button"
+                variant="outline"
+                surface="glass"
+                size="sm"
+                onClick={() => inputRef.current?.click()}
+              >
+                Replace
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                surface="glass"
+                size="sm"
+                leadingIcon={<TrashIcon className="size-3.5" />}
+                onClick={onRemove}
+              >
+                Remove
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-between gap-2">
+            <span className="text-xs text-text-muted">No resume attached</span>
+
+            <Button
+              type="button"
+              variant="secondary"
+              surface="glass"
+              size="sm"
+              leadingIcon={<UploadIcon className="size-3.5" />}
+              onClick={() => inputRef.current?.click()}
+            >
+              Upload Resume
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        onChange={handleChange}
+        aria-label="Choose resume file"
+      />
+
+      {error && (
+        <p className="text-xs text-danger-foreground" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

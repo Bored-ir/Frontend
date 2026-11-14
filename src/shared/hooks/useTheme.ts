@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../config/theme';
 
-export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(() => readInitialTheme());
+export function useTheme(initialTheme?: Theme) {
+  const [theme, setThemeState] = useState<Theme>(() => initialTheme ?? readInitialTheme());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme);
     window.localStorage.setItem(themeStorageKey, theme);
   }, [theme]);

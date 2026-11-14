@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 
+import { RetrospectivePreview } from '../features/retrospectives/dev/RetrospectivePreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
@@ -9,12 +10,18 @@ import { UiKitDemoPage } from './pages/UiKitDemoPage';
 const CatalogApp = lazy(() =>
   import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
 );
+import { ProfilePage } from '../features/profile/components/ProfilePage';
+import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
 import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
 
 const SidebarPreviewPage = lazy(() =>
   import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
     default: module.SidebarPreviewPage,
   })),
+);
+
+const SprintBoardPage = lazy(() =>
+  import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
 );
 
 /**
@@ -63,10 +70,31 @@ export function App() {
         <CatalogApp />
       </Suspense>
     );
+  if (pathname === '/profile') {
+    return <ProfilePage />;
+  }
+
+  const otherUserProfileMatch = pathname.match(/^\/users\/([^/]+)$/);
+  if (otherUserProfileMatch?.[1]) {
+    return <OtherUserProfilePage userId={otherUserProfileMatch[1]} />;
   }
 
   if (pathname === '/ui-kit-glass') {
     return <GlassKitDemoPage />;
+  }
+
+  if (pathname === '/sprint-board') {
+    return (
+      <Suspense
+        fallback={
+          <main className="p-6 text-text" role="status">
+            Loading sprint board…
+          </main>
+        }
+      >
+        <SprintBoardPage />
+      </Suspense>
+    );
   }
 
   if (pathname === '/ui-kit-header') {
@@ -85,6 +113,10 @@ export function App() {
         <SidebarPreviewPage />
       </Suspense>
     );
+  }
+
+  if (import.meta.env.DEV && pathname === '/dev/retrospective') {
+    return <RetrospectivePreview />;
   }
 
   return (
