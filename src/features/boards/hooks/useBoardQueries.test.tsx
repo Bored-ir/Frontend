@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createQueryClient, bindPrivateCache } from '../../../shared/api/query-client';
-import { setTokenProvider } from '../../../shared/api/session';
+import { clearSession, establishSession } from '../../../shared/api/session';
 import { useBoardLists, useBoard, useListMutations, boardKeys } from './useBoardQueries';
 import { testBoard, testKanban, testList } from '../api/board-test-fixtures';
 
@@ -13,8 +13,9 @@ afterEach(() => {
   cleanups.forEach((stop) => stop());
   clients.forEach((client) => client.clear());
   vi.unstubAllGlobals();
-  setTokenProvider();
+  clearSession();
 });
+beforeEach(() => establishSession({ access: 'synthetic-access', refresh: '' }));
 function setup() {
   const client = createQueryClient();
   clients.push(client);
@@ -69,8 +70,8 @@ test('401 clears protected cache and gates queries without retries; 403 retains 
   expect(request).toHaveBeenCalledOnce();
   expect(client.getQueryData(['private'])).toBeUndefined();
   expect(client.getQueryData(['public'])).toBeDefined();
-  act(() => setTokenProvider());
   request.mockImplementation(async () => Response.json({ detail: 'Denied' }, { status: 403 }));
+  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
   await waitFor(() => expect(result.current.error).toMatchObject({ status: 403 }));
   expect(client.getQueryData(['public'])).toBeDefined();
 });
@@ -156,7 +157,7 @@ test('board and account switches expose no previous rows and ignore late private
   rerender({ id: 43 });
   expect(result.current.data).toBeUndefined();
   await waitFor(() => expect(request.mock.calls.some(([url]) => url.includes('/43/'))).toBe(true));
-  act(() => setTokenProvider());
+  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
   expect(result.current.data).toBeUndefined();
   expect(
     client
@@ -195,10 +196,10 @@ test('a mutation completed after an account switch cannot repopulate private cac
     .getQueryCache()
     .getAll()
     .map((q) => q.queryKey);
-  act(() => setTokenProvider());
+  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
   await act(async () => {
     late.complete(Response.json({ ...testList, id: 8, name: 'Old account list' }));
-    await mutation;
+    await expect(mutation).rejects.toMatchObject({ name: 'AbortError' });
   });
   expect(oldKeys.every((key) => client.getQueryData(key) === undefined)).toBe(true);
   await waitFor(() => expect(result.current.lists.isSuccess).toBe(true));

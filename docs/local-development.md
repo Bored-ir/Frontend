@@ -19,7 +19,8 @@ In a new terminal, dot-source `use-toolchain.ps1` again. Alternatively, `./scrip
 the toolchain and starts Vite in one command; `-Port 5174` selects another strict port.
 
 Open <http://127.0.0.1:5173/ui-kit> or <http://127.0.0.1:5173/ui-kit-glass>. Keep the terminal running;
-press Ctrl+C to stop. Root opens the solid UI kit. No backend or environment file is needed.
+press Ctrl+C to stop. Root opens login; the UI-kit routes need no backend or environment file.
+For the authenticated home/workspace/board walkthrough, see [presentation](presentation.md).
 
 Before full checks:
 

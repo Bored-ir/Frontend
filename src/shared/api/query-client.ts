@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, type Query } from '@tanstack/react-query';
 import { ApiError } from './http';
 import { subscribeSession } from './session';
 
@@ -19,8 +19,10 @@ export function createQueryClient() {
 /** Clear all private observers on 401 and explicit login/logout/account changes. */
 export function bindPrivateCache(client: QueryClient) {
   return subscribeSession(() => {
-    void client.cancelQueries({ predicate: (query) => query.meta?.private === true });
-    client.removeQueries({ predicate: (query) => query.meta?.private === true });
+    const predicate = (query: Query) =>
+      query.meta?.private === true || query.queryKey[0] === 'private';
+    void client.cancelQueries({ predicate });
+    client.removeQueries({ predicate });
     client.getMutationCache().clear();
   });
 }

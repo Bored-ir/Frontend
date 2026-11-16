@@ -21,7 +21,21 @@
   behavior remain unverified. No live data was created.
 - Date-time display uses the browser timezone with English/Persian locale; a server-defined project
   timezone has not been added to this contract. Workspace metrics use card counts, not story points.
+
 # Backend integration gaps
+
+## Reconciled list-save fixes (2026-11-16)
+
+The prior list-save fix is consolidated with the shared login/catalog/Sprint Board session.
+Creation sends only `{ name }`; `list_type` is rejected by the frontend request validator.
+List responses without semantic type fields use generic styling without inferring completion
+from their name or position. Board color is optional, and missing category options disable that
+filter rather than treating labels as categories. Failed saves preserve the draft and show the
+normalized API error.
+
+Populated-card DTOs and the historical capability inventory below still await the next API
+contract. Existing endpoints in a newer schema must be reviewed before treating these entries
+as backend omissions. This consolidation does not add task-write or membership integration.
 
 These are contract requests for backend-team review, **not invented endpoints or approved payloads**.
 No backend code is changed. Admin/member rules below follow the product policy; server capability

@@ -236,12 +236,17 @@ export function SprintBoardHeader({
         {apiMode && (
           <p>
             {boardCategory && <Badge>{boardCategory}</Badge>}{' '}
-            <span
-              style={{ backgroundColor }}
-              className="inline-block size-4 rounded-full border border-line"
-              aria-label={locale === 'fa' ? 'رنگ پس‌زمینهٔ برد' : 'Board background color'}
-            />{' '}
-            <bdi>{backgroundColor}</bdi> · {sprintDurationDays} {locale === 'fa' ? 'روز' : 'days'}
+            {backgroundColor && (
+              <>
+                <span
+                  style={{ backgroundColor }}
+                  className="inline-block size-4 rounded-full border border-line"
+                  aria-label={locale === 'fa' ? 'رنگ پس‌زمینهٔ برد' : 'Board background color'}
+                />{' '}
+                <bdi>{backgroundColor}</bdi> ·{' '}
+              </>
+            )}
+            {sprintDurationDays} {locale === 'fa' ? 'روز' : 'days'}
           </p>
         )}
         {!apiMode && (

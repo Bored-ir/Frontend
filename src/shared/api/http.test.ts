@@ -1,4 +1,3 @@
-
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { apiRequest, ApiHttpError } from './http';
@@ -23,10 +22,7 @@ function login() {
 
 function response(body = '{}', status = 200) {
   fetchMock.mockReset();
-  fetchMock.mockImplementation(
-    async () =>
-      new Response(status === 204 ? null : body, { status }),
-  );
+  fetchMock.mockImplementation(async () => new Response(status === 204 ? null : body, { status }));
   vi.stubGlobal('fetch', fetchMock);
 }
 
@@ -69,9 +65,7 @@ test('serializes JSON, methods and query parameters; includes cookies and option
     body: '{"name":"برد"}',
   });
 
-  expect(new Headers(init?.headers).get('Authorization')).toBe(
-    'Bearer synthetic-access',
-  );
+  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic-access');
 });
 
 test('bearer is sent only on protected configured API requests', async () => {
@@ -82,19 +76,17 @@ test('bearer is sent only on protected configured API requests', async () => {
 
   await apiRequest('/api/boards/dashboard/', { auth: 'protected' });
 
-  expect(
-    new Headers(fetch.mock.calls[0]?.[1]?.headers).get('Authorization'),
-  ).toBe('Bearer synthetic-access');
+  expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer synthetic-access',
+  );
 
   await apiRequest('/api/accounts/login/', { method: 'POST' });
 
-  expect(
-    new Headers(fetch.mock.calls[1]?.[1]?.headers).has('Authorization'),
-  ).toBe(false);
+  expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).has('Authorization')).toBe(false);
 
-  await expect(
-    apiRequest('https://elsewhere.example/api/', { auth: 'protected' }),
-  ).rejects.toThrow('root-relative');
+  await expect(apiRequest('https://elsewhere.example/api/', { auth: 'protected' })).rejects.toThrow(
+    'root-relative',
+  );
 
   expect(fetch).toHaveBeenCalledTimes(2);
 });
@@ -105,9 +97,7 @@ test('public requests do not send authorization', async () => {
 
   await apiRequest('/api/public/', { auth: 'public' });
 
-  expect(
-    new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers).has('Authorization'),
-  ).toBe(false);
+  expect(new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers).has('Authorization')).toBe(false);
 });
 
 test.each([204, 200])('accepts empty successful response (%s)', async (status) => {
@@ -116,31 +106,22 @@ test.each([204, 200])('accepts empty successful response (%s)', async (status) =
   expect(await apiRequest('/api/test/', { auth: 'public' })).toBeUndefined();
 });
 
-test.each([400, 401, 403, 404, 409, 500])(
-  'normalizes HTTP %s responses',
-  async (status) => {
-    response('{"detail":"failure"}', status);
+test.each([400, 401, 403, 404, 409, 500])('normalizes HTTP %s responses', async (status) => {
+  response('{"detail":"failure"}', status);
 
-    await expect(
-      apiRequest('/api/test/', { auth: 'public' }),
-    ).rejects.toMatchObject({
-      status,
-    });
-  },
-);
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toMatchObject({
+    status,
+  });
+});
 
 test('rejects invalid success JSON and network errors', async () => {
   response('<html>not json</html>');
 
-  await expect(
-    apiRequest('/api/test/', { auth: 'public' }),
-  ).rejects.toBeInstanceOf(Error);
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
 
   fetchMock.mockRejectedValue(new TypeError('offline'));
 
-  await expect(
-    apiRequest('/api/test/', { auth: 'public' }),
-  ).rejects.toBeInstanceOf(Error);
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
 });
 
 test('simultaneous unauthorized reads share refresh and retry only once', async () => {
@@ -162,8 +143,7 @@ test('simultaneous unauthorized reads share refresh and retry only once', async 
       });
     }
 
-    return new Headers(init?.headers).get('Authorization') ===
-      'Bearer new-synthetic-access'
+    return new Headers(init?.headers).get('Authorization') === 'Bearer new-synthetic-access'
       ? Response.json({ saved: true })
       : Response.json({}, { status: 401 });
   });
@@ -193,9 +173,7 @@ test('a second 401 expires the session without a refresh loop; 403 preserves it'
 
   vi.stubGlobal('fetch', fetch);
 
-  await expect(
-    apiRequest('/api/test/', { auth: 'protected' }),
-  ).rejects.toMatchObject({
+  await expect(apiRequest('/api/test/', { auth: 'protected' })).rejects.toMatchObject({
     status: 401,
   });
 
@@ -204,13 +182,9 @@ test('a second 401 expires the session without a refresh loop; 403 preserves it'
 
   login();
 
-  fetch.mockImplementation(async () =>
-    Response.json({ detail: 'Denied' }, { status: 403 }),
-  );
+  fetch.mockImplementation(async () => Response.json({ detail: 'Denied' }, { status: 403 }));
 
-  await expect(
-    apiRequest('/api/test/', { auth: 'protected' }),
-  ).rejects.toMatchObject({
+  await expect(apiRequest('/api/test/', { auth: 'protected' })).rejects.toMatchObject({
     status: 403,
   });
 
@@ -228,13 +202,9 @@ test('preserves AbortError and does not retry failed writes', async () => {
     }),
   );
 
-  await expect(
-    apiRequest('/api/test/', { signal: controller.signal }),
-  ).rejects.toBe(error);
+  await expect(apiRequest('/api/test/', { signal: controller.signal })).rejects.toBe(error);
 
-  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
-    Response.json({}, { status: 500 }),
-  );
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}, { status: 500 }));
 
   vi.stubGlobal('fetch', fetch);
 

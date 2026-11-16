@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { authApi } from '../api/auth-api';
 import { OTP_TTL_SECONDS } from '../lib/otp-expiry';
@@ -12,6 +12,7 @@ import type {
   AuthApi,
   AuthUser,
   CaptchaChallenge,
+  FetchCaptchaResult,
   SignupFormErrors,
   SignupFormStatus,
 } from '../types/auth';
@@ -26,7 +27,9 @@ export type UseSignupFormOptions = {
 export function useSignupForm(options: UseSignupFormOptions = {}) {
   const api = options.authApi ?? authApi;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -42,15 +45,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const captchaRequestId = useRef(0);
 
-  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
-    const requestId = captchaRequestId.current + 1;
-    captchaRequestId.current = requestId;
-
-    if (mode === 'blocking') setStatus('loading_captcha');
-
-    const result = await api.fetchCaptcha();
-    if (requestId !== captchaRequestId.current) return;
-
+  const applyCaptcha = useCallback((result: FetchCaptchaResult, mode: 'blocking' | 'quiet') => {
     if (!result.ok) {
       setCaptcha(null);
       setCaptchaInput('');
@@ -58,24 +53,29 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
       setErrors({ form: result.message });
       return;
     }
-
-    // Replace challenge and clear the answer only when a new image is ready.
     setCaptcha(result.challenge);
     setCaptchaInput('');
     if (mode === 'blocking') setStatus('idle');
+  }, []);
+
+  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
+    const requestId = ++captchaRequestId.current;
+    const result = await api.fetchCaptcha();
+    if (requestId === captchaRequestId.current) applyCaptcha(result, mode);
   }
 
   useEffect(() => {
-    void loadCaptcha('blocking');
-    // Initial captcha load only; refresh is explicit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once fetch
-  }, []);
+    const requestId = ++captchaRequestId.current;
+    void api.fetchCaptcha().then((result) => {
+      if (requestId === captchaRequestId.current) applyCaptcha(result, 'blocking');
+    });
+    return () => {
+      captchaRequestId.current += 1;
+    };
+  }, [api, applyCaptcha]);
 
   useEffect(() => {
-    if (otpExpiresAt === null) {
-      setOtpSecondsLeft(0);
-      return;
-    }
+    if (otpExpiresAt === null) return;
 
     const expiresAt = otpExpiresAt;
 
@@ -85,12 +85,12 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
       if (left <= 0) setOtpExpiresAt(null);
     }
 
-    tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
   }, [otpExpiresAt]);
 
   async function refreshCaptcha() {
+    setStatus('loading_captcha');
     await loadCaptcha('blocking');
   }
 
@@ -135,6 +135,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     setOtp('');
     setOtpSent(true);
     setOtpExpiresAt(Date.now() + OTP_TTL_SECONDS * 1000);
+    setOtpSecondsLeft(OTP_TTL_SECONDS);
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
   }
@@ -191,7 +192,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     otp,
     setOtp,
     otpSent,
-    otpSecondsLeft,
+    otpSecondsLeft: otpExpiresAt === null ? 0 : otpSecondsLeft,
     errors,
     status,
     user,

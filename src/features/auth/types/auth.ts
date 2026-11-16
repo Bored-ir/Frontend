@@ -151,12 +151,7 @@ export type SignupFormErrors = {
 };
 
 export type SignupFormStatus =
-  | 'idle'
-  | 'loading_captcha'
-  | 'submitting'
-  | 'sending_otp'
-  | 'success'
-  | 'error';
+  'idle' | 'loading_captcha' | 'submitting' | 'sending_otp' | 'success' | 'error';
 
 export type ResetPasswordFormErrors = {
   phone?: string;
@@ -168,9 +163,4 @@ export type ResetPasswordFormErrors = {
 };
 
 export type ResetPasswordFormStatus =
-  | 'idle'
-  | 'loading_captcha'
-  | 'submitting'
-  | 'sending_otp'
-  | 'success'
-  | 'error';
+  'idle' | 'loading_captcha' | 'submitting' | 'sending_otp' | 'success' | 'error';

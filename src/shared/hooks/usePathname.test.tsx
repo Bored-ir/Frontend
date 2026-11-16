@@ -12,6 +12,8 @@ test('query-only navigation is observable without a document reload and external
   expect(loginDestination()).toBe('/home');
   window.history.replaceState({}, '', '/login?returnTo=%2Fworkspaces%2F10');
   expect(loginDestination()).toBe('/workspaces/10');
+  window.history.replaceState({}, '', '/login?returnTo=%2Fsprint-board%3Fboard%3D42');
+  expect(loginDestination()).toBe('/sprint-board?board=42');
   for (const id of ['NaN', '-1', '0', '1e3', '9007199254740992'])
     expect(parseEntityId(id)).toBeNull();
 });

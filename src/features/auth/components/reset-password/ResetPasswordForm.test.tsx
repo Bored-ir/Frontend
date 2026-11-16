@@ -13,31 +13,29 @@ import { ResetPasswordForm } from './ResetPasswordForm';
 
 const mockAuthApi: AuthApi = {
   login: vi.fn(),
-  fetchCaptcha: vi.fn(
-    async (): Promise<FetchCaptchaResult> => ({
-      ok: true,
-      challenge: {
-        captchaKey: 'test-key',
-        captchaImageUrl:
-          'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>',
-      },
-    }),
-  ),
+  fetchCaptcha: vi.fn(async (): Promise<FetchCaptchaResult> => ({
+    ok: true,
+    challenge: {
+      captchaKey: 'test-key',
+      captchaImageUrl:
+        'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>',
+    },
+  })),
   sendOtp: vi.fn(),
   register: vi.fn(),
-  forgotPassword: vi.fn(
-    async (): Promise<ForgotPasswordResult> => ({ ok: true, phone: '09123334444' }),
-  ),
-  verifyPasswordOtp: vi.fn(
-    async (): Promise<VerifyPasswordOtpResult> => ({
-      ok: true,
-      phone: '09123334444',
-      otp: '123456',
-    }),
-  ),
-  resetPassword: vi.fn(
-    async (): Promise<ResetPasswordResult> => ({ ok: true, phone: '09123334444' }),
-  ),
+  forgotPassword: vi.fn(async (): Promise<ForgotPasswordResult> => ({
+    ok: true,
+    phone: '09123334444',
+  })),
+  verifyPasswordOtp: vi.fn(async (): Promise<VerifyPasswordOtpResult> => ({
+    ok: true,
+    phone: '09123334444',
+    otp: '123456',
+  })),
+  resetPassword: vi.fn(async (): Promise<ResetPasswordResult> => ({
+    ok: true,
+    phone: '09123334444',
+  })),
 };
 
 function renderResetForm() {

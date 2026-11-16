@@ -70,6 +70,8 @@ export function App() {
         <CatalogApp />
       </Suspense>
     );
+  }
+
   if (pathname === '/profile') {
     return <ProfilePage />;
   }

@@ -7,7 +7,6 @@ import {
   getSession,
   updateSessionTokens,
 } from './session';
-import { getAccessToken, getSessionSnapshot, requireAuthentication } from './session';
 
 export type ApiErrorBody = { detail?: unknown; non_field_errors?: unknown; [key: string]: unknown };
 export class ApiHttpError extends Error {
@@ -24,72 +23,31 @@ export type HttpRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
-  headers?: Record<string, string>;
-  query?: Record<string, string | number | undefined>;
+  headers?: HeadersInit;
+  timeoutMs?: number;
+  query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
 };
-export function messageFromApiBody(body: ApiErrorBody | null, fallback: string): string {
-  if (!body) return fallback;
-  if (typeof body.detail === 'string' && body.detail.trim()) return body.detail;
-
-function asApiErrorBody(value: unknown): ApiErrorBody | null {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-
-  return value as ApiErrorBody;
-}
-
 export class ApiError extends ApiHttpError {
   constructor(
     message: string,
-    status: number = 0,
+    status = 0,
     public readonly kind: 'http' | 'network' | 'timeout' | 'invalid-response' = 'http',
     public readonly details: unknown = undefined,
   ) {
-    super(status, message, asApiErrorBody(details));
+    super(status, message, errorBody(details));
     this.name = 'ApiError';
   }
 }
-
-export type ApiRequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
-  body?: unknown;
-  query?: Record<string, string | number | boolean | null | undefined>;
-  signal?: AbortSignal;
-  auth?: 'public' | 'protected';
-  timeoutMs?: number;
-  headers?: HeadersInit;
-};
-
-export type HttpRequestOptions = ApiRequestOptions;
-
-const messages: Record<number, string> = {
-  400: 'Please check the submitted values.',
-  401: 'Authentication required.',
-  403: 'You do not have permission for this action.',
-  404: 'The requested resource is unavailable.',
-  409: 'The resource changed. Refresh before trying again.',
-  429: 'Too many requests. Try again later.',
-};
+export type ApiRequestOptions = HttpRequestOptions;
 
 export function messageFromApiBody(body: ApiErrorBody | null, fallback: string): string {
   if (!body) return fallback;
-
-  if (typeof body.detail === 'string' && body.detail.trim()) {
-    return body.detail;
-  }
-
-  if (Array.isArray(body.non_field_errors)) {
-    const [first] = body.non_field_errors;
-    if (typeof first === 'string' && first.trim()) return first;
-  }
-
+  if (typeof body.detail === 'string' && body.detail.trim()) return body.detail;
   for (const value of Object.values(body)) {
     if (typeof value === 'string' && value.trim()) return value;
     if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0];
   }
-
   return fallback;
 }
 function errorBody(value: unknown): ApiErrorBody | null {
@@ -104,7 +62,7 @@ async function readBody(response: Response): Promise<unknown> {
     return JSON.parse(raw);
   } catch {
     if (response.ok)
-      throw new ApiHttpError(response.status, 'The server returned invalid JSON.', null);
+      throw new ApiError('The server returned invalid JSON.', response.status, 'invalid-response');
     return null;
   }
 }
@@ -117,19 +75,22 @@ async function refreshAccess(revision: number): Promise<void> {
   if (refreshing?.revision === revision) return refreshing.promise;
   const refresh = getRefreshToken();
   const promise = (async () => {
-    if (!refresh)
-      throw new ApiHttpError(401, 'Your session has expired. Please log in again.', null);
+    if (!refresh) throw new ApiError('Your session has expired. Please log in again.', 401);
     const response = await fetch(`${getApiBaseUrl()}/api/accounts/refresh/`, {
       method: 'POST',
+      signal: AbortSignal.timeout(15000),
       credentials: 'include',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     });
-    if (!response.ok)
-      throw new ApiHttpError(response.status, 'Unable to refresh your session.', null);
+    if (!response.ok) throw new ApiError('Unable to refresh your session.', response.status);
     const result = refreshSchema.safeParse(await readBody(response));
     if (!result.success)
-      throw new ApiHttpError(502, 'The session response does not match the API contract.', null);
+      throw new ApiError(
+        'The session response does not match the API contract.',
+        502,
+        'invalid-response',
+      );
     if (!updateSessionTokens(result.data, revision))
       throw new DOMException('Session changed', 'AbortError');
   })();
@@ -147,19 +108,6 @@ async function refreshAccess(revision: number): Promise<void> {
     throw error;
   } finally {
     if (refreshing?.promise === promise) refreshing = null;
-
-export async function apiRequest<T = unknown>(
-  path: string,
-  options: ApiRequestOptions = {},
-): Promise<T> {
-  if (
-    !path.startsWith('/') ||
-    path.startsWith('//') ||
-    path.includes('\\') ||
-    path.includes('#') ||
-    /[\t\r\n]/.test(path)
-  ) {
-    throw new Error('Use a root-relative API path.');
   }
 }
 
@@ -179,17 +127,26 @@ export async function apiRequest<T = unknown>(
   }
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined && value !== '') params.set(key, String(value));
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
   }
-  const url = `${getApiBaseUrl()}${path}${params.size ? `?${params}` : ''}`;
+  const url = `${getApiBaseUrl()}${path}${params.size ? `${path.includes('?') ? '&' : '?'}${params}` : ''}`;
   const revision = getSession().revision;
   const protectedRequest = options.auth === 'protected';
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   headers.delete('Authorization');
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const controller = new AbortController();
+  const abort = () => controller.abort(options.signal?.reason);
+  options.signal?.addEventListener('abort', abort, { once: true });
+  if (options.signal?.aborted) abort();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, options.timeoutMs ?? 15000);
   const checkCancellation = () => {
-    options.signal?.throwIfAborted();
+    controller.signal.throwIfAborted();
     if (protectedRequest && getSession().revision !== revision)
       throw new DOMException('Session changed', 'AbortError');
   };
@@ -197,14 +154,14 @@ export async function apiRequest<T = unknown>(
     checkCancellation();
     if (protectedRequest) {
       const token = getAccessToken();
-      if (!token) throw new ApiHttpError(401, 'Please log in to continue.', null);
+      if (!token) throw new ApiError('Please log in to continue.', 401);
       headers.set('Authorization', `Bearer ${token}`);
     }
     return fetch(url, {
       method: options.method ?? 'GET',
       credentials: 'include',
       headers,
-      ...(options.signal ? { signal: options.signal } : {}),
+      signal: controller.signal,
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     });
   }
@@ -223,9 +180,10 @@ export async function apiRequest<T = unknown>(
     if (response.status !== 401) checkCancellation();
     if (!response.ok) {
       const body = errorBody(data);
-      throw new ApiHttpError(
-        response.status,
+      throw new ApiError(
         messageFromApiBody(body, `Request failed (${response.status}).`),
+        response.status,
+        'http',
         body,
       );
     }
@@ -234,105 +192,13 @@ export async function apiRequest<T = unknown>(
   } catch (error) {
     if (options.signal?.aborted)
       throw options.signal.reason ?? new DOMException('Aborted', 'AbortError');
+    if (timedOut) throw new ApiError('The request timed out. Please try again.', 0, 'timeout');
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     if (error instanceof Error && error.name === 'AbortError') throw error;
     if (error instanceof ApiHttpError) throw error;
-    throw new ApiHttpError(0, 'Network error. Check your connection and try again.', null);
-  }
-}
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined && value !== null && value !== '') {
-      query.set(key, String(value));
-    }
-  }
-
-  const suffix = query.size ? `${path.includes('?') ? '&' : '?'}${query}` : '';
-  const headers = new Headers(options.headers);
-
-  if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json');
-  }
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const isProtected = options.auth === 'protected';
-  const sessionSnapshot = isProtected ? getSessionSnapshot() : undefined;
-  const controller = new AbortController();
-  const callerSignal = options.signal;
-  const abort = () => controller.abort(callerSignal?.reason);
-
-  callerSignal?.addEventListener('abort', abort, { once: true });
-  if (callerSignal?.aborted) abort();
-
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, options.timeoutMs ?? 15000);
-
-  try {
-    controller.signal.throwIfAborted();
-
-    if (isProtected) {
-      const token = await getAccessToken();
-      if (token) headers.set('Authorization', `Bearer ${token}`);
-      controller.signal.throwIfAborted();
-    }
-
-    const response = await fetch(`${getApiBaseUrl()}${path}${suffix}`, {
-      method: options.method ?? 'GET',
-      credentials: 'include',
-      headers,
-      signal: controller.signal,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-    });
-
-    if (response.status === 401 && isProtected && sessionSnapshot === getSessionSnapshot()) {
-      requireAuthentication();
-    }
-
-    const raw = response.status === 204 ? '' : await response.text();
-    let data: unknown;
-
-    if (raw.trim()) {
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        if (response.ok) {
-          throw new ApiError(
-            'The server returned invalid JSON.',
-            response.status,
-            'invalid-response',
-          );
-        }
-      }
-    }
-
-    if (!response.ok) {
-      const fallback = messages[response.status] ?? 'The server could not complete the request.';
-      throw new ApiError(
-        messageFromApiBody(asApiErrorBody(data), fallback),
-        response.status,
-        'http',
-        data,
-      );
-    }
-
-    return data as T;
-  } catch (error) {
-    if (callerSignal?.aborted) {
-      throw callerSignal.reason ?? new DOMException('Aborted', 'AbortError');
-    }
-    if (timedOut) {
-      throw new ApiError('The request timed out. Please try again.', 0, 'timeout');
-    }
-    if (error instanceof ApiError) throw error;
-
-    throw new ApiError('Unable to reach the server. Please try again.', 0, 'network');
+    throw new ApiError('Network error. Check your connection and try again.', 0, 'network');
   } finally {
     clearTimeout(timer);
-    callerSignal?.removeEventListener('abort', abort);
+    options.signal?.removeEventListener('abort', abort);
   }
 }

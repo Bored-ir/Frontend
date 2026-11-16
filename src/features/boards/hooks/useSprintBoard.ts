@@ -77,9 +77,7 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
         data,
         columns,
         addColumn: async (name) =>
-          String(
-            (await write(() => mutations.create.mutateAsync({ name, list_type: 'custom' }))).id,
-          ),
+          String((await write(() => mutations.create.mutateAsync({ name }))).id),
         renameColumn: async (id, name) => {
           await write(() =>
             mutations.update.mutateAsync({ listId: Number(id), changes: { name } }),

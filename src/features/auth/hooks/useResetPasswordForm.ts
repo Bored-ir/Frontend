@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { authApi } from '../api/auth-api';
 import {
@@ -9,6 +9,7 @@ import {
 import type {
   AuthApi,
   CaptchaChallenge,
+  FetchCaptchaResult,
   ResetPasswordFormErrors,
   ResetPasswordFormStatus,
 } from '../types/auth';
@@ -26,7 +27,9 @@ export type UseResetPasswordFormOptions = {
 export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) {
   const api = options.authApi ?? authApi;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -41,15 +44,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const captchaRequestId = useRef(0);
 
-  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
-    const requestId = captchaRequestId.current + 1;
-    captchaRequestId.current = requestId;
-
-    if (mode === 'blocking') setStatus('loading_captcha');
-
-    const result = await api.fetchCaptcha();
-    if (requestId !== captchaRequestId.current) return;
-
+  const applyCaptcha = useCallback((result: FetchCaptchaResult, mode: 'blocking' | 'quiet') => {
     if (!result.ok) {
       setCaptcha(null);
       setCaptchaInput('');
@@ -57,22 +52,29 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
       setErrors({ form: result.message });
       return;
     }
-
     setCaptcha(result.challenge);
     setCaptchaInput('');
     if (mode === 'blocking') setStatus('idle');
+  }, []);
+
+  async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
+    const requestId = ++captchaRequestId.current;
+    const result = await api.fetchCaptcha();
+    if (requestId === captchaRequestId.current) applyCaptcha(result, mode);
   }
 
   useEffect(() => {
-    void loadCaptcha('blocking');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once fetch
-  }, []);
+    const requestId = ++captchaRequestId.current;
+    void api.fetchCaptcha().then((result) => {
+      if (requestId === captchaRequestId.current) applyCaptcha(result, 'blocking');
+    });
+    return () => {
+      captchaRequestId.current += 1;
+    };
+  }, [api, applyCaptcha]);
 
   useEffect(() => {
-    if (otpExpiresAt === null) {
-      setOtpSecondsLeft(0);
-      return;
-    }
+    if (otpExpiresAt === null) return;
 
     const expiresAt = otpExpiresAt;
 
@@ -82,12 +84,12 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
       if (left <= 0) setOtpExpiresAt(null);
     }
 
-    tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
   }, [otpExpiresAt]);
 
   async function refreshCaptcha() {
+    setStatus('loading_captcha');
     await loadCaptcha('blocking');
   }
 
@@ -96,9 +98,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     if (nextErrors.phone || nextErrors.captcha || !captcha) {
       setErrors({
         ...nextErrors,
-        ...(nextErrors.captcha || captcha
-          ? {}
-          : { captcha: 'Refresh the captcha and try again.' }),
+        ...(nextErrors.captcha || captcha ? {} : { captcha: 'Refresh the captcha and try again.' }),
       });
       setStatus('error');
       return;
@@ -124,6 +124,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setOtp('');
     setOtpSent(true);
     setOtpExpiresAt(Date.now() + RESET_OTP_TTL_SECONDS * 1000);
+    setOtpSecondsLeft(RESET_OTP_TTL_SECONDS);
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
   }
@@ -184,7 +185,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     otp,
     setOtp,
     otpSent,
-    otpSecondsLeft,
+    otpSecondsLeft: otpExpiresAt === null ? 0 : otpSecondsLeft,
     errors,
     status,
     isSubmitting: status === 'submitting',

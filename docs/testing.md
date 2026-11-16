@@ -1,5 +1,39 @@
 # Frontend verification
 
+## Consolidated repair verification (2026-11-16)
+
+The existing presentation fixes, stashed list-save repairs and overlapping signup fixes are
+consolidated on `fix/presentation-readiness`. Shared memory authentication, token refresh and
+private-cache clearing are retained. List creation sends only its name. Regression coverage checks
+optional board/list presentation fields, missing category filters, login-to-chooser keyboard and
+history navigation, exact list payloads, failed-save drafts and replacement/clearing of credentials.
+
+The initial full run passed 159 unit/component tests and 149 of 150 browser cases. The remaining
+mobile glass-chart case exceeded its 30-second budget: four evidence screenshots consumed 19.7
+seconds, while its interaction assertions completed. Chart captures now use CSS-pixel resolution,
+and light/dark coverage runs as independent cases with the same assertions and timeout.
+
+Final verification from the single checkout on Linux, Bun 1.4.4, Node 26.13.0 and installed Chrome
+154.0.8037.97:
+
+- `bun install --frozen-lockfile` passed without package or lockfile changes.
+- `bun run check` passed formatting, zero-warning lint, 159 unit/component/tooling tests across
+  40 files in 28.07 seconds, both strict TypeScript projects, production build, all 154 browser
+  cases in 9.0 minutes and repository/dependency/reservation/history hygiene.
+- Command: `HYGIENE_BASE=origin/develop HYGIENE_HEAD=HEAD HYGIENE_REQUIRE_HISTORY=1 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check`.
+  `PLAYWRIGHT_BROWSERS_PATH` pointed to the existing local cache with FFmpeg; normal setup uses
+  the documented browser installation command. Both desktop and Pixel 7 projects ran with no
+  retries or skips.
+- The four additional browser cases isolate existing light/dark chart coverage. Focused chart
+  verification passed all eight route/theme/project cases in 52.8 seconds before the full rerun.
+- Build warnings remain for the unresolved retrospective font URL and entry chunk size:
+  665.49 kB / 196.55 kB gzip. Full-suite under-30-second evidence remains unmet.
+
+Browser API flows use deterministic intercepted responses; these results do not verify the new
+API contract, pinned Chromium or live backend compatibility. Existing card DTO migration and real
+integrated flows remain pending. Local logs and original timeout evidence are ignored under
+`.local/consolidation/2026-11-16/`; browser reports and screenshots remain ignored.
+
 ## Glass details, lists and readable status labels (2026-11-12)
 
 The follow-up found a solid docked details panel, a separate 64% list fill and a status selector
@@ -356,6 +390,7 @@ The complete frontend suite is not green because of the glass visual timeout, an
 does not meet the under-30-second project target. The aggregate command was not rerun after its
 individual stages; no aggregate success is claimed. Backend/API/authentication/capability enforcement,
 real login flows, remote concurrency and real persistence remain unimplemented integration work.
+
 ## Three-series burndown and consumer reuse (2026-11-13)
 
 On `feature/ui-kit` based on `9c5c979`, the shared chart accepts optional estimated values alongside
@@ -841,6 +876,7 @@ feature; this work adds query/validation runtime and does not claim a performanc
 Before merge: rerun final changed tests and the full required gates, address the existing baseline
 lint/format failures through the agreed review process, and obtain authorized live API evidence.
 The user's request to push does not turn failed, deferred or mocked checks into passed integration.
+
 ## Sprint board coupling and visual review — 2026-11-12
 
 The sprint-only card and its stylesheet now belong to the board feature; task-detail styling belongs

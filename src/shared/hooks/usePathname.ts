@@ -26,7 +26,13 @@ export function loginDestination() {
   if (!value || !value.startsWith('/') || /[\\\r\n\t#]/.test(value)) return '/home';
   const url = new URL(value, window.location.origin);
   if (url.origin !== window.location.origin) return '/home';
-  const staticRoute = ['/home', '/workspaces', '/boards', '/boards/starred'].includes(url.pathname);
+  const staticRoute = [
+    '/home',
+    '/workspaces',
+    '/boards',
+    '/boards/starred',
+    '/sprint-board',
+  ].includes(url.pathname);
   const dynamic = /^\/(?:workspaces|boards)\/([^/]+)$/.exec(url.pathname);
   return staticRoute || (dynamic && parseEntityId(dynamic[1])) ? value : '/home';
 }

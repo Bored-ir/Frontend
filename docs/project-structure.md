@@ -7,7 +7,7 @@ There is no parent workspace or nested frontend package.
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `src/main.tsx`                                        | React mount and global CSS import.                                                                 |
 | `src/app/App.tsx`, `App.test.tsx`                     | Login + UI-kit route composition and smoke checks.                                                 |
-| `src/features/auth/`                                  | Login, signup, reset-password UI; live `api/auth-api.ts`; validation, types, shared wave.         |
+| `src/features/auth/`                                  | Login, signup, reset-password UI; live `api/auth-api.ts`; validation, types, shared wave.          |
 | `src/app/pages/`                                      | Solid/glass galleries, shared advanced examples and synthetic fixtures.                            |
 | `src/app/styles/global.css`                           | Tailwind import, semantic light/dark tokens and shared geometry.                                   |
 | `src/app/routes/`, `providers/`, `layouts/`           | Reserved future composition boundaries.                                                            |

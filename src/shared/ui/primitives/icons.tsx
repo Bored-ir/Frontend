@@ -261,7 +261,6 @@ export function MoonIcon(props: IconProps) {
   );
 }
 
-
 export function BoardIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
