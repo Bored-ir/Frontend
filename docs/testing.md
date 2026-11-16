@@ -868,6 +868,7 @@ on its portal. Production consumers supply their sprint bounds and agreed date-o
 the UI kit does not infer sprint duration or change backend contracts. See
 [ADR 0004](decisions/0004-date-picker-calendars.md) and the
 [component contract](../src/shared/ui/README.md).
+
 ## 2026-11-14 — API-backed home and directories
 
 Scope: the six supplied KarBoard reference panels, shared authenticated shell, home integration,
