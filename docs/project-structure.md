@@ -6,20 +6,23 @@ There is no parent workspace or nested frontend package.
 | Location                                              | Ownership and current content                                                                      |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `src/main.tsx`                                        | React mount and global CSS import.                                                                 |
-| `src/app/App.tsx`, `App.test.tsx`                     | UI-kit route composition and component smoke check.                                                |
+| `src/app/App.tsx`, `App.test.tsx`                     | Login + UI-kit route composition and smoke checks.                                                 |
+| `src/features/auth/`                                  | Login, signup, reset-password UI; live `api/auth-api.ts`; validation, types, shared wave.          |
 | `src/app/pages/`                                      | Solid/glass galleries, shared advanced examples and synthetic fixtures.                            |
 | `src/app/styles/global.css`                           | Tailwind import, semantic light/dark tokens and shared geometry.                                   |
 | `src/app/routes/`, `providers/`, `layouts/`           | Reserved future composition boundaries.                                                            |
 | `src/shared/ui/primitives/`, `feedback/`, `overlays/` | Original shared controls, cards, dialogs, popovers and toasts.                                     |
 | `src/shared/ui/charts/`, `compositions/`              | Data-driven chart and controlled feedback/checklist/activity/table/column compositions.            |
 | `src/shared/hooks/`, `lib/`, `config/`                | Theme/pathname hooks, class helper, palettes and kit dimensions.                                   |
-| `src/shared/api/`, `types/`                           | Reserved transport and domain-independent types.                                                   |
-| `src/assets/images/`, `icons/`, `fonts/`              | Reserved build-managed licensed assets.                                                            |
+| `src/shared/api/`                                     | Shared HTTP transport (`http.ts`) and env-aware base URL helpers.                                  |
+| `src/shared/types/`                                   | Reserved domain-independent shared types.                                                          |
+| `src/assets/images/`, `icons/`, `fonts/`              | Build-managed licensed assets (e.g. login marble background).                                      |
 | `public/`                                             | Reserved only for assets needing stable public paths.                                              |
 | `tests/setup.ts`                                      | Real DOM matchers and test cleanup.                                                                |
 | `tests/e2e/bootstrap.spec.ts`                         | Both production demos, themes, selection, modal keyboard/focus and route checks on desktop/mobile. |
 | `tests/e2e/ui-kit-extension.spec.ts`, `contrast.ts`   | Extension interactions, nested overlays, RTL, responsive screenshots and computed contrast.        |
-| `tests/e2e/flows/`, `tests/fixtures/`                 | Reserved future integrated flows and synthetic fixtures.                                           |
+| `tests/e2e/flows/`                                    | Product flows (login / signup / reset-password → API).                                             |
+| `tests/fixtures/`                                     | Reserved synthetic fixtures.                                                                       |
 | `scripts/`                                            | Portable checks/build, safeguard tests and Windows setup/activation/dev scripts.                   |
 | `docs/product/sources/`                               | Reserved original FS/rubric files, currently unavailable.                                          |
 | `docs/decisions/`                                     | Bootstrap and UI-kit foundation decisions.                                                         |

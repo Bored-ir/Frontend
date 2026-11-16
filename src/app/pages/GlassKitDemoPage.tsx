@@ -123,6 +123,12 @@ function GlassKitContent() {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <a
+              href="/sprint-board"
+              className="inline-flex h-button-sm items-center rounded-control border border-glass-border bg-glass-field px-3 text-xs font-medium text-text hover:bg-glass-strong"
+            >
+              Sprint Board
+            </a>
+            <a
               href="/ui-kit"
               className={cn(
                 'inline-flex h-button-sm items-center justify-center rounded-control border border-glass-border',

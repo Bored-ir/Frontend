@@ -22,7 +22,10 @@ export type ModalProps = {
   size?: ModalSize;
   surface?: UiSurface;
   className?: string;
+  classNames?: { header?: string; body?: string; closeButton?: string };
   placement?: 'center' | 'end';
+  header?: ReactNode;
+  closeLabel?: string;
 };
 
 const toneIconWrap: Record<NonNullable<ModalProps['tone']>, string> = {
@@ -50,7 +53,10 @@ export function Modal({
   size = 'standard',
   surface = 'solid',
   className,
+  classNames = {},
   placement = 'center',
+  header,
+  closeLabel = 'Close dialog',
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -158,51 +164,73 @@ export function Modal({
             className={cn(
               'flex shrink-0 items-start justify-between gap-3 px-modal py-4',
               surface === 'glass' ? 'border-b border-glass-border' : 'border-b border-border',
+              classNames.header,
             )}
           >
-            <div
-              className={cn(
-                'flex min-w-0 items-start gap-3',
-                icon ? 'flex-col sm:flex-row' : undefined,
-              )}
-            >
-              {icon ? (
-                <span
-                  className={cn(
-                    'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
-                    toneIconWrap[tone],
-                  )}
-                >
-                  {icon}
-                </span>
-              ) : null}
-              <div className="min-w-0 space-y-1">
-                <h2 id={titleId} className="text-base font-semibold text-text">
+            {header ? (
+              <>
+                <h2 id={titleId} className="sr-only">
                   {title}
                 </h2>
-                {description ? (
-                  <p
-                    id={descriptionId}
-                    className="text-sm text-text-muted [overflow-wrap:anywhere]"
-                  >
+                {description && (
+                  <p id={descriptionId} className="sr-only">
                     {description}
                   </p>
+                )}
+                <div className="flex min-w-0 flex-1 items-center gap-2">{header}</div>
+              </>
+            ) : (
+              <div
+                className={cn(
+                  'flex min-w-0 items-start gap-3',
+                  icon ? 'flex-col sm:flex-row' : undefined,
+                )}
+              >
+                {icon ? (
+                  <span
+                    className={cn(
+                      'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
+                      toneIconWrap[tone],
+                    )}
+                  >
+                    {icon}
+                  </span>
                 ) : null}
+                <div className="min-w-0 space-y-1">
+                  <h2 id={titleId} className="text-base font-semibold text-text">
+                    {title}
+                  </h2>
+                  {description ? (
+                    <p
+                      id={descriptionId}
+                      className="text-sm text-text-muted [overflow-wrap:anywhere]"
+                    >
+                      {description}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            )}
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close dialog"
+              aria-label={closeLabel}
               onClick={onClose}
-              className="shrink-0"
+              className={cn('shrink-0', classNames.closeButton)}
             >
               <XIcon className="size-4" />
             </Button>
           </div>
 
           {children ? (
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-modal py-4">{children}</div>
+            <div
+              className={cn(
+                'min-h-0 flex-1 space-y-3 overflow-y-auto px-modal py-4',
+                classNames.body,
+              )}
+            >
+              {children}
+            </div>
           ) : null}
 
           {footer ? (

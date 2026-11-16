@@ -1,0 +1,115 @@
+.home-glass-scene {
+  position: relative;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--kb-bg);
+}
+
+.home-topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.home-topbar .app-header {
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.home-layout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.home-desktop-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100dvh;
+  flex: 0 0 16.5rem;
+  padding-inline-start: 1rem;
+  padding-block: 0.75rem;
+}
+
+.home-desktop-sidebar .floating-sidebar {
+  overflow: hidden;
+  border: 1px solid var(--kb-glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--kb-glass-shadow);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+.home-main {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.home-content-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100dvh;
+}
+
+.home-mobile-navigation {
+  display: none;
+}
+
+.home-mobile-sidebar-modal {
+  inline-size: min(20rem, calc(100vw - 2rem));
+}
+
+.home-mobile-sidebar-modal .floating-sidebar {
+  inline-size: 100%;
+  min-block-size: min(65dvh, 38rem);
+  border: 1px solid var(--kb-glass-border);
+  border-radius: var(--radius-card);
+}
+
+.home-workspace-modal > div:nth-child(2) {
+  background: var(--kb-glass);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+.home-workspace-modal > div:last-child {
+  border-color: var(--kb-glass-border);
+  background: var(--kb-glass);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+@media (max-width: 767px) {
+  .home-topbar {
+    padding: 0.5rem;
+  }
+
+  .home-mobile-navigation {
+    display: inline-flex;
+  }
+
+  .home-desktop-sidebar {
+    display: none;
+  }
+
+  .home-main {
+    padding-block-start: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-glass-scene *,
+  .home-glass-scene *::before,
+  .home-glass-scene *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

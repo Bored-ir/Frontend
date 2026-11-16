@@ -1,5 +1,30 @@
 # Shared UI kit
 
+The Sprint Board consumes these same components. `Button` accepts an optional React 19 ref for native
+drag handles; its default styles and other consumers are preserved. `FloatingSidebar` accepts a
+controlled collapsed state and an optional footer without changing its five gallery variants.
+The board reuses the gallery's glass variant directly; application geometry lives in scoped board CSS.
+`SidebarLink.disabled` represents
+unavailable destinations without fake navigation. The shared `TaskCard` owns its gallery layout;
+the board's `SprintTaskCard` and stylesheet live in `features/boards/components/`.
+`KanbanColumn` accepts indicator/headerActions/className and optional `classNames` for header,
+titleGroup, title, count, body, empty and addButton. Consumers can style those slots without depending
+on element positions. `ProgressBar` accepts
+fillClassName for semantic gradients. `SidePanel presentation="docked"` is an inert-when-closed,
+non-modal aside with slide/opacity and focus lifecycle. It honors `surface="glass"`, while its
+default surface remains solid. Checklist fields also accept the optional shared `surface` prop;
+existing gallery defaults are preserved. SidePanel's default presentation remains a native modal.
+`presentation="centered"` reuses Modal for expanded task details. Modal's optional custom header and
+close label preserve its accessible title and existing consumer defaults.
+Modal and SidePanel accept optional `classNames` for header, body and closeButton. SelectField accepts
+controlClassName/valueClassName in addition to its existing button/container classes. TextInput,
+SearchInput and Textarea accept native React refs. StatCard supportingText accepts a React node,
+allowing callers to isolate numeric ratios with `bdi` while retaining the surrounding language.
+
+The gallery creation form is extracted to `features/tasks/components/CreateTaskModal.tsx`, reused
+in example, sprint and dossier presentations. It is a feature composition of existing shared
+controls, not a second modal infrastructure. Shared UI never imports it or other feature modules.
+
 Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,
 permissions, API calls and persistence in the caller. The galleries at `/ui-kit` and
 `/ui-kit-glass` share synthetic examples; they are not product screens.

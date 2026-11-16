@@ -12,6 +12,7 @@ type HeaderActionsProps = {
   user: { name: string; avatarUrl?: string };
   onThemeToggle: () => void;
   onLanguageToggle: () => void;
+  showNotifications?: boolean;
   onProfile?: () => void;
   onLogout?: () => void;
 };
@@ -25,6 +26,7 @@ export function HeaderActions({
   onLanguageToggle,
   onProfile,
   onLogout,
+  showNotifications = true,
 }: HeaderActionsProps) {
   const fa = language === 'fa';
   const profileItems = useMemo<DropdownItem[]>(
@@ -101,16 +103,18 @@ export function HeaderActions({
       >
         <LanguageIcon className="size-5" />
       </Button>
-      <DropdownMenu
-        label={fa ? 'اعلان‌ها' : 'Notifications'}
-        items={notificationItems}
-        trigger={
-          <Button variant="ghost" size="icon" surface={surface} className="header-action-button">
-            <BellIcon className="size-5" />
-            <span className="header-notification-dot" aria-hidden="true" />
-          </Button>
-        }
-      />
+      {showNotifications && (
+        <DropdownMenu
+          label={fa ? 'اعلان‌ها' : 'Notifications'}
+          items={notificationItems}
+          trigger={
+            <Button variant="ghost" size="icon" surface={surface} className="header-action-button">
+              <BellIcon className="size-5" />
+              <span className="header-notification-dot" aria-hidden="true" />
+            </Button>
+          }
+        />
+      )}
       <DropdownMenu
         className="header-desktop-account"
         label={fa ? 'منوی حساب کاربری' : 'Account menu'}

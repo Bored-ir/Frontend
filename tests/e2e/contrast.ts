@@ -5,7 +5,8 @@ export async function textContrast(locator: Locator): Promise<number> {
   return locator.evaluate((element) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d');
+    // This canvas resolves CSS colors through pixel reads, rather than rendering a scene.
+    const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('Canvas is required for CSS color resolution');
     function color(value: string) {
       if (!context) return [0, 0, 0, 0];

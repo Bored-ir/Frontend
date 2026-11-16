@@ -111,6 +111,12 @@ function UiKitContent() {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <a
+              href="/sprint-board"
+              className="inline-flex h-button-sm items-center rounded-control border border-border px-3 text-xs font-medium text-text hover:bg-surface-2"
+            >
+              Sprint Board
+            </a>
+            <a
               href="/ui-kit-sidebars"
               className="inline-flex h-button-sm items-center justify-center gap-1.5 rounded-control border border-border px-3 text-xs font-medium text-text transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-focus"
             >

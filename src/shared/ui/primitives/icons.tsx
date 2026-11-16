@@ -244,6 +244,23 @@ export function LockIcon(props: IconProps) {
   );
 }
 
+export function SunIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5Z" />
+    </svg>
+  );
+}
+
 export function BoardIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -291,6 +308,62 @@ export function SidebarIcon(props: IconProps) {
     <svg {...base(props)}>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16M5.5 8h1M5.5 11h1" />
+    </svg>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+    </svg>
+  );
+}
+export function FilterIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />
+    </svg>
+  );
+}
+// export function SunIcon(props: IconProps) {
+//   return (
+//     <svg {...base(props)}>
+//       <circle cx="12" cy="12" r="4" />
+//       <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" />
+//     </svg>
+//   );
+// }
+// export function MoonIcon(props: IconProps) {
+//   return (
+//     <svg {...base(props)}>
+//       <path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" />
+//     </svg>
+//   );
+// }
+export function ExpandIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+    </svg>
+  );
+}
+export function SendIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m3 3 18 9-18 9 3-9-3-9ZM6 12h15" />
+    </svg>
+  );
+}
+
+export function GripIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path
+        d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

@@ -1,0 +1,10 @@
+export type Language = 'en' | 'fa';
+export const tr = (language: Language, english: string, persian: string) =>
+  language === 'fa' ? persian : english;
+export function formatTimestamp(value: string, language: Language) {
+  // API instants include offsets; display in the browser's local timezone, with a full date on demand.
+  return new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR' : 'en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
