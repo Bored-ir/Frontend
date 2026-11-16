@@ -23,26 +23,22 @@ type TriggerProps = {
   onClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
-export type DatePickerPopoverProps = {
+export type DatePickerPopoverProps = Omit<DatePickerProps, 'className'> & {
   trigger: ReactNode;
-  value: Date | null;
-  onChange: (value: Date | null) => void;
   label?: string;
   className?: string;
-  locale?: DatePickerProps['locale'];
-  weekStartsOn?: DatePickerProps['weekStartsOn'];
-  labels?: DatePickerProps['labels'];
 };
 
 export function DatePickerPopover({
   trigger,
   value,
   onChange,
-  label = 'Pick a date',
+  calendar = 'gregory',
+  label = calendar === 'persian' ? 'انتخاب تاریخ' : 'Pick a date',
   className,
   locale,
-  weekStartsOn,
-  labels,
+  dir = calendar === 'persian' ? 'rtl' : undefined,
+  ...pickerProps
 }: DatePickerPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -75,7 +71,12 @@ export function DatePickerPopover({
   );
 
   return (
-    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+    <div
+      ref={rootRef}
+      lang={locale ?? (calendar === 'persian' ? 'fa-IR' : undefined)}
+      dir={dir}
+      className={cn('relative inline-flex', className)}
+    >
       {renderedTrigger}
       {open && typeof document !== 'undefined' ? (
         <OverlayPortal>
@@ -92,9 +93,10 @@ export function DatePickerPopover({
           >
             <DatePicker
               value={value}
+              calendar={calendar}
               {...(locale ? { locale } : {})}
-              {...(weekStartsOn !== undefined ? { weekStartsOn } : {})}
-              {...(labels ? { labels } : {})}
+              {...(dir ? { dir } : {})}
+              {...pickerProps}
               onChange={(next) => {
                 onChange(next);
                 popup.close();

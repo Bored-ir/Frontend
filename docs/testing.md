@@ -432,3 +432,48 @@ flows. Add behavior/failure coverage for permissions, malformed input, async rac
 optimistic rollback as those behaviors are implemented. Do not invent backend coverage quotas or
 count these smoke tests as real integration. Full-project under-30-second evidence is still pending;
 the unit timing alone is insufficient. Client reporting/error capture also awaits an agreed service.
+
+## Sprint date pickers and Solar Hijri calendar (2026-11-16)
+
+Branch: `feature/ui-kit`, based on `e52a4e0`. Linux, Bun 1.4.4, Node 26.13.0 and installed
+Chrome through the existing `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` override. These are local UI kit
+gallery checks with fixed synthetic sprint dates, not authenticated product/API integration.
+
+- `bun install --frozen-lockfile` passed without manifest or lockfile changes.
+- `bun run test:unit`: **54/54 passed**, 15 files, 21.56 seconds. Date-picker regressions cover
+  exact inclusive 14-day counts across Gregorian months, disabled dates, all supported keyboard
+  boundaries, changed-sprint drafts, invalid/reversed bounds, one-day ranges, Esfand leap years,
+  Nowruz, 31-to-30-day Persian navigation, Gregorian Persian-language compatibility and popup
+  forwarding/focus restoration.
+- The 13 date-picker cases also passed separately under `TZ=Asia/Tehran` and
+  `TZ=America/New_York`. Persian month calculations include the New York spring DST transition.
+- `bun run lint` and strict app/tooling `bun run typecheck` passed. `bun run build` passed;
+  main JS is 352.07 kB (102.15 kB gzip), main CSS 63.09 kB (11.80 kB gzip), compared with the
+  prior recorded branch assets of 348.07/101.05 kB JS and 62.69/11.73 kB CSS.
+- Final targeted browser run: **12/12 passed in 1.7 minutes**, desktop Chrome and Pixel 7
+  emulation. Eight new cases cover both surfaces and themes; four existing nested-overlay cases
+  retain keyboard entry, Escape, focus return and viewport collision coverage. New assertions
+  cover exact enabled-day counts, Persian RTL arrows across Nowruz, real disabled controls,
+  draft/apply/clear, localized portal language, focus restoration and 320/768/1440px overflow.
+  Glass checks verify 24px blur, saturation, strong surface opacity (76%/80%), sheen/shadow and
+  at least 4.5:1 computed selected-day/action text contrast. Popup bounds/focus are also checked
+  explicitly at 320px. Default timeouts/assertions were retained.
+- Visually reviewed light/dark glass examples, desktop Persian popup and mobile/320px Persian
+  popup screenshots. Routine images remain ignored under `test-results/date-picker-*/`.
+- Changed-file formatting, whitespace and dependency/artifact hygiene passed. Full
+  `bun run format:check` still fails on two unchanged baseline files: `src/app/App.tsx` and
+  `src/shared/ui/navigation/Header.tsx`. Both match HEAD; no unrelated formatting was performed.
+  Aggregate/full-browser-suite success is not claimed. Other engines, physical devices and
+  screen-reader output remain unverified.
+
+Reproduce the targeted browser checks after building:
+
+```sh
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/date-picker.spec.ts tests/e2e/ui-kit-extension.spec.ts --grep 'sprint limits|nested overlays'
+```
+
+The existing Persian-format Gregorian popup assertion now expects the explicit `fa-IR` locale
+on its portal. Production consumers supply their sprint bounds and agreed date-only API mapping;
+the UI kit does not infer sprint duration or change backend contracts. See
+[ADR 0004](decisions/0004-date-picker-calendars.md) and the
+[component contract](../src/shared/ui/README.md).
