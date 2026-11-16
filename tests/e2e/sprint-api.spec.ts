@@ -22,10 +22,7 @@ type MockOptions = { failCreate?: boolean; status?: number; empty?: boolean };
 async function mockBoard(page: Page, options: MockOptions = {}) {
   let lists = options.empty
     ? []
-    : [
-        structuredClone(testList),
-        { ...testList, id: 7, name: 'Done', list_type: 'done' as const, position: 2, cards: [] },
-      ];
+    : [structuredClone(testList), { ...testList, id: 7, name: 'Done', position: 2, cards: [] }];
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
   await installCatalogMocks(page);
@@ -87,6 +84,20 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
           ...list,
           cards: list.cards.filter((c) => c.priority === url.searchParams.get('priority')),
         }));
+      if (url.searchParams.has('label'))
+        filtered = filtered.map((list) => ({
+          ...list,
+          cards: list.cards.filter((card) =>
+            card.labels.some((label) => label.name === url.searchParams.get('label')),
+          ),
+        }));
+      if (url.searchParams.has('story_point'))
+        filtered = filtered.map((list) => ({
+          ...list,
+          cards: list.cards.filter(
+            (card) => card.story_point === Number(url.searchParams.get('story_point')),
+          ),
+        }));
       await route.fulfill({ json: { ...testKanban, lists: filtered } });
       return;
     }
@@ -116,8 +127,8 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.locator('.sprint-board')).toContainText('API mode');
-  await expect(page.locator('.sprint-task-card')).toContainText('KB-10001');
-  await expect(page.locator('.sprint-task-card')).toContainText('Critical');
+  await expect(page.locator('.sprint-task-card')).toContainText('KB-1');
+  await expect(page.locator('.sprint-task-card')).toContainText('High');
   await expect(page.locator(isMobile ? '.sprint-mobile-summary' : '.sprint-metrics')).toContainText(
     '20%',
   );
@@ -129,6 +140,8 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   const details = page.getByRole('complementary', { name: 'Task details' });
   await expect(details).toContainText('Server assignee');
+  await expect(details).toContainText('Second assignee');
+  await expect(page.locator('.sprint-task-card')).toContainText('1/2');
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
   await expect(details.getByLabel('Due date-time')).toHaveValue(testCard.due_date ?? '');
   await expect(details).toContainText('unavailable in the API');
@@ -145,15 +158,15 @@ test('mocked API search, filters, clearing and selected task survive successful 
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await expect(page.getByText(/selected task is absent/)).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-10001');
-  await page.getByRole('button', { name: 'Category', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-1');
+  await page.getByRole('button', { name: 'Label', exact: true }).click();
   await page.getByRole('option', { name: 'Engineering', exact: true }).click();
   await page.getByRole('button', { name: 'Story points', exact: true }).click();
   await page.getByRole('option', { name: '0', exact: true }).click();
   await expect
     .poll(() =>
       requests.some(
-        (r) => r.path.includes('category=Engineering') && r.path.includes('story_point=0'),
+        (r) => r.path.includes('label=Engineering') && r.path.includes('story_point=0'),
       ),
     )
     .toBe(true);
@@ -401,7 +414,7 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   const create = page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create');
   await expect(create).toBeDisabled();
   await create.click({ force: true });
-  const handle = page.getByRole('button', { name: 'Drag task: KB-10001', exact: true });
+  const handle = page.getByRole('button', { name: 'Drag task: KB-1', exact: true });
   await expect(handle).toBeDisabled();
   const bounds = await handle.boundingBox();
   if (!bounds) throw new Error('The disabled drag handle must remain discoverable.');
@@ -410,7 +423,7 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await page.mouse.move(bounds.x + 90, bounds.y + 90, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
-  await page.getByRole('button', { name: 'Actions for KB-10001', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for KB-1', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await task.focus();
@@ -426,4 +439,32 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('dialog', { name: /Create task/ })).toHaveCount(0);
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+
+test('mocked completed cards use server completion regardless of list name', async ({ page }) => {
+  await mockBoard(page);
+  await page.route('**/api/boards/42/lists/', (route) =>
+    route.fulfill({
+      json: {
+        ...testKanban,
+        lists: [
+          {
+            ...testList,
+            name: 'Review',
+            cards: [
+              {
+                ...testCard,
+                is_completed: true,
+                completed_at: testCard.updated_at,
+                done_label: { id: 3, name: 'Delivered' },
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await navigateToBoard(page, '/sprint-board?board=42');
+  await expect(page.locator('.sprint-task-card')).toHaveAttribute('data-completed', 'true');
+  await expect(page.locator('.sprint-task-card')).toContainText('KB-1');
 });

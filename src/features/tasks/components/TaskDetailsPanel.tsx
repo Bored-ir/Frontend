@@ -67,7 +67,10 @@ export function TaskDetailsPanel({
   const fa = locale === 'fa';
   if (!task) return null;
   const cycleNumber = readOnly ? task.sprintNumber : sprintNumber;
-  const assignee = people.find((person) => person.id === task.assigneeId);
+  const assignees = people.filter((person) =>
+    (task.assigneeIds ?? [task.assigneeId]).includes(person.id),
+  );
+  const assignee = assignees[0];
   const update = (changes: Partial<TaskInput>) => {
     if (!readOnly) onUpdate(task.id, changes);
   };
@@ -100,7 +103,9 @@ export function TaskDetailsPanel({
       header={
         <>
           <div className="sprint-detail-chips">
-            {(task.category ? [task.category] : []).map((category) => (
+            {(
+              task.labels?.map((label) => label.name) ?? (task.category ? [task.category] : [])
+            ).map((category) => (
               <Badge key={category} tone="primary">
                 {category}
               </Badge>
@@ -172,7 +177,7 @@ export function TaskDetailsPanel({
             <span>{fa ? 'چرخهٔ فعال' : 'Active cycle'}</span>
           </p>
         )}
-        <bdi className="sprint-detail-key">{formatTaskKey(task.backendId)}</bdi>
+        <bdi className="sprint-detail-key">{formatTaskKey(task.cardNumber ?? task.backendId)}</bdi>
         {editingId === task.id ? (
           <form
             className="sprint-title-edit"
@@ -217,7 +222,8 @@ export function TaskDetailsPanel({
                     size="sm"
                   />
                   <span className="sprint-detail-control-label">
-                    {assignee?.name ?? (fa ? 'بدون مسئول' : 'Unassigned')}
+                    {assignees.map((person) => person.name).join(', ') ||
+                      (fa ? 'بدون مسئول' : 'Unassigned')}
                   </span>
                 </Button>
               }
@@ -281,7 +287,9 @@ export function TaskDetailsPanel({
               </strong>
             </div>
             <div className="sprint-dossier-tags">
-              {(task.category ? [task.category] : []).map((category) => (
+              {(
+                task.labels?.map((label) => label.name) ?? (task.category ? [task.category] : [])
+              ).map((category) => (
                 <Badge key={category}>{category}</Badge>
               ))}
             </div>

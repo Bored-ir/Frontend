@@ -1,11 +1,9 @@
 import { z } from 'zod/mini';
-import { taskPriorityValues } from '../../../shared/lib/task-priority';
 
 export const integerId = z.int();
 const nonnegative = z.int().check(z.nonnegative());
 export const dateTime = z.iso.datetime({ offset: true });
-export const prioritySchema = z.enum(taskPriorityValues);
-export const listTypeSchema = z.enum(['todo', 'in_progress', 'review', 'done', 'custom']);
+export const prioritySchema = z.enum(['high', 'medium', 'low']);
 export const boardSchema = z.object({
   id: integerId,
   workspace_id: integerId,
@@ -13,21 +11,24 @@ export const boardSchema = z.object({
   description: z.string(),
   owner: integerId,
   current_sprint_number: z.int(),
+  sprint_started_at: dateTime,
   sprint_duration_days: z.int(),
   category: z.string(),
-  background_color: z.optional(z.string()),
+  icon_id: z.int().check(z.minimum(1), z.maximum(20)),
   created_at: dateTime,
   updated_at: dateTime,
   is_archived: z.boolean(),
 });
 const userSummary = z.object({ id: integerId, display_name: z.string() });
+const labelSummary = z.object({ id: integerId, name: z.string() });
 export const cardSchema = z.object({
   id: integerId,
+  card_number: integerId,
   title: z.string(),
   description: z.string(),
   created_by_user: userSummary,
-  assignee: z.nullable(userSummary),
-  category: z.string(),
+  assignees: z.array(userSummary),
+  labels: z.array(labelSummary),
   priority: prioritySchema,
   priority_display: z.string(),
   story_point: z.nullable(nonnegative),
@@ -37,23 +38,21 @@ export const cardSchema = z.object({
   created_at: dateTime,
   updated_at: dateTime,
   completed_at: z.nullable(dateTime),
-  is_completed: z.string(),
-  done_label: z.string(),
-  checklist_count: z.string(),
-  checklist_items_total: z.string(),
-  checklist_items_completed: z.string(),
-  checklist_progress_percentage: z.string(),
-  task_duration_seconds: z.string(),
-  elapsed_seconds: z.string(),
-  time_remaining_seconds: z.string(),
-  is_overdue: z.string(),
+  is_completed: z.boolean(),
+  done_label: z.nullable(labelSummary),
+  checklist_count: nonnegative,
+  checklist_items_total: nonnegative,
+  checklist_items_completed: nonnegative,
+  checklist_progress_percentage: z.number(),
+  task_duration_seconds: z.nullable(nonnegative),
+  elapsed_seconds: nonnegative,
+  time_remaining_seconds: z.nullable(z.int()),
+  is_overdue: z.boolean(),
 });
 export const boardListSchema = z.object({
   id: integerId,
   name: z.string(),
   description: z.string(),
-  list_type: z.optional(listTypeSchema),
-  list_type_display: z.optional(z.string()),
   position: nonnegative,
   color: z.string(),
   created_at: dateTime,
@@ -65,6 +64,7 @@ export const kanbanSchema = z.object({
     id: integerId,
     name: z.string(),
     category: z.string(),
+    icon_id: z.int().check(z.minimum(1), z.maximum(20)),
     created_at: dateTime,
     current_sprint_number: z.int(),
     sprint_duration_days: z.int(),
@@ -78,7 +78,7 @@ export const filterOptionsSchema = z.object({
   board_name: z.string(),
   board_category: z.nullable(z.string()),
   priorities: z.array(z.object({ value: prioritySchema, label: z.string() })),
-  categories: z.optional(z.array(z.string())),
+  labels: z.array(z.string()),
   story_points: z.array(nonnegative),
 });
 const progress = z.object({

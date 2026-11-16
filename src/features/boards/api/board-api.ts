@@ -19,7 +19,7 @@ import type { TaskPriority } from '../../../shared/lib/task-priority';
 export type BoardFilters = {
   search?: string;
   priority?: TaskPriority | '';
-  category?: string;
+  label?: string;
   story_point?: number | null;
 };
 const boardPath = (id: number) => `/api/boards/${integerId.parse(id)}/`;

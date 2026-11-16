@@ -1,26 +1,30 @@
 # API integration contract
 
-For this feature, the user-supplied `KarBoard API (1).yaml` is authoritative. The older observed
-auth contracts below remain unchanged except login, refresh and logout.
+The user-supplied **KarBoard API (2).yaml** (OpenAPI 3.0.3, API 1.0.0) is authoritative
+for the current Sprint Board integration. Earlier sections below describe historical contracts.
 
-Interactive docs: <https://api.karboard.fpna.ir/api/docs/>
-OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
+## Populated board migration (2026-11-16)
 
-## Consolidated repair baseline (2026-11-16)
+- Board metadata reads `icon_id` and `sprint_started_at`; Kanban board summaries include `icon_id`.
+- Nested cards use `card_number`, `assignees: UserSummary[]`, and `labels: { id, name }[]`.
+  All assignees and labels survive adaptation; card numbers are displayed while entity IDs identify
+  mutations and selection. Labels render as individual card badges; the demo category field stays empty for API cards.
+- Completion/overdue flags are booleans, checklist counts/durations are integers, and checklist
+  progress is numeric. `done_label`, task duration and remaining time can be null. Remaining time
+  may be negative. No string coercion or fallback fixture data is used.
+- `GET /api/boards/{id}/lists/` accepts `search`, `priority` (`high`, `medium`, `low`), `label`,
+  and `story_point` (including zero). `GET .../filters/` supplies `labels`, priorities and story points.
+  The API label selector sends `label`; demo category filtering remains local to demo data.
+- Lists expose no semantic type. The adapter does not infer completion from names or positions;
+  completion remains a card-level server field.
+- `POST .../lists/` accepts only `name`, optional `description`, `position`, and `color`.
+  The presentation controller sends `{ name }`; strict request validation rejects `list_type`.
+  `PATCH .../lists/{list_id}/` sends the changed name or position; deletes handle 204.
+- Authentication, session partitioning, stale-response handling and list mutation reconciliation
+  continue through the shared transport/query layer. This migration does not enable task writes.
 
-Login, catalog and Sprint Board share one memory-only JWT session and refresh flow. Login opens
-`/home` by default; a validated `returnTo=/sprint-board` opens the owned-board chooser. Board links
-and browser history retain that session without reloading the document.
-
-The previously verified list-save repairs are now reconciled: list creation sends `{ name }`,
-responses may omit semantic list types and board background color, and missing category options
-disable that filter explicitly. Labels are not silently converted to categories. A historical
-user-authorized desktop check on 2026-11-14 verified login, board selection and one temporary empty
-list create/read/delete lifecycle; that evidence did not cover populated cards or member roles.
-
-The older Sprint Board baseline below is retained as implementation history. Its populated-card
-DTOs have not been migrated to the newer assignees/labels/completion representation. The next API
-contract will govern that separate migration; this repair does not enable new task endpoints.
+Verification uses contract-aligned synthetic responses, including populated cards and a browser
+list-create flow. No live authenticated backend environment was used in this session.
 
 # API Integration Status
 

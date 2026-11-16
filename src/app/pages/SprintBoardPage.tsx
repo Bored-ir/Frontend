@@ -274,7 +274,12 @@ export function SprintBoardView({
                 {locale === 'fa' ? 'این برد فهرستی ندارد.' : 'This board has no lists.'}
               </p>
             )}
-            {(query || priority || myWork || filters.category || filters.storyPoint !== null) && (
+            {(query ||
+              priority ||
+              myWork ||
+              filters.category ||
+              filters.label ||
+              filters.storyPoint !== null) && (
               <div className="sprint-filter-summary" role="status">
                 <span>
                   {api?.showingPreviousResults ? (

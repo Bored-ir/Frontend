@@ -191,13 +191,15 @@ export function BoardColumns({
                   }
                 >
                   {columnTasks.map((task, taskIndex) => {
-                    const assignee = people.find((person) => person.id === task.assigneeId);
+                    const assignees = people.filter((person) =>
+                      (task.assigneeIds ?? [task.assigneeId]).includes(person.id),
+                    );
                     const checked = task.checklist.filter((item) => item.completed).length;
                     return (
                       <BoardTaskSlot
                         key={task.id}
                         id={task.id}
-                        taskKey={formatTaskKey(task.backendId)}
+                        taskKey={formatTaskKey(task.cardNumber ?? task.backendId)}
                         title={task.title}
                         columnId={column.id}
                         index={taskIndex}
@@ -207,18 +209,18 @@ export function BoardColumns({
                         <SprintTaskCard
                           openRef={(element) => onTaskOpenRef(task.id, element)}
                           title={task.title}
-                          taskId={formatTaskKey(task.backendId)}
+                          taskId={formatTaskKey(task.cardNumber ?? task.backendId)}
                           selected={selectedId === task.id}
                           onOpen={() => onSelect(task)}
-                          completed={column.completion === 'complete'}
+                          completed={task.isCompleted ?? column.completion === 'complete'}
                           actions={
                             <DropdownMenu
-                              label={`Actions for ${formatTaskKey(task.backendId)}`}
+                              label={`Actions for ${formatTaskKey(task.cardNumber ?? task.backendId)}`}
                               trigger={
                                 <Button
                                   variant="outline"
                                   size="icon"
-                                  aria-label={`Actions for ${formatTaskKey(task.backendId)}`}
+                                  aria-label={`Actions for ${formatTaskKey(task.cardNumber ?? task.backendId)}`}
                                 >
                                   <MoreIcon />
                                 </Button>
@@ -265,11 +267,14 @@ export function BoardColumns({
                             value: task.priority,
                             label: taskPriorityConfig[task.priority][locale],
                           }}
-                          tags={(task.category ? [task.category] : []).map((label) => ({
+                          tags={(
+                            task.labels?.map((label) => label.name) ??
+                            (task.category ? [task.category] : [])
+                          ).map((label) => ({
                             label,
                             className: categoryClass(label),
                           }))}
-                          people={assignee ? [{ name: assignee.name }] : []}
+                          people={assignees.map((person) => ({ name: person.name }))}
                           {...(task.comments.length ? { commentCount: task.comments.length } : {})}
                           {...(task.checklist.length
                             ? {

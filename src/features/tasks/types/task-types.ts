@@ -29,8 +29,16 @@ export type SprintTask = TaskInput & {
   updatedAt?: string;
   completedAt?: string | null;
   sprintNumber?: number | null;
-  isCompleted?: string;
-  checklistSummary?: { total: string; completed: string; percentage: string };
+  cardNumber?: number;
+  assigneeIds?: string[];
+  labels?: { id: number; name: string }[];
+  doneLabel?: { id: number; name: string } | null;
+  isOverdue?: boolean;
+  durationSeconds?: number | null;
+  elapsedSeconds?: number;
+  remainingSeconds?: number | null;
+  isCompleted?: boolean;
+  checklistSummary?: { total: number; completed: number; percentage: number };
   order: number;
   comments: TaskComment[];
 };
