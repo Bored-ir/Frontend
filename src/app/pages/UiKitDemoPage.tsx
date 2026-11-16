@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AdvancedKitExamples } from './AdvancedKitExamples';
+import { DatePickerExamples } from './DatePickerExamples';
 
 import {
   graphiteSunset,
@@ -477,6 +478,7 @@ function UiKitContent() {
           </div>
         </Section>
         <AdvancedKitExamples />
+        <DatePickerExamples />
       </main>
 
       <Modal
