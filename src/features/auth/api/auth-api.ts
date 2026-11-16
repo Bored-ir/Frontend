@@ -39,7 +39,7 @@ export type LoginRequestDto = {
 };
 
 const loginResponseSchema = z.object({
-  message: z.string(),
+  message: z.string().optional(),
   access: z.string().min(1),
   refresh: z.string().min(1),
 });

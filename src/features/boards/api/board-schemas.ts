@@ -15,7 +15,7 @@ export const boardSchema = z.object({
   current_sprint_number: z.int(),
   sprint_duration_days: z.int(),
   category: z.string(),
-  background_color: z.string(),
+  background_color: z.optional(z.string()),
   created_at: dateTime,
   updated_at: dateTime,
   is_archived: z.boolean(),
@@ -52,8 +52,8 @@ export const boardListSchema = z.object({
   id: integerId,
   name: z.string(),
   description: z.string(),
-  list_type: listTypeSchema,
-  list_type_display: z.string(),
+  list_type: z.optional(listTypeSchema),
+  list_type_display: z.optional(z.string()),
   position: nonnegative,
   color: z.string(),
   created_at: dateTime,
@@ -78,7 +78,7 @@ export const filterOptionsSchema = z.object({
   board_name: z.string(),
   board_category: z.nullable(z.string()),
   priorities: z.array(z.object({ value: prioritySchema, label: z.string() })),
-  categories: z.array(z.string()),
+  categories: z.optional(z.array(z.string())),
   story_points: z.array(nonnegative),
 });
 const progress = z.object({
@@ -113,7 +113,6 @@ export const boardStatusSchema = z.object({
 export const createListSchema = z.strictObject({
   name: z.string().check(z.trim(), z.minLength(1), z.maxLength(255)),
   description: z.optional(z.string()),
-  list_type: z.optional(listTypeSchema),
   position: z.optional(nonnegative),
   color: z.optional(z.string().check(z.maxLength(7))),
 });

@@ -43,9 +43,9 @@ export function mapList(list: BoardListDto): BoardColumn {
     backendId: list.id,
     name: list.name,
     persian: list.name,
-    listType: list.list_type,
+    listType: list.list_type ?? 'custom',
     order: list.position,
-    tone: listTones[list.list_type],
+    tone: listTones[list.list_type ?? 'custom'],
     completion: list.list_type === 'done' ? 'complete' : 'unfinished',
   };
 }
@@ -62,7 +62,7 @@ export function mapBoard(
     name: board.name,
     description: board.description,
     category: board.category,
-    backgroundColor: board.background_color,
+    ...(board.background_color !== undefined ? { backgroundColor: board.background_color } : {}),
     sprintNumber: kanban.board.current_sprint_number,
     sprintDurationDays: kanban.board.sprint_duration_days,
     isArchived: board.is_archived,

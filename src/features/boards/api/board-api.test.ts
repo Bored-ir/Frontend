@@ -29,6 +29,35 @@ test('validates boards, nested Kanban and forward-compatible fields without coer
   expect(boardSchema.safeParse({ ...testBoard, id: '42' }).success).toBe(false);
   expect(() => parseResponse(boardSchema, { ...testBoard, name: 12 })).toThrow('name');
 });
+test('accepts observed boards without a background color and omits it from presentation', async () => {
+  const response: Record<string, unknown> = { ...testBoard, icon_id: 1 };
+  delete response.background_color;
+  vi.spyOn(http, 'apiRequest').mockResolvedValue([response]);
+  const boards = await boardApi.list();
+  expect(boards[0]?.id).toBe(testBoard.id);
+  const board = boardSchema.parse(response);
+  expect(mapBoard(board, testKanban)).not.toHaveProperty('backgroundColor');
+  expect(boardSchema.safeParse({ ...response, background_color: 123 }).success).toBe(false);
+});
+test('accepts current list responses without semantic list types or category filter options', async () => {
+  const list: Record<string, unknown> = { ...testList };
+  delete list.list_type;
+  delete list.list_type_display;
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(list);
+  const created = await boardApi.createList(42, { name: 'New' });
+  expect(mapList(created)).toMatchObject({ listType: 'custom', completion: 'unfinished' });
+  expect(createListSchema.safeParse({ name: 'New', list_type: 'custom' }).success).toBe(false);
+
+  request.mockResolvedValue({
+    board_id: 42,
+    board_name: 'API board',
+    board_category: null,
+    priorities: [],
+    labels: [],
+    story_points: [],
+  });
+  expect(await boardApi.filters(42)).not.toHaveProperty('categories');
+});
 test.each(taskPriorityValues)('accepts backend priority %s', (priority) =>
   expect(cardSchema.parse({ ...testCard, priority }).priority).toBe(priority),
 );
@@ -75,11 +104,11 @@ test('preserves nulls, offsets and integer identities through adapters; orders l
 });
 test('writes exact request DTOs, checks unsupported fields and handles 204 deletes', async () => {
   const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(testKanban.lists[0]);
-  await boardApi.createList(42, { name: 'New', list_type: 'custom' });
+  await boardApi.createList(42, { name: 'New' });
   expect(request).toHaveBeenCalledWith('/api/boards/42/lists/', {
     method: 'POST',
     auth: 'protected',
-    body: { name: 'New', list_type: 'custom' },
+    body: { name: 'New' },
   });
   await boardApi.updateList(42, 6, { position: 0 });
   expect(request).toHaveBeenLastCalledWith('/api/boards/42/lists/6/', {

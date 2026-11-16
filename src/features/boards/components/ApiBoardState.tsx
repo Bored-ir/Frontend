@@ -18,7 +18,7 @@ export function ApiBoardState({
   const status = error instanceof ApiError ? error.status : 0;
   const en =
     authenticationRequired || status === 401
-      ? 'Authentication required. Connect an authorized session to view this board.'
+      ? 'Authentication required. Log in to view your boards.'
       : status === 403
         ? 'You do not have permission for this action.'
         : status === 404
@@ -46,6 +46,11 @@ export function ApiBoardState({
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
     >
       <p>{locale === 'fa' ? fa : en}</p>
+      {(authenticationRequired || status === 401) && (
+        <a className="inline-block py-2 text-primary underline" href="/login">
+          {locale === 'fa' ? 'ورود به حساب' : 'Log in'}
+        </a>
+      )}
       {!loading && !authenticationRequired && status !== 401 && onRetry && (
         <Button onClick={onRetry}>{locale === 'fa' ? 'تلاش دوباره' : 'Retry'}</Button>
       )}

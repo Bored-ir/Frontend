@@ -54,13 +54,18 @@ export function ApiBoardOverview({
           surface="glass"
           label={fa ? 'دسته‌بندی' : 'Category'}
           value={filters.category}
-          disabled={!api.options.data}
+          disabled={!api.options.data?.categories}
           onValueChange={filters.setCategory}
           options={[
             { value: '', label: fa ? 'همه' : 'All' },
-            ...(api.options.data?.categories.map((c) => ({ value: c, label: c })) ?? []),
+            ...(api.options.data?.categories?.map((c) => ({ value: c, label: c })) ?? []),
           ]}
         />
+        {api.options.data && !api.options.data.categories && (
+          <p className="text-sm text-text-muted">
+            {fa ? 'فیلتر دسته‌بندی در دسترس نیست.' : 'Category filtering is unavailable.'}
+          </p>
+        )}
         <SelectField
           surface="glass"
           label={fa ? 'امتیاز' : 'Story points'}

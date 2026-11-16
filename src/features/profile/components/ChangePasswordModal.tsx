@@ -85,7 +85,11 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
   function refreshCaptcha() {
     setCaptchaIndex((index) => (index + 1) % captchaSamples.length);
     setCaptchaInput('');
-    setErrors((current) => ({ ...current, captcha: undefined }));
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.captcha;
+      return next;
+    });
     setFormMessage('');
   }
 

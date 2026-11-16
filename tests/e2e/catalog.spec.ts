@@ -171,7 +171,7 @@ test.describe('Catalog edge cases (mocked API)', () => {
     state.workspaces = [];
     state.boards = [];
     await loginToCatalog(page, '/boards');
-    await page.getByRole('button', { name: /Create Board/ }).click();
+    await page.getByRole('button', { name: 'Create Board', exact: true }).click();
     let boardDialog = page.getByRole('dialog', { name: 'Create Board', exact: true });
     await boardDialog.getByRole('button', { name: 'Create Workspace', exact: true }).click();
     const workspaceDialog = page.getByRole('dialog', { name: 'Create Workspace', exact: true });

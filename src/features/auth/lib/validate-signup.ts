@@ -59,10 +59,10 @@ export function validateCaptchaInput(input: string): string | undefined {
 export function hasSignupErrors(errors: SignupFormErrors): boolean {
   return Boolean(
     errors.phone ||
-      errors.password ||
-      errors.confirmPassword ||
-      errors.captcha ||
-      errors.otp ||
-      errors.form,
+    errors.password ||
+    errors.confirmPassword ||
+    errors.captcha ||
+    errors.otp ||
+    errors.form,
   );
 }

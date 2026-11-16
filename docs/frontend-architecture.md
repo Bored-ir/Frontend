@@ -35,9 +35,10 @@ one token refresh with an optional rotation. It retries unauthorized calls once,
 rejects account-race responses and does not retry failed writes. Feature schemas validate network
 inputs. Signup/reset endpoints and marketing pages are preserved. See [API contract](api-contract.md)
 and [known gaps](api-gaps.md).
+
 ## Sprint Board local prototype
 
-The lazy `/sprint-board` route reproduces the user-authorized collage using the existing UI kit.
+The lazy `/sprint-board?mode=demo` route reproduces the user-authorized collage using the existing UI kit.
 `SprintBoardPage` composes board and task features. Board metadata, columns and sample tasks live in
 an isolated fixture; `useSprintBoard` owns their in-memory reducer. Stable column IDs, explicit order
 and completion metadata are independent of display labels and colors. Search/sort filters derive
@@ -173,12 +174,13 @@ attempt documented operations and honor backend denials; there is no invented cu
 privileged owner UI role. Member/notification schemas are incomplete; actual task assignee summaries
 are distinct from a full member roster. See [API gaps](api-gaps.md).
 
-The shared session boundary accepts a replaceable token provider without storage. All requests retain
-cookie credentials; only protected requests request Bearer injection. Explicit session changes and
-401 cancel/remove private queries and reset mutation cache; scope changes prevent previous-account
-responses from becoming current data. 403 does not expire authentication. The host must call
-`setTokenProvider()` on login/logout/account changes; no refresh mechanism or cookie CSRF name is
-invented. The development proxy is separate from production serving and authentication.
+The shared session boundary owns memory-only access/refresh tokens. Login, catalog and Sprint Board
+observe the same session revision; explicit login/logout/account changes cancel/remove private
+queries and reset mutation cache. Both `meta.private` board queries and `private`-prefixed catalog
+queries are cleared. Public cached data is retained. Protected 401 responses coordinate one refresh
+and one retry; rejected refresh or a second 401 expires the session. A 403 retains authentication.
+The transport preserves board `ApiError` classification and auth/catalog `ApiHttpError` compatibility,
+request cancellation and timeouts. The development proxy remains separate from production serving.
 
 Workspace details are fetched only after board metadata supplies its integer workspace ID, with a
 separate session/workspace key. The sidebar uses that response's name rather than a fixture name.
@@ -210,7 +212,7 @@ are needed. Measured loaded script totals, including shared chunks, are in [test
 The API composition keys its board subtree by session scope **and** integer board ID. Explicit host
 account changes reset local board selection, dialogs and filters along with the existing private-cache
 clearing. This prevents transient private UI state from surviving a session switch even if new-account
-cache data is immediately available. No login or token refresh is implemented.
+cache data is immediately available. Login and token refresh use the shared session boundary above.
 
 A failed refresh labels the last available rows without implying that a filter change caused the
 failure: confirmed mutations may also be followed by a failed read. Confirmed list fields remain

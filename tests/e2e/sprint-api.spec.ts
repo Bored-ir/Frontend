@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import {
   testBoard,
   testWorkspace,
@@ -8,6 +9,14 @@ import {
   testList,
   testStatus,
 } from '../../src/features/boards/api/board-test-fixtures';
+
+async function navigateToBoard(page: Page, path: string) {
+  // Keep the authenticated memory session while changing the application route.
+  await page.evaluate((to) => {
+    history.pushState({}, '', to);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
 
 type MockOptions = { failCreate?: boolean; status?: number; empty?: boolean };
 async function mockBoard(page: Page, options: MockOptions = {}) {
@@ -19,6 +28,9 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       ];
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces');
+  await page.route('**/api/accounts/refresh/', (route) => route.fulfill({ status: 401, json: {} }));
   await page.route('**/api/boards/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -101,7 +113,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   isMobile,
 }) => {
   const requests = await mockBoard(page);
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.locator('.sprint-board')).toContainText('API mode');
   await expect(page.locator('.sprint-task-card')).toContainText('KB-10001');
@@ -126,7 +138,7 @@ test('mocked API search, filters, clearing and selected task survive successful 
   page,
 }) => {
   const requests = await mockBoard(page);
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   await page.keyboard.press('Control+k');
   await page.getByRole('searchbox').fill('missing');
@@ -152,13 +164,14 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
   isMobile,
 }) => {
   const requests = await mockBoard(page, { failCreate: true });
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await page.locator('.sprint-add-list').click();
   const dialog = page.getByRole('dialog', { name: 'Add list', exact: true });
   await dialog.getByLabel('List name').fill('Release');
   await dialog.getByRole('button', { name: 'Add list', exact: true }).click();
   await expect(dialog.getByLabel('List name')).toHaveValue('Release');
   await expect(dialog).toContainText('Could not save');
+  await expect(dialog).toContainText('Try again');
   await dialog.getByRole('button', { name: 'Add list', exact: true }).click();
   await expect(dialog).toBeHidden();
   const activate = async (name: string) => {
@@ -191,11 +204,15 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
   await expect(confirm).toBeHidden();
   await expect(page.locator('[data-column-id="8"]')).toHaveCount(0);
   expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(1);
+  expect(requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
+    { name: 'Release' },
+    { name: 'Release' },
+  ]);
 });
 for (const status of [401, 403, 404, 500])
   test(`mocked API ${status} is explicit and never falls back to demo`, async ({ page }) => {
     await mockBoard(page, { status });
-    await page.goto('/sprint-board?board=42');
+    await navigateToBoard(page, '/sprint-board?board=42');
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByText('Implement real-time updates', { exact: true })).toHaveCount(0);
   });
@@ -203,7 +220,7 @@ test('mocked empty board and Persian RTL render without fabricated columns or pr
   page,
 }) => {
   await mockBoard(page, { empty: true });
-  await page.goto('/sprint-board?board=42&lang=fa');
+  await navigateToBoard(page, '/sprint-board?board=42&lang=fa');
   await expect(page.locator('.sprint-add-list')).toBeVisible();
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -216,7 +233,7 @@ test('mocked owned-board chooser navigates using the real integer board identity
   page,
 }) => {
   await mockBoard(page);
-  await page.goto('/sprint-board');
+  await navigateToBoard(page, '/sprint-board');
   await page.getByRole('link', { name: 'API board', exact: true }).click();
   await expect(page).toHaveURL(/board=42/);
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
@@ -230,7 +247,7 @@ test('mocked failed search retains a list draft and labels cached rows as previo
     await new Promise((resolve) => setTimeout(resolve, 200));
     await route.fulfill({ status: 400, json: { detail: 'Invalid search' } });
   });
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.getByRole('searchbox').fill('broken');
@@ -278,7 +295,7 @@ test('mocked delayed search retains useful rows while loading and never applies 
       });
     }
   });
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.getByRole('searchbox').fill('old');
@@ -300,7 +317,7 @@ test('mocked permission revocation after a successful load hides private board d
   await page.route('**/api/boards/42/lists/?search=revoked', (route) =>
     route.fulfill({ status: 403, json: { detail: 'Permission changed' } }),
   );
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible();
   await page.keyboard.press('Control+k');
@@ -324,7 +341,7 @@ test('mocked remote deletion removes selected details after canonical refetch', 
         })
       : route.fallback(),
   );
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   await page.getByRole('button', { name: 'In progress actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Rename list', exact: true }).click();
@@ -348,7 +365,7 @@ test('mocked confirmed list save with failed refresh reports stale data and retr
       ? route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
       : route.fallback(),
   );
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   await page.locator('.sprint-add-list').click();
   const dialog = page.getByRole('dialog', { name: 'Add list', exact: true });
   await dialog.getByLabel('List name').fill('Saved remotely');
@@ -378,7 +395,7 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   isMobile,
 }) => {
   const requests = await mockBoard(page);
-  await page.goto('/sprint-board?board=42');
+  await navigateToBoard(page, '/sprint-board?board=42');
   const task = page.getByRole('button', { name: 'Server task', exact: true });
   await task.waitFor();
   const create = page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create');

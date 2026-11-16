@@ -11,12 +11,13 @@ No downloaded images, logos, fonts or third-party visual assets are installed. T
 system fonts, locally authored inline SVG and semantic tokens. There are no remote font/CDN requests, starter logos,
 raw Figma exports or invented branding. An empty icon data URL suppresses the implicit favicon request;
 no favicon image or logo is shipped. Reserved asset folders contain only directory markers.
+
 ## Shipped raster assets
 
-| File | Role | Source | Format / size | Notes |
-| --- | --- | --- | --- | --- |
-| `src/assets/images/login-marble-waves.jpg` | Light auth animated backdrop | User-supplied KarBoard login background reference (`screen-51091bf8-70de-4674-bcba-f69567fe3f2a.jpg`) | JPEG, ~44 KB | Decorative only (`alt=""`). WebP conversion deferred (no local converter in toolchain); under the 200 KB review budget. Continuous RTL drift with feathered slide masks over a blurred base (join not hard-edged). |
-| `src/assets/images/auth-dark-waves.jpg` | Dark auth animated backdrop | User-supplied dark topographic/glow reference (`screen-8348df56-58a7-4069-8d9e-373b4c09045d.jpg`) | JPEG, ~74 KB | Decorative only (`alt=""`). Same moving dual-slide treatment as light waves. Used first on reset-password when `data-theme="dark"`. WebP deferred (no local converter). |
+| File                                       | Role                         | Source                                                                                                | Format / size | Notes                                                                                                                                                                                                              |
+| ------------------------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/assets/images/login-marble-waves.jpg` | Light auth animated backdrop | User-supplied KarBoard login background reference (`screen-51091bf8-70de-4674-bcba-f69567fe3f2a.jpg`) | JPEG, ~44 KB  | Decorative only (`alt=""`). WebP conversion deferred (no local converter in toolchain); under the 200 KB review budget. Continuous RTL drift with feathered slide masks over a blurred base (join not hard-edged). |
+| `src/assets/images/auth-dark-waves.jpg`    | Dark auth animated backdrop  | User-supplied dark topographic/glow reference (`screen-8348df56-58a7-4069-8d9e-373b4c09045d.jpg`)     | JPEG, ~74 KB  | Decorative only (`alt=""`). Same moving dual-slide treatment as light waves. Used first on reset-password when `data-theme="dark"`. WebP deferred (no local converter).                                            |
 
 No remote font/CDN requests, starter logos, or invented branding beyond this login artwork.
 An empty icon data URL suppresses the implicit favicon request; no favicon image or logo is shipped.

@@ -1,5 +1,6 @@
 import { ApiError } from '../../shared/api/http';
 import { useApiSession } from '../../shared/api/session';
+import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { SprintBoardView } from './SprintBoardPage';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoards } from '../../features/boards/hooks/useBoardQueries';
@@ -69,9 +70,12 @@ function ChooseBoard({ locale }: { locale: BoardLocale }) {
       <ul>
         {query.data?.map((board) => (
           <li key={board.id}>
-            <a className="text-primary underline" href={`/sprint-board?board=${board.id}`}>
+            <AppLink
+              className="inline-block break-words py-2 text-primary underline focus-visible:outline"
+              href={`/sprint-board?board=${board.id}${locale === 'fa' ? '&lang=fa' : ''}`}
+            >
               {board.name}
-            </a>
+            </AppLink>
           </li>
         ))}
       </ul>

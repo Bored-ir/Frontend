@@ -1,12 +1,17 @@
 # Bored frontend / KarBoard UI kit
 
-The reference-based, interactive Sprint Board prototype is available at `/sprint-board`, with links
-from both kit headers. Use `?theme=dark`, `?theme=light`, `?lang=fa` or `?task=kb-101` to inspect
-reference states. Lists, tasks, comments and checklist changes are local-only and reset on reload;
-no board/task API is connected. See the [Sprint Board guide](docs/product/sprint-board.md).
+Start at `/login`; successful login opens `/home`. The authenticated app includes workspace and
+board directories, workspace overview, board details and device-local favorites. See the
+[presentation walkthrough](docs/presentation.md) for the suggested route order and API/demo boundaries.
+
+The interactive Sprint Board prototype is available at `/sprint-board?mode=demo`. Add `&theme=dark`,
+`&theme=light`, `&lang=fa` or `&task=kb-101` to inspect reference states. Demo lists, tasks, comments
+and checklists reset on reload. `/sprint-board?board=<id>` uses the authenticated board API for
+reads and list operations; task writes remain unavailable. See the
+[Sprint Board guide](docs/product/sprint-board.md) and [API gaps](docs/api-gaps.md).
 
 React, TypeScript and Tailwind frontend, using the foundation from `main` and the original UI kit
-from `feature/ui-kit` (`b3cdc62`). Product screens and backend integration are pending.
+from `feature/ui-kit` (`b3cdc62`). Remaining integration gaps are documented per feature.
 
 The reusable component galleries are available at `/ui-kit` and `/ui-kit-glass`. They include
 metrics, progress, an accessible burndown chart, feedback/voting, checklist, activity, tables,
@@ -63,7 +68,7 @@ bun run dev
 - Full-height sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
   light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
   in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
-- `/` redirects to `/ui-kit`.
+- `/` redirects to `/login`.
 
 Both demos use the original shared controls, tokens and theme toggle. See the
 [component guide](src/shared/ui/README.md). Import shared components directly and supply content

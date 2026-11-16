@@ -1,4 +1,3 @@
-
 import type { UserProfile } from '../types/profile';
 
 /**

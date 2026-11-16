@@ -5,6 +5,23 @@ auth contracts below remain unchanged except login, refresh and logout.
 
 Interactive docs: <https://api.karboard.fpna.ir/api/docs/>
 OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
+
+## Consolidated repair baseline (2026-11-16)
+
+Login, catalog and Sprint Board share one memory-only JWT session and refresh flow. Login opens
+`/home` by default; a validated `returnTo=/sprint-board` opens the owned-board chooser. Board links
+and browser history retain that session without reloading the document.
+
+The previously verified list-save repairs are now reconciled: list creation sends `{ name }`,
+responses may omit semantic list types and board background color, and missing category options
+disable that filter explicitly. Labels are not silently converted to categories. A historical
+user-authorized desktop check on 2026-11-14 verified login, board selection and one temporary empty
+list create/read/delete lifecycle; that evidence did not cover populated cards or member roles.
+
+The older Sprint Board baseline below is retained as implementation history. Its populated-card
+DTOs have not been migrated to the newer assignees/labels/completion representation. The next API
+contract will govern that separate migration; this repair does not enable new task endpoints.
+
 # API Integration Status
 
 ## Overview
@@ -24,7 +41,9 @@ Baseline: supplied **KarBoard API.yaml**, OpenAPI 3.0.3, API 1.0.0, 59 operation
 
 The [live schema](https://api.karboard.fpna.ir/api/schema/) was fetched on 2026-11-12 and its parsed content matched the supplied file exactly. [Swagger](https://api.karboard.fpna.ir/api/docs/) remains an inspection aid.
 
-Authenticated responses and mutations are **not live-verified**: no authorized session or isolated test environment was supplied. No live mutations were performed.
+The original integration did not have an authorized session. The limited 2026-11-14 verification
+is described above. Consolidation checks use deterministic mocked APIs; no live requests or
+mutations are performed during this repair.
 
 ### Authentication and transport
 
@@ -32,22 +51,22 @@ For the Sprint Board API integration, all consumed endpoints use documented `jwt
 
 The frontend also retains `credentials: 'include'` for cookie compatibility; cookie session and CSRF semantics require team agreement.
 
-`setTokenProvider()` accepts an optional in-memory provider. Public requests do not get an implicit Authorization header.
+`shared/api/session.ts` owns one in-memory session for login, catalog and Sprint Board. Public requests do not get an implicit Authorization header.
 
 Authentication endpoints are implemented separately in Part 2 of this document; they were not implemented as part of the original Sprint Board API integration task.
 
 ### Consumed Sprint Board endpoints
 
-| Method | Path | Request | Success | Documented errors | Consumer / verification |
-|---|---|---|---|---|---|
-| GET | `/api/boards/` | None | 200 `Board[]`; owned boards only | 401 | Board chooser; mocked HTTP/schema/hooks/browser; unauthenticated live 401 verified |
-| GET | `/api/boards/{board_id}/` | Integer board ID | 200 `Board`; read updates recents | 401, 404 | Metadata; mocked; authenticated live pending |
-| GET | `/api/boards/{board_id}/lists/` | Integer board ID; `search`, `priority`, `category`, `story_point` | 200 `BoardKanbanResponse` with board summary, ordered lists and non-archived cards | 400, 401, 404 | Columns/cards/search/filters; mocked; unauthenticated live 401 verified on board 1 only |
-| GET | `/api/boards/{board_id}/filters/` | Integer board ID | 200 `BoardFilterOptionsResponse` | 401, 404 | Used priorities/categories/integer story points; mocked; authenticated live pending |
-| GET | `/api/boards/{board_id}/status/` | Integer board ID | 200 `BoardStatusResponse` | 401, 404 | Server-computed sprint/board progress, capacity, timing; mocked; authenticated live pending |
-| POST | `/api/boards/{board_id}/lists/` | Strict `BoardListCreateRequest`: required name (1–255), optional description/list_type/position/color; UI sends name + custom list_type | 201 `BoardListWithCards` | 400, 401, 403, 404 | Add list, draft preservation, duplicate-submit guard, refetch canonical lists; mocked; no live write |
-| PATCH | `/api/boards/{board_id}/lists/{list_id}/` | Strict `PatchedBoardListUpdateRequest`: optional name (1–255), nonnegative integer position; at least one supplied | 200 `BoardListWithCards` | 400, 401, 403, 404 | Rename, drag and keyboard/menu list positioning; mocked; no live write |
-| DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Integer board/list IDs | 204 empty; cascades to contained cards | 401, 403, 404 | Explicit cascading-delete confirmation; mocked; no live write |
+| Method | Path                                      | Request                                                                                                            | Success                                                                            | Documented errors  | Consumer / verification                                                                                                              |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/boards/`                            | None                                                                                                               | 200 `Board[]`; owned boards only                                                   | 401                | Board chooser; mocked HTTP/schema/hooks/browser; unauthenticated live 401 verified                                                   |
+| GET    | `/api/boards/{board_id}/`                 | Integer board ID                                                                                                   | 200 `Board`; read updates recents                                                  | 401, 404           | Metadata; mocked; authenticated live pending                                                                                         |
+| GET    | `/api/boards/{board_id}/lists/`           | Integer board ID; `search`, `priority`, `category`, `story_point`                                                  | 200 `BoardKanbanResponse` with board summary, ordered lists and non-archived cards | 400, 401, 404      | Columns/cards/search/filters; mocked; unauthenticated live 401 verified on board 1 only                                              |
+| GET    | `/api/boards/{board_id}/filters/`         | Integer board ID                                                                                                   | 200 `BoardFilterOptionsResponse`                                                   | 401, 404           | Used priorities/categories/integer story points; mocked; authenticated live pending                                                  |
+| GET    | `/api/boards/{board_id}/status/`          | Integer board ID                                                                                                   | 200 `BoardStatusResponse`                                                          | 401, 404           | Server-computed sprint/board progress, capacity, timing; mocked; authenticated live pending                                          |
+| POST   | `/api/boards/{board_id}/lists/`           | Strict `BoardListCreateRequest`: required name (1–255), optional description/position/color; UI sends only name    | 201 `BoardListWithCards`; semantic list types may be absent                        | 400, 401, 403, 404 | Add list, draft preservation, duplicate-submit guard, refetch canonical lists; mocked; historical empty-list live verification above |
+| PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Strict `PatchedBoardListUpdateRequest`: optional name (1–255), nonnegative integer position; at least one supplied | 200 `BoardListWithCards`                                                           | 400, 401, 403, 404 | Rename, drag and keyboard/menu list positioning; mocked; no live write                                                               |
+| DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Integer board/list IDs                                                                                             | 204 empty; cascades to contained cards                                             | 401, 403, 404      | Explicit cascading-delete confirmation; mocked; no live write                                                                        |
 
 ### Workspace context
 
@@ -82,7 +101,8 @@ GET retries occur at most once, and only for network/5xx errors. Other errors, m
 
 #### Protected 401 behavior
 
-A protected 401:
+A protected 401 first coordinates the shared refresh request and retries once. If refresh is
+rejected or the retry still returns 401, the frontend:
 
 1. Clears private queries.
 2. Cancels in-flight requests.
@@ -108,11 +128,14 @@ A 403 leaves the session and unrelated cached data intact.
 
 ### Board card fields
 
-`BoardCard` computed fields, including `is_completed`, checklist counts/progress and timing, are documented as **strings**.
+The historical `BoardCard` integration models computed fields, including `is_completed`, checklist
+counts/progress and timing, as **strings**. This is not the newer API representation; populated-card
+migration is pending the next agreed contract.
 
 The frontend validates strings exactly and displays checklist summary text.
 
 It does not:
+
 - Coerce these values to booleans or numbers.
 - Invent checklist items.
 - Invent comments.
@@ -159,6 +182,7 @@ Legacy `urgent` remains only for unrelated UI-kit examples. Sprint Board models,
 Date display uses the timestamp's offset, preventing a near-midnight day shift.
 
 Editing a due time requires:
+
 - An explicit ISO date-time with Z/offset; or
 - `null` to clear the date.
 
@@ -275,31 +299,26 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 | Method / path            | `GET /api/accounts/captcha/`                                        |
 | Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
 | Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_captcha_retrieve` |
-| Method / path | `GET /api/accounts/captcha/` |
-| Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }` |
-| Image URL | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
+| Item                     | Contract                                                            |
+| ---                      | ---                                                                 |
+| Operation                | `accounts_captcha_retrieve`                                         |
+| Method / path            | `GET /api/accounts/captcha/`                                        |
+| Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
+| Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
 
 ### 4.2 Login
 
-| Item                            | Contract                                                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Operation                       | `accounts_login_create`                                                                          |
-| Method / path                   | `POST /api/accounts/login/`                                                                      |
-| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                             |
-| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                        |
-| Success `200` (`LoginResponse`) | `{ "message": string, "access": string, "refresh": string }`; all required and runtime validated |
-| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                  |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_login_create` |
-| Method / path | `POST /api/accounts/login/` |
-| Docs | https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create |
-| Request (`LoginRequest`) | `{ "phone": string, "password": string }` |
-| Success `200` (`Login`) | `{ "phone": string }` |
-| Observed error `400` | `{ "non_field_errors": ["Invalid phone number or password."] }` |
+| Item                            | Contract                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Operation                       | `accounts_login_create`                                                                                       |
+| Method / path                   | `POST /api/accounts/login/`                                                                                   |
+| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                          |
+| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                     |
+| Success `200` (`LoginResponse`) | `{ "access": string, "refresh": string, "message"?: string }`; nonempty tokens required and runtime validated |
+| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                               |
+
+The older phone-only schema is historical and is not accepted as an authenticated session.
+A token-only response without the optional display message is accepted; both forms have regression tests.
 
 ### 4.3 Send OTP
 
@@ -309,12 +328,12 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 | Method / path                          | `POST /api/accounts/send-otp/`                                                                 |
 | Request (`SendOTPRequest`)             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`                          |
 | Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_send_otp_create` |
-| Method / path | `POST /api/accounts/send-otp/` |
-| Request (`SendOTPRequest`) | `{ "phone": string, "captcha_key": string, "captcha_value": string }` |
-| Success `201` (`SendOTP`) | `{ "phone": string }` |
+| Item                                   | Contract                                                                                       |
+| ---                                    | ---                                                                                            |
+| Operation                              | `accounts_send_otp_create`                                                                     |
+| Method / path                          | `POST /api/accounts/send-otp/`                                                                 |
+| Request (`SendOTPRequest`)             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`                          |
+| Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
 | Observed error `400` (missing captcha) | `{ "captcha_key": ["This field is required."], "captcha_value": ["This field is required."] }` |
 
 ### 4.4 Register
@@ -324,11 +343,11 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 | Operation                   | `accounts_register_create`                                                           |
 | Method / path               | `POST /api/accounts/register/`                                                       |
 | Docs                        | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create>              |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_register_create` |
-| Method / path | `POST /api/accounts/register/` |
-| Docs | https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create |
+| Item                        | Contract                                                                             |
+| ---                         | ---                                                                                  |
+| Operation                   | `accounts_register_create`                                                           |
+| Method / path               | `POST /api/accounts/register/`                                                       |
+| Docs                        | https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create                |
 | Request (`RegisterRequest`) | `{ "phone": string, "otp": string, "password": string, "confirm_password": string }` |
 | Success `201` (`Register`)  | `{ "id": number, "phone_number": string, "created_at": string }`                     |
 
@@ -342,13 +361,13 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 | Success `201`        | `{ "phone": string }`                                                                                                                               |
 | Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
 | Gap                  | OpenAPI/live body is phone-only. The reset UI still requires captcha (same widget as signup) before Send SMS; captcha is not sent to this endpoint. |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_password_forgot_create` |
-| Method / path | `POST /api/accounts/password/forgot/` |
-| Request | `{ "phone": string }` |
-| Success `201` | `{ "phone": string }` |
-| Observed error `400` | `{ "phone": ["User with this phone does not exist."] }` |
+| Item                 | Contract                                                                                                                                            |
+| ---                  | ---                                                                                                                                                 |
+| Operation            | `accounts_password_forgot_create`                                                                                                                   |
+| Method / path        | `POST /api/accounts/password/forgot/`                                                                                                               |
+| Request              | `{ "phone": string }`                                                                                                                               |
+| Success `201`        | `{ "phone": string }`                                                                                                                               |
+| Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
 
 **Known gap:**
 
@@ -363,9 +382,9 @@ This means the frontend CAPTCHA requirement is not currently backed by a corresp
 | Item          | Contract                                  |
 | ------------- | ----------------------------------------- |
 | Operation     | `accounts_password_verify_otp_create`     |
-| Item | Contract |
-|---|---|
-| Operation | `accounts_password_verify_otp_create` |
+| Item          | Contract                                  |
+| ---           | ---                                       |
+| Operation     | `accounts_password_verify_otp_create`     |
 | Method / path | `POST /api/accounts/password/verify-otp/` |
 | Request       | `{ "phone": string, "otp": string }`      |
 | Success `201` | `{ "phone": string, "otp": string }`      |
@@ -387,13 +406,14 @@ JWT access/refresh tokens live only in `shared/api/session.ts` memory. `Remember
 Reloading requires login. Protected calls opt in to bearer auth and only accept configured-origin
 root-relative `/api/` paths; signup/reset/captcha stay public. No tokens enter storage or query strings.
 A validated internal `returnTo` route is honored after login, defaulting to `/home`.
-| Item | Contract |
-|---|---|
-| Operation | `accounts_password_reset_create` |
-| Method / path | `POST /api/accounts/password/reset/` |
-| Request | `{ "phone": string, "password": string, "password_confirm": string }` |
-| Password requirements | `password` / `password_confirm` minimum length 8 |
-| Success `201` | `{ "phone": string }` |
+
+| Item                  | Contract                                                              |
+| --------------------- | --------------------------------------------------------------------- |
+| Operation             | `accounts_password_reset_create`                                      |
+| Method / path         | `POST /api/accounts/password/reset/`                                  |
+| Request               | `{ "phone": string, "password": string, "password_confirm": string }` |
+| Password requirements | `password` / `password_confirm` minimum length 8                      |
+| Success `201`         | `{ "phone": string }`                                                 |
 
 ---
 
@@ -414,7 +434,7 @@ Local development uses:
 
 ### Token handling
 
-Tokens are **not** part of the documented `Login` schema.
+The historical phone-only `Login` schema is superseded by the token contract in section 4.2.
 
 If the live response includes `access` / `refresh`, they are kept in memory only, not in `localStorage`.
 
@@ -543,7 +563,7 @@ The Sprint Board API integration and authentication integration have different v
 
 - CAPTCHA, login, OTP, registration and password-recovery contracts are documented separately.
 - Some response/error bodies are based on observed responses, as identified in the endpoint tables.
-- The login response does not document access/refresh tokens.
+- The current login boundary requires access/refresh tokens; older phone-only documentation is superseded by section 4.2.
 - The password-forgot CAPTCHA requirement remains a documented contract gap.
 
 ### General limitations
