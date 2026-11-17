@@ -10,6 +10,10 @@ export type BurndownObservation = {
   ideal: number | null;
   actual: number | null;
   estimated?: number | null;
+  actualCompleted?: number | null;
+  actualRemaining?: number | null;
+  estimatedCompleted?: number | null;
+  estimatedRemaining?: number | null;
 };
 export type BurndownData =
   | { state: 'ready'; observations: readonly BurndownObservation[] }
@@ -23,6 +27,8 @@ export type BurndownChartProps = {
   data: BurndownData;
   surface?: UiSurface;
   className?: string;
+  compactInteraction?: boolean;
+  todayId?: string;
   locale?: string;
   labels?: Partial<{
     ideal: string;
@@ -34,6 +40,9 @@ export type BurndownChartProps = {
     loading: string;
     empty: string;
     retry: string;
+    today: string;
+    pointsDone: string;
+    pointsLeft: string;
   }>;
 };
 const defaultLabels = {
@@ -46,15 +55,42 @@ const defaultLabels = {
   loading: 'Loading observations…',
   empty: 'No observations yet.',
   retry: 'Retry',
+  today: 'Today',
+  pointsDone: 'points done',
+  pointsLeft: 'points left',
 };
 type BurndownSeries = 'ideal' | 'actual' | 'estimated';
-const seriesStyles = {
-  ideal: { className: 'text-text-muted stroke-text-muted', dash: '6 5' },
+type SeriesStyle = { className: string; dash: string | undefined; color?: string };
+const seriesStyles: Record<BurndownSeries, SeriesStyle> = {
+  ideal: { className: 'text-text-muted stroke-text-muted', dash: '6 5', color: '#6C6057' },
   actual: { className: 'text-primary-foreground stroke-primary-foreground', dash: undefined },
-  estimated: { className: 'text-warning-foreground stroke-warning-foreground', dash: '2 5' },
+  estimated: {
+    className: 'text-warning-foreground stroke-warning-foreground',
+    dash: '2 5',
+    color: '#F4B8BB',
+  },
 };
 const valid = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+function niceTickStep(rawStep: number) {
+  const safeStep = rawStep > 0 ? rawStep : 1;
+  const magnitude = 10 ** Math.floor(Math.log10(safeStep));
+  const normalized = safeStep / magnitude;
+  const niceNormalized =
+    normalized <= 1
+      ? 1
+      : normalized <= 2
+        ? 2
+        : normalized <= 2.5
+          ? 2.5
+          : normalized <= 4
+            ? 4
+            : normalized <= 5
+              ? 5
+              : 10;
+  return niceNormalized * magnitude;
+}
 
 export function BurndownChart({
   title,
@@ -63,6 +99,8 @@ export function BurndownChart({
   data,
   surface = 'solid',
   className,
+  compactInteraction = false,
+  todayId,
   locale = 'en',
   labels: labelOverrides,
 }: BurndownChartProps) {
@@ -75,21 +113,36 @@ export function BurndownChart({
   const series: BurndownSeries[] = ['ideal', 'actual'];
   if (observations.some((point) => point.estimated !== undefined)) series.push('estimated');
   const columns: ('observation' | BurndownSeries)[] = ['observation', ...series];
-  const active = observations.find((point) => point.id === selected) ?? observations[0];
+  const active =
+    observations.find((point) => point.id === selected) ??
+    (compactInteraction ? undefined : observations[0]);
+  const tooltipPoint = observations.find((point) => point.id === selected);
   const format = (value: number | null | undefined) =>
     valid(value) ? number.format(value) : labels.missing;
-  const ceiling = Math.max(
-    4,
-    Math.ceil(
-      Math.max(
-        0,
-        ...observations.flatMap((point) => series.map((key) => point[key])).filter(valid),
-      ) / 4,
-    ) * 4,
+  const dataMaximum = Math.max(
+    0,
+    ...observations.flatMap((point) => series.map((key) => point[key])).filter(valid),
+  );
+  const tickStep = niceTickStep(dataMaximum / 4);
+  const ceiling = Math.max(tickStep, Math.ceil(dataMaximum / tickStep) * tickStep);
+  const axisTicks = Array.from(
+    { length: Math.round(ceiling / tickStep) + 1 },
+    (_, index) => ceiling - index * tickStep,
   );
   const x = (index: number) =>
     observations.length < 2 ? 50 : (index / (observations.length - 1)) * 100;
   const y = (value: number) => 100 - (value / ceiling) * 100;
+  const inspectionValue = (point: BurndownObservation) =>
+    valid(point.actual)
+      ? point.actual
+      : valid(point.estimated)
+        ? point.estimated
+        : valid(point.ideal)
+          ? point.ideal
+          : 0;
+  const tooltipY = tooltipPoint ? y(inspectionValue(tooltipPoint)) : 50;
+  const tooltipBelow = tooltipY < 35;
+  const tooltipTop = Math.max(5, Math.min(95, tooltipY + (tooltipBelow ? 4 : -4)));
   function segments(series: BurndownSeries) {
     const result: string[][] = [];
     let run: string[] = [];
@@ -141,196 +194,301 @@ export function BurndownChart({
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-4 text-xs text-text-muted">
-            {series.map((key) => (
-              <span
-                key={key}
-                className={cn('inline-flex items-center gap-2', seriesStyles[key].className)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 8" className="h-2 w-6 shrink-0">
-                  <line
-                    x1="1"
-                    x2="23"
-                    y1="4"
-                    y2="4"
-                    strokeWidth="2"
-                    strokeDasharray={seriesStyles[key].dash}
-                  />
-                </svg>
-                {labels[key]}
-              </span>
-            ))}
-            <span>{unit}</span>
-          </div>
-          <div dir="ltr" className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-            <div
-              aria-hidden="true"
-              className="flex h-48 flex-col justify-between text-end text-xs text-text-muted"
-            >
-              {[4, 3, 2, 1, 0].map((tick) => (
-                <span key={tick}>{number.format((ceiling * tick) / 4)}</span>
+          <div
+            className={cn(
+              compactInteraction
+                ? 'space-y-4 rounded-card border border-border bg-surface p-3 shadow-sm sm:p-4'
+                : 'space-y-4',
+              compactInteraction && 'burndown-chart-solid-surface',
+            )}
+          >
+            <div className="flex flex-wrap gap-4 text-xs text-text-muted">
+              {series.map((key) => (
+                <span
+                  key={key}
+                  className={cn('inline-flex items-center gap-2', seriesStyles[key].className)}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 8" className="h-2 w-6 shrink-0">
+                    <line
+                      x1="1"
+                      x2="23"
+                      y1="4"
+                      y2="4"
+                      strokeWidth="2"
+                      strokeDasharray={seriesStyles[key].dash}
+                      stroke={seriesStyles[key].color ?? 'currentColor'}
+                    />
+                  </svg>
+                  {labels[key]}
+                </span>
               ))}
             </div>
-            <div className="min-w-0">
-              <svg
-                viewBox="-2 -3 104 106"
-                preserveAspectRatio="none"
-                role="img"
-                aria-label={title + '. ' + labels.table}
-                className="h-48 w-full overflow-visible"
-              >
-                {[0, 25, 50, 75, 100].map((tick) => (
-                  <line
-                    key={tick}
-                    x1="0"
-                    x2="100"
-                    y1={tick}
-                    y2={tick}
-                    className="stroke-border"
-                    strokeWidth="1"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                ))}
-                {series.map((key) => (
-                  <g key={key} data-series={key} className={seriesStyles[key].className}>
-                    {segments(key).map((segment, index) => (
-                      <polyline
-                        key={index}
-                        points={segment.join(' ')}
-                        fill="none"
-                        strokeWidth="2"
-                        strokeDasharray={seriesStyles[key].dash}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    ))}
-                    {observations.map((point, index) =>
-                      valid(point[key]) ? (
-                        <line
-                          key={point.id}
-                          x1={x(index)}
-                          x2={x(index)}
-                          y1={y(point[key])}
-                          y2={y(point[key])}
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                          vectorEffect="non-scaling-stroke"
-                          onPointerEnter={() => setSelected(point.id)}
-                        />
-                      ) : null,
-                    )}
-                  </g>
-                ))}
-                {active ? (
-                  <line
-                    x1={x(observations.indexOf(active))}
-                    x2={x(observations.indexOf(active))}
-                    y1="0"
-                    y2="100"
-                    className="stroke-primary-foreground"
-                    strokeDasharray="2 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                ) : null}
-              </svg>
+            <div dir="ltr" className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
               <div
                 aria-hidden="true"
-                className="mt-2 flex justify-between gap-2 text-xs text-text-muted"
+                className="flex h-56 flex-col justify-between text-end text-xs text-text-muted"
               >
-                <span>{observations[0]?.label}</span>
-                {observations.length > 2 ? (
-                  <span>{observations[Math.floor((observations.length - 1) / 2)]?.label}</span>
+                {axisTicks.map((tick) => (
+                  <span key={tick}>{number.format(tick)}</span>
+                ))}
+              </div>
+              <div className="relative min-w-0">
+                <svg
+                  viewBox="-2 -3 104 106"
+                  preserveAspectRatio="none"
+                  role={compactInteraction ? 'group' : 'img'}
+                  aria-label={
+                    compactInteraction
+                      ? `${title}. ${labels.observation}`
+                      : `${title}. ${labels.table}`
+                  }
+                  className="h-56 w-full overflow-visible"
+                  onPointerLeave={(event) => {
+                    if (compactInteraction && event.pointerType === 'mouse') setSelected(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!compactInteraction) return;
+                    const targets = [
+                      ...event.currentTarget.querySelectorAll<SVGRectElement>(
+                        'rect[data-inspection-region]',
+                      ),
+                    ];
+                    const index = targets.findIndex((target) => target === document.activeElement);
+                    let next: number | undefined;
+                    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                    if (event.key === 'ArrowRight')
+                      next = Math.min(targets.length - 1, Math.max(0, index + (rtl ? -1 : 1)));
+                    if (event.key === 'ArrowLeft')
+                      next = Math.min(targets.length - 1, Math.max(0, index + (rtl ? 1 : -1)));
+                    if (event.key === 'Home') next = 0;
+                    if (event.key === 'End') next = targets.length - 1;
+                    if (next !== undefined) {
+                      event.preventDefault();
+                      targets[next]?.focus();
+                    }
+                  }}
+                >
+                  {axisTicks.map((tick) => {
+                    const tickY = y(tick);
+                    return (
+                      <line
+                        key={tick}
+                        x1="0"
+                        x2="100"
+                        y1={tickY}
+                        y2={tickY}
+                        className="stroke-border"
+                        strokeWidth="1"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    );
+                  })}
+                  {series.map((key) => (
+                    <g
+                      key={key}
+                      data-series={key}
+                      className={seriesStyles[key].className}
+                      style={
+                        seriesStyles[key].color ? { color: seriesStyles[key].color } : undefined
+                      }
+                    >
+                      {segments(key).map((segment, index) => (
+                        <polyline
+                          key={index}
+                          points={segment.join(' ')}
+                          fill="none"
+                          strokeWidth="2"
+                          strokeDasharray={seriesStyles[key].dash}
+                          stroke="currentColor"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                      {observations.map((point, index) =>
+                        valid(point[key]) ? (
+                          <line
+                            key={point.id}
+                            x1={x(index)}
+                            x2={x(index)}
+                            y1={y(point[key])}
+                            y2={y(point[key])}
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            stroke="currentColor"
+                            vectorEffect="non-scaling-stroke"
+                            onPointerEnter={() => setSelected(point.id)}
+                          />
+                        ) : null,
+                      )}
+                    </g>
+                  ))}
+                  {active ? (
+                    <line
+                      x1={x(observations.indexOf(active))}
+                      x2={x(observations.indexOf(active))}
+                      y1="0"
+                      y2="100"
+                      className="stroke-primary-foreground"
+                      strokeDasharray="2 4"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ) : null}
+                  {compactInteraction
+                    ? observations.map((point, index) => {
+                        const left = index === 0 ? 0 : (x(index - 1) + x(index)) / 2;
+                        const right =
+                          index === observations.length - 1 ? 100 : (x(index) + x(index + 1)) / 2;
+                        return (
+                          <rect
+                            key={`inspect-${point.id}`}
+                            data-inspection-region
+                            x={left}
+                            y="0"
+                            width={right - left}
+                            height="100"
+                            fill="transparent"
+                            pointerEvents="all"
+                            role="button"
+                            className="focus-visible:stroke-primary"
+                            aria-label={`${point.label}. ${labels.actual}: ${format(point.actualCompleted)} ${labels.pointsDone}; ${format(point.actualRemaining)} ${labels.pointsLeft}`}
+                            tabIndex={active?.id === point.id ? 0 : -1}
+                            onPointerEnter={() => setSelected(point.id)}
+                            onFocus={() => setSelected(point.id)}
+                            onClick={() => setSelected(point.id)}
+                          />
+                        );
+                      })
+                    : null}
+                </svg>
+                {compactInteraction && tooltipPoint ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="pointer-events-none absolute z-10 w-52 max-w-[calc(100%-1rem)] rounded-control border border-border bg-surface-2 px-4 py-3 text-center shadow-lg"
+                    style={{
+                      left: `clamp(6.5rem, ${x(observations.indexOf(tooltipPoint))}%, calc(100% - 6.5rem))`,
+                      top: `${tooltipTop}%`,
+                      transform: tooltipBelow
+                        ? 'translate(-50%, 0.75rem)'
+                        : 'translate(-50%, calc(-100% - 0.75rem))',
+                    }}
+                  >
+                    <p className="text-xs font-semibold text-text">
+                      {tooltipPoint.label}
+                      {tooltipPoint.id === todayId ? ` (${labels.today})` : ''}
+                    </p>
+                    <p className="mt-1 text-xs text-text-muted">
+                      {format(tooltipPoint.actualCompleted)} {labels.pointsDone}
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      {format(tooltipPoint.actualRemaining)} {labels.pointsLeft}
+                    </p>
+                  </div>
                 ) : null}
-                <span>{observations.length > 1 ? observations.at(-1)?.label : ''}</span>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 flex justify-between gap-2 text-xs text-text-muted"
+                >
+                  <span>{observations[0]?.label}</span>
+                  {observations.length > 2 ? (
+                    <span>{observations[Math.floor((observations.length - 1) / 2)]?.label}</span>
+                  ) : null}
+                  <span>{observations.length > 1 ? observations.at(-1)?.label : ''}</span>
+                </div>
               </div>
             </div>
           </div>
-          <div
-            ref={inspectors}
-            role="group"
-            aria-label={labels.observation}
-            className="flex flex-wrap gap-2"
-            onKeyDown={(event) => {
-              const buttons = [
-                ...(inspectors.current?.querySelectorAll<HTMLButtonElement>('button') ?? []),
-              ];
-              const index = buttons.findIndex((button) => button === document.activeElement);
-              let next: number | undefined;
-              const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-              if (event.key === 'ArrowRight')
-                next = (index + (rtl ? -1 : 1) + buttons.length) % buttons.length;
-              if (event.key === 'ArrowLeft')
-                next = (index + (rtl ? 1 : -1) + buttons.length) % buttons.length;
-              if (event.key === 'Home') next = 0;
-              if (event.key === 'End') next = buttons.length - 1;
-              if (next !== undefined) {
-                event.preventDefault();
-                buttons[next]?.focus();
-                buttons[next]?.click();
-              }
-            }}
-          >
-            {observations.map((point) => (
-              <button
-                key={point.id}
-                type="button"
-                aria-pressed={active?.id === point.id}
-                tabIndex={active?.id === point.id ? 0 : -1}
-                onClick={() => setSelected(point.id)}
-                className={cn(
-                  'min-h-8 rounded-control border px-2 text-xs',
-                  active?.id === point.id
-                    ? 'border-primary bg-primary-soft text-primary-foreground'
-                    : 'border-border text-text-muted',
-                )}
+          {!compactInteraction ? (
+            <>
+              <div
+                ref={inspectors}
+                role="group"
+                aria-label={labels.observation}
+                className="flex flex-wrap gap-2"
+                onKeyDown={(event) => {
+                  const buttons = [
+                    ...(inspectors.current?.querySelectorAll<HTMLButtonElement>('button') ?? []),
+                  ];
+                  const index = buttons.findIndex((button) => button === document.activeElement);
+                  let next: number | undefined;
+                  const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                  if (event.key === 'ArrowRight')
+                    next = (index + (rtl ? -1 : 1) + buttons.length) % buttons.length;
+                  if (event.key === 'ArrowLeft')
+                    next = (index + (rtl ? 1 : -1) + buttons.length) % buttons.length;
+                  if (event.key === 'Home') next = 0;
+                  if (event.key === 'End') next = buttons.length - 1;
+                  if (next !== undefined) {
+                    event.preventDefault();
+                    buttons[next]?.focus();
+                    buttons[next]?.click();
+                  }
+                }}
               >
-                {point.label}
-              </button>
-            ))}
-          </div>
-          <p role="status" aria-live="polite" className="text-sm text-text">
-            {active?.label}:{' '}
-            {series.map((key) => labels[key] + ' ' + format(active?.[key])).join(' · ')} ({unit})
-          </p>
-          <details className="text-sm text-text-muted">
-            <summary className="cursor-pointer text-primary-foreground">{labels.table}</summary>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-start text-xs">
-                <caption className="sr-only">
-                  {title} ({unit})
-                </caption>
-                <thead>
-                  <tr>
-                    {columns.map((key) => (
-                      <th
-                        key={key}
-                        scope="col"
-                        className="border-b border-border px-2 py-2 text-start font-medium"
-                      >
-                        {labels[key]}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {observations.map((point) => (
-                    <tr key={point.id}>
-                      <th
-                        scope="row"
-                        className="border-b border-border px-2 py-2 text-start font-medium"
-                      >
-                        {point.label}
-                      </th>
-                      {series.map((key) => (
-                        <td key={key} className="border-b border-border px-2 py-2">
-                          {format(point[key])}
-                        </td>
+                {observations.map((point) => (
+                  <button
+                    key={point.id}
+                    type="button"
+                    aria-pressed={active?.id === point.id}
+                    tabIndex={active?.id === point.id ? 0 : -1}
+                    onClick={() => setSelected(point.id)}
+                    className={cn(
+                      'min-h-8 rounded-control border px-2 text-xs',
+                      active?.id === point.id
+                        ? 'border-primary bg-primary-soft text-primary-foreground'
+                        : 'border-border text-text-muted',
+                    )}
+                  >
+                    {point.label}
+                  </button>
+                ))}
+              </div>
+              <p role="status" aria-live="polite" className="text-sm text-text">
+                {active?.label}:{' '}
+                {series.map((key) => labels[key] + ' ' + format(active?.[key])).join(' · ')} ({unit}
+                )
+              </p>
+              <details className="text-sm text-text-muted">
+                <summary className="cursor-pointer text-primary-foreground">{labels.table}</summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-start text-xs">
+                    <caption className="sr-only">
+                      {title} ({unit})
+                    </caption>
+                    <thead>
+                      <tr>
+                        {columns.map((key) => (
+                          <th
+                            key={key}
+                            scope="col"
+                            className="border-b border-border px-2 py-2 text-start font-medium"
+                          >
+                            {labels[key]}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {observations.map((point) => (
+                        <tr key={point.id}>
+                          <th
+                            scope="row"
+                            className="border-b border-border px-2 py-2 text-start font-medium"
+                          >
+                            {point.label}
+                          </th>
+                          {series.map((key) => (
+                            <td key={key} className="border-b border-border px-2 py-2">
+                              {format(point[key])}
+                            </td>
+                          ))}
+                        </tr>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </>
+          ) : null}
         </>
       )}
     </figure>
