@@ -72,7 +72,11 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
     const column = board.columns.find((item) => item.id === columnId);
     if (!column) return [];
     return column.cards.filter((card) => {
-      const canSeeCard = card.approval !== 'rejected' && (isOwner || card.approval === 'accepted');
+      const canSeeCard =
+        card.approval !== 'rejected' &&
+        (isOwner ||
+          (card.approval === 'accepted' &&
+            (card.isListCreatorComment === true || card.visibleToDevelopers === true)));
       return canSeeCard;
     });
   };
@@ -388,6 +392,9 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
                               : board.setApproval(card.id, approval)
                           }
                           onReaction={(reaction) => board.toggleReaction(card.id, role, reaction)}
+                          onVisibilityChange={(visible) =>
+                            board.setCommentVisibility(card.id, visible)
+                          }
                           onDelete={() =>
                             setPendingConfirmation({
                               type: 'delete-card',

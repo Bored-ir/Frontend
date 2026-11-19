@@ -6,8 +6,8 @@ import type {
 import type { RetrospectiveCopy } from '../lib/translations';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { CheckIcon, TrashIcon, XIcon } from '../../../shared/ui/primitives/icons';
-import { PinIcon, ThumbsDownIcon, ThumbsUpIcon } from './RetrospectiveIcons';
+import { CheckIcon, EyeIcon, TrashIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { EyeHiddenIcon, PinIcon, ThumbsDownIcon, ThumbsUpIcon } from './RetrospectiveIcons';
 
 type Props = {
   card: CardModel;
@@ -19,6 +19,7 @@ type Props = {
   language: RetrospectiveLanguage;
   onApproval: (approval: 'accepted' | 'rejected') => void;
   onReaction: (reaction: 'like' | 'dislike') => void;
+  onVisibilityChange: (visible: boolean) => void;
   onDelete: () => void;
 };
 
@@ -32,12 +33,14 @@ export function RetrospectiveCard({
   language,
   onApproval,
   onReaction,
+  onVisibilityChange,
   onDelete,
 }: Props) {
   if (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')) return null;
   const myReaction = card.reactions[role] ?? null;
   const authorName = card.anonymous ? copy.anonymousFeedback : card.author.name;
   const canDelete = card.author.id === currentUserId && !card.isListCreatorComment;
+  const canChangeVisibility = isOwner && !card.isListCreatorComment && card.approval === 'accepted';
   return (
     <article
       className={`retro-thought-card${card.isListCreatorComment ? ' retro-thought-card--pinned' : canDelete ? ' retro-thought-card--has-delete-action' : ''} space-y-1.5 rounded-card border border-border bg-surface p-2.5 shadow-sm`}
@@ -109,7 +112,10 @@ export function RetrospectiveCard({
             <span className="sr-only">{copy.dislike}</span>
           </Button>
         </div>
-        {isOwner && card.approval === 'pending' ? (
+        {isOwner &&
+        !card.isListCreatorComment &&
+        card.author.role === 'developer' &&
+        card.approval === 'pending' ? (
           <div className="retro-review-actions">
             <Button
               size="sm"
@@ -134,6 +140,22 @@ export function RetrospectiveCard({
               onClick={() => onApproval('rejected')}
             >
               <XIcon className="size-3.5" />
+            </Button>
+          </div>
+        ) : canChangeVisibility ? (
+          <div className="retro-review-actions">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="retro-footer-action retro-visibility-action"
+              aria-label={
+                card.visibleToDevelopers ? copy.hideFromDevelopers : copy.showToDevelopers
+              }
+              aria-pressed={card.visibleToDevelopers === true}
+              title={card.visibleToDevelopers ? copy.hideFromDevelopers : copy.showToDevelopers}
+              onClick={() => onVisibilityChange(card.visibleToDevelopers !== true)}
+            >
+              {card.visibleToDevelopers ? <EyeIcon /> : <EyeHiddenIcon />}
             </Button>
           </div>
         ) : null}

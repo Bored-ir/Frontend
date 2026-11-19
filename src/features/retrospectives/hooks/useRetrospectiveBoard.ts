@@ -38,7 +38,10 @@ export function useRetrospectiveBoard(startEmpty = false) {
       isListCreatorComment: true,
       likes: 0,
       dislikes: 0,
-      approval: role === 'owner' ? 'accepted' : 'pending',
+      // The list creator's pinned comment is part of the list itself, not the
+      // moderation or visibility workflow.
+      approval: 'accepted',
+      visibleToDevelopers: true,
       reactions: {},
     };
     setColumns((current) => [...current, { id: columnId, title: title.trim(), cards: [card] }]);
@@ -94,6 +97,7 @@ export function useRetrospectiveBoard(startEmpty = false) {
       likes: 0,
       dislikes: 0,
       approval: role === 'owner' ? 'accepted' : 'pending',
+      visibleToDevelopers: role === 'owner',
       reactions: {},
     };
     setColumns((current) =>
@@ -107,7 +111,34 @@ export function useRetrospectiveBoard(startEmpty = false) {
     setColumns((current) =>
       current.map((column) => ({
         ...column,
-        cards: column.cards.map((card) => (card.id === cardId ? { ...card, approval } : card)),
+        cards: column.cards.map((card) => {
+          if (
+            card.id !== cardId ||
+            card.isListCreatorComment ||
+            card.author.role !== 'developer' ||
+            card.approval !== 'pending'
+          ) {
+            return card;
+          }
+          return {
+            ...card,
+            approval,
+            visibleToDevelopers: approval === 'accepted',
+          };
+        }),
+      })),
+    );
+  }
+
+  function setCommentVisibility(cardId: string, visibleToDevelopers: boolean) {
+    setColumns((current) =>
+      current.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) =>
+          card.id === cardId && !card.isListCreatorComment && card.approval === 'accepted'
+            ? { ...card, visibleToDevelopers }
+            : card,
+        ),
       })),
     );
   }
@@ -146,6 +177,7 @@ export function useRetrospectiveBoard(startEmpty = false) {
     deleteComment,
     addComment,
     setApproval,
+    setCommentVisibility,
     toggleReaction,
   };
 }

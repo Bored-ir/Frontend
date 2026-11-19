@@ -34,6 +34,14 @@ export function PinIcon(props: Props) {
     </svg>
   );
 }
+export function EyeHiddenIcon(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <path d="m3 3 18 18" />
+    </svg>
+  );
+}
 export function LockAccessIcon(props: Props) {
   return (
     <svg {...base(props)}>

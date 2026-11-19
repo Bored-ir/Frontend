@@ -41,6 +41,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 5,
         dislikes: 0,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
       {
@@ -51,6 +52,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 8,
         dislikes: 1,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
       {
@@ -66,6 +68,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 0,
         dislikes: 0,
         approval: 'pending',
+        visibleToDevelopers: false,
         reactions: {},
       },
     ],
@@ -89,6 +92,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 2,
         dislikes: 0,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
       {
@@ -105,6 +109,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 4,
         dislikes: 1,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
       {
@@ -120,6 +125,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 0,
         dislikes: 0,
         approval: 'rejected',
+        visibleToDevelopers: false,
         reactions: {},
       },
     ],
@@ -138,6 +144,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 6,
         dislikes: 0,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
       {
@@ -153,6 +160,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         likes: 2,
         dislikes: 0,
         approval: 'accepted',
+        visibleToDevelopers: true,
         reactions: {},
       },
     ],
