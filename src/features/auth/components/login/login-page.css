@@ -112,25 +112,11 @@
   }
 }
 
-/* Continuous RTL loop. Soft masks hide the copy join; blurred base fills gaps. */
-.login-wave-track {
-  width: 200%;
-  animation: login-wave-rtl 30s linear infinite;
-  will-change: transform;
+/* WebGL silk-wave canvas (see createSilkWaveBackground). */
+.login-wave-image {
+  display: block;
   backface-visibility: hidden;
   transform: translateZ(0);
-}
-
-.login-wave-slide {
-  /* Wide feathered edges dissolve the meeting line between copies */
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    #000 18%,
-    #000 82%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 
 .login-panel-enter {
@@ -282,16 +268,6 @@
   }
 }
 
-@keyframes login-wave-rtl {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
 @keyframes login-float-y {
   0%,
   100% {
@@ -304,7 +280,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-wave-track,
   .login-float,
   .login-float-delayed,
   .login-panel-enter,
@@ -313,13 +288,4 @@
     animation: none !important;
   }
 
-  .login-wave-track {
-    width: 100%;
-  }
-
-  .login-wave-slide {
-    width: 100%;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
 }
