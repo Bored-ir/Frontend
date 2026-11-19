@@ -20,11 +20,19 @@ const first: SprintTask = {
   order: 100,
   priority: 'low',
   assigneeId: '',
-  dueDate: '',
+  memberIds: [],
+  labelIds: [],
+  startDate: null,
+  dueDate: null,
   category: '',
   points: null,
   checklist: [],
+  checklists: [],
+  attachments: [],
+  coverAttachmentId: null,
+  completed: false,
   comments: [],
+  activity: [],
 };
 const second = { ...first, id: 'second', description: 'Second description' };
 

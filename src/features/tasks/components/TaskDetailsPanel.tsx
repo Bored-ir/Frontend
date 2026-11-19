@@ -1,34 +1,60 @@
-import { TaskDueDateField } from './TaskDueDateField';
-import { taskPriorityConfig } from '../../../shared/lib/task-priority';
-import { formatTaskKey } from '../lib/task-key';
-import { useEffect, useRef, useState } from 'react';
-import { SidePanel } from '../../../shared/ui/overlays/SidePanel';
-import { AssignPopover } from '../../../shared/ui/overlays/Popover';
-
+import { useRef, useState } from 'react';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
-import { Checklist } from '../../../shared/ui/compositions/Checklist';
-import { Avatar } from '../../../shared/ui/primitives/Avatar';
-import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
+import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
+import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
-import { ExpandIcon, MoreIcon } from '../../../shared/ui/primitives/icons';
-import { taskPriorities } from '../lib/task-form';
-import type { SprintTask, TaskColumnOption, TaskInput, TaskPerson } from '../types/task-types';
-import { TaskActivity } from './TaskActivity';
-import { TaskDescription } from './TaskDescription';
-import './task-details.css';
+import {
+  CalendarIcon,
+  ChecklistIcon,
+  MoreIcon,
+  PaperclipIcon,
+  PlusIcon,
+  UploadIcon,
+} from '../../../shared/ui/primitives/icons';
+import { syncChecklistFields } from '../lib/card-defaults';
+import { createAttachmentFromFile } from '../lib/create-attachment';
+import { formatTaskKey } from '../lib/task-key';
+import type {
+  SprintTask,
+  TaskColumnOption,
+  TaskInput,
+  TaskLabel,
+  TaskPerson,
+} from '../types/task-types';
+import { CardActivityFeed } from './card-details/CardActivityFeed';
+import { CardAttachments } from './card-details/CardAttachments';
+import { CardChecklists } from './card-details/CardChecklists';
+import { CardDates } from './card-details/CardDates';
+import { CardDetailsShell } from './card-details/CardDetailsShell';
+import { CardLabels } from './card-details/CardLabels';
+import { CardMembers } from './card-details/CardMembers';
+import { MarkdownRichEditor } from './editor/MarkdownRichEditor';
+import { MarkdownView } from './editor/MarkdownView';
+
+type CardDetailsFeatures = {
+  attachments?: boolean;
+  cover?: boolean;
+  startDate?: boolean;
+  labelColors?: boolean;
+};
 
 type Props = {
   task: SprintTask | null;
   open: boolean;
   columns: TaskColumnOption[];
   people: TaskPerson[];
+  labels: TaskLabel[];
   locale: 'en' | 'fa';
   onClose: () => void;
   onUpdate: (id: string, changes: Partial<TaskInput>) => void;
   onComment: (id: string, body: string) => void;
+  onEditComment?: (taskId: string, commentId: string, body: string) => void;
+  onDeleteComment?: (taskId: string, commentId: string) => void;
+  onLabelsChange?: (labels: TaskLabel[]) => void;
   readOnly?: boolean;
   sprintNumber?: number | undefined;
+  features?: CardDetailsFeatures;
   onDuplicate: (task: SprintTask, presentation?: 'sprint' | 'dossier') => void;
 };
 
@@ -37,127 +63,164 @@ export function TaskDetailsPanel({
   open,
   columns,
   people,
+  labels,
   locale,
   onClose,
   onUpdate,
   onComment,
+  onEditComment,
+  onDeleteComment,
+  onLabelsChange,
   onDuplicate,
   readOnly = false,
   sprintNumber,
+  features,
 }: Props) {
-  const [dossier, setDossier] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState('');
   const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const expandButtonRef = useRef<HTMLButtonElement>(null);
-  const wasExpanded = useRef(false);
-  useEffect(() => {
-    if (dossier) {
-      wasExpanded.current = true;
-      return;
-    }
-    if (!wasExpanded.current || !open) return;
-    wasExpanded.current = false;
-    const frame = requestAnimationFrame(() =>
-      expandButtonRef.current?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [dossier, open]);
+  const [section, setSection] = useState<'dates' | 'checklist' | 'attachment' | null>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const fa = locale === 'fa';
-  if (!task) return null;
-  const cycleNumber = readOnly ? task.sprintNumber : sprintNumber;
-  const assignee = people.find((person) => person.id === task.assigneeId);
+
+  if (!task || !open) return null;
+  const current = task;
+  const descriptionDraft = descriptionDrafts[current.id];
+  const editingDescription = descriptionDraft !== undefined;
+  const allowAttachments = features?.attachments !== false;
+  const allowCover = features?.cover !== false;
+  const allowStartDate = features?.startDate !== false;
+  const allowLabelColors = features?.labelColors !== false;
+  const cover = allowCover
+    ? current.attachments.find((item) => item.id === current.coverAttachmentId)
+    : undefined;
+
   const update = (changes: Partial<TaskInput>) => {
-    if (!readOnly) onUpdate(task.id, changes);
+    if (readOnly) return;
+    const synced =
+      changes.checklists || changes.checklist
+        ? syncChecklistFields({
+            checklist: changes.checklist ?? current.checklist,
+            checklists: changes.checklists ?? current.checklists,
+          })
+        : null;
+    const memberIds = changes.memberIds;
+    onUpdate(current.id, {
+      ...changes,
+      ...(synced ?? {}),
+      ...(memberIds
+        ? {
+            memberIds,
+            assigneeId: memberIds[0] ?? '',
+          }
+        : {}),
+    });
   };
-  return (
-    <SidePanel
-      presentation={dossier ? 'centered' : 'docked'}
-      surface="glass"
-      classNames={
-        dossier
-          ? {}
-          : {
-              header: 'sprint-detail-header',
-              body: 'sprint-detail-body',
-              closeButton: 'sprint-detail-close',
+
+  function toggleComplete(next: boolean) {
+    const completeColumn = columns.find((column) => /done|تمام/i.test(column.name));
+    const fallback = columns[0];
+    update({
+      completed: next,
+      ...(next && completeColumn
+        ? { columnId: completeColumn.id }
+        : !next && fallback
+          ? {
+              columnId:
+                current.columnId === completeColumn?.id ? fallback.id : current.columnId,
             }
-      }
+          : {}),
+    });
+  }
+
+  function addAttachmentFiles(files: FileList | File[]) {
+    const created = [...files].map(createAttachmentFromFile);
+    update({ attachments: [...current.attachments, ...created] });
+    return created;
+  }
+
+  return (
+    <CardDetailsShell
       open={open}
-      title={fa ? 'جزئیات وظیفه' : 'Task details'}
-      onClose={dossier ? () => setDossier(false) : onClose}
-      closeLabel={
-        dossier
-          ? fa
-            ? 'بستن جزئیات بازشده'
-            : 'Close expanded task details'
-          : fa
-            ? 'بستن جزئیات وظیفه'
-            : 'Close task details'
-      }
-      className={`sprint-task-details${dossier ? ' sprint-task-dossier' : ''}`}
-      header={
-        <>
-          <div className="sprint-detail-chips">
-            {(task.category ? [task.category] : []).map((category) => (
-              <Badge key={category} tone="primary">
-                {category}
-              </Badge>
-            ))}
-            <PriorityChip
-              priority={task.priority}
-              label={taskPriorityConfig[task.priority][locale]}
-            />
+      title={fa ? 'جزئیات کارت' : 'Card details'}
+      onClose={onClose}
+      closeLabel={fa ? 'بستن جزئیات کارت' : 'Close card details'}
+      lang={fa ? 'fa' : 'en'}
+      dir={fa ? 'rtl' : 'ltr'}
+      cover={
+        cover?.isImage ? (
+          <div className="card-details-cover">
+            <img src={cover.url} alt="" />
+            {!readOnly && (
+              <div className="card-details-cover-actions">
+                <Button size="sm" variant="secondary" onClick={() => coverInputRef.current?.click()}>
+                  {fa ? 'تغییر کاور' : 'Change cover'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => update({ coverAttachmentId: null })}>
+                  {fa ? 'حذف کاور' : 'Remove cover'}
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="sprint-detail-actions">
-            <Button
-              variant="ghost"
-              size="icon"
-              ref={expandButtonRef}
-              aria-label={dossier ? 'Close task dossier' : 'Open task dossier'}
-              aria-pressed={dossier}
-              onClick={() => setDossier((value) => !value)}
-            >
-              <ExpandIcon />
-            </Button>
+        ) : null
+      }
+      headerActions={
+        <>
+          <SelectField
+            disabled={readOnly}
+            label={fa ? 'وضعیت' : 'Status'}
+            containerClassName="card-details-status"
+            controlClassName="card-details-status-control"
+            value={current.columnId}
+            options={columns.map((column) => ({ value: column.id, label: column.name }))}
+            onValueChange={(columnId) => update({ columnId })}
+          />
+          <div className="card-details-topbar-end">
+            {!readOnly && allowCover && (
+              <Tooltip content={fa ? 'کاور کارت' : 'Card cover'}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={fa ? 'کاور کارت' : 'Card cover'}
+                  onClick={() => coverInputRef.current?.click()}
+                >
+                  <UploadIcon />
+                </Button>
+              </Tooltip>
+            )}
             <DropdownMenu
-              label={fa ? 'گزینه‌های وظیفه' : 'Task actions'}
+              label={fa ? 'گزینه‌های کارت' : 'Card actions'}
               trigger={
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={fa ? 'گزینه‌های وظیفه' : 'Task actions'}
+                  aria-label={fa ? 'گزینه‌های کارت' : 'Card actions'}
                 >
                   <MoreIcon />
                 </Button>
               }
               items={[
                 {
-                  id: 'edit',
+                  id: 'copy',
+                  disabled: readOnly,
+                  label: fa ? 'کپی' : 'Copy',
+                  onSelect: () => onDuplicate(current),
+                },
+                {
+                  id: 'archive',
+                  disabled: readOnly,
+                  label: fa ? 'بایگانی' : 'Archive',
+                  onSelect: () => toggleComplete(true),
+                },
+                {
+                  id: 'edit-title',
                   disabled: readOnly,
                   label: fa ? 'ویرایش عنوان' : 'Edit title',
                   onSelect: () => {
-                    setTitle(task.title);
-                    setEditingId(task.id);
+                    setTitle(current.title);
+                    setEditingTitle(true);
                   },
-                },
-                {
-                  id: 'duplicate',
-                  disabled: readOnly,
-                  label: fa ? 'کپی وظیفه' : 'Duplicate task',
-                  onSelect: () => onDuplicate(task),
-                },
-                {
-                  id: 'new-dossier',
-                  disabled: readOnly,
-                  label: fa ? 'پروندهٔ وظیفهٔ جدید' : 'New task dossier',
-                  onSelect: () => onDuplicate(task, 'dossier'),
-                },
-                {
-                  id: 'dossier',
-                  label: fa ? 'پروندهٔ وظیفه' : 'Task dossier',
-                  onSelect: () => setDossier((value) => !value),
                 },
               ]}
             />
@@ -165,198 +228,315 @@ export function TaskDetailsPanel({
         </>
       }
     >
-      <div lang={fa ? 'fa' : 'en'} dir={fa ? 'rtl' : 'ltr'}>
-        {dossier && (
-          <p className="sprint-dossier-eyebrow">
-            {fa ? 'پروندهٔ وظیفه' : 'Task dossier'}{' '}
-            <span>{fa ? 'چرخهٔ فعال' : 'Active cycle'}</span>
-          </p>
-        )}
-        <bdi className="sprint-detail-key">{formatTaskKey(task.backendId)}</bdi>
-        {editingId === task.id ? (
+      <div className="card-details-title-block">
+        <Checkbox
+          label={fa ? 'تکمیل کارت' : 'Complete card'}
+          hideLabel
+          checked={current.completed}
+          disabled={readOnly}
+          onChange={(event) => toggleComplete(event.target.checked)}
+        />
+        {editingTitle ? (
           <form
-            className="sprint-title-edit"
+            className="flex min-w-0 flex-1 flex-wrap gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               if (!title.trim()) return;
               update({ title: title.trim() });
-              setEditingId(null);
+              setEditingTitle(false);
             }}
           >
             <TextInput
-              surface="glass"
-              label={fa ? 'عنوان وظیفه' : 'Task title'}
+              aria-label={fa ? 'عنوان کارت' : 'Card title'}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              required
+              containerClassName="min-w-0 flex-1"
+              className="card-details-title-input"
             />
             <Button type="submit" size="sm" disabled={!title.trim()}>
-              {fa ? 'ذخیره' : 'Save title'}
+              {fa ? 'ذخیره' : 'Save'}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+            <Button size="sm" variant="ghost" onClick={() => setEditingTitle(false)}>
               {fa ? 'انصراف' : 'Cancel'}
             </Button>
           </form>
         ) : (
-          <h2 className="sprint-detail-title">{task.title}</h2>
-        )}
-        <div className="sprint-detail-metadata">
-          <div>
-            <span>{fa ? 'مسئول' : 'Assignee'}</span>
-            <AssignPopover
-              className="sprint-detail-popover"
-              label={fa ? 'تغییر مسئول' : 'Change assignee'}
-              people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
-              onSelect={(person) => update({ assigneeId: person.id })}
-              trigger={
-                <Button variant="ghost" surface="glass" size="sm" disabled={readOnly}>
-                  <Avatar
-                    aria-hidden="true"
-                    className="sprint-detail-assignee-avatar"
-                    name={assignee?.name ?? '?'}
-                    size="sm"
-                  />
-                  <span className="sprint-detail-control-label">
-                    {assignee?.name ?? (fa ? 'بدون مسئول' : 'Unassigned')}
-                  </span>
-                </Button>
-              }
-            />
-          </div>
-          <div>
-            <span>{fa ? 'چرخه' : 'Cycle'}</span>
-            <strong>
-              <i className="sprint-status-dot tone-peach" />
-              {cycleNumber === undefined || cycleNumber === null
-                ? '—'
-                : `${fa ? 'اسپرینت' : 'Sprint'} ${cycleNumber}`}
-            </strong>
-          </div>
-          <SelectField
+          <button
+            type="button"
+            className="card-details-title-btn"
             disabled={readOnly}
-            label={fa ? 'وضعیت' : 'Status'}
-            surface="glass"
-            containerClassName="sprint-detail-status"
-            controlClassName="sprint-detail-status-control"
-            valueClassName="sprint-detail-status-value"
-            className="sprint-detail-status-button"
-            value={task.columnId}
-            options={columns.map((column) => ({ value: column.id, label: column.name }))}
-            onValueChange={(columnId) => update({ columnId })}
-          />
-          <div className="sprint-detail-due">
-            <span>{fa ? 'مهلت' : 'Due date'}</span>
-            <TaskDueDateField
-              key={`${task.id}:${task.dueDate}`}
-              value={task.dueDate}
+            onClick={() => {
+              if (readOnly) return;
+              setTitle(current.title);
+              setEditingTitle(true);
+            }}
+          >
+            {current.title}
+          </button>
+        )}
+      </div>
+      <p className="card-details-keyline">
+        <bdi>{formatTaskKey(current.backendId)}</bdi>
+        {sprintNumber !== undefined ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}` : ''}
+      </p>
+      {allowCover ? (
+        <input
+          ref={coverInputRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file || !allowAttachments) return;
+            const created = createAttachmentFromFile(file);
+            update({
+              attachments: [...current.attachments, created],
+              coverAttachmentId: created.id,
+            });
+            event.target.value = '';
+          }}
+        />
+      ) : null}
+      <div className="card-details-columns">
+        <div className="card-details-main">
+          {!readOnly && (
+            <div className="card-details-quick">
+              <DropdownMenu
+                label={fa ? 'افزودن' : 'Add'}
+                trigger={
+                  <Button variant="outline" size="sm">
+                    <PlusIcon />
+                    {fa ? 'افزودن' : 'Add'}
+                  </Button>
+                }
+                items={[
+                  {
+                    id: 'add-dates',
+                    label: fa ? 'تاریخ' : 'Dates',
+                    onSelect: () => setSection('dates'),
+                  },
+                  {
+                    id: 'add-checklist',
+                    label: fa ? 'چک‌لیست' : 'Checklist',
+                    onSelect: () => {
+                      setSection('checklist');
+                      update({
+                        checklists: [
+                          ...current.checklists,
+                          {
+                            id: crypto.randomUUID(),
+                            title: fa ? 'چک‌لیست' : 'Checklist',
+                            items: [],
+                          },
+                        ],
+                      });
+                    },
+                  },
+                  ...(allowAttachments
+                    ? [
+                        {
+                          id: 'add-attachment',
+                          label: fa ? 'پیوست' : 'Attachment',
+                          onSelect: () => setSection('attachment'),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSection((value) => (value === 'dates' ? null : 'dates'))}
+              >
+                <CalendarIcon />
+                {fa ? 'تاریخ‌ها' : 'Dates'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSection('checklist');
+                  if (current.checklists.length === 0) {
+                    update({
+                      checklists: [
+                        {
+                          id: crypto.randomUUID(),
+                          title: fa ? 'چک‌لیست' : 'Checklist',
+                          items: [],
+                        },
+                      ],
+                    });
+                  }
+                }}
+              >
+                <ChecklistIcon />
+                {fa ? 'چک‌لیست' : 'Checklist'}
+              </Button>
+              {allowAttachments ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setSection((value) => (value === 'attachment' ? null : 'attachment'))
+                  }
+                >
+                  <PaperclipIcon />
+                  {fa ? 'پیوست' : 'Attachment'}
+                </Button>
+              ) : null}
+            </div>
+          )}
+          <div className="card-details-meta-row">
+            <CardMembers
+              people={people}
+              memberIds={
+                current.memberIds.length
+                  ? current.memberIds
+                  : current.assigneeId
+                    ? [current.assigneeId]
+                    : []
+              }
               locale={locale}
               readOnly={readOnly}
-              onChange={(dueDate) => update({ dueDate })}
+              onChange={(memberIds) => update({ memberIds })}
             />
-          </div>
-        </div>
-        {dossier && (
-          <div className="sprint-dossier-fields">
-            <SelectField
-              disabled={readOnly}
-              label={fa ? 'اولویت' : 'Priority'}
-              containerClassName="sprint-detail-priority"
-              controlClassName="sprint-detail-priority-control"
-              valueClassName="sprint-detail-priority-value"
-              surface="glass"
-              value={task.priority}
-              options={taskPriorities.map((item) => ({
-                ...item,
-                label: taskPriorityConfig[item.value][locale],
-              }))}
-              onValueChange={(value) => {
-                const priority = taskPriorities.find((item) => item.value === value);
-                if (priority) update({ priority: priority.value });
-              }}
-            />
-            <div>
-              <span>{fa ? 'امتیاز' : 'Estimate allocation'}</span>
-              <strong>
-                {task.points ?? '—'} {fa ? 'امتیاز' : 'SP'}
-              </strong>
-            </div>
-            <div className="sprint-dossier-tags">
-              {(task.category ? [task.category] : []).map((category) => (
-                <Badge key={category}>{category}</Badge>
-              ))}
-            </div>
-          </div>
-        )}
-        {readOnly && (
-          <p role="status">
-            {fa
-              ? 'ویرایش وظیفه، زیرکار و دیدگاه هنوز در API پشتیبانی نمی‌شود.'
-              : 'Task edits, checklists and comments are unavailable in the API.'}
-          </p>
-        )}
-        <fieldset disabled={readOnly} className="contents">
-          {readOnly ? (
-            <p className="whitespace-pre-wrap">{task.description}</p>
-          ) : (
-            <TaskDescription
-              surface="glass"
-              task={task}
+            <CardLabels
+              labels={labels}
+              selectedIds={current.labelIds}
               locale={locale}
-              dossier={dossier}
-              onSave={(id, description) => onUpdate(id, { description })}
-              drafts={descriptionDrafts}
-              onDraftsChange={setDescriptionDrafts}
+              readOnly={readOnly}
+              allowColors={allowLabelColors}
+              onSelectedChange={(labelIds) => update({ labelIds })}
+              onLabelsChange={(next) => onLabelsChange?.(next)}
             />
-          )}
-          {!readOnly && (
-            <>
-              <div className="sprint-detail-checklist">
-                <Checklist
-                  surface="glass"
-                  key={task.id}
-                  title={fa ? 'چک‌لیست' : 'Checklist'}
-                  items={task.checklist}
-                  onToggle={(id, completed) =>
-                    update({
-                      checklist: task.checklist.map((item) =>
-                        item.id === id ? { ...item, completed } : item,
-                      ),
+            {(section === 'dates' ||
+              (allowStartDate && current.startDate) ||
+              current.dueDate) && (
+              <CardDates
+                key={section === 'dates' ? 'dates-editing' : `dates-${current.id}`}
+                startDate={allowStartDate ? current.startDate : null}
+                dueDate={current.dueDate}
+                completed={current.completed}
+                locale={locale}
+                readOnly={readOnly}
+                allowStartDate={allowStartDate}
+                defaultOpen={section === 'dates'}
+                onChange={(changes) => {
+                  if (allowStartDate) {
+                    update(changes);
+                  } else if (changes.dueDate !== undefined) {
+                    update({ dueDate: changes.dueDate });
+                  }
+                  setSection(null);
+                }}
+              />
+            )}
+          </div>
+          <fieldset disabled={readOnly} className="contents">
+            <section className="card-details-section">
+              <header>
+                <h3>{fa ? 'توضیحات' : 'Description'}</h3>
+                {!editingDescription && !readOnly && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setDescriptionDrafts((value) => ({
+                        ...value,
+                        [current.id]: current.description,
+                      }))
+                    }
+                  >
+                    {fa ? 'ویرایش' : 'Edit'}
+                  </Button>
+                )}
+              </header>
+              {editingDescription ? (
+                <MarkdownRichEditor
+                  value={descriptionDraft}
+                  onChange={(value) =>
+                    setDescriptionDrafts((drafts) => ({ ...drafts, [current.id]: value }))
+                  }
+                  toolbar="full"
+                  locale={locale}
+                  showActions
+                  onSave={() => {
+                    update({ description: descriptionDraft });
+                    setDescriptionDrafts((drafts) => {
+                      const next = { ...drafts };
+                      delete next[current.id];
+                      return next;
+                    });
+                  }}
+                  onCancel={() =>
+                    setDescriptionDrafts((drafts) => {
+                      const next = { ...drafts };
+                      delete next[current.id];
+                      return next;
                     })
                   }
-                  onAdd={(label) =>
-                    update({
-                      checklist: [
-                        ...task.checklist,
-                        { id: crypto.randomUUID(), label, completed: false },
-                      ],
-                    })
-                  }
-                  {...(fa
+                  {...(allowAttachments
                     ? {
-                        labels: {
-                          empty: 'زیرکاری وجود ندارد.',
-                          add: 'افزودن',
-                          newItem: 'زیرکار جدید',
-                          completed: 'تکمیل‌شده',
+                        onInsertImage: async (file: File) => {
+                          const [created] = addAttachmentFiles([file]);
+                          return created?.url ?? '';
+                        },
+                        onInsertFile: (file: File) => {
+                          addAttachmentFiles([file]);
                         },
                       }
                     : {})}
+                  ariaLabel={fa ? 'توضیحات کارت' : 'Card description'}
                 />
-              </div>
-              <TaskActivity
-                surface="glass"
-                task={task}
+              ) : current.description.trim() ? (
+                <MarkdownView value={current.description} />
+              ) : (
+                <p className="text-sm text-text-muted">
+                  {fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.'}
+                </p>
+              )}
+            </section>
+            {(section === 'checklist' || current.checklists.length > 0) && (
+              <CardChecklists
+                checklists={current.checklists}
                 locale={locale}
-                onComment={onComment}
-                draft={commentDrafts[task.id] ?? ''}
-                onDraftChange={(value) =>
-                  setCommentDrafts((current) => ({ ...current, [task.id]: value }))
-                }
+                readOnly={readOnly}
+                onChange={(checklists) => update({ checklists })}
               />
-            </>
-          )}
-        </fieldset>
+            )}
+            {allowAttachments &&
+              (section === 'attachment' || current.attachments.length > 0 || cover) && (
+                <CardAttachments
+                  attachments={current.attachments}
+                  coverAttachmentId={allowCover ? current.coverAttachmentId : null}
+                  locale={locale}
+                  readOnly={readOnly}
+                  onChange={(attachments) => update({ attachments })}
+                  onCoverChange={(coverAttachmentId) =>
+                    allowCover ? update({ coverAttachmentId }) : undefined
+                  }
+                />
+              )}
+          </fieldset>
+        </div>
+        <aside className="card-details-side">
+          <CardActivityFeed
+            comments={current.comments}
+            activity={current.activity}
+            locale={locale}
+            readOnly={readOnly}
+            draft={commentDrafts[current.id] ?? ''}
+            onDraftChange={(value) =>
+              setCommentDrafts((drafts) => ({ ...drafts, [current.id]: value }))
+            }
+            onComment={(bodyText) => onComment(current.id, bodyText)}
+            onEditComment={(commentId, bodyText) =>
+              onEditComment?.(current.id, commentId, bodyText)
+            }
+            onDeleteComment={(commentId) => onDeleteComment?.(current.id, commentId)}
+          />
+        </aside>
       </div>
-    </SidePanel>
+    </CardDetailsShell>
   );
 }

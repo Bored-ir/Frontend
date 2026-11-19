@@ -40,7 +40,7 @@ test('accepts observed boards without a background color and omits it from prese
   expect(boardSchema.safeParse({ ...response, background_color: 123 }).success).toBe(false);
 });
 test('accepts current list responses without semantic list types or category filter options', async () => {
-  const list: Record<string, unknown> = { ...testList };
+  const list: Record<string, unknown> = { ...testList, name: 'Backlog lane' };
   delete list.list_type;
   delete list.list_type_display;
   const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(list);
@@ -66,11 +66,11 @@ test.each([
   { id: 1.2 },
   { story_point: 1.5 },
   { story_point: -1 },
-  { category: ['Engineering'] },
+  { assignees: null },
+  { is_completed: 'yes' },
   { due_date: '2026-11-12' },
   { due_date: 'not-a-date' },
   { due_date: undefined },
-  { assignee: undefined },
 ])('rejects malformed fields %j', (change) =>
   expect(cardSchema.safeParse({ ...testCard, ...change }).success).toBe(false),
 );
@@ -90,7 +90,7 @@ test('preserves nulls, offsets and integer identities through adapters; orders l
     columnId: '6',
     dueDate: testTime,
     completedAt: null,
-    category: 'Engineering',
+    category: '',
     points: 5,
     assigneeId: '10',
   });
@@ -134,7 +134,7 @@ test('task forms reject fractional/localized fractional points and invalid date-
 test('maps card order and nullable values without invented identities, estimates or dates', () => {
   const cards = [
     { ...testCard, id: 44, position: 8 },
-    { ...testCard, id: 43, position: 0, assignee: null, due_date: null, story_point: null },
+    { ...testCard, id: 43, position: 0, assignees: [], due_date: null, story_point: null },
   ];
   const data = mapBoard(testBoard, { ...testKanban, lists: [{ ...testList, cards }] });
   expect(data.tasks.map((card) => card.backendId)).toEqual([43, 44]);

@@ -1,4 +1,4 @@
-import type { SprintTask, TaskPerson, TaskInput } from '../../tasks/public-api';
+import type { SprintTask, TaskLabel, TaskPerson, TaskInput } from '../../tasks/public-api';
 
 export type BoardColumn = {
   id: string;
@@ -24,6 +24,7 @@ export type SprintBoardData = {
   columns: BoardColumn[];
   tasks: SprintTask[];
   people: TaskPerson[];
+  labels: TaskLabel[];
 };
 export type BoardLocale = 'en' | 'fa';
 
@@ -36,8 +37,11 @@ export type SprintBoardController = {
   deleteColumn: (id: string) => void | Promise<void>;
   moveColumn: (id: string, index: number) => void | Promise<void>;
   reorderColumn: (id: string, direction: -1 | 1) => void | Promise<void>;
-  createTask: (input: TaskInput) => SprintTask;
-  updateTask: (id: string, changes: Partial<TaskInput>) => void;
-  moveTask: (id: string, columnId: string, index: number) => void;
-  addComment: (id: string, body: string) => void;
+  createTask: (input: TaskInput) => SprintTask | Promise<SprintTask>;
+  updateTask: (id: string, changes: Partial<TaskInput>) => void | Promise<void>;
+  moveTask: (id: string, columnId: string, index: number) => void | Promise<void>;
+  addComment: (id: string, body: string) => void | Promise<void>;
+  editComment?: (taskId: string, commentId: string, body: string) => void | Promise<void>;
+  deleteComment?: (taskId: string, commentId: string) => void | Promise<void>;
+  setLabels?: (labels: TaskLabel[]) => void | Promise<void>;
 };

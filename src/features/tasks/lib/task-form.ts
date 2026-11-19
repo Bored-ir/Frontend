@@ -1,6 +1,7 @@
 import { z } from 'zod/mini';
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { normalizeDigits } from '../../../shared/lib/normalize-digits';
+import { emptyCardFields, syncChecklistFields } from './card-defaults';
 import type { TaskColumnOption, TaskInput } from '../types/task-types';
 
 export type TaskDraft = Omit<TaskInput, 'points'> & { points: string };
@@ -28,11 +29,19 @@ export const taskPriorities = taskPriorityValues.map((value) => ({
 export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft {
   return initial
     ? {
+        ...emptyCardFields(),
         ...initial,
         title: initial.title,
         points: initial.points === null ? '' : String(initial.points),
         category: initial.category,
         checklist: initial.checklist.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        checklists: initial.checklists.map((group) => ({
+          ...group,
+          items: group.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        })),
+        memberIds: [...initial.memberIds],
+        labelIds: [...initial.labelIds],
+        attachments: [...initial.attachments],
       }
     : {
         title: '',
@@ -44,6 +53,7 @@ export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft 
         points: '',
         description: '',
         checklist: [],
+        ...emptyCardFields(),
       };
 }
 
@@ -84,12 +94,23 @@ export function validateTaskDraft(
 }
 
 export function taskInputFromDraft(draft: TaskDraft): TaskInput {
+  const checklist = draft.checklist.map((item) => ({ ...item, label: item.label.trim() }));
+  const synced = syncChecklistFields({
+    checklist,
+    checklists: draft.checklists,
+  });
   return {
+    ...emptyCardFields(),
     ...draft,
     title: draft.title.trim(),
     description: draft.description.trim(),
     points: draft.points.trim() ? Number(normalizeDigits(draft.points)) : null,
-    checklist: draft.checklist.map((item) => ({ ...item, label: item.label.trim() })),
+    ...synced,
+    memberIds: draft.memberIds.length
+      ? draft.memberIds
+      : draft.assigneeId
+        ? [draft.assigneeId]
+        : [],
   };
 }
 

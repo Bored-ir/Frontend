@@ -21,13 +21,17 @@ export const boardSchema = z.object({
   is_archived: z.boolean(),
 });
 const userSummary = z.object({ id: integerId, display_name: z.string() });
+const labelSummary = z.object({ id: integerId, name: z.string() });
+const doneLabelSummary = z.object({ id: integerId, name: z.string() });
+/** Live Kanban BoardCard DTO (2026-11 OpenAPI). */
 export const cardSchema = z.object({
   id: integerId,
+  card_number: integerId,
   title: z.string(),
   description: z.string(),
   created_by_user: userSummary,
-  assignee: z.nullable(userSummary),
-  category: z.string(),
+  assignees: z.array(userSummary),
+  labels: z.array(labelSummary),
   priority: prioritySchema,
   priority_display: z.string(),
   story_point: z.nullable(nonnegative),
@@ -37,16 +41,16 @@ export const cardSchema = z.object({
   created_at: dateTime,
   updated_at: dateTime,
   completed_at: z.nullable(dateTime),
-  is_completed: z.string(),
-  done_label: z.string(),
-  checklist_count: z.string(),
-  checklist_items_total: z.string(),
-  checklist_items_completed: z.string(),
-  checklist_progress_percentage: z.string(),
-  task_duration_seconds: z.string(),
-  elapsed_seconds: z.string(),
-  time_remaining_seconds: z.string(),
-  is_overdue: z.string(),
+  is_completed: z.boolean(),
+  done_label: z.nullable(doneLabelSummary),
+  checklist_count: nonnegative,
+  checklist_items_total: nonnegative,
+  checklist_items_completed: nonnegative,
+  checklist_progress_percentage: z.number(),
+  task_duration_seconds: z.nullable(z.int()),
+  elapsed_seconds: z.int(),
+  time_remaining_seconds: z.nullable(z.int()),
+  is_overdue: z.boolean(),
 });
 export const boardListSchema = z.object({
   id: integerId,
@@ -78,7 +82,9 @@ export const filterOptionsSchema = z.object({
   board_name: z.string(),
   board_category: z.nullable(z.string()),
   priorities: z.array(z.object({ value: prioritySchema, label: z.string() })),
+  /** Legacy field retained when present; live schema uses `labels`. */
   categories: z.optional(z.array(z.string())),
+  labels: z.optional(z.array(z.string())),
   story_points: z.array(nonnegative),
 });
 const progress = z.object({

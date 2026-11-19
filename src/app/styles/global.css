@@ -76,6 +76,7 @@
   --max-width-modal-sm: 25rem;
   --max-width-modal: 30rem;
   --max-width-modal-lg: 45rem;
+  --max-width-modal-xl: 64rem;
   --min-width-toast: 15rem;
   --max-width-toast: 22.5rem;
   --max-width-task-card: 17.5rem;

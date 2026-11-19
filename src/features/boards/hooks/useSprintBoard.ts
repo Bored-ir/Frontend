@@ -1,10 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApiSession } from '../../../shared/api/session';
 import { ApiError } from '../../../shared/api/http';
-import { mapBoard } from '../api/board-adapters';
+import { mapBoard, mapLabel, mapMember, mergeCardDetail } from '../api/board-adapters';
+import { cardApi } from '../api/card-api';
+import { toCreateCardDto, toPatchCardDto } from '../api/card-mappers';
 import type { KanbanDto } from '../api/board-schemas';
 import type { BoardFilters } from '../api/board-api';
+import type { SprintTask, TaskInput, TaskLabel } from '../../tasks/public-api';
 import {
   useBoard,
   useBoardWorkspace,
@@ -16,9 +19,6 @@ import {
 } from './useBoardQueries';
 import type { SprintBoardController } from '../types/board-types';
 
-const unsupported = () => {
-  throw new Error('This task operation is unavailable until the backend provides an endpoint.');
-};
 export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const session = useApiSession();
   const queryClient = useQueryClient();
@@ -32,10 +32,20 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const lists = useBoardLists(boardId, { ...filters, search });
   const status = useBoardStatus(boardId);
   const options = useBoardFilterOptions(boardId);
+  const labelsQuery = useQuery({
+    queryKey: [...boardKeys.detail(session.scope, boardId), 'card-labels'],
+    queryFn: ({ signal }) => cardApi.listLabels(boardId, signal),
+    enabled: boardId > 0 && !session.authenticationRequired,
+    meta: { private: true },
+  });
+  const membersQuery = useQuery({
+    queryKey: [...boardKeys.detail(session.scope, boardId), 'members'],
+    queryFn: ({ signal }) => cardApi.listMembers(boardId, signal),
+    enabled: boardId > 0 && !session.authenticationRequired,
+    meta: { private: true },
+  });
   const mutations = useListMutations(boardId);
   const [mutationError, setMutationError] = useState<unknown>(null);
-  // A failed new filter may still have a prior successful result in Query's cache. Keep the
-  // view/drafts mounted and identify those rows as previous results instead of faking success.
   const lastSuccessful = lists.isError
     ? queryClient
         .getQueryCache()
@@ -49,9 +59,13 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const displayLists = lists.data ?? previousLists;
   const data =
     metadata.data && displayLists
-      ? mapBoard(metadata.data, displayLists, workspace.data)
+      ? mapBoard(metadata.data, displayLists, workspace.data, {
+          ...(labelsQuery.data ? { labels: labelsQuery.data } : {}),
+          ...(membersQuery.data ? { members: membersQuery.data } : {}),
+        })
       : undefined;
   const columns = data?.columns ?? [];
+
   async function write<T>(operation: () => Promise<T>): Promise<T> {
     if (session.authenticationRequired) throw new ApiError('Authentication required.', 401);
     setMutationError(null);
@@ -62,19 +76,196 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
       throw error;
     }
   }
+
+  async function invalidateBoard() {
+    await queryClient.invalidateQueries({ queryKey: boardKeys.detail(session.scope, boardId) });
+  }
+
   async function moveColumn(id: string, index: number) {
     const currentIndex = columns.findIndex((c) => c.id === id);
     const column = columns[currentIndex];
     const target = columns[index];
     if (!column || !target || currentIndex === index) return;
-    // Only the moved list is patched. Server response/refetch decides all canonical positions.
     await write(() =>
       mutations.update.mutateAsync({ listId: Number(id), changes: { position: target.order } }),
     );
   }
+
+  async function createTask(input: TaskInput): Promise<SprintTask> {
+    const created = await write(() => cardApi.create(boardId, toCreateCardDto(input)));
+    await invalidateBoard();
+    const base: SprintTask = {
+      ...input,
+      id: String(created.id),
+      backendId: created.id,
+      columnId: String(created.board_list_id),
+      order: created.position,
+      comments: [],
+      activity: [],
+      checklist: [],
+      checklists: [],
+      attachments: [],
+      coverAttachmentId: null,
+      startDate: null,
+      completed: Boolean(created.completed_at),
+      memberIds: created.assignees.map((person) => String(person.id)),
+      labelIds: created.labels.map((label) => String(label.id)),
+      assigneeId: created.assignees[0] ? String(created.assignees[0].id) : '',
+      points: created.story_point,
+      dueDate: created.due_date,
+      title: created.title,
+      description: created.description,
+      priority: created.priority,
+    };
+    return mergeCardDetail(base, created, created.checklist ? [created.checklist] : [], []);
+  }
+
+  async function updateTask(id: string, changes: Partial<TaskInput>) {
+    const patch = toPatchCardDto(changes);
+    if (changes.completed !== undefined) {
+      const done = columns.find((column) => column.completion === 'complete');
+      const open = columns.find((column) => column.completion === 'unfinished');
+      if (changes.completed && done) patch.board_list_id = Number(done.id);
+      if (!changes.completed && open) patch.board_list_id = Number(open.id);
+    }
+    // Checklist/comment/attachment local-only fields are handled by dedicated endpoints.
+    const hasCardPatch = Object.keys(patch).length > 0;
+    if (hasCardPatch) {
+      await write(() => cardApi.patch(Number(id), patch));
+    }
+    if (changes.checklists) {
+      const cardId = Number(id);
+      const remote = await write(() => cardApi.listChecklists(cardId));
+      const remoteById = new Map(remote.map((checklist) => [String(checklist.id), checklist]));
+      const nextIds = new Set(changes.checklists.map((checklist) => checklist.id));
+      for (const checklist of remote) {
+        if (!nextIds.has(String(checklist.id))) {
+          await write(() => cardApi.deleteChecklist(checklist.id));
+        }
+      }
+      for (const checklist of changes.checklists) {
+        const existing = remoteById.get(checklist.id);
+        let checklistId: number;
+        if (!existing) {
+          checklistId = (await write(() => cardApi.createChecklist(cardId, checklist.title))).id;
+        } else {
+          checklistId = existing.id;
+          if (existing.title !== checklist.title) {
+            await write(() => cardApi.renameChecklist(checklistId, checklist.title));
+          }
+        }
+        const remoteItems = existing?.items ?? [];
+        const remoteItemIds = new Map(remoteItems.map((item) => [String(item.id), item]));
+        const nextItemIds = new Set(checklist.items.map((item) => item.id));
+        for (const item of remoteItems) {
+          if (!nextItemIds.has(String(item.id))) {
+            await write(() => cardApi.deleteChecklistItem(item.id));
+          }
+        }
+        for (const item of checklist.items) {
+          const remoteItem = remoteItemIds.get(item.id);
+          if (!remoteItem) {
+            await write(() =>
+              cardApi.createChecklistItem(checklistId, {
+                content: item.label,
+                is_completed: item.completed,
+              }),
+            );
+          } else if (
+            remoteItem.content !== item.label ||
+            remoteItem.is_completed !== item.completed
+          ) {
+            await write(() =>
+              cardApi.patchChecklistItem(remoteItem.id, {
+                content: item.label,
+                is_completed: item.completed,
+              }),
+            );
+          }
+        }
+      }
+    }
+    await invalidateBoard();
+    await queryClient.invalidateQueries({
+      queryKey: [...boardKeys.detail(session.scope, boardId), 'card', id],
+    });
+  }
+
+  async function moveTask(id: string, columnId: string, index: number) {
+    await write(() =>
+      cardApi.patch(Number(id), {
+        board_list_id: Number(columnId),
+        position: Math.max(0, index),
+      }),
+    );
+    await invalidateBoard();
+  }
+
+  async function invalidateCard(id: string) {
+    await queryClient.invalidateQueries({
+      queryKey: [...boardKeys.detail(session.scope, boardId), 'card', id],
+    });
+  }
+
+  async function addComment(id: string, body: string) {
+    await write(() => cardApi.addComment(Number(id), body));
+    await invalidateCard(id);
+  }
+
+  async function editComment(taskId: string, commentId: string, body: string) {
+    await write(() => cardApi.editComment(Number(commentId), body));
+    await invalidateCard(taskId);
+  }
+
+  async function deleteComment(taskId: string, commentId: string) {
+    await write(() => cardApi.deleteComment(Number(commentId)));
+    await invalidateCard(taskId);
+  }
+
+  async function setLabels(next: TaskLabel[]) {
+    const current = labelsQuery.data ?? [];
+    const currentIds = new Set(current.map((label) => String(label.id)));
+    const nextIds = new Set(next.map((label) => label.id));
+    for (const label of next) {
+      if (!currentIds.has(label.id)) {
+        await write(() => cardApi.createLabel(boardId, label.name));
+      } else {
+        const existing = current.find((item) => String(item.id) === label.id);
+        if (existing && existing.name !== label.name) {
+          await write(() => cardApi.renameLabel(boardId, Number(label.id), label.name));
+        }
+      }
+    }
+    for (const label of current) {
+      if (!nextIds.has(String(label.id))) {
+        await write(() => cardApi.deleteLabel(boardId, label.id));
+      }
+    }
+    await queryClient.invalidateQueries({
+      queryKey: [...boardKeys.detail(session.scope, boardId), 'card-labels'],
+    });
+  }
+
   const controller: SprintBoardController | undefined = data
     ? {
-        data,
+        data: {
+          ...data,
+          labels: labelsQuery.data?.map(mapLabel) ?? data.labels,
+          people:
+            membersQuery.data && membersQuery.data.length > 0
+              ? [
+                  ...new Map(
+                    [
+                      ...data.people.map((person) => [person.backendId, person] as const),
+                      ...membersQuery.data.map((member) => [
+                        member.member_id,
+                        mapMember(member),
+                      ] as const),
+                    ],
+                  ).values(),
+                ]
+              : data.people,
+        },
         columns,
         addColumn: async (name) =>
           String((await write(() => mutations.create.mutateAsync({ name }))).id),
@@ -89,10 +280,13 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
         moveColumn,
         reorderColumn: (id, direction) =>
           moveColumn(id, columns.findIndex((c) => c.id === id) + direction),
-        createTask: unsupported,
-        updateTask: unsupported,
-        moveTask: unsupported,
-        addComment: unsupported,
+        createTask,
+        updateTask,
+        moveTask,
+        addComment,
+        editComment,
+        deleteComment,
+        setLabels,
       }
     : undefined;
   return {
@@ -110,6 +304,34 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
     retry: () => {
       void metadata.refetch();
       void lists.refetch();
+      void labelsQuery.refetch();
+      void membersQuery.refetch();
     },
   };
 }
+
+/** Load checklist + comments for an opened API card. */
+export function useCardDetails(boardId: number, cardId: number | null, enabled: boolean) {
+  const session = useApiSession();
+  return useQuery({
+    queryKey: [...boardKeys.detail(session.scope, boardId), 'card', String(cardId ?? '')],
+    queryFn: async ({ signal }) => {
+      const id = Number(cardId);
+      const [detail, checklists, comments] = await Promise.all([
+        cardApi.get(id, signal),
+        cardApi.listChecklists(id, signal),
+        cardApi.listComments(id, signal),
+      ]);
+      return { detail, checklists, comments };
+    },
+    enabled:
+      enabled &&
+      cardId !== null &&
+      Number.isSafeInteger(cardId) &&
+      cardId > 0 &&
+      !session.authenticationRequired,
+    meta: { private: true },
+  });
+}
+
+export { mergeCardDetail };

@@ -13,7 +13,11 @@ import {
   type SprintTask,
   type TaskInput,
 } from '../../features/tasks/public-api';
-import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
+import {
+  mergeCardDetail,
+  useCardDetails,
+  type useSprintBoard,
+} from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
 import {
   selectBoardTasks,
@@ -104,7 +108,21 @@ export function SprintBoardView({
   } = useBoardFocus();
   const draggingRef = useRef(false);
   const copy = boardCopy[locale];
-  const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
+  const selectedBaseTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
+  const cardDetails = useCardDetails(
+    board.data.boardId,
+    selectedBaseTask ? selectedBaseTask.backendId : null,
+    apiMode && detailsOpen && Boolean(selectedBaseTask),
+  );
+  const selectedTask =
+    apiMode && selectedBaseTask && cardDetails.data
+      ? mergeCardDetail(
+          selectedBaseTask,
+          cardDetails.data.detail,
+          cardDetails.data.checklists,
+          cardDetails.data.comments,
+        )
+      : selectedBaseTask;
   const visibleColumnId = board.columns.some((column) => column.id === activeColumn)
     ? activeColumn
     : (board.columns[0]?.id ?? '');
@@ -179,7 +197,7 @@ export function SprintBoardView({
       className="sprint-board"
       data-theme={theme}
       data-navigation-open={leftOpen && !navigationDrawer}
-      data-details-open={detailsOpen && Boolean(selectedTask)}
+      data-details-open="false"
       lang={locale}
       dir="ltr"
       onKeyDown={(event) => {
@@ -343,33 +361,60 @@ export function SprintBoardView({
               />
             </BoardDragProvider>
           </div>
-          <div
-            ref={detailsRef}
-            className="sprint-details-slot"
-            data-open={detailsOpen && Boolean(selectedTask)}
-          >
-            <TaskDetailsPanel
-              readOnly={!capabilities.taskWrites}
-              sprintNumber={board.data.sprintNumber ?? (apiMode ? undefined : 9)}
-              task={selectedTask}
-              open={detailsOpen}
-              columns={columnOptions}
-              people={board.data.people}
-              locale={locale}
-              onClose={closeDetails}
-              onUpdate={(id, changes) => {
-                board.updateTask(id, changes);
-                if (changes.columnId) setActiveColumn(changes.columnId);
-              }}
-              onComment={board.addComment}
-              onDuplicate={(task, presentation = 'sprint') => {
-                setCreatePresentation(presentation);
-                setTemplate({ ...task, title: `${task.title} (copy)` });
-                setCreateTarget(task.columnId);
-              }}
-            />
-          </div>
+          <div ref={detailsRef} className="sprint-details-slot" data-open="false" hidden />
         </main>
+        <TaskDetailsPanel
+          readOnly={!capabilities.taskWrites}
+          sprintNumber={board.data.sprintNumber ?? (apiMode ? undefined : 9)}
+          task={selectedTask ?? null}
+          open={detailsOpen && Boolean(selectedTask)}
+          columns={columnOptions}
+          people={board.data.people}
+          labels={board.data.labels ?? []}
+          locale={locale}
+          features={{
+            attachments: capabilities.cardAttachments,
+            cover: capabilities.cardCover,
+            startDate: capabilities.cardStartDate,
+            labelColors: capabilities.labelColors,
+          }}
+          onClose={closeDetails}
+          onUpdate={(id, changes) => {
+            void Promise.resolve(board.updateTask(id, changes)).catch(() => {});
+            if (changes.columnId) setActiveColumn(changes.columnId);
+          }}
+          onComment={(id, body) => {
+            void Promise.resolve(board.addComment(id, body)).catch(() => {});
+          }}
+          {...(board.editComment
+            ? {
+                onEditComment: (taskId, commentId, body) => {
+                  void Promise.resolve(board.editComment?.(taskId, commentId, body)).catch(
+                    () => {},
+                  );
+                },
+              }
+            : {})}
+          {...(board.deleteComment
+            ? {
+                onDeleteComment: (taskId, commentId) => {
+                  void Promise.resolve(board.deleteComment?.(taskId, commentId)).catch(() => {});
+                },
+              }
+            : {})}
+          {...(board.setLabels
+            ? {
+                onLabelsChange: (next) => {
+                  void Promise.resolve(board.setLabels?.(next)).catch(() => {});
+                },
+              }
+            : {})}
+          onDuplicate={(task, presentation = 'sprint') => {
+            setCreatePresentation(presentation);
+            setTemplate({ ...task, title: `${task.title} (copy)` });
+            setCreateTarget(task.columnId);
+          }}
+        />
         <SprintBoardMobileNavigation
           canCreate={capabilities.taskWrites}
           locale={locale}
