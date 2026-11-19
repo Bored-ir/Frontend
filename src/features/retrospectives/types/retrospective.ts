@@ -23,6 +23,7 @@ export type RetrospectiveCard = {
   likes: number;
   dislikes: number;
   approval: CardApproval;
+  visibleToDevelopers: boolean;
   reactions: Partial<Record<RetrospectiveRole, Reaction>>;
 };
 
