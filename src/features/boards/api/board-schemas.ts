@@ -1,3 +1,4 @@
+import { taskSummarySchema as cardSchema } from '../../tasks/schemas';
 import { z } from 'zod/mini';
 
 export const integerId = z.int();
@@ -19,36 +20,7 @@ export const boardSchema = z.object({
   updated_at: dateTime,
   is_archived: z.boolean(),
 });
-const userSummary = z.object({ id: integerId, display_name: z.string() });
-const labelSummary = z.object({ id: integerId, name: z.string() });
-export const cardSchema = z.object({
-  id: integerId,
-  card_number: integerId,
-  title: z.string(),
-  description: z.string(),
-  created_by_user: userSummary,
-  assignees: z.array(userSummary),
-  labels: z.array(labelSummary),
-  priority: prioritySchema,
-  priority_display: z.string(),
-  story_point: z.nullable(nonnegative),
-  sprint_number: z.nullable(z.int()),
-  position: nonnegative,
-  due_date: z.nullable(dateTime),
-  created_at: dateTime,
-  updated_at: dateTime,
-  completed_at: z.nullable(dateTime),
-  is_completed: z.boolean(),
-  done_label: z.nullable(labelSummary),
-  checklist_count: nonnegative,
-  checklist_items_total: nonnegative,
-  checklist_items_completed: nonnegative,
-  checklist_progress_percentage: z.number(),
-  task_duration_seconds: z.nullable(nonnegative),
-  elapsed_seconds: nonnegative,
-  time_remaining_seconds: z.nullable(z.int()),
-  is_overdue: z.boolean(),
-});
+export { taskSummarySchema as cardSchema } from '../../tasks/schemas';
 export const boardListSchema = z.object({
   id: integerId,
   name: z.string(),
@@ -153,3 +125,16 @@ export const workspaceSchema = z.object({
   updated_at: dateTime,
 });
 export type WorkspaceDto = z.infer<typeof workspaceSchema>;
+
+// The contract names this member_id without an explicit mapping to assignable user IDs.
+export const boardMemberSchema = z.object({
+  member_id: integerId,
+  display_name: z.string(),
+  avatar: z.nullable(z.url()),
+  bio: z.string(),
+  skills: z.string(),
+  role: z.string(),
+  role_display: z.string(),
+  joined_at: dateTime,
+});
+export type BoardMemberDto = z.infer<typeof boardMemberSchema>;

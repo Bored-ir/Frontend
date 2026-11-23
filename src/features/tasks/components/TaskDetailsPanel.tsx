@@ -1,7 +1,8 @@
+import { TaskAssigneesPopover } from './TaskAssigneesPopover';
 import { TaskDueDateField } from './TaskDueDateField';
 import { taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { formatTaskKey } from '../lib/task-key';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SidePanel } from '../../../shared/ui/overlays/SidePanel';
 import { AssignPopover } from '../../../shared/ui/overlays/Popover';
 
@@ -13,26 +14,42 @@ import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
 import { ExpandIcon, MoreIcon } from '../../../shared/ui/primitives/icons';
 import { taskPriorities } from '../lib/task-form';
-import type { SprintTask, TaskColumnOption, TaskInput, TaskPerson } from '../types/task-types';
+import type {
+  SprintTask,
+  TaskColumnOption,
+  TaskInput,
+  TaskPerson,
+  TaskAssignmentRoster as Roster,
+} from '../types/task-types';
 import { TaskActivity } from './TaskActivity';
 import { TaskDescription } from './TaskDescription';
 import './task-details.css';
 
-type Props = {
+export type TaskDetailsPanelProps = {
+  resources?: ReactNode;
+  assignmentRoster?: Roster | undefined;
+  onComplete?: ((id: string, completed: boolean) => Promise<void>) | undefined;
+  onEdit?: (task: SprintTask) => void;
+  onDelete?: (task: SprintTask) => void;
   task: SprintTask | null;
   open: boolean;
   columns: TaskColumnOption[];
   people: TaskPerson[];
   locale: 'en' | 'fa';
   onClose: () => void;
-  onUpdate: (id: string, changes: Partial<TaskInput>) => void;
-  onComment: (id: string, body: string) => void;
+  onUpdate: (id: string, changes: Partial<TaskInput>) => void | Promise<void>;
+  onComment: (id: string, body: string) => void | Promise<void>;
   readOnly?: boolean;
   sprintNumber?: number | undefined;
   onDuplicate: (task: SprintTask, presentation?: 'sprint' | 'dossier') => void;
 };
 
 export function TaskDetailsPanel({
+  resources,
+  assignmentRoster,
+  onComplete,
+  onEdit,
+  onDelete,
   task,
   open,
   columns,
@@ -44,7 +61,7 @@ export function TaskDetailsPanel({
   onDuplicate,
   readOnly = false,
   sprintNumber,
-}: Props) {
+}: TaskDetailsPanelProps) {
   const [dossier, setDossier] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -72,7 +89,7 @@ export function TaskDetailsPanel({
   );
   const assignee = assignees[0];
   const update = (changes: Partial<TaskInput>) => {
-    if (!readOnly) onUpdate(task.id, changes);
+    if (!readOnly) return onUpdate(task.id, changes);
   };
   return (
     <SidePanel
@@ -143,6 +160,10 @@ export function TaskDetailsPanel({
                   disabled: readOnly,
                   label: fa ? 'ویرایش عنوان' : 'Edit title',
                   onSelect: () => {
+                    if (onEdit) {
+                      onEdit(task);
+                      return;
+                    }
                     setTitle(task.title);
                     setEditingId(task.id);
                   },
@@ -159,6 +180,16 @@ export function TaskDetailsPanel({
                   label: fa ? 'پروندهٔ وظیفهٔ جدید' : 'New task dossier',
                   onSelect: () => onDuplicate(task, 'dossier'),
                 },
+                ...(onDelete
+                  ? [
+                      {
+                        id: 'delete',
+                        disabled: readOnly,
+                        label: fa ? 'حذف وظیفه' : 'Delete task',
+                        onSelect: () => onDelete(task),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'dossier',
                   label: fa ? 'پروندهٔ وظیفه' : 'Task dossier',
@@ -184,8 +215,9 @@ export function TaskDetailsPanel({
             onSubmit={(event) => {
               event.preventDefault();
               if (!title.trim()) return;
-              update({ title: title.trim() });
-              setEditingId(null);
+              void Promise.resolve(update({ title: title.trim() }))
+                .then(() => setEditingId(null))
+                .catch(() => {});
             }}
           >
             <TextInput
@@ -205,29 +237,64 @@ export function TaskDetailsPanel({
         ) : (
           <h2 className="sprint-detail-title">{task.title}</h2>
         )}
+        {resources && (
+          <div>
+            {task.isCompleted && task.completedAt && (
+              <p>
+                {fa ? 'تکمیل‌شده' : 'Completed'}: <bdi>{task.completedAt}</bdi>
+              </p>
+            )}
+            <Button
+              disabled={readOnly || !onComplete}
+              onClick={() => {
+                if (onComplete) void onComplete(task.id, !task.isCompleted).catch(() => {});
+              }}
+            >
+              {task.isCompleted
+                ? fa
+                  ? 'بازگشایی وظیفه'
+                  : 'Reopen task'
+                : fa
+                  ? 'تکمیل وظیفه'
+                  : 'Mark complete'}
+            </Button>
+          </div>
+        )}
         <div className="sprint-detail-metadata">
           <div>
             <span>{fa ? 'مسئول' : 'Assignee'}</span>
-            <AssignPopover
-              className="sprint-detail-popover"
-              label={fa ? 'تغییر مسئول' : 'Change assignee'}
-              people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
-              onSelect={(person) => update({ assigneeId: person.id })}
-              trigger={
-                <Button variant="ghost" surface="glass" size="sm" disabled={readOnly}>
-                  <Avatar
-                    aria-hidden="true"
-                    className="sprint-detail-assignee-avatar"
-                    name={assignee?.name ?? '?'}
-                    size="sm"
-                  />
-                  <span className="sprint-detail-control-label">
-                    {assignees.map((person) => person.name).join(', ') ||
-                      (fa ? 'بدون مسئول' : 'Unassigned')}
-                  </span>
-                </Button>
-              }
-            />
+            {assignmentRoster ? (
+              <TaskAssigneesPopover
+                roster={assignmentRoster}
+                locale={locale}
+                assignees={assignees}
+                canClear={!readOnly && assignees.length > 0}
+                onClear={() => onUpdate(task.id, { assigneeIds: [] })}
+              />
+            ) : (
+              <AssignPopover
+                className="sprint-detail-popover"
+                label={fa ? 'تغییر مسئول' : 'Change assignee'}
+                people={[{ id: '', name: fa ? 'بدون مسئول' : 'Unassigned' }, ...people]}
+                onSelect={(person) => {
+                  void Promise.resolve(update({ assigneeId: person.id })).catch(() => {});
+                }}
+                trigger={
+                  <Button variant="ghost" surface="glass" size="sm" disabled={readOnly}>
+                    <Avatar
+                      aria-hidden="true"
+                      className="sprint-detail-assignee-avatar"
+                      name={assignee?.name ?? '?'}
+                      size="sm"
+                    />
+                    <span className="sprint-detail-control-label">
+                      {assignees.map((person) => person.name).join(', ') ||
+                        (fa ? 'بدون مسئول' : 'Unassigned')}
+                    </span>
+                  </Button>
+                }
+              />
+            )}
           </div>
           <div>
             <span>{fa ? 'چرخه' : 'Cycle'}</span>
@@ -248,12 +315,14 @@ export function TaskDetailsPanel({
             className="sprint-detail-status-button"
             value={task.columnId}
             options={columns.map((column) => ({ value: column.id, label: column.name }))}
-            onValueChange={(columnId) => update({ columnId })}
+            onValueChange={(columnId) => {
+              void Promise.resolve(update({ columnId })).catch(() => {});
+            }}
           />
           <div className="sprint-detail-due">
             <span>{fa ? 'مهلت' : 'Due date'}</span>
             <TaskDueDateField
-              key={`${task.id}:${task.dueDate}`}
+              key={task.id}
               value={task.dueDate}
               locale={locale}
               readOnly={readOnly}
@@ -277,7 +346,8 @@ export function TaskDetailsPanel({
               }))}
               onValueChange={(value) => {
                 const priority = taskPriorities.find((item) => item.value === value);
-                if (priority) update({ priority: priority.value });
+                if (priority)
+                  void Promise.resolve(update({ priority: priority.value })).catch(() => {});
               }}
             />
             <div>
@@ -295,7 +365,7 @@ export function TaskDetailsPanel({
             </div>
           </div>
         )}
-        {readOnly && (
+        {readOnly && !resources && (
           <p role="status">
             {fa
               ? 'ویرایش وظیفه، زیرکار و دیدگاه هنوز در API پشتیبانی نمی‌شود.'
@@ -316,7 +386,7 @@ export function TaskDetailsPanel({
               onDraftsChange={setDescriptionDrafts}
             />
           )}
-          {!readOnly && (
+          {!readOnly && !resources && (
             <>
               <div className="sprint-detail-checklist">
                 <Checklist
@@ -364,6 +434,7 @@ export function TaskDetailsPanel({
             </>
           )}
         </fieldset>
+        {resources}
       </div>
     </SidePanel>
   );

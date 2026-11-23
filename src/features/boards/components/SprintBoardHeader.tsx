@@ -23,10 +23,13 @@ import {
   SunIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../tasks/public-api';
+import { navigate } from '../../../shared/hooks/usePathname';
 import { boardCopy } from '../lib/board-copy';
 import type { BoardLocale } from '../types/board-types';
 
 type TopbarProps = {
+  userName?: string | undefined;
+  canCreate?: boolean;
   apiMode?: boolean;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef: Ref<HTMLInputElement>;
@@ -82,7 +85,16 @@ export function SprintBoardTopbar(props: TopbarProps) {
       >
         <SidebarIcon />
       </Button>
-      <a href="/sprint-board" className="sprint-mobile-brand">
+      <a
+        href={props.apiMode ? '/home' : '/sprint-board?mode=demo'}
+        onClick={(event) => {
+          if (props.apiMode) {
+            event.preventDefault();
+            navigate('/home');
+          }
+        }}
+        className="sprint-mobile-brand"
+      >
         <BoardIcon />
         <strong>KarBoard</strong>
         <Badge tone="primary">{locale === 'fa' ? 'اسپرینت' : 'SPRINT'}</Badge>
@@ -156,8 +168,8 @@ export function SprintBoardTopbar(props: TopbarProps) {
             id: 'empty',
             label: props.apiMode
               ? locale === 'fa'
-                ? 'قرارداد اعلان‌ها کامل نیست.'
-                : 'Notifications API contract is incomplete.'
+                ? 'اعلان‌ها در این نما متصل نیستند.'
+                : 'Notifications are not connected in this view.'
               : locale === 'fa'
                 ? 'اعلان جدیدی وجود ندارد.'
                 : 'You’re all caught up.',
@@ -170,12 +182,12 @@ export function SprintBoardTopbar(props: TopbarProps) {
         size="sm"
         leadingIcon={<PlusIcon />}
         onClick={onCreate}
-        disabled={props.apiMode}
+        disabled={props.canCreate === false}
       >
         {copy.create}
       </Button>
       <Button variant="ghost" size="icon" aria-label={copy.profile} onClick={onProfile}>
-        <Avatar name={props.apiMode ? '?' : 'Aria Chen'} size="sm" />
+        <Avatar name={props.userName ?? 'Aria Chen'} size="sm" />
       </Button>
     </header>
   );
@@ -191,7 +203,7 @@ type HeaderProps = {
   isArchived?: boolean | undefined;
   availablePriorities?: TaskPriority[] | undefined;
   locale: BoardLocale;
-  people: TaskPerson[];
+  people: Array<Pick<TaskPerson, 'name' | 'src'>>;
   priority: TaskPriority | '';
   onPriority: (value: TaskPriority | '') => void;
   sort: string;

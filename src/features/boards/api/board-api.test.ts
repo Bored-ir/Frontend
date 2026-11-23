@@ -9,6 +9,7 @@ import {
 } from './board-schemas';
 import {
   testBoard,
+  testMembers,
   testWorkspace,
   testCard,
   testKanban,
@@ -17,6 +18,7 @@ import {
 } from './board-test-fixtures';
 import { mapBoard, mapList } from './board-adapters';
 import { formatTaskKey, formatTaskCardDate } from '../../tasks/public-api';
+import { apiTaskPriorities } from '../../tasks/api';
 import { boardApi } from './board-api';
 import * as http from '../../../shared/api/http';
 import { formatTaskDate, makeTaskDraft, validateTaskDraft } from '../../tasks/lib/task-form';
@@ -47,7 +49,7 @@ test('accepts current list responses without semantic list types and reads label
   });
   expect(await boardApi.filters(42)).not.toHaveProperty('categories');
 });
-test.each(['high', 'medium', 'low'])('accepts backend priority %s', (priority) =>
+test.each(apiTaskPriorities)('accepts backend priority %s', (priority) =>
   expect(cardSchema.parse({ ...testCard, priority }).priority).toBe(priority),
 );
 test.each([
@@ -168,9 +170,9 @@ test('loads populated API cards with multiple assignees, labels and typed comple
   const result = await boardApi.lists(42, {});
   const board = mapBoard(testBoard, result);
   expect(board.tasks[0]).toMatchObject({
-    cardNumber: 1,
+    cardNumber: 101,
     assigneeIds: ['10', '11'],
-    labels: [{ id: 2, name: 'Engineering' }],
+    labels: [{ id: '2', name: 'Engineering' }],
     isCompleted: true,
     doneLabel: { id: 2, name: 'Engineering' },
     isOverdue: true,
@@ -187,4 +189,16 @@ test('sends label and zero story points using the agreed filter parameters', asy
     auth: 'protected',
     query: { label: 'Engineering', story_point: 0 },
   });
+});
+
+test('loads the full roster without renaming member identities to user identities', async () => {
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(testMembers);
+  const signal = new AbortController().signal;
+  expect(await boardApi.members(42, signal)).toEqual(testMembers);
+  expect(request).toHaveBeenLastCalledWith('/api/boards/42/members/', {
+    auth: 'protected',
+    signal,
+  });
+  request.mockResolvedValue([{ ...testMembers[0], member_id: '10' }]);
+  await expect(boardApi.members(42)).rejects.toThrow('member_id');
 });

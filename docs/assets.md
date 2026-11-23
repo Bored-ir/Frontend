@@ -47,3 +47,10 @@ Platform metadata formats, user previews and substantial video may need document
 `AGENTS.md`. Prefer build-managed assets; `public/` is public and unoptimized. Supply useful alt text,
 dimensions/aspect ratios, and responsive/lazy-loading behavior where appropriate. Review contextual
 UI assets exceeding 200 KB.
+
+## Sprint Board visual reference — 2026-11-21
+
+The user-supplied conversation collage guides layout alignment while preserving the existing glass
+materials/themes. Its private source copy is `.local/references/sprint-board-reference-20261121.png`;
+it is not bundled or committed as UI artwork. Existing kit icons/initials and dynamic API avatars
+remain in use; no new shipped image, font, license exception or asset download was introduced.

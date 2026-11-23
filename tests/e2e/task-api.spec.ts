@@ -1,0 +1,543 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
+import {
+  testBoard,
+  testCard,
+  testList,
+  testKanban,
+  testStatus,
+  testFilterOptions,
+  testWorkspace,
+  testTime,
+  testMembers,
+} from '../../src/features/boards/api/board-test-fixtures';
+
+async function setup(
+  page: Page,
+  options: {
+    member?: boolean;
+    empty?: boolean;
+    filterEmpty?: boolean;
+    rosterFailure?: boolean;
+  } = {},
+) {
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces');
+  let nextId = 11000;
+  let failTitle = false;
+  const cards = [
+    {
+      ...structuredClone(testCard),
+      done_label: { id: 7, name: 'Done' },
+      board_id: 42,
+      board_list_id: 6,
+      checklist: null as null | {
+        id: number;
+        title: string;
+        created_at: string;
+        items: Array<{
+          id: number;
+          content: string;
+          story_point: null;
+          is_completed: boolean;
+          position: number;
+          completed_by_user: null;
+          completed_at: null;
+          created_at: string;
+        }>;
+      },
+    },
+  ];
+  const comments: Array<{
+    id: number;
+    user_id: number;
+    display_name: string;
+    content: string;
+    created_at: string;
+    updated_at: string;
+  }> = [];
+  const writes: Array<{ path: string; method: string; body: unknown }> = [];
+  await page.route('**/api/boards/**', async (route) => {
+    const request = route.request(),
+      path = new URL(request.url()).pathname,
+      method = request.method();
+    const body = method === 'GET' || method === 'DELETE' ? {} : request.postDataJSON();
+    if (method !== 'GET') writes.push({ path, method, body });
+    const respond = (json: unknown, status = 200) => route.fulfill({ json, status });
+    if (path.endsWith('/dashboard/'))
+      return respond({
+        total_board_count: 1,
+        workspaces: [
+          {
+            workspace_name: 'Server workspace',
+            board_count: 1,
+            boards: [
+              {
+                id: 42,
+                name: 'API board',
+                description: '',
+                icon_id: 1,
+                updated_at: testTime,
+                current_sprint_number: 3,
+                access_label: options.member ? 'view_only' : 'manageable',
+                total_people_count: 2,
+                other_people_count: 1,
+              },
+            ],
+          },
+        ],
+      });
+    if (path === '/api/boards/workspaces/7/') return respond(testWorkspace);
+    if (path.endsWith('/members/'))
+      return options.rosterFailure ? respond({ detail: 'Denied' }, 403) : respond(testMembers);
+    if (path.endsWith('/filters/')) return respond(testFilterOptions);
+    if (path.endsWith('/status/')) return respond(testStatus);
+    if (path.endsWith('/card-labels/')) return respond([{ id: 2, name: 'Engineering' }]);
+    if (path.endsWith('/lists/'))
+      return respond({
+        ...testKanban,
+        lists: [
+          {
+            ...testList,
+            cards:
+              options.empty ||
+              (options.filterEmpty && new URL(request.url()).searchParams.has('search'))
+                ? []
+                : cards.filter((c) => c.board_list_id === 6),
+          },
+          {
+            ...testList,
+            id: 7,
+            name: 'Done',
+            position: 2,
+            cards: cards.filter((c) => c.board_list_id === 7),
+          },
+        ],
+      });
+    if (path === '/api/boards/42/cards/' && method === 'POST') {
+      const card = {
+        ...testCard,
+        ...body,
+        id: nextId++,
+        card_number: nextId,
+        board_id: 42,
+        checklist: null,
+        board_list_id: body.board_list_id,
+        assignees: [],
+        is_completed: body.is_completed ?? false,
+        completed_at: null,
+      };
+      cards.push(card);
+      return respond(card, 201);
+    }
+    const cardMatch = /\/cards\/(\d+)\/$/.exec(path);
+    if (cardMatch) {
+      const card = cards.find((entry) => entry.id === Number(cardMatch[1]));
+      if (!card) return respond({ detail: 'Missing' }, 404);
+      if (method === 'DELETE') {
+        cards.splice(cards.indexOf(card), 1);
+        return route.fulfill({ status: 204 });
+      }
+      if (method === 'PATCH') {
+        if (failTitle) {
+          failTitle = false;
+          return respond({ detail: 'Permission changed' }, 403);
+        }
+        Object.assign(card, body);
+        if (body.is_completed !== undefined)
+          card.completed_at = body.is_completed ? testTime : null;
+        if (Array.isArray(body.assignee_ids) && body.assignee_ids.length === 0) card.assignees = [];
+      }
+      return respond(card);
+    }
+    if (path.endsWith('/comments/') && method === 'POST') {
+      const comment = {
+        id: 9,
+        user_id: 1,
+        display_name: 'You',
+        content: body.content,
+        created_at: testTime,
+        updated_at: testTime,
+      };
+      comments.push(comment);
+      return respond(comment, 201);
+    }
+    if (path.endsWith('/comments/')) return respond(comments);
+    if (path === '/api/boards/comments/9/') {
+      if (method === 'DELETE') {
+        comments.splice(0);
+        return route.fulfill({ status: 204 });
+      }
+      if (comments[0]) Object.assign(comments[0], body);
+      return respond(comments[0]);
+    }
+    const card = cards[0];
+    if (card && path.endsWith('/checklist/')) {
+      card.checklist = { id: 15, title: body.title, created_at: testTime, items: [] };
+      return respond(card.checklist, 201);
+    }
+    if (card?.checklist && path === '/api/boards/checklists/15/items/') {
+      const item = {
+        id: 21,
+        content: body.content,
+        story_point: null,
+        is_completed: false,
+        position: 0,
+        completed_by_user: null,
+        completed_at: null,
+        created_at: testTime,
+      };
+      card.checklist.items.push(item);
+      return respond(item, 201);
+    }
+    if (card?.checklist && path === '/api/boards/checklist-items/21/') {
+      if (method === 'DELETE') {
+        card.checklist.items = [];
+        return route.fulfill({ status: 204 });
+      }
+      if (card.checklist.items[0]) Object.assign(card.checklist.items[0], body);
+      return respond(card.checklist.items[0]);
+    }
+    return respond(testBoard);
+  });
+  await page.evaluate(() => {
+    history.pushState({}, '', '/boards/42');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.locator('.sprint-board')).toBeVisible();
+  if (!options.empty)
+    await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
+  return {
+    writes,
+    cards,
+    failNextUpdate: () => {
+      failTitle = true;
+    },
+  };
+}
+
+test('mocked login to task creation, edit failure recovery, duplication and confirmed deletion', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await setup(page);
+  await expect(
+    page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
+  ).toBeEnabled();
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  let form = page.getByRole('dialog', { name: 'Create Task', exact: true });
+  await form.getByLabel('Task summary').fill('Persistent task');
+  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole('button', { name: 'Persistent task', exact: true }).click();
+  let details = page.getByRole('complementary', { name: 'Task details' });
+  await details.getByRole('button', { name: 'Task actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit title', exact: true }).click();
+  form = page.getByRole('dialog', { name: 'Edit task', exact: true });
+  await form.getByLabel('Task summary').fill('Edited task');
+  state.failNextUpdate();
+  await form.getByRole('button', { name: 'Save task', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByLabel('Task summary')).toHaveValue('Edited task');
+  await form.getByRole('button', { name: 'Save task', exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Edited task', exact: true })).toBeVisible();
+  await details.getByRole('button', { name: 'Task actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate task', exact: true }).click();
+  form = page.getByRole('dialog', { name: 'Create Task', exact: true });
+  await expect(form.getByLabel('Task summary')).toHaveValue('Edited task (copy)');
+  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edited task (copy)', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edited task (copy)', exact: true }).click();
+  details = page.getByRole('complementary', { name: 'Task details' });
+  await details.getByRole('button', { name: 'Task actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete task', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete task', exact: true });
+  expect(state.writes.filter((entry) => entry.method === 'DELETE')).toHaveLength(0);
+  await confirm.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(page.getByRole('button', { name: 'Edited task (copy)', exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test('mocked checklist and comment writes plus server-confirmed card movement', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Task details' });
+  await details.getByLabel('Checklist title', { exact: true }).fill('Verification');
+  await details.getByRole('button', { name: 'Create checklist', exact: true }).click();
+  await details.getByLabel('New checklist item', { exact: true }).fill('Retry tests');
+  await details.getByRole('button', { name: 'Add item', exact: true }).click();
+  await details.getByRole('checkbox', { name: 'Retry tests', exact: true }).click();
+  await expect(details.getByRole('checkbox', { name: 'Retry tests', exact: true })).toBeChecked();
+  await details.getByLabel('Add a comment').fill('Verified');
+  await details.getByRole('button', { name: 'Send comment' }).click();
+  await expect(details).toContainText('Verified');
+  await details.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await details.getByLabel('Comment text').fill('Verified again');
+  await details.getByRole('button', { name: 'Save comment', exact: true }).click();
+  await expect(details).toContainText('Verified again');
+  await details.getByRole('button', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'Done', exact: true }).click();
+  await expect
+    .poll(() =>
+      state.writes.some(
+        (entry) => entry.method === 'PATCH' && JSON.stringify(entry.body) === '{"board_list_id":7}',
+      ),
+    )
+    .toBe(true);
+});
+
+test('mocked explicit completion and reopening never depend on the destination list', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Task details' });
+  await details.getByRole('button', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'Done', exact: true }).click();
+  await expect.poll(() => state.cards[0]?.board_list_id).toBe(7);
+  await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
+  expect(state.cards[0]?.is_completed).toBe(false);
+  state.failNextUpdate();
+  await details.getByRole('button', { name: 'Mark complete', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'You do not have permission for this action.',
+  );
+  await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
+  expect(state.cards[0]?.is_completed).toBe(false);
+  await details.getByRole('button', { name: 'Mark complete', exact: true }).click();
+  await expect(details.getByRole('button', { name: 'Reopen task', exact: true })).toBeEnabled();
+  await expect(details).toContainText(testTime);
+  expect(state.writes.at(-1)?.body).toEqual({ is_completed: true });
+  await details.getByRole('button', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'In progress', exact: true }).click();
+  await expect.poll(() => state.cards[0]?.board_list_id).toBe(6);
+  await expect(details.getByRole('button', { name: 'Reopen task', exact: true })).toBeEnabled();
+  await details.getByRole('button', { name: 'Reopen task', exact: true }).click();
+  await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
+  expect(state.writes.at(-1)?.body).toEqual({ is_completed: false });
+  expect(state.cards[0]?.completed_at).toBeNull();
+});
+
+test('mocked full roster remains visible on empty and filtered boards without guessing assignable IDs', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await setup(page, { filterEmpty: true });
+  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  await page.getByRole('searchbox').fill('No matching cards');
+  await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
+  await form.getByRole('button', { name: 'View assignees', exact: true }).click();
+  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
+    'Unassigned member',
+  );
+  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
+    'Another roster member',
+  );
+  await expect(form).toContainText('Adding assignees is temporarily unavailable.');
+  await page.screenshot({ path: test.info().outputPath('roster-create.png'), scale: 'css' });
+  await page.keyboard.press('Escape');
+  await form.getByLabel('Task summary').fill('Unassigned new task');
+  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+  await expect(form).toBeHidden();
+  expect(state.writes.find((write) => write.method === 'POST')?.body).not.toHaveProperty(
+    'assignee_ids',
+  );
+});
+
+test('mocked task details preserve multiple assignees on edits and clear them explicitly', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Task details' });
+  await expect(details).toContainText('Server assignee, Second assignee');
+  await details.getByRole('button', { name: 'View assignees', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Board members', exact: true })).toContainText(
+    'Unassigned member',
+  );
+  await page.keyboard.press('Escape');
+  await details.getByRole('button', { name: 'Task actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit title', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Edit task', exact: true });
+  await expect(form).toContainText('Server assignee, Second assignee');
+  await form.getByLabel('Task summary').fill('Title only');
+  await form.getByRole('button', { name: 'Save task', exact: true }).click();
+  await expect(form).toBeHidden();
+  expect(state.writes.at(-1)?.body).not.toHaveProperty('assignee_ids');
+  await expect(details).toContainText('Server assignee, Second assignee');
+  await details.getByRole('button', { name: 'View assignees', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Board members', exact: true })
+    .getByRole('button', { name: 'Clear assignees', exact: true })
+    .click();
+  await expect(details).toContainText('Unassigned');
+  await expect.poll(() => state.cards[0]?.assignees).toEqual([]);
+  expect(state.writes.at(-1)?.body).toEqual({ assignee_ids: [] });
+});
+
+test('mocked member checklist toggling and comments remain available without management controls', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await setup(page, { member: true });
+  if (state.cards[0])
+    state.cards[0].checklist = {
+      id: 15,
+      title: 'Steps',
+      created_at: testTime,
+      items: [
+        {
+          id: 21,
+          content: 'Member step',
+          story_point: null,
+          is_completed: false,
+          position: 0,
+          completed_by_user: null,
+          completed_at: null,
+          created_at: testTime,
+        },
+      ],
+    };
+  await expect(
+    page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
+  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Drag task: KB-101', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = page.getByRole('complementary', { name: 'Task details' });
+  await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeDisabled();
+  await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
+  await expect(
+    details.getByRole('button', { name: 'Edit item: Member step', exact: true }),
+  ).toBeDisabled();
+  await details.getByRole('checkbox', { name: 'Member step', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(details.getByRole('checkbox', { name: 'Member step', exact: true })).toBeChecked();
+  expect(state.writes.at(-1)?.body).toEqual({ is_completed: true });
+  await details.getByLabel('Add a comment').fill('Member feedback');
+  await details.getByRole('button', { name: 'Send comment' }).click();
+  await expect(details).toContainText('Member feedback');
+  expect(state.writes).toHaveLength(2);
+});
+
+test('mocked roster denial keeps useful create drafts and provides a retry', async ({
+  page,
+  isMobile,
+}) => {
+  await setup(page, { empty: true, rosterFailure: true });
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
+  await form.getByLabel('Task summary').fill('Keep this draft');
+  await form.getByRole('button', { name: 'View assignees', exact: true }).click();
+  await expect(form.getByRole('alert')).toContainText('Could not load board members');
+  await page.route('**/api/boards/42/members/', (route) => route.fulfill({ json: testMembers }));
+  await form.getByRole('button', { name: 'Retry members', exact: true }).click();
+  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
+    'Unassigned member',
+  );
+  await expect(form.getByLabel('Task summary')).toHaveValue('Keep this draft');
+});
+
+test.describe('mocked kit calendar and time integration', () => {
+  test.use({ timezoneId: 'Asia/Tehran' });
+
+  test('creation uses the glass calendar/time picker inside its dialog and submits an offset instant', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.clock.install({ time: new Date('2026-11-12T09:00:00+03:30') });
+    const state = await setup(page);
+    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+    const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
+    await form.getByLabel('Task summary').fill('Calendar deadline');
+    await form.getByRole('button', { name: 'Due date-time', exact: true }).click();
+    const picker = page.getByRole('dialog', { name: 'Choose due date and time', exact: true });
+    await expect(picker.getByRole('grid')).toHaveAccessibleName('November 2026');
+    await picker.getByRole('button', { name: 'Friday, November 20, 2026', exact: true }).click();
+    await expect(picker.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+    await picker.getByLabel('Due time', { exact: true }).fill('09:45');
+    await expect(picker.getByRole('grid')).toBeInViewport({ ratio: 1 });
+    await expect(picker.getByRole('button', { name: 'Apply', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: test.info().outputPath('glass-create-calendar.png'),
+      scale: 'css',
+    });
+    await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(picker).toBeHidden();
+    await expect(
+      form.getByRole('button', { name: 'Due date-time', exact: true }),
+    ).toHaveAccessibleDescription(/Nov 20, 2026.*09:45/);
+    expect(state.writes).toHaveLength(0);
+    await page.screenshot({ path: test.info().outputPath('glass-create-ready.png'), scale: 'css' });
+    await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+    await expect(form).toBeHidden();
+    expect(state.writes.find((write) => write.method === 'POST')?.body).toMatchObject({
+      due_date: '2026-11-20T09:45:00+03:30',
+    });
+  });
+
+  test('a denied detail deadline keeps its calendar draft, then retries without changing list or completion', async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    await page.getByRole('button', { name: 'Server task', exact: true }).click();
+    const details = page.getByRole('complementary', { name: 'Task details' });
+    const trigger = details.getByRole('button', { name: 'Due date-time', exact: true });
+    await trigger.click();
+    const picker = page.getByRole('dialog', { name: 'Choose due date and time', exact: true });
+    await picker.getByRole('button', { name: 'Friday, November 13, 2026', exact: true }).click();
+    await picker.getByLabel('Due time', { exact: true }).fill('14:30');
+    state.failNextUpdate();
+    await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(picker.getByRole('alert')).toBeVisible();
+    await expect(picker.getByLabel('Due time', { exact: true })).toHaveValue('14:30');
+    expect(state.cards[0]?.due_date).toBe(testTime);
+    await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(picker).toBeHidden();
+    await expect(trigger).toHaveAccessibleDescription(/Nov 13, 2026.*14:30/);
+    await expect(trigger).toBeFocused();
+    expect(state.writes.at(-1)?.body).toEqual({ due_date: '2026-11-13T14:30:00+03:30' });
+    expect(state.cards[0]).toMatchObject({ board_list_id: 6, is_completed: false });
+  });
+
+  test('Persian calendar controls remain RTL, Escape restores focus and neither opening nor cancellation writes', async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+    await page.getByRole('button', { name: 'Server task', exact: true }).click();
+    const details = page.getByRole('complementary', { name: 'جزئیات وظیفه' });
+    const trigger = details.getByRole('button', { name: 'تاریخ و زمان مهلت', exact: true });
+    await trigger.click();
+    const picker = page.getByRole('dialog', { name: 'انتخاب تاریخ و زمان مهلت', exact: true });
+    await expect(picker.getByRole('grid')).toHaveAccessibleName(/نوامبر/);
+    expect(await picker.evaluate((node) => getComputedStyle(node).direction)).toBe('rtl');
+    await picker.getByLabel('زمان مهلت', { exact: true }).fill('15:45');
+    await expect(picker.getByRole('grid')).toBeInViewport({ ratio: 1 });
+    await expect(picker.getByRole('button', { name: 'ذخیره', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: test.info().outputPath('rtl-deadline-calendar.png'),
+      scale: 'css',
+    });
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(details).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(picker.getByLabel('زمان مهلت', { exact: true })).toHaveValue('00:15');
+    expect(state.writes).toHaveLength(0);
+  });
+});

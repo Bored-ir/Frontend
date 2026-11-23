@@ -84,7 +84,7 @@
 }
 .sprint-detail-status,
 .sprint-detail-due {
-  grid-column: 1 / -1;
+  min-inline-size: 0;
 }
 .sprint-detail-status {
   --spacing-field: auto;
@@ -467,4 +467,16 @@
     animation: none;
     transition: none;
   }
+}
+/* Compact metadata keeps full labels readable beside the date/time picker. */
+.sprint-detail-metadata .sprint-detail-status-button {
+  gap: 0.25rem;
+}
+.sprint-detail-due .task-due-date-picker > button {
+  padding: 0.5rem;
+  gap: 0.25rem;
+}
+.sprint-detail-due .task-due-date-picker > button > span {
+  font-size: var(--task-text-xs, 0.75rem);
+  text-align: start;
 }

@@ -10,8 +10,10 @@ import { Modal } from '../../shared/ui/overlays/Modal';
 import {
   CreateTaskModal,
   TaskDetailsPanel,
+  ApiTaskDetailsPanel,
   type SprintTask,
   type TaskInput,
+  type TaskAssignmentRoster,
 } from '../../features/tasks/public-api';
 import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
@@ -33,6 +35,7 @@ import { SprintSummary } from '../../features/boards/components/SprintSummary';
 import { boardCopy } from '../../features/boards/lib/board-copy';
 import type {
   BoardColumn,
+  BoardAccount,
   BoardLocale,
   SprintBoardController,
 } from '../../features/boards/types/board-types';
@@ -42,6 +45,7 @@ import '../styles/sprint-board-interactions.css';
 
 export function SprintBoardView({
   board,
+  account,
   filters,
   mode,
   locale,
@@ -49,14 +53,33 @@ export function SprintBoardView({
   api,
 }: {
   board: SprintBoardController;
+  account?: BoardAccount;
   filters: BoardFilterState;
   mode: 'api' | 'demo';
   locale: BoardLocale;
   onLocale: () => void;
   api?: ReturnType<typeof useSprintBoard>;
 }) {
+  const assignmentRoster: TaskAssignmentRoster | undefined = api
+    ? {
+        members:
+          api.members.data?.map((member) => ({
+            memberId: member.member_id,
+            name: member.display_name,
+            role: member.role_display,
+          })) ?? [],
+        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'unmapped',
+        onRetry: () => {
+          void api.members.refetch();
+        },
+      }
+    : undefined;
   const apiMode = mode === 'api';
-  const capabilities = boardCapabilities(mode);
+  const DetailsPanel = apiMode ? ApiTaskDetailsPanel : TaskDetailsPanel;
+  const [editingTask, setEditingTask] = useState<string | null>(null);
+  const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const capabilities = api?.capabilities ?? boardCapabilities(mode);
   const queryTheme = new URLSearchParams(window.location.search).get('theme');
   const { theme, toggleTheme } = useTheme(isTheme(queryTheme) ? queryTheme : undefined);
   const [leftOpen, setLeftOpen] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
@@ -165,6 +188,7 @@ export function SprintBoardView({
   }
   function openCreate(columnId = board.columns[0]?.id ?? '') {
     if (!capabilities.taskWrites) return;
+    setEditingTask(null);
     setTemplate(undefined);
     setCreatePresentation('sprint');
     setCreateTarget(columnId);
@@ -200,16 +224,19 @@ export function SprintBoardView({
         locale={locale}
         workspace={board.data.workspace}
         apiMode={apiMode}
+        account={account}
         presentation={navigationDrawer ? 'drawer' : 'inline'}
         onOpen={openNavigation}
         onClose={closeNavigation}
-        onProfile={() => setProfileOpen(true)}
+        onProfile={() => (account ? account.onProfile() : setProfileOpen(true))}
       />
       <div className="sprint-app-main">
         <SprintBoardTopbar
           navigationToggleRef={navigationToggleRef}
           searchRef={searchRef}
           apiMode={apiMode}
+          userName={account?.name}
+          canCreate={capabilities.taskWrites && !api?.pending}
           locale={locale}
           theme={theme}
           navigationOpen={leftOpen}
@@ -223,7 +250,7 @@ export function SprintBoardView({
           onTheme={toggleTheme}
           onLocale={onLocale}
           onCreate={() => openCreate()}
-          onProfile={() => setProfileOpen(true)}
+          onProfile={() => (account ? account.onProfile() : setProfileOpen(true))}
         />
         <main
           id="sprint-workspace"
@@ -240,7 +267,14 @@ export function SprintBoardView({
               sprintDurationDays={board.data.sprintDurationDays}
               sprintNumber={board.data.sprintNumber}
               isArchived={board.data.isArchived}
-              people={apiMode ? [] : board.data.people}
+              people={
+                apiMode
+                  ? (api?.members.data?.map((member) => ({
+                      name: member.display_name,
+                      ...(member.avatar ? { src: member.avatar } : {}),
+                    })) ?? [])
+                  : board.data.people
+              }
               availablePriorities={api?.options.data?.priorities.map((p) => p.value)}
               priority={priority}
               onPriority={setPriority}
@@ -252,8 +286,10 @@ export function SprintBoardView({
             <p className="sprint-order-hint" role="status">
               {apiMode
                 ? locale === 'fa'
-                  ? 'حالت API · ویرایش وظیفه پشتیبانی نمی‌شود. اعضا و هویت کاربر هنوز قابل دریافت نیستند.'
-                  : 'API mode · Task writes unavailable. Membership and current-user identity are not available.'
+                  ? 'حالت API · تغییرات با دسترسی مجاز در سرور ذخیره می‌شوند.'
+                  : capabilities.taskWrites
+                    ? 'API mode · Changes are saved to the server.'
+                    : 'API mode · Viewing and comments. Board management is restricted.'
                 : locale === 'fa'
                   ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
                   : 'Demo mode · Changes are local to this session.'}
@@ -314,9 +350,12 @@ export function SprintBoardView({
               locale={locale}
               onMoveColumn={board.moveColumn}
               persistent={apiMode}
+              canMoveLists={capabilities.listWrites && !api?.pending}
+              canMoveTasks={capabilities.taskWrites && !api?.pending}
               onMoveTask={(id, columnId, index) => {
-                board.moveTask(id, columnId, index);
-                setActiveColumn(columnId);
+                return Promise.resolve(board.moveTask(id, columnId, index)).then(() =>
+                  setActiveColumn(columnId),
+                );
               }}
             >
               <BoardColumns
@@ -337,12 +376,17 @@ export function SprintBoardView({
                   void Promise.resolve(board.reorderColumn(id, direction)).catch(() => {});
                 }}
                 apiMode={apiMode}
+                canManageLists={capabilities.listWrites}
+                canManageTasks={capabilities.taskWrites}
                 mutationPending={api?.pending ?? false}
                 onDelete={setDeleteTarget}
                 onMoveTask={(id, columnId, index) => {
-                  board.moveTask(id, columnId, index);
-                  setActiveColumn(columnId);
-                  focusTask(id);
+                  void Promise.resolve(board.moveTask(id, columnId, index))
+                    .then(() => {
+                      setActiveColumn(columnId);
+                      focusTask(id);
+                    })
+                    .catch(() => {});
                 }}
                 manualOrder={manualOrder && capabilities.taskWrites}
               />
@@ -353,8 +397,35 @@ export function SprintBoardView({
             className="sprint-details-slot"
             data-open={detailsOpen && Boolean(selectedTask)}
           >
-            <TaskDetailsPanel
-              readOnly={!capabilities.taskWrites}
+            <DetailsPanel
+              boardId={board.data.boardId}
+              capabilities={capabilities}
+              assignmentRoster={assignmentRoster}
+              onComplete={board.completeTask}
+              onChecklist={async (id, action) => {
+                if (board.editChecklist) await board.editChecklist(id, action);
+              }}
+              onEditComment={async (id, commentId, content) => {
+                if (board.editComment) await board.editComment(id, commentId, content);
+              }}
+              onDeleteComment={async (id, commentId) => {
+                if (board.deleteComment) await board.deleteComment(id, commentId);
+              }}
+              {...(apiMode
+                ? {
+                    onEdit: (task: SprintTask) => {
+                      setEditingTask(task.id);
+                      setTemplate(task);
+                      setCreateTarget(task.columnId);
+                    },
+                    onDelete: (task: SprintTask) => {
+                      setDeleteError('');
+                      setDeleteTask(task);
+                    },
+                  }
+                : {})}
+              mutationPending={api?.pending ?? false}
+              readOnly={!capabilities.taskWrites || api?.pending === true}
               sprintNumber={board.data.sprintNumber ?? (apiMode ? undefined : 9)}
               task={selectedTask}
               open={detailsOpen}
@@ -362,21 +433,26 @@ export function SprintBoardView({
               people={board.data.people}
               locale={locale}
               onClose={closeDetails}
-              onUpdate={(id, changes) => {
-                board.updateTask(id, changes);
+              onUpdate={async (id, changes) => {
+                await board.updateTask(id, changes);
                 if (changes.columnId) setActiveColumn(changes.columnId);
               }}
               onComment={board.addComment}
               onDuplicate={(task, presentation = 'sprint') => {
+                setEditingTask(null);
                 setCreatePresentation(presentation);
-                setTemplate({ ...task, title: `${task.title} (copy)` });
+                setTemplate({
+                  ...task,
+                  title: `${task.title} (copy)`,
+                  ...(apiMode ? { assigneeId: '', assigneeIds: [] } : {}),
+                });
                 setCreateTarget(task.columnId);
               }}
             />
           </div>
         </main>
         <SprintBoardMobileNavigation
-          canCreate={capabilities.taskWrites}
+          canCreate={capabilities.taskWrites && !api?.pending}
           locale={locale}
           onSprints={() => {
             setDetailsOpen(false);
@@ -392,10 +468,17 @@ export function SprintBoardView({
         />
       </div>
       <CreateTaskModal
+        sprintNumber={board.data.sprintNumber ?? (apiMode ? undefined : 9)}
+        disabled={!capabilities.taskWrites}
+        editing={Boolean(editingTask)}
+        {...(assignmentRoster
+          ? { apiOptions: { labels: api?.labels.data ?? [], roster: assignmentRoster } }
+          : {})}
         open={createTarget !== null}
         presentation={createPresentation}
         onClose={() => {
           setCreateTarget(null);
+          setEditingTask(null);
           setTemplate(undefined);
         }}
         columns={columnOptions}
@@ -403,11 +486,51 @@ export function SprintBoardView({
         people={board.data.people}
         {...(template ? { initialTask: template } : {})}
         locale={locale}
-        onCreate={(input) => {
-          board.createTask(input);
+        onCreate={async (input) => {
+          if (editingTask) await board.updateTask(editingTask, input);
+          else await board.createTask(input);
           setActiveColumn(input.columnId);
         }}
       />
+      <Modal
+        open={Boolean(deleteTask)}
+        title={locale === 'fa' ? 'حذف وظیفه' : 'Delete task'}
+        onClose={() => {
+          if (!api?.pending) setDeleteTask(null);
+        }}
+        footer={
+          <>
+            <Button disabled={api?.pending} onClick={() => setDeleteTask(null)}>
+              {locale === 'fa' ? 'انصراف' : 'Cancel'}
+            </Button>
+            <Button
+              disabled={api?.pending}
+              onClick={() => {
+                if (deleteTask && board.deleteTask)
+                  void board
+                    .deleteTask(deleteTask.id)
+                    .then(() => {
+                      setDeleteTask(null);
+                      setDetailsOpen(false);
+                    })
+                    .catch((error: unknown) =>
+                      setDeleteError(error instanceof Error ? error.message : 'Could not delete.'),
+                    );
+              }}
+            >
+              {locale === 'fa' ? 'حذف' : 'Delete permanently'}
+            </Button>
+          </>
+        }
+      >
+        <p>{deleteTask?.title}</p>
+        <p>
+          {locale === 'fa'
+            ? 'این کار قابل بازگشت نیست.'
+            : 'This permanently deletes the task, its checklist and comments.'}
+        </p>
+        {deleteError && <p role="alert">{deleteError}</p>}
+      </Modal>
       {listDialog && (
         <ListNameModal
           locale={locale}
@@ -429,16 +552,10 @@ export function SprintBoardView({
         />
       )}
       <Modal
-        open={profileOpen}
+        open={profileOpen && !apiMode}
         onClose={() => setProfileOpen(false)}
         title={copy.profile}
-        description={
-          apiMode
-            ? locale === 'fa'
-              ? 'هویت کاربر هنوز متصل نشده است.'
-              : 'Current-user identity is not connected.'
-            : copy.local
-        }
+        description={copy.local}
         size="small"
       >
         {!apiMode && (
@@ -450,13 +567,7 @@ export function SprintBoardView({
             </div>
           </div>
         )}
-        <p className="text-sm text-text-muted">
-          {apiMode
-            ? locale === 'fa'
-              ? 'ورود در این مرحله پیاده‌سازی نمی‌شود.'
-              : 'Login integration is deferred.'
-            : copy.localDescription}
-        </p>
+        <p className="text-sm text-text-muted">{copy.localDescription}</p>
       </Modal>
     </div>
   );

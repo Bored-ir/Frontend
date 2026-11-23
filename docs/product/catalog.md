@@ -27,8 +27,9 @@ Assumptions/adaptations where the low-resolution reference is unclear:
 - Stars say “Saved on this device · Not synced” (or session-only). Backend favorites are absent.
 - With zero cards, counts are zero and weighted completion says “No cards”. Failed/missing responses
   produce unavailable totals. Archived boards remain visible and labeled where the API supplies state.
-- Full Kanban is not present on the target branch. The board destination intentionally shows actual
-  name, description, archive state, current sprint and workspace navigation.
+- Numeric board destinations (`/boards/:id`) open the existing API-backed Kanban view directly,
+  including links from home, directories, workspace overviews and board creation. Unauthenticated
+  visits retain the board URL through login. `/boards` and `/boards/starred` remain directories.
 
 Review at approximately 390, 768 and 1440px in light/dark and Persian RTL, including native modal
 focus/Escape/return, keyboard icon selection and history/query navigation. Mocked browser results

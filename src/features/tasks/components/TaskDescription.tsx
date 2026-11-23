@@ -17,10 +17,13 @@ export function TaskDescription({
   locale: 'en' | 'fa';
   dossier: boolean;
   surface?: UiSurface;
-  onSave: (id: string, description: string) => void;
+  onSave: (id: string, description: string) => void | Promise<void>;
   drafts: Record<string, string>;
   onDraftsChange: Dispatch<SetStateAction<Record<string, string>>>;
 }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const saving = useRef(false);
   const [feedback, setFeedback] = useState<{ id: string; saved: boolean } | null>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -30,8 +33,20 @@ export function TaskDescription({
   useEffect(() => {
     if (editing) inputRef.current?.focus({ preventScroll: true });
   }, [editing, task.id]);
-  function finish(saved: boolean) {
-    if (saved && draft !== undefined) onSave(task.id, draft);
+  async function finish(saved: boolean) {
+    if (saving.current) return;
+    saving.current = true;
+    setPending(true);
+    setError('');
+    try {
+      if (saved && draft !== undefined) await onSave(task.id, draft);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save.');
+      return;
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
     setDrafts((current) => {
       const next = { ...current };
       delete next[task.id];
@@ -63,7 +78,7 @@ export function TaskDescription({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            finish(true);
+            void finish(true);
           }}
         >
           <Textarea
@@ -82,10 +97,17 @@ export function TaskDescription({
             }
           />
           <div className="sprint-description-actions">
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" disabled={pending}>
               {fa ? 'ذخیرهٔ توضیحات' : 'Save description'}
             </Button>
-            <Button variant="outline" surface={surface} size="sm" onClick={() => finish(false)}>
+            <Button
+              variant="outline"
+              surface={surface}
+              size="sm"
+              onClick={() => {
+                void finish(false);
+              }}
+            >
               {fa ? 'انصراف' : 'Cancel description'}
             </Button>
           </div>
@@ -93,12 +115,13 @@ export function TaskDescription({
       ) : (
         <p>{task.description || (fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.')}</p>
       )}
+      {error && <p role="alert">{error}</p>}
       {feedback?.id === task.id && (
         <div role="status" className="sprint-description-feedback">
           {feedback.saved
             ? fa
-              ? 'توضیحات در این جلسه ذخیره شد.'
-              : 'Description saved for this session.'
+              ? 'توضیحات ذخیره شد.'
+              : 'Description saved.'
             : fa
               ? 'تغییرات کنار گذاشته شد.'
               : 'Description changes discarded.'}

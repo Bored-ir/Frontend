@@ -33,6 +33,6 @@ export function loginDestination() {
     '/boards/starred',
     '/sprint-board',
   ].includes(url.pathname);
-  const dynamic = /^\/(?:workspaces|boards)\/([^/]+)$/.exec(url.pathname);
+  const dynamic = /^\/(?:workspaces|boards)\/([^/]+)\/?$/.exec(url.pathname);
   return staticRoute || (dynamic && parseEntityId(dynamic[1])) ? value : '/home';
 }

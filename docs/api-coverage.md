@@ -1,75 +1,120 @@
-# KarBoard API coverage — all 59 operations
+# KarBoard API coverage — 102 operations
 
-Baseline SHA-256: `82d3c3cd7d39c0c9aee5568457545c6cdb592547423bb541f129f75758b17394`.
+Updated 2026-11-21 against supplied **KarBoard API (3).yaml**.
+SHA-256: `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
 
-Classifications apply to this branch, not backend implementation completeness. All nine integrated
-operations have mocked verification; none has authenticated live success verification. Therefore they
-use **Integrated but not live-verified**, rather than implying live integration from passing mocks.
-The live schema matched the baseline on 2026-11-12; two unauthenticated GET probes returned 401.
+Classifications reflect actual frontend consumers, not backend completeness. All connected operations
+below remain **not live-verified against this YAML**. Synthetic unit/browser evidence is in
+[testing](testing.md); a connected endpoint does not mean every field/action is exposed or browser-tested.
+There are 42 connected operations and 60 unused operations in this worktree.
 
-- Deferred because authentication is out of scope: 11.
-- Documented but unused by this branch: 36.
-- Integrated but not live-verified: 9.
-- Blocked by missing or ambiguous backend requirements: 3.
+Roster reads are connected; adding/replacing assignments remains gated because member_id is not
+explicitly mapped to assignee_ids user IDs. Checklist item toggling by members was approved by the
+maintainer in this session. Checklist estimates, label CRUD, reminders/notifications, archive/sprint
+controls, invitations/settings, burndown and retrospective integration were not added.
+Existing prototype profile/retrospective screens do not establish connected endpoint coverage.
 
-| Method | Endpoint                                            | Classification                                       | Frontend consumer / reason                                                | Tests                         | Live verification                         |
-| ------ | --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------- |
-| GET    | `/api/accounts/captcha/`                            | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/change-password/request-otp/`        | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/login/`                              | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/logout/`                             | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/password/forgot/`                    | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/password/reset/`                     | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/password/verify-otp/`                | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/`                            | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PUT    | `/api/accounts/profile/avatar/`                     | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/avatar/file/`                | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/members/{user_id}/`          | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/members/{user_id}/avatar/`   | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/members/{user_id}/resume/`   | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PUT    | `/api/accounts/profile/resume/`                     | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/accounts/profile/resume/file/`                | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PATCH  | `/api/accounts/profile/update/`                     | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/refresh/`                            | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/register/`                           | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| POST   | `/api/accounts/send-otp/`                           | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
-| GET    | `/api/boards/`                                      | Integrated but not live-verified                     | Owned-board chooser                                                       | Mocked tests (see testing.md) | Unauthenticated 401 only                  |
-| GET    | `/api/boards/{board_id}/`                           | Integrated but not live-verified                     | Header / board metadata                                                   | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| DELETE | `/api/boards/{board_id}/delete/`                    | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/{board_id}/filters/`                   | Integrated but not live-verified                     | Priority / category / points filters                                      | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| POST   | `/api/boards/{board_id}/invitations/`               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/{board_id}/invite-link/`               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/{board_id}/lists/`                     | Integrated but not live-verified                     | Columns / cards / server filters                                          | Mocked tests (see testing.md) | Unauthenticated 401 only                  |
-| POST   | `/api/boards/{board_id}/lists/`                     | Integrated but not live-verified                     | Add list                                                                  | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| PUT    | `/api/boards/{board_id}/lists/{list_id}/`           | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PATCH  | `/api/boards/{board_id}/lists/{list_id}/`           | Integrated but not live-verified                     | Rename / position list                                                    | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| DELETE | `/api/boards/{board_id}/lists/{list_id}/`           | Integrated but not live-verified                     | Confirmed cascading delete                                                | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| GET    | `/api/boards/{board_id}/members/`                   | Blocked by missing or ambiguous backend requirements | Response envelope/types missing; UI reports unavailable. See api-gaps.md. | Not implemented               | Not tested                                |
-| PATCH  | `/api/boards/{board_id}/members/{member_id}/role/`  | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/{board_id}/status/`                    | Integrated but not live-verified                     | Server sprint summary                                                     | Mocked tests (see testing.md) | Authenticated success / writes unverified |
-| PATCH  | `/api/boards/{board_id}/update/`                    | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/cards/{card_id}/reminder/`             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PUT    | `/api/boards/cards/{card_id}/reminder/`             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| DELETE | `/api/boards/cards/{card_id}/reminder/`             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/create/`                               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/dashboard/`                            | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/invitations/{invitation_id}/accept/`   | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/invitations/{invitation_id}/reject/`   | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/invite-links/{token}/accept/`          | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/notification-preferences/`             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| PUT    | `/api/boards/notification-preferences/`             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/notifications/`                        | Blocked by missing or ambiguous backend requirements | Response envelope/types missing; UI reports unavailable. See api-gaps.md. | Not implemented               | Not tested                                |
-| POST   | `/api/boards/notifications/{notification_id}/read/` | Blocked by missing or ambiguous backend requirements | Response envelope/types missing; UI reports unavailable. See api-gaps.md. | Not implemented               | Not tested                                |
-| GET    | `/api/boards/recent/`                               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/workspaces/`                           | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/boards/workspaces/`                           | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/workspaces/{workspace_id}/`            | Integrated but not live-verified                     | Workspace name in board sidebar                                           | Mocked adapter/browser tests  | Authenticated success unverified          |
-| PATCH  | `/api/boards/workspaces/{workspace_id}/`            | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| DELETE | `/api/boards/workspaces/{workspace_id}/`            | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/boards/workspaces/{workspace_id}/sidebar/`    | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/health/`                                      | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/health/celery/`                               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/health/database/`                             | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/health/django/`                               | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| GET    | `/api/health/redis/`                                | Documented but unused by this branch                 | No corresponding connected screen/action; no request issued.              | Not implemented               | Not tested                                |
-| POST   | `/api/token/verify/`                                | Deferred because authentication is out of scope      | Existing auth pages absent; no new login/refresh/account workflow.        | Not implemented               | Not tested                                |
+| Method | Endpoint                                                  | Status                  | Consumer / limit                                                        |
+| ------ | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------- |
+| GET    | `/api/accounts/captcha/`                                  | Connected; live pending | Signup/reset captcha                                                    |
+| POST   | `/api/accounts/change-password/request-otp/`              | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/accounts/login/`                                    | Connected; live pending | Shared memory JWT login                                                 |
+| POST   | `/api/accounts/logout/`                                   | Connected; live pending | Catalog and board signout                                               |
+| POST   | `/api/accounts/password/forgot/`                          | Connected; live pending | Password recovery                                                       |
+| POST   | `/api/accounts/password/reset/`                           | Connected; live pending | Password recovery                                                       |
+| POST   | `/api/accounts/password/verify-otp/`                      | Connected; live pending | Password recovery                                                       |
+| GET    | `/api/accounts/profile/`                                  | Connected; live pending | Shared live profile query/dialog                                        |
+| PUT    | `/api/accounts/profile/avatar/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/accounts/profile/avatar/file/`                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/accounts/profile/members/{user_id}/`                | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/accounts/profile/members/{user_id}/avatar/`         | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/accounts/profile/members/{user_id}/resume/`         | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PUT    | `/api/accounts/profile/resume/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/accounts/profile/resume/file/`                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/accounts/profile/update/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/accounts/refresh/`                                  | Connected; live pending | Protected request refresh                                               |
+| POST   | `/api/accounts/register/`                                 | Connected; live pending | Signup                                                                  |
+| POST   | `/api/accounts/send-otp/`                                 | Connected; live pending | Signup OTP                                                              |
+| GET    | `/api/boards/`                                            | Connected; live pending | Owned-board chooser                                                     |
+| GET    | `/api/boards/{board_id}/`                                 | Connected; live pending | Board/catalog metadata                                                  |
+| GET    | `/api/boards/{board_id}/activities/`                      | Connected; live pending | Workspace overview recent sample                                        |
+| GET    | `/api/boards/{board_id}/card-labels/`                     | Connected; live pending | Task create/edit label choices                                          |
+| POST   | `/api/boards/{board_id}/card-labels/`                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/boards/{board_id}/card-labels/{label_id}/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/boards/{board_id}/card-labels/{label_id}/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/{board_id}/cards/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/{board_id}/cards/`                           | Connected; live pending | Task create/duplicate form; assignment additions gated                  |
+| DELETE | `/api/boards/{board_id}/delete/`                          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/{board_id}/filters/`                         | Connected; live pending | Board server filter choices                                             |
+| POST   | `/api/boards/{board_id}/invitations/`                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/{board_id}/invite-link/`                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/{board_id}/lists/`                           | Connected; live pending | Kanban/search/filters                                                   |
+| POST   | `/api/boards/{board_id}/lists/`                           | Connected; live pending | List create                                                             |
+| PUT    | `/api/boards/{board_id}/lists/{list_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/boards/{board_id}/lists/{list_id}/`                 | Connected; live pending | List rename/position                                                    |
+| DELETE | `/api/boards/{board_id}/lists/{list_id}/`                 | Connected; live pending | Confirmed cascading list deletion                                       |
+| GET    | `/api/boards/{board_id}/members/`                         | Connected; live pending | Complete roster; member_id/user identity mapping unresolved             |
+| DELETE | `/api/boards/{board_id}/members/{member_id}/`             | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/boards/{board_id}/members/{member_id}/role/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/boards/{board_id}/members/leave/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/{board_id}/status/`                          | Connected; live pending | Server progress/capacity/timing                                         |
+| PATCH  | `/api/boards/{board_id}/update/`                          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Task detail and embedded checklist                                      |
+| PUT    | `/api/boards/cards/{card_id}/`                            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Task edit/move/complete/reopen; assignment [] clear; additions gated    |
+| DELETE | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Confirmed task deletion                                                 |
+| GET    | `/api/boards/cards/{card_id}/checklist/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/cards/{card_id}/checklist/`                  | Connected; live pending | Checklist create                                                        |
+| GET    | `/api/boards/cards/{card_id}/comments/`                   | Connected; live pending | Task comments                                                           |
+| POST   | `/api/boards/cards/{card_id}/comments/`                   | Connected; live pending | Member/admin comment creation                                           |
+| GET    | `/api/boards/cards/{card_id}/reminder/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PUT    | `/api/boards/cards/{card_id}/reminder/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/boards/cards/{card_id}/reminder/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/checklist-items/{item_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/boards/checklist-items/{item_id}/`                  | Connected; live pending | Member is_completed toggle; admin content edit                          |
+| DELETE | `/api/boards/checklist-items/{item_id}/`                  | Connected; live pending | Admin item deletion                                                     |
+| PATCH  | `/api/boards/checklists/{checklist_id}/`                  | Connected; live pending | Admin checklist rename                                                  |
+| DELETE | `/api/boards/checklists/{checklist_id}/`                  | Connected; live pending | Admin checklist deletion                                                |
+| GET    | `/api/boards/checklists/{checklist_id}/items/`            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/checklists/{checklist_id}/items/`            | Connected; live pending | Admin item creation                                                     |
+| PATCH  | `/api/boards/comments/{comment_id}/`                      | Connected; live pending | Author edit/admin moderation                                            |
+| DELETE | `/api/boards/comments/{comment_id}/`                      | Connected; live pending | Author/admin deletion; copied response description flagged              |
+| POST   | `/api/boards/create/`                                     | Connected; live pending | Catalog board creation                                                  |
+| GET    | `/api/boards/dashboard/`                                  | Connected; live pending | Accessible board directory and management capability                    |
+| POST   | `/api/boards/invitations/{invitation_id}/accept/`         | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/invitations/{invitation_id}/reject/`         | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/invite-links/{token}/accept/`                | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/notification-preferences/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PUT    | `/api/boards/notification-preferences/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/notifications/`                              | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/boards/notifications/{notification_id}/read/`       | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/recent/`                                     | Connected; live pending | Home recents                                                            |
+| GET    | `/api/boards/workspaces/`                                 | Connected; live pending | Workspace directory                                                     |
+| POST   | `/api/boards/workspaces/`                                 | Connected; live pending | Workspace creation                                                      |
+| GET    | `/api/boards/workspaces/{workspace_id}/`                  | Connected; live pending | Workspace detail/board sidebar                                          |
+| PATCH  | `/api/boards/workspaces/{workspace_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/boards/workspaces/{workspace_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/workspaces/{workspace_id}/sidebar/`          | Connected; live pending | Workspace board directory                                               |
+| GET    | `/api/burndown/boards/{board_id}/`                        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/burndown/boards/{board_id}/`                        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/burndown/boards/{board_id}/access/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/burndown/boards/{board_id}/export.csv`              | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/health/`                                            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/health/celery/`                                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/health/database/`                                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/health/django/`                                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/health/redis/`                                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| PATCH  | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/{retrospective_id}/lists/`           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/retrospectives/{retrospective_id}/lists/{list_id}/` | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/retrospectives/boards/{board_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/boards/{board_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/retrospectives/entries/{entry_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/entries/{entry_id}/reaction/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| DELETE | `/api/retrospectives/entries/{entry_id}/reaction/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/entries/{entry_id}/review/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/lists/{list_id}/entries/`            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/retrospectives/lists/{list_id}/entries/reorder/`    | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| POST   | `/api/token/verify/`                                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |

@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test';
+import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
+import { boardDetail } from '../fixtures/catalog';
+
+test('mocked direct board URL keeps its ID through login and opens Kanban', async ({ page }) => {
+  const state = await installCatalogMocks(page);
+  state.boards[0] = { ...boardDetail, id: 4 };
+  await page.goto('/boards/4');
+  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
+  expect(state.requests).toEqual([]);
+  await page.getByRole('link', { name: 'Log in', exact: true }).click();
+  await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
+  await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL('/boards/4');
+  await expect(page.locator('.sprint-board')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Software Engineering · Sprint/ })).toBeVisible();
+  expect(state.requests).toContain('/api/boards/4/lists/');
+  expect(state.requests).not.toContain('/api/boards/');
+});
+
+test('mocked directory links and history open the selected board and reset board filters', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/boards');
+  await page
+    .getByRole('article')
+    .getByRole('link', { name: /Software Engineering/ })
+    .click();
+  await expect(page).toHaveURL('/boards/21');
+  await expect(page.locator('.sprint-board')).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  await page.getByRole('searchbox').fill('previous board filter');
+  await page.goBack();
+  await page
+    .getByRole('article')
+    .getByRole('link', { name: /Database Systems/ })
+    .click();
+  await expect(page).toHaveURL('/boards/22');
+  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByRole('heading', { name: /^Database Systems · Sprint/ })).toBeVisible();
+  await page.goBack();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: /^Database Systems · Sprint/ })).toBeVisible();
+});
+
+test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
+  const state = await installCatalogMocks(page);
+  await loginToCatalog(page, '/boards/21?board=22&mode=demo');
+  await expect(page.locator('.sprint-board')).toContainText('API mode');
+  await expect(page.getByRole('heading', { name: /^Software Engineering · Sprint/ })).toBeVisible();
+  expect(state.requests).toContain('/api/boards/21/lists/');
+  expect(state.requests).not.toContain('/api/boards/22/lists/');
+});
+
+for (const status of [403, 404]) {
+  test(`mocked direct board URL shows the server's ${status} response`, async ({ page }) => {
+    await installCatalogMocks(page);
+    await page.route('**/api/boards/4/**', (route) =>
+      route.fulfill({ status, json: { detail: 'Unavailable' } }),
+    );
+    await loginToCatalog(page, '/boards/4/');
+    await expect(page.getByRole('alert')).toContainText(
+      status === 403 ? 'You do not have permission' : 'Board not found or access denied',
+    );
+    await expect(page.locator('.sprint-board')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Choose a board' })).toHaveCount(0);
+  });
+}
+
+test('mocked board Home, profile and logout reuse the app session and preserve the return destination', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await installCatalogMocks(page);
+  await loginToCatalog(page, '/boards/21?lang=en');
+  await expect(page.locator('.sprint-board')).toBeVisible();
+  const openNavigation = async () => {
+    if (isMobile)
+      await page
+        .locator('.sprint-topbar')
+        .getByRole('button', { name: 'Open navigation', exact: true })
+        .click();
+  };
+  await openNavigation();
+  await expect(page.locator('.sprint-sidebar')).toContainText('Test Member');
+  await page.locator('.sprint-sidebar').getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL('/home');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Test Member');
+  await page.goBack();
+  await expect(page).toHaveURL('/boards/21?lang=en');
+  await openNavigation();
+  await page
+    .locator('.sprint-sidebar')
+    .getByRole('button', { name: 'Account menu', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'View profile', exact: true }).click();
+  const profile = page.getByRole('dialog', { name: 'Your profile', exact: true });
+  await expect(profile).toContainText('Test Member');
+  await page.keyboard.press('Escape');
+  await page
+    .locator('.sprint-sidebar')
+    .getByRole('button', { name: 'Account menu', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den');
+  expect(state.requests).toContain('/api/accounts/logout/');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
+  await expect(page.locator('.sprint-board')).toHaveCount(0);
+});
+
+test('mocked board locale survives navigation and failed logout reports local signout', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/boards/21');
+  await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+  await expect(page).toHaveURL('/boards/21?lang=fa');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.route('**/api/accounts/logout/', (route) =>
+    route.fulfill({ status: 503, json: { detail: 'Unavailable' } }),
+  );
+  if (isMobile)
+    await page
+      .locator('.sprint-topbar')
+      .getByRole('button', { name: 'باز کردن ناوبری', exact: true })
+      .click();
+  await page
+    .locator('.sprint-sidebar')
+    .getByRole('button', { name: 'منوی حساب کاربری', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'خروج', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Server logout could not be confirmed');
+  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Dfa&logout=unconfirmed');
+  expect(await page.evaluate(() => localStorage.getItem('tak-ray-language'))).toBe('fa');
+});

@@ -47,6 +47,8 @@ function useBoardQuery<T>(
 }
 export const useBoard = (id: number, enabled = true) =>
   useBoardQuery(id, 'metadata', boardApi.detail, enabled);
+export const useBoardMembers = (id: number, enabled = true) =>
+  useBoardQuery(id, 'members', boardApi.members, enabled);
 export const useBoardStatus = (id: number, enabled = true) =>
   useBoardQuery(id, 'status', boardApi.status, enabled);
 export const useBoardFilterOptions = (id: number, enabled = true) =>

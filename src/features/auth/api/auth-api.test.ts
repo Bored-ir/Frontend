@@ -105,3 +105,24 @@ test('logout sends the refresh body and clears memory even on network failure', 
   expect(getSession().status).toBe('anonymous');
   expect(getRefreshToken()).toBeNull();
 });
+
+test('a delayed logout cannot clear a newer account session', async () => {
+  const { establishSession } = await import('../../../shared/api/session');
+  establishSession({ access: 'old-access', refresh: 'old-refresh' });
+  let finish: (response: Response) => void = () => {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  );
+  const pending = logout();
+  establishSession({ access: 'new-access', refresh: 'new-refresh' });
+  finish(Response.json({ message: 'Logged out' }));
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(getAccessToken()).toBe('new-access');
+  expect(getRefreshToken()).toBe('new-refresh');
+});

@@ -1,4 +1,11 @@
-import type { BoardDto, CardDto, BoardListDto, KanbanDto, BoardStatus } from './board-schemas';
+import type {
+  BoardDto,
+  CardDto,
+  BoardListDto,
+  KanbanDto,
+  BoardStatus,
+  BoardMemberDto,
+} from './board-schemas';
 
 export const testTime = '2026-11-12T00:15:00+03:30';
 export const testBoard: BoardDto = {
@@ -18,10 +25,10 @@ export const testBoard: BoardDto = {
 };
 export const testCard: CardDto = {
   id: 10001,
-  card_number: 1,
   title: 'Server task',
   description: 'Server brief',
   created_by_user: { id: 9, display_name: 'Creator' },
+  card_number: 101,
   assignees: [
     { id: 10, display_name: 'Server assignee' },
     { id: 11, display_name: 'Second assignee' },
@@ -38,7 +45,7 @@ export const testCard: CardDto = {
   completed_at: null,
   is_completed: false,
   done_label: null,
-  checklist_count: 2,
+  checklist_count: 1,
   checklist_items_total: 2,
   checklist_items_completed: 1,
   checklist_progress_percentage: 50,
@@ -116,3 +123,26 @@ export const testWorkspace = {
   created_at: testTime,
   updated_at: testTime,
 };
+
+export const testMembers: BoardMemberDto[] = [
+  {
+    member_id: 700,
+    display_name: 'Unassigned member',
+    avatar: null,
+    bio: '',
+    skills: '',
+    role: 'observer',
+    role_display: 'Member',
+    joined_at: testTime,
+  },
+  {
+    member_id: 701,
+    display_name: 'Another roster member',
+    avatar: null,
+    bio: '',
+    skills: '',
+    role: 'admin',
+    role_display: 'Admin',
+    joined_at: testTime,
+  },
+];

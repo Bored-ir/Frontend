@@ -1,5 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { cn } from '../../lib/cn';
+import { glassPanelStrongClass, type UiSurface } from '../glass';
 import { Button } from '../primitives/Button';
 import { ChevronLeftIcon, ChevronRightIcon } from '../primitives/icons';
 
@@ -10,6 +18,10 @@ export type DatePickerProps = {
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   labels?: { previous: string; next: string; clear: string; apply: string };
   className?: string;
+  surface?: UiSurface;
+  disabled?: boolean;
+  applyDisabled?: boolean;
+  children?: ReactNode;
 };
 const defaultLabels = {
   previous: 'Previous month',
@@ -32,6 +44,10 @@ function DatePickerDraft({
   weekStartsOn = 0,
   labels = defaultLabels,
   className,
+  surface = 'solid',
+  disabled = false,
+  applyDisabled = false,
+  children,
 }: DatePickerProps) {
   const [month, setMonth] = useState(() => monthStart(value ?? new Date()));
   const [draft, setDraft] = useState(value);
@@ -100,13 +116,16 @@ function DatePickerDraft({
   return (
     <div
       className={cn(
-        'w-72 max-w-full rounded-xl border border-border bg-surface p-3 shadow-sm',
+        'w-72 max-w-full rounded-xl p-3 text-text',
+        surface === 'glass' ? glassPanelStrongClass : 'border border-border bg-surface shadow-sm',
         className,
       )}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <Button
           variant="ghost"
+          surface={surface}
+          disabled={disabled}
           size="icon"
           aria-label={labels.previous}
           onClick={() => changeMonth(-1)}
@@ -116,7 +135,14 @@ function DatePickerDraft({
         <p id={titleId} aria-live="polite" className="text-sm font-semibold">
           {monthLabel}
         </p>
-        <Button variant="ghost" size="icon" aria-label={labels.next} onClick={() => changeMonth(1)}>
+        <Button
+          variant="ghost"
+          surface={surface}
+          disabled={disabled}
+          size="icon"
+          aria-label={labels.next}
+          onClick={() => changeMonth(1)}
+        >
           <ChevronRightIcon className="size-4 rtl:rotate-180" />
         </Button>
       </div>
@@ -155,6 +181,7 @@ function DatePickerDraft({
                   {day ? (
                     <button
                       type="button"
+                      disabled={disabled}
                       aria-label={fullDate.format(day)}
                       aria-current={dayKey(day) === dayKey(new Date()) ? 'date' : undefined}
                       tabIndex={dayKey(day) === dayKey(focused) ? 0 : -1}
@@ -177,9 +204,16 @@ function DatePickerDraft({
           ))}
         </tbody>
       </table>
+      {children && (
+        <fieldset disabled={disabled} className="mt-3 min-w-0 border-t border-border pt-3">
+          {children}
+        </fieldset>
+      )}
       <div className="mt-3 flex justify-end gap-2">
         <Button
           variant="ghost"
+          surface={surface}
+          disabled={disabled}
           onClick={() => {
             setDraft(null);
             onChange(null);
@@ -187,7 +221,7 @@ function DatePickerDraft({
         >
           {labels.clear}
         </Button>
-        <Button onClick={() => onChange(draft)} disabled={!draft}>
+        <Button onClick={() => onChange(draft)} disabled={disabled || applyDisabled || !draft}>
           {labels.apply}
         </Button>
       </div>

@@ -145,7 +145,17 @@ weekStartsOn changes weekday order; labels supplies previous/next/clear/apply co
 does not select a Jalali calendar. Arrow/Home/End/PageUp/PageDown navigation uses one day tab stop,
 grid rows/cells and full-date names. Day selection edits a draft; Apply commits, Clear commits null,
 external date changes replace the draft/month, and closing/reopening a popup discards drafts.
-A product calendar system and API timezone/date semantics still require agreement.
+The date-only model stays independent of API instants. `surface="glass"` uses the same kit material
+as dialogs/fields; the solid default is unchanged. Optional `children` compose related controls below
+the grid, `applyDisabled` can require those controls, and `disabled` gates calendar/actions. The
+DatePickerPopover accepts the same options and optional `onOpenChange`; an async `onChange` stays
+open while saving, reports rejection without discarding drafts, and restores focus once the trigger
+is enabled again. Synchronous callers retain immediate commit/close behavior. Tall popups may overlap
+their trigger to use the available visual viewport; smaller anchored menus keep their original placement.
+
+Task deadline composition lives in the task feature: it adds a time field and maps civil calendar
+dates to offset ISO instants, preserving existing source offsets/precision. The generic picker does
+not invent midnight deadlines or select an API timezone.
 
 SidePanel takes the same content/footer/surface props as Modal and opens at the logical end.
 Use its shared behavior for detail examples rather than creating another focus trap.
