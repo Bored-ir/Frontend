@@ -1,5 +1,7 @@
 import { tr, type Language } from '../../../shared/config/locale';
+import { cn } from '../../../shared/lib/cn';
 import { EntityAccentIcon } from '../../../shared/ui/entity-icons/EntityAccentIcon';
+import { glassPanelClass } from '../../../shared/ui/glass';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
@@ -20,11 +22,14 @@ export function BoardEntry({
   const progress = status?.board_progress;
   return (
     <article
-      className={`catalog-board min-w-0 rounded-lg border border-border bg-surface p-3 shadow-sm ${view === 'list' ? 'flex flex-wrap items-center gap-3' : 'flex flex-col gap-3'}`}
+      className={cn(
+        'flex min-w-0 gap-3 p-3 wrap-anywhere transition-colors hover:bg-glass-strong',
+        view === 'list'
+          ? 'flex-wrap items-center first:rounded-t-lg last:rounded-b-lg sm:px-4'
+          : cn('flex-1 flex-col rounded-lg', glassPanelClass),
+      )}
     >
-      <div
-        className={`flex min-w-0 items-start gap-2.5 ${view === 'list' ? 'min-w-40 flex-1' : ''}`}
-      >
+      <div className={cn('flex min-w-0 items-start gap-2.5', view === 'list' && 'flex-1 basis-40')}>
         <EntityAccentIcon iconId={board.iconId ?? 1} size="row" />
         <AppLink
           href={`/boards/${board.id}`}
@@ -34,7 +39,7 @@ export function BoardEntry({
             <bdi>{board.name}</bdi>
           </span>
           <span className="mt-1 line-clamp-2 text-xs text-text-muted">
-            {board.description || tr(language, 'No description', 'بدون توضیحات')}
+            <bdi>{board.description || tr(language, 'No description', 'بدون توضیحات')}</bdi>
           </span>
         </AppLink>
       </div>

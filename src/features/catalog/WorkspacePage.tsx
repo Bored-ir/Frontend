@@ -1,6 +1,9 @@
 import { tr, formatTimestamp, type Language } from '../../shared/config/locale';
+import { cn } from '../../shared/lib/cn';
+import { glassPanelClass } from '../../shared/ui/glass';
 import { Button } from '../../shared/ui/primitives/Button';
 import { Badge } from '../../shared/ui/primitives/Badge';
+import { PlusIcon } from '../../shared/ui/primitives/icons';
 import { EntityAccentIcon } from '../../shared/ui/entity-icons/EntityAccentIcon';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import type { Workspace, BoardSummary } from './api/catalog-api';
@@ -24,6 +27,7 @@ export function WorkspacePage({
     return (
       <CatalogState
         language={language}
+        surface="glass"
         pending={workspace.isPending || boards.isPending}
         error={workspace.error || boards.error}
         onRetry={() => {
@@ -75,29 +79,26 @@ function WorkspaceContent({
         <div className="flex min-w-0 items-start gap-3">
           <EntityAccentIcon iconId={workspace.iconId} />
           <div className="min-w-0">
-            <h1 className="break-words text-2xl font-semibold">
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight wrap-anywhere sm:text-[32px]">
               <bdi>{workspace.name}</bdi>
             </h1>
-            <p className="mt-1 text-sm text-text-muted">
-              {workspace.description || copy('No description', 'بدون توضیحات')}
+            <p className="mt-1 text-sm wrap-anywhere text-text-muted">
+              <bdi>{workspace.description || copy('No description', 'بدون توضیحات')}</bdi>
             </p>
             {workspace.isArchived && (
               <Badge>{copy('Archived workspace', 'فضای کاری بایگانی‌شده')}</Badge>
             )}
           </div>
         </div>
-        <Button size="sm" onClick={onCreate}>
-          + {copy('Create Board', 'ایجاد برد')}
+        <Button size="sm" leadingIcon={<PlusIcon className="size-4" />} onClick={onCreate}>
+          {copy('Create Board', 'ایجاد برد')}
         </Button>
       </header>
       <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {tiles.map((tile) => (
-          <div
-            key={tile.label}
-            className="rounded-lg border border-border bg-surface p-4 shadow-sm"
-          >
+          <div key={tile.label} className={cn('min-w-0 rounded-lg p-4', glassPanelClass)}>
             <h2 className="text-xs text-text-muted">{tile.label}</h2>
-            <p className="mt-3 text-2xl font-semibold">
+            <p className="mt-3 text-xl font-semibold wrap-anywhere sm:text-2xl">
               {tile.value ?? (failedStatus ? copy('Unavailable', 'ناموجود') : '…')}
             </p>
           </div>
@@ -113,6 +114,7 @@ function WorkspaceContent({
         <div className="mb-5">
           <CatalogState
             language={language}
+            surface="glass"
             error={
               new Error(
                 copy(
@@ -132,7 +134,10 @@ function WorkspaceContent({
         </div>
       )}
       {pendingStatus && (
-        <p role="status" className="mb-4 text-sm text-text-muted">
+        <p
+          role="status"
+          className={cn('mb-4 rounded-lg p-3 text-sm text-text-muted', glassPanelClass)}
+        >
           {copy('Loading board statistics…', 'در حال دریافت آمار بردها…')}
         </p>
       )}
@@ -148,7 +153,7 @@ function WorkspaceContent({
           {boards.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {boards.map((board, index) => (
-                <div key={board.id} className="min-w-0">
+                <div key={board.id} className="flex min-w-0 flex-col">
                   <BoardEntry
                     board={board}
                     language={language}
@@ -171,7 +176,7 @@ function WorkspaceContent({
             />
           )}
         </section>
-        <aside className="min-w-0">
+        <aside className={cn('min-w-0 rounded-lg p-4', glassPanelClass)}>
           <h2 className="mb-1 text-base font-semibold">
             {copy('Recent activity', 'فعالیت‌های اخیر')}
           </h2>
@@ -190,6 +195,7 @@ function WorkspaceContent({
             <div className="mb-3">
               <CatalogState
                 language={language}
+                surface="glass"
                 error={
                   new Error(
                     copy(
@@ -208,32 +214,34 @@ function WorkspaceContent({
               />
             </div>
           )}
-          <ul className="overflow-hidden rounded-lg border border-border bg-surface">
-            {metrics.recentActivity.map((item) => (
-              <li
-                key={`${item.board_id}:${item.id}`}
-                className="space-y-1 border-b border-border p-3 last:border-0"
-              >
-                <p className="text-xs font-medium">
-                  <bdi>{item.actor_display_name ?? copy('Unknown member', 'عضو نامشخص')}</bdi>
-                </p>
-                <p className="break-words text-xs text-text-muted">
-                  {item.description || item.action}
-                </p>
-                <AppLink
-                  href={`/boards/${item.board_id}`}
-                  className="text-xs text-primary-foreground hover:underline"
+          {metrics.recentActivity.length > 0 && (
+            <ul className="divide-y divide-glass-border border-t border-glass-border">
+              {metrics.recentActivity.map((item) => (
+                <li
+                  key={`${item.board_id}:${item.id}`}
+                  className="space-y-1 py-3 wrap-anywhere last:pb-0"
                 >
-                  <bdi>{boards.find((board) => board.id === item.board_id)?.name}</bdi>
-                </AppLink>
-                <time dateTime={item.created_at} className="block text-[11px] text-text-muted">
-                  {formatTimestamp(item.created_at, language)}
-                </time>
-              </li>
-            ))}
-          </ul>
+                  <p className="text-xs font-medium">
+                    <bdi>{item.actor_display_name ?? copy('Unknown member', 'عضو نامشخص')}</bdi>
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    <bdi>{item.description || item.action}</bdi>
+                  </p>
+                  <AppLink
+                    href={`/boards/${item.board_id}`}
+                    className="rounded text-xs text-primary-foreground hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                  >
+                    <bdi>{boards.find((board) => board.id === item.board_id)?.name}</bdi>
+                  </AppLink>
+                  <time dateTime={item.created_at} className="block text-[11px] text-text-muted">
+                    {formatTimestamp(item.created_at, language)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
           {!metrics.recentActivity.length && metrics.activity.every((query) => query.isSuccess) && (
-            <p className="py-6 text-sm text-text-muted">
+            <p className="border-t border-glass-border pt-3 text-sm text-text-muted">
               {copy('No recent activity.', 'فعالیت اخیری وجود ندارد.')}
             </p>
           )}

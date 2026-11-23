@@ -5,7 +5,6 @@ import { tr, type Language } from '../../shared/config/locale';
 import { StarGlyph } from '../../features/catalog/components/FavoriteButton';
 import type { Workspace } from '../../features/catalog/catalog';
 export function AppSidebar({
-  home,
   language,
   currentWorkspaceName,
   workspaces,
@@ -17,7 +16,6 @@ export function AppSidebar({
   onProfile,
   onLogout,
 }: {
-  home: boolean;
   language: Language;
   currentWorkspaceName: string | undefined;
   workspaces: Workspace[];
@@ -57,7 +55,7 @@ export function AppSidebar({
   ];
   return (
     <FloatingSidebar
-      variant={home ? 'glass' : 'minimal'}
+      variant="glass"
       brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
       groups={groups}
       activeId={activeId}

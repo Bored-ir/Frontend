@@ -2,9 +2,12 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { privateKey, useSession } from '../../shared/api/session';
 import { tr, formatTimestamp, type Language } from '../../shared/config/locale';
+import { cn } from '../../shared/lib/cn';
 import { EntityAccentIcon } from '../../shared/ui/entity-icons/EntityAccentIcon';
+import { glassPanelClass } from '../../shared/ui/glass';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { Badge } from '../../shared/ui/primitives/Badge';
+import { ArrowRightIcon } from '../../shared/ui/primitives/icons';
 import { catalogApi } from './api/catalog-api';
 import { CatalogState } from './components/CatalogState';
 import { FavoriteButton, FavoritesNotice } from './components/FavoriteButton';
@@ -24,6 +27,7 @@ export function BoardLandingPage({ id, language }: { id: number; language: Langu
     return (
       <CatalogState
         language={language}
+        surface="glass"
         pending={query.isPending}
         error={query.error}
         onRetry={() => {
@@ -34,41 +38,51 @@ export function BoardLandingPage({ id, language }: { id: number; language: Langu
   const board = query.data;
   const copy = (en: string, fa: string) => tr(language, en, fa);
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-4">
       <AppLink
-        className="text-sm text-primary-foreground hover:underline"
+        className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-primary-foreground hover:underline focus-visible:outline-none focus-visible:shadow-focus"
         href={`/workspaces/${board.workspaceId}`}
       >
-        ← {copy('Back to workspace', 'بازگشت به فضای کاری')}
+        <ArrowRightIcon className="size-4 rotate-180 rtl:rotate-0" />
+        {copy('Back to workspace', 'بازگشت به فضای کاری')}
       </AppLink>
-      <header className="flex items-start gap-3">
-        <EntityAccentIcon iconId={board.iconId ?? 1} />
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-semibold">
-            <bdi>{board.name}</bdi>
-          </h1>
-          <p className="mt-2 break-words text-sm text-text-muted">
-            {board.description || copy('No description', 'بدون توضیحات')}
-          </p>
+      <section className={cn('space-y-4 rounded-lg p-4 sm:p-5', glassPanelClass)}>
+        <header className="flex items-start gap-3">
+          <EntityAccentIcon iconId={board.iconId ?? 1} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight wrap-anywhere sm:text-[32px]">
+              <bdi>{board.name}</bdi>
+            </h1>
+            <p className="mt-1 text-sm wrap-anywhere text-text-muted">
+              <bdi>{board.description || copy('No description', 'بدون توضیحات')}</bdi>
+            </p>
+          </div>
+          <FavoriteButton id={id} name={board.name} language={language} />
+        </header>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-glass-border pt-3">
+          <Badge>
+            {board.isArchived ? copy('Archived', 'بایگانی‌شده') : copy('Active', 'فعال')}
+          </Badge>
+          <span className="text-sm">
+            {copy('Current sprint', 'اسپرینت جاری')}: <bdi>{board.currentSprint}</bdi>
+          </span>
+          <time className="text-xs text-text-muted sm:ms-auto" dateTime={board.updatedAt}>
+            {copy('Updated', 'به‌روزرسانی')}: {formatTimestamp(board.updatedAt, language)}
+          </time>
         </div>
-        <FavoriteButton id={id} name={board.name} language={language} />
-      </header>
-      <div className="flex flex-wrap items-center gap-3">
-        <Badge>{board.isArchived ? copy('Archived', 'بایگانی‌شده') : copy('Active', 'فعال')}</Badge>
-        <span className="text-sm">
-          {copy('Current sprint', 'اسپرینت جاری')}: <bdi>{board.currentSprint}</bdi>
-        </span>
-      </div>
-      <FavoritesNotice language={language} />
-      <p className="rounded-lg border border-border bg-surface p-5 text-sm leading-relaxed text-text-muted">
+        <FavoritesNotice language={language} />
+      </section>
+      <p
+        className={cn(
+          'rounded-lg p-4 text-sm leading-relaxed text-text-muted sm:p-5',
+          glassPanelClass,
+        )}
+      >
         {copy(
           'Open this board’s workspace to view progress and recent activity.',
           'برای مشاهدهٔ پیشرفت و فعالیت‌های اخیر، فضای کاری این برد را باز کنید.',
         )}
       </p>
-      <time className="text-xs text-text-muted" dateTime={board.updatedAt}>
-        {copy('Updated', 'به‌روزرسانی')}: {formatTimestamp(board.updatedAt, language)}
-      </time>
     </div>
   );
 }

@@ -19,7 +19,6 @@ import { CreateBoardModal } from '../../features/catalog/components/CreateBoardM
 import { FavoritesProvider } from '../../features/favorites/favorites';
 import { useProfile } from '../../features/profile/profile';
 import { logout } from '../../features/auth/api/auth-api';
-import '../../features/home/home-shell.css';
 import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
 import { ProfileDialog } from './ProfileDialog';
@@ -119,7 +118,6 @@ function AuthenticatedShell() {
         : '/workspaces';
   const sidebar = (
     <AppSidebar
-      home={home}
       language={language}
       currentWorkspaceName={currentWorkspace?.name}
       workspaces={workspaces.data ?? []}
@@ -173,30 +171,28 @@ function AuthenticatedShell() {
     content = <h1 className="text-xl font-semibold">{copy('Page not found', 'صفحه یافت نشد')}</h1>;
   return (
     <div
-      className={`home-glass-scene text-text ${home ? '' : 'catalog-scene'}`}
+      className="catalog-shell text-text"
       lang={language}
       dir={language === 'fa' ? 'rtl' : 'ltr'}
     >
-      {home && (
-        <div
-          aria-hidden="true"
-          className="glass-showcase-backdrop pointer-events-none fixed inset-0 z-0"
-        />
-      )}
+      <div
+        aria-hidden="true"
+        className="glass-showcase-backdrop pointer-events-none fixed inset-0 z-0"
+      />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-3"
       >
         {copy('Skip to content', 'رفتن به محتوا')}
       </a>
-      <div className="home-layout">
-        <div className="home-desktop-sidebar">{sidebar}</div>
-        <div className="home-content-column">
-          <div className="home-topbar">
+      <div className="catalog-shell-layout">
+        <div className="catalog-shell-sidebar">{sidebar}</div>
+        <div className="catalog-shell-column">
+          <div className="catalog-shell-topbar">
             <Button
-              className="home-mobile-navigation"
+              className="catalog-shell-mobile-navigation"
               variant="ghost"
-              surface={home ? 'glass' : 'solid'}
+              surface="glass"
               size="icon"
               aria-label={copy('Open navigation', 'باز کردن ناوبری')}
               onClick={() => setMobileOpen(true)}
@@ -204,8 +200,7 @@ function AuthenticatedShell() {
               <SidebarIcon className="size-5" />
             </Button>
             <Header
-              variant={home ? 'glass' : 'compact'}
-              surface={home ? 'glass' : 'solid'}
+              variant="glass"
               theme={theme}
               language={language}
               onThemeToggle={toggleTheme}
@@ -225,7 +220,7 @@ function AuthenticatedShell() {
             id="main-content"
             ref={mainRef}
             tabIndex={-1}
-            className="home-main min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 xl:px-8"
+            className="catalog-shell-main min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 xl:px-8"
           >
             <div className="mx-auto w-full max-w-[1600px]">{content}</div>
           </main>
@@ -237,7 +232,7 @@ function AuthenticatedShell() {
         title={copy('Navigation', 'ناوبری')}
         size="small"
         surface="glass"
-        className="home-mobile-sidebar-modal"
+        className="catalog-shell-mobile-sidebar"
       >
         {sidebar}
       </Modal>

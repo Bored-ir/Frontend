@@ -177,7 +177,7 @@ export async function loginToCatalog(page: Page, destination = '/home') {
   await expect(page).toHaveURL(new RegExp(`${destination.replace(/[?]/g, '\\?')}$`));
 }
 export async function catalogNavigate(page: Page, label: string) {
-  await expect(page.locator('.home-layout')).toBeVisible();
+  await expect(page.getByRole('main')).toBeVisible();
   const mobile = page.getByRole('button', { name: 'Open navigation', exact: true });
   if (await mobile.isVisible()) {
     await mobile.click();

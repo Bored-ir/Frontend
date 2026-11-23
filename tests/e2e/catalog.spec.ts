@@ -6,7 +6,7 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     const state = await installCatalogMocks(page);
     await loginToCatalog(page);
     await catalogNavigate(page, 'Workspaces');
-    await expect(page.locator('.home-desktop-sidebar a[href="/workspaces"]')).toHaveAttribute(
+    await expect(page.locator('.catalog-shell-sidebar a[href="/workspaces"]')).toHaveAttribute(
       'aria-current',
       'page',
     );
