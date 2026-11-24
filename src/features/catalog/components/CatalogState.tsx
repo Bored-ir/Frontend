@@ -1,18 +1,23 @@
 import type { ReactNode } from 'react';
 import { ApiHttpError } from '../../../shared/api/http';
 import { tr, type Language } from '../../../shared/config/locale';
+import { cn } from '../../../shared/lib/cn';
 import { InlineAlert } from '../../../shared/ui/feedback/InlineAlert';
+import { glassPanelClass, type UiSurface } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
+
 export function CatalogState({
   language,
   pending,
   error,
   onRetry,
+  surface = 'solid',
 }: {
   language: Language;
   pending?: boolean;
   error?: Error | null;
   onRetry?: () => void;
+  surface?: UiSurface;
 }) {
   if (error) {
     const status = error instanceof ApiHttpError ? error.status : null;
@@ -28,10 +33,11 @@ export function CatalogState({
       <InlineAlert
         title={title}
         tone="error"
+        surface={surface}
         announcement="assertive"
         action={
           onRetry && (
-            <Button variant="outline" size="sm" onClick={onRetry}>
+            <Button variant="outline" size="sm" surface={surface} onClick={onRetry}>
               {tr(language, 'Try again', 'تلاش دوباره')}
             </Button>
           )
@@ -50,7 +56,11 @@ export function CatalogState({
       {[1, 2, 3].map((id) => (
         <div
           key={id}
-          className="h-16 rounded-lg border border-border bg-surface motion-safe:animate-pulse"
+          aria-hidden="true"
+          className={cn(
+            'h-16 rounded-lg motion-safe:animate-pulse',
+            surface === 'glass' ? glassPanelClass : 'border border-border bg-surface',
+          )}
         />
       ))}
     </div>
@@ -68,10 +78,15 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-72 flex-col items-center justify-center gap-4 px-5 py-12 text-center">
+    <div
+      className={cn(
+        'flex min-h-72 flex-col items-center justify-center gap-4 rounded-lg px-5 py-12 text-center',
+        glassPanelClass,
+      )}
+    >
       {icon}
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="max-w-sm text-sm text-text-muted">{children}</div>
+      {children && <div className="max-w-sm text-sm text-text-muted">{children}</div>}
       {action}
     </div>
   );

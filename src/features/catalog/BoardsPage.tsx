@@ -1,6 +1,9 @@
 import { tr, type Language } from '../../shared/config/locale';
+import { cn } from '../../shared/lib/cn';
+import { glassPanelClass } from '../../shared/ui/glass';
 import { Button } from '../../shared/ui/primitives/Button';
 import { SearchInput } from '../../shared/ui/primitives/Input';
+import { PlusIcon } from '../../shared/ui/primitives/icons';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { useFavorites } from '../favorites/favorites';
 import { useDashboard } from './hooks/useCatalog';
@@ -9,6 +12,7 @@ import { CatalogHeading } from './components/CatalogHeading';
 import { CatalogState, EmptyState } from './components/CatalogState';
 import { BoardEntry } from './components/BoardEntry';
 import { FavoritesNotice, StarGlyph } from './components/FavoriteButton';
+import './catalog.css';
 export function BoardsPage({
   language,
   starred = false,
@@ -56,13 +60,14 @@ export function BoardsPage({
           </div>
         }
         action={
-          <Button size="sm" onClick={onCreate}>
-            + {copy('Create Board', 'ایجاد برد')}
+          <Button size="sm" leadingIcon={<PlusIcon className="size-4" />} onClick={onCreate}>
+            {copy('Create Board', 'ایجاد برد')}
           </Button>
         }
       />
-      <div className="catalog-toolbar">
+      <div className={cn('catalog-toolbar rounded-lg', glassPanelClass)}>
         <SearchInput
+          surface="glass"
           aria-label={copy('Search boards', 'جست‌وجوی برد')}
           placeholder={copy('Search boards…', 'جست‌وجوی برد…')}
           value={filters.search}
@@ -70,12 +75,18 @@ export function BoardsPage({
           containerClassName="max-w-none flex-1"
         />
         {!starred && (
-          <div className="flex gap-1" role="group" aria-label={copy('Board access', 'دسترسی برد')}>
+          <div
+            className="flex flex-wrap gap-1"
+            role="group"
+            aria-label={copy('Board access', 'دسترسی برد')}
+          >
             {(['all', 'manageable'] as const).map((access) => (
               <Button
                 key={access}
                 size="sm"
-                variant={filters.access === access ? 'secondary' : 'outline'}
+                variant="outline"
+                surface="glass"
+                className="catalog-filter"
                 aria-pressed={filters.access === access}
                 onClick={() => filters.setFilter('access', access)}
               >
@@ -87,6 +98,7 @@ export function BoardsPage({
       </div>
       <CatalogState
         language={language}
+        surface="glass"
         pending={query.isPending || filters.searching || (starred && accessible.isPending)}
         error={query.error || (starred ? accessible.error : null)}
         onRetry={() => {
@@ -102,13 +114,24 @@ export function BoardsPage({
           <div className="space-y-6">
             {groups.map((group, index) => (
               <section key={group.boards[0]?.id ?? index}>
-                <h2 className="mb-2 flex items-center gap-2 text-sm font-medium">
-                  <bdi>{group.name}</bdi>
-                  <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-text-muted">
+                <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                  <bdi className="min-w-0 wrap-anywhere">{group.name}</bdi>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-full px-2 py-0.5 text-xs text-text-muted',
+                      glassPanelClass,
+                    )}
+                  >
                     {starred ? group.boards.length : group.boardCount}
                   </span>
                 </h2>
-                <div className={starred ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-2'}>
+                <div
+                  className={
+                    starred
+                      ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'
+                      : cn('divide-y divide-glass-border rounded-lg', glassPanelClass)
+                  }
+                >
                   {group.boards.map((board) => (
                     <BoardEntry
                       key={board.id}
@@ -125,7 +148,7 @@ export function BoardsPage({
           <EmptyState
             icon={
               starred && (
-                <span className="relative rounded-xl border border-border bg-surface-2 p-5 text-warning-foreground">
+                <span className="relative rounded-xl border border-glass-border bg-glass-field p-5 text-warning-foreground">
                   <StarGlyph filled className="size-12" />
                   <span className="absolute -end-1 -top-1 rounded-full bg-primary px-1.5 text-sm text-on-primary">
                     +
@@ -144,7 +167,7 @@ export function BoardsPage({
               starred ? (
                 <AppLink
                   href="/boards"
-                  className="inline-flex rounded-control bg-primary px-4 py-2 text-sm font-medium text-on-primary focus-visible:shadow-focus"
+                  className="inline-flex h-button-md items-center rounded-control bg-primary px-control-px text-control font-medium text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:shadow-focus active:bg-primary-active"
                 >
                   {copy('Browse Boards', 'مشاهدهٔ بردها')}
                 </AppLink>

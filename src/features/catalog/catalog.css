@@ -1,0 +1,49 @@
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 1.5rem;
+  padding: 0.75rem;
+}
+
+.catalog-toolbar > :first-child {
+  min-inline-size: min(100%, 14rem);
+}
+
+.catalog-select {
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding-inline: 0.75rem;
+  color: var(--kb-text);
+  font-size: 0.8125rem;
+}
+
+.catalog-select option {
+  background: var(--kb-surface);
+  color: var(--kb-text);
+}
+
+.catalog-filter:hover {
+  background-color: var(--kb-glass-strong);
+}
+
+.catalog-filter[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--kb-primary) 18%, var(--kb-glass-field));
+  color: var(--kb-primary-foreground);
+}
+
+.catalog-filter[aria-pressed='true']:hover {
+  background-color: color-mix(in srgb, var(--kb-primary) 18%, var(--kb-glass-strong));
+}
+
+@media (max-width: 767px) {
+  .catalog-toolbar {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .catalog-toolbar > :first-child {
+    flex-basis: 100%;
+  }
+}
