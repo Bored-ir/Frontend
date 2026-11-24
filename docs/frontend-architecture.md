@@ -15,8 +15,13 @@ reference. Both support English/LTR and Persian/RTL. Document theme/lang/dir app
 local directory filters are in the URL with debounced, cancelable API reads. Minor screenshot copy
 was adapted to available API fields; assumptions are in the [product reference](product/catalog.md).
 
-`features/catalog` owns workspace/board schemas, DTO mapping, query hooks, directories, overview and
-board landing page. Home consumes its narrow `catalog.ts` boundary for directory counts and state
+`App` routes validated `/boards/:id` paths directly to the lazy Sprint Board route, passing the ID
+explicitly and resetting local state when it changes. These paths require a session and preserve
+their return destination through login; query parameters cannot switch them to demo mode or another
+board. The legacy `/sprint-board?board=<id>` entry and explicit demo route remain available.
+
+`features/catalog` owns workspace/board schemas, DTO mapping, query hooks, directories and overview.
+Home consumes its narrow `catalog.ts` boundary for directory counts and state
 components; its own adapter fetches recents. Profile has a dedicated read adapter. Shared entity
 icons now support numeric IDs 1–20 without changing IDs 1–16; unknown IDs render a folder while the
 original number survives mapping. `features/favorites` owns a small replaceable local preference
@@ -40,7 +45,7 @@ and [known gaps](api-gaps.md).
 
 The lazy `/sprint-board?mode=demo` route reproduces the user-authorized collage using the existing UI kit.
 `SprintBoardPage` composes board and task features. Board metadata, columns and sample tasks live in
-an isolated fixture; `useSprintBoard` owns their in-memory reducer. Stable column IDs, explicit order
+an isolated fixture; `useDemoSprintBoard` owns their in-memory reducer. Stable column IDs, explicit order
 and completion metadata are independent of display labels and colors. Search/sort filters derive
 views without mutating membership or changing sprint-wide metrics. No API is added. The refinement uses dnd-kit for board-local drag interactions.
 
@@ -92,7 +97,7 @@ development showcases; `/` redirects to `/login` and unknown paths show a missin
 Auth pages share the marble wave background and kit glass controls. `features/auth/api/auth-api.ts`
 calls login/register/send-otp/captcha plus password forgot, verify-otp, and reset (Vite proxies
 `/api` and `/captcha` to the KarBoard API in local development). A mock adapter remains for unit
-tests only. Theme choice is persisted locally. Product Persian/RTL screens remain pending.
+tests only. Theme choice is persisted locally. The board and catalog support Persian/RTL.
 
 The galleries share `AdvancedKitExamples` and deterministic fixtures under `src/app/pages/`.
 Domain-independent charts, progress, cards, alerts and controlled compositions live under
@@ -153,7 +158,7 @@ existing card/column/dialog/theme/RTL compositions remain; `SprintBoardRoute` se
 mode and owns filter state. `/sprint-board?board=<integer>` uses real API responses;
 `/sprint-board` loads an owned-board chooser. Shared-board links can specify their integer ID directly.
 `?mode=demo` alone opts into fixtures, `useDemoSprintBoard` and local reducer interactions. Failures
-in API mode never select demo mode. No login page existed or was added.
+in API mode never select demo mode. The existing login/session is reused.
 
 `src/main.tsx` composes one `ApiProvider` / QueryClient around the application. Feature hooks own
 server fetching and mutation/invalidation. Keys include session scope, integer board ID, part and
@@ -168,11 +173,25 @@ writes validate exact strict request fields and wait for server completion, then
 that board's metadata/lists/status/filter queries. No speculative optimistic order or fake save is
 shown. Delete confirms the cascade. Failed writes preserve form input and display errors.
 
-`board-capabilities` separates available endpoint behavior from server authorization. API task
-writes, drag actions, duplicate forms, checklist/comments and My Work are unavailable. List controls
-attempt documented operations and honor backend denials; there is no invented current user or
-privileged owner UI role. Member/notification schemas are incomplete; actual task assignee summaries
-are distinct from a full member roster. See [API gaps](api-gaps.md).
+`board-capabilities` separates task/list writes, task completion, checklist management/toggling,
+comments and moderation. Owner identity/server dashboard access gates management, with no invented
+owner role. The maintainer approved ordinary-member item toggling on 2026-11-21; members may toggle
+items and comment while task/list management remains restricted. Controls, drag finish guards and
+controllers consume the capabilities. The backend still authorizes every mutation.
+
+Task writes use the narrow `tasks/api.ts` boundary and feature adapters/hooks. Canonical card booleans
+and timestamps update cached summaries independently of list membership before refetch. Detail and
+comment queries include session/board/card identity and a private prefix, including mutation-created
+cache entries without mounted detail observers, so logout clears them too. Details display actual assignee user summaries;
+the complete roster is a separate board query independent of cards/filters. Its member_id is never
+mapped to assignee_ids without a documented user identity. Forms/details show the full roster and
+explain the assignment gate, preserve multiple existing assignees on unrelated saves and allow explicit
+[] clearing. There is no single-user replacement picker for API details.
+
+ApiSprintBoardPage composes the existing profile query/ProfileDialog and auth logout boundary into
+the board's existing sidebar/topbar. Home uses in-app /home navigation, logout retains board returnTo,
+and locale persists across navigation. There is one session/cache/HTTP implementation. Demo retains
+its sample profile and local state. See [API gaps](api-gaps.md).
 
 The shared session boundary owns memory-only access/refresh tokens. Login, catalog and Sprint Board
 observe the same session revision; explicit login/logout/account changes cancel/remove private
@@ -221,3 +240,13 @@ the write. Forbidden feedback describes the denied action; a list-write denial d
 that all board access is forbidden. A forbidden board/list read still hides private board content.
 Task date input clears obsolete validation feedback when corrected, including restoration of the
 already saved full timestamp without a redundant write.
+
+## Reference layout and deadline composition — 2026-11-21
+
+The board keeps the existing glass/theme materials with denser navigation, details and columns.
+Tasks own `TaskAssigneesPopover` (shared portal/anchor/popup lifecycle, actual full roster),
+`TaskDueDateField` (shared DatePickerPopover plus kit time input) and pure civil-date/offset adapters.
+The shared calendar still owns date-only drafts and keyboard navigation; it now accepts surface,
+related controls and disabled/apply gating. Async popup commits preserve rejected drafts and restore
+focus after pending permissions re-enable the opener. No second calendar, HTTP client, state owner
+or dependency was added. See the current [product scope](product/sprint-board.md).

@@ -1,4 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { cn } from '../../lib/cn';
 import { glassPanelStrongClass, type UiSurface } from '../glass';
 import { Button } from '../primitives/Button';
@@ -26,6 +33,9 @@ export type DatePickerProps = {
   dir?: 'ltr' | 'rtl';
   labels?: Partial<{ previous: string; next: string; clear: string; apply: string }>;
   className?: string;
+  disabled?: boolean;
+  applyDisabled?: boolean;
+  children?: ReactNode;
 };
 const defaultLabels = {
   previous: 'Previous month',
@@ -64,6 +74,9 @@ function DatePickerDraft({
   dir = calendar === 'persian' ? 'rtl' : undefined,
   labels: labelOverrides,
   className,
+  disabled = false,
+  applyDisabled = false,
+  children,
 }: DatePickerProps) {
   const labels = { ...(calendar === 'persian' ? persianLabels : defaultLabels), ...labelOverrides };
   const lowerBound = minDate ? dayKey(minDate) : -Infinity;
@@ -149,7 +162,7 @@ function DatePickerDraft({
           surface={surface}
           size="icon"
           aria-label={labels.previous}
-          disabled={!hasSelectableDays(previousMonth)}
+          disabled={disabled || !hasSelectableDays(previousMonth)}
           onClick={() => changeMonth(previousMonth)}
         >
           <ChevronLeftIcon className="size-4 rtl:rotate-180" />
@@ -162,7 +175,7 @@ function DatePickerDraft({
           surface={surface}
           size="icon"
           aria-label={labels.next}
-          disabled={!hasSelectableDays(nextMonth)}
+          disabled={disabled || !hasSelectableDays(nextMonth)}
           onClick={() => changeMonth(nextMonth)}
         >
           <ChevronRightIcon className="size-4 rtl:rotate-180" />
@@ -199,15 +212,17 @@ function DatePickerDraft({
                   key={column}
                   role="gridcell"
                   aria-selected={day ? !!draft && dayKey(day) === dayKey(draft) : undefined}
-                  aria-disabled={day ? !isSelectable(day) : undefined}
+                  aria-disabled={day ? disabled || !isSelectable(day) : undefined}
                 >
                   {day ? (
                     <button
                       type="button"
                       aria-label={fullDate.format(day)}
                       aria-current={dayKey(day) === today ? 'date' : undefined}
-                      disabled={!isSelectable(day)}
-                      tabIndex={isSelectable(day) && dayKey(day) === dayKey(focused) ? 0 : -1}
+                      disabled={disabled || !isSelectable(day)}
+                      tabIndex={
+                        !disabled && isSelectable(day) && dayKey(day) === dayKey(focused) ? 0 : -1
+                      }
                       onFocus={() => setFocused(day)}
                       onKeyDown={(event) => navigate(event, day)}
                       onClick={() => setDraft(day)}
@@ -233,15 +248,22 @@ function DatePickerDraft({
           ))}
         </tbody>
       </table>
+      {children && (
+        <fieldset disabled={disabled} className="mt-3 min-w-0 border-t border-border pt-3">
+          {children}
+        </fieldset>
+      )}
       <div
         className={cn(
-          'mt-3 flex justify-end gap-2 border-t pt-3',
-          surface === 'glass' ? 'border-glass-border' : 'border-border',
+          'mt-3 flex justify-end gap-2',
+          !children && 'border-t pt-3',
+          !children && (surface === 'glass' ? 'border-glass-border' : 'border-border'),
         )}
       >
         <Button
           variant="ghost"
           surface={surface}
+          disabled={disabled}
           onClick={() => {
             setDraft(null);
             onChange(null);
@@ -253,7 +275,7 @@ function DatePickerDraft({
           onClick={() => {
             if (draft && isSelectable(draft)) onChange(draft);
           }}
-          disabled={!draft || !isSelectable(draft)}
+          disabled={disabled || applyDisabled || !draft || !isSelectable(draft)}
         >
           {labels.apply}
         </Button>

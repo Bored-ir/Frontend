@@ -1,3 +1,4 @@
+import type { TaskChecklistAction } from '../../tasks/public-api';
 import type { SprintTask, TaskPerson, TaskInput } from '../../tasks/public-api';
 
 export type BoardColumn = {
@@ -36,8 +37,21 @@ export type SprintBoardController = {
   deleteColumn: (id: string) => void | Promise<void>;
   moveColumn: (id: string, index: number) => void | Promise<void>;
   reorderColumn: (id: string, direction: -1 | 1) => void | Promise<void>;
-  createTask: (input: TaskInput) => SprintTask;
-  updateTask: (id: string, changes: Partial<TaskInput>) => void;
-  moveTask: (id: string, columnId: string, index: number) => void;
-  addComment: (id: string, body: string) => void;
+  createTask: (input: TaskInput) => SprintTask | Promise<void>;
+  updateTask: (id: string, changes: Partial<TaskInput>) => void | Promise<void>;
+  moveTask: (id: string, columnId: string, index?: number) => void | Promise<void>;
+  addComment: (id: string, body: string) => void | Promise<void>;
+  completeTask?: ((id: string, completed: boolean) => Promise<void>) | undefined;
+  deleteTask?: (id: string) => Promise<void>;
+  editChecklist?: (id: string, action: TaskChecklistAction) => Promise<void>;
+  editComment?: (id: string, commentId: string, content: string) => Promise<void>;
+  deleteComment?: (id: string, commentId: string) => Promise<void>;
+};
+
+export type BoardAccount = {
+  name: string;
+  description: string;
+  loggingOut: boolean;
+  onProfile: () => void;
+  onLogout: () => void;
 };

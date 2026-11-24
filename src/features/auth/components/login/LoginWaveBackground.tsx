@@ -17,12 +17,13 @@ export type LoginWaveBackgroundProps = {
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
     typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
       : false,
   );
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return;
     const sync = () => setReduced(media.matches);
     sync();
     media.addEventListener('change', sync);
@@ -32,13 +33,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-function StaticWaveImage({
-  imageSrc,
-  className,
-}: {
-  imageSrc: string;
-  className?: string;
-}) {
+function StaticWaveImage({ imageSrc, className }: { imageSrc: string; className?: string }) {
   return (
     <div
       className={cn('pointer-events-none absolute inset-0 overflow-hidden bg-bg', className)}
@@ -134,10 +129,7 @@ export function LoginWaveBackground({
 
   if (reducedMotion || webglFailed) {
     return (
-      <StaticWaveImage
-        imageSrc={imageSrc}
-        {...(className !== undefined ? { className } : {})}
-      />
+      <StaticWaveImage imageSrc={imageSrc} {...(className !== undefined ? { className } : {})} />
     );
   }
 

@@ -2,6 +2,7 @@ import { z } from 'zod/mini';
 import { apiRequest } from '../../../shared/api/http';
 import {
   boardSchema,
+  boardMemberSchema,
   workspaceSchema,
   boardListSchema,
   kanbanSchema,
@@ -19,7 +20,7 @@ import type { TaskPriority } from '../../../shared/lib/task-priority';
 export type BoardFilters = {
   search?: string;
   priority?: TaskPriority | '';
-  category?: string;
+  label?: string;
   story_point?: number | null;
 };
 const boardPath = (id: number) => `/api/boards/${integerId.parse(id)}/`;
@@ -33,6 +34,11 @@ function ensureIdentity(expected: number, actual: number) {
   if (expected !== actual) throw new Error('The server returned a different resource identity.');
 }
 export const boardApi = {
+  members: async (id: number, signal?: AbortSignal) =>
+    parseResponse(
+      z.array(boardMemberSchema),
+      await protectedRead(`${boardPath(id)}members/`, signal),
+    ),
   workspace: async (id: number, signal?: AbortSignal) => {
     const workspace = parseResponse(
       workspaceSchema,

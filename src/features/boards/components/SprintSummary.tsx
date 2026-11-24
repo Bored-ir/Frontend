@@ -1,9 +1,8 @@
 import type { Ref } from 'react';
 import { ProgressBar, ProgressRing } from '../../../shared/ui/primitives/Progress';
 import { StatCard } from '../../../shared/ui/primitives/StatCard';
-import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../shared/ui/primitives/Badge';
-import { CalendarIcon, CheckIcon, SprintIcon } from '../../../shared/ui/primitives/icons';
+import { CheckIcon, SprintIcon } from '../../../shared/ui/primitives/icons';
 import type { SprintBoardData, BoardLocale } from '../types/board-types';
 import { boardCopy } from '../lib/board-copy';
 
@@ -20,7 +19,9 @@ export function SprintSummary({
   const completedIds = new Set(
     data.columns.filter((column) => column.completion === 'complete').map((column) => column.id),
   );
-  const completed = data.tasks.filter((task) => completedIds.has(task.columnId));
+  const completed = data.tasks.filter(
+    (task) => task.isCompleted ?? completedIds.has(task.columnId),
+  );
   const points = data.tasks.reduce((sum, task) => sum + (task.points ?? 0), 0);
   const completedPoints = completed.reduce((sum, task) => sum + (task.points ?? 0), 0);
   const percent = data.tasks.length ? Math.round((completed.length / data.tasks.length) * 100) : 0;
@@ -33,7 +34,6 @@ export function SprintSummary({
       max: data.tasks.length || 1,
       text: `${percent}%`,
       detail: `${completed.length} / ${data.tasks.length} ${locale === 'fa' ? 'وظیفه' : 'tasks'}`,
-      color: 'purple',
     },
     {
       id: 'capacity',
@@ -43,7 +43,6 @@ export function SprintSummary({
       max: 56,
       text: `${points} / 56`,
       detail: locale === 'fa' ? 'امتیاز اختصاص‌یافته' : 'points assigned',
-      color: 'mixed',
     },
     {
       id: 'completed',
@@ -53,7 +52,6 @@ export function SprintSummary({
       max: points || 1,
       text: `${completedPoints}`,
       detail: locale === 'fa' ? 'امتیاز تکمیل‌شده' : 'points completed',
-      color: 'peach',
     },
     {
       id: 'timeline',
@@ -63,22 +61,11 @@ export function SprintSummary({
       max: 14,
       text: locale === 'fa' ? 'روز ۸ از ۱۴' : 'Day 8 of 14',
       detail: locale === 'fa' ? '۲۸ اکتبر · پایان چرخه' : 'Oct 28 · cycle ends',
-      color: 'mixed',
     },
   ];
   return (
     <>
       <div className="sprint-mobile-summary" ref={mobileRef}>
-        <div className="sprint-mobile-heading">
-          <h1>
-            {copy.sprint} <Badge tone="primary">{copy.active}</Badge>
-          </h1>
-          <AvatarGroup people={data.people} max={3} />
-        </div>
-        <p>
-          <CalendarIcon />
-          <bdi>Oct 14 – Oct 28, 2024</bdi>
-        </p>
         <div className="sprint-mobile-ring">
           <ProgressRing
             label={copy.progress}
@@ -123,7 +110,12 @@ export function SprintSummary({
                 }
                 density="compact"
               />
-              <ProgressBar label={metric.label} value={metric.value} max={metric.max} />
+              <ProgressBar
+                label={metric.label}
+                value={metric.value}
+                max={metric.max}
+                fillClassName="sprint-metric-fill"
+              />
             </div>
           ))}
         </div>
@@ -151,7 +143,7 @@ export function SprintSummary({
               label={metric.label}
               value={metric.value}
               max={metric.max}
-              fillClassName={`sprint-metric-fill-${metric.color}`}
+              fillClassName="sprint-metric-fill"
             />
           </div>
         ))}

@@ -26,7 +26,7 @@ not prove that the current backend accepts every request.
 | 2     | `/workspaces`                                                       | Search, sorting, grid/list views, workspace creation                                                               | Creation uses the API; validation/failed saves retain input.                      |
 | 3     | `/workspaces/:id`                                                   | Workspace details, board list, weighted completion, recent activity, Create Board                                  | Partial statistics are unavailable; activity is a bounded recent sample.          |
 | 4     | `/boards` → `/boards/starred`                                       | Search, access filter, star/unstar, starred results and empty state                                                | Favorites are saved on this device and are not synchronized to the server.        |
-| 5     | `/boards/:id`                                                       | The selected board's actual details, archive state, current sprint and workspace navigation                        | This destination is a board overview; Kanban is on a separate route.              |
+| 5     | `/boards/:id`                                                       | The selected board's Kanban, archive state, current sprint and workspace navigation                                | Reads and writes use the authenticated API and depend on board permissions.       |
 | 6     | `/sprint-board?mode=demo`                                           | Cards, task details, pointer/keyboard movement, comments, checklists and local editing                             | Synthetic local demo; changes reset on reload.                                    |
 | 7     | Home/directories in dark mode and Persian, then narrow the viewport | Shared theme/language, RTL alignment, responsive navigation, modal keyboard behavior                               | Use UI controls to preserve the current login session.                            |
 
@@ -44,11 +44,12 @@ not prove that the current backend accepts every request.
 
 ## Presentation boundaries
 
-The API Sprint Board at `/sprint-board?board=<id>` supports its documented reads and list operations;
-live populated-card/schema compatibility remains a separate integration prerequisite. Use the
-explicit demo route to present complete task interactions. Burndown in the UI kit is a chart
-component demonstration, not connected sprint history. Membership/invitations, real-time updates,
-server favorites and complete task-write integration are not implemented presentation claims.
+The API Sprint Board at `/boards/:id` also opens via `/sprint-board?board=<id>`. It connects list and
+task writes, checklist actions and comments. Adding or replacing task assignees requires an API
+mapping from roster entries to user IDs. Live server behavior still needs verification in an authorized
+test environment. Use the explicit demo route for interactions with synthetic tasks. The UI kit
+burndown shows synthetic chart data. Membership management, invitations, real-time updates and
+server favorites remain outside the presentation scope.
 
 The retrospective route is available through the development server and is omitted from production
 routing. See [API gaps](api-gaps.md), [directory scope](product/catalog.md) and
