@@ -56,7 +56,22 @@
 .sprint-task-card .sprint-priority[data-priority='high'] > span {
   background: var(--kb-danger);
 }
+.sprint-task-card__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+.sprint-task-card__completion {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  margin-block: -0.125rem;
+}
+.sprint-task-card__completion input[aria-disabled='true']:enabled {
+  cursor: wait;
+}
 .sprint-task-card__title {
+  min-inline-size: 0;
   font-size: var(--board-text-base, 1rem);
   color: var(--kb-text);
   font-weight: 560;

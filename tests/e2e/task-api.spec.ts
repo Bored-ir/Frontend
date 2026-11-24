@@ -333,28 +333,49 @@ test('mocked checklist and comment writes plus server-confirmed card movement', 
     .toBe(true);
 });
 
-test('mocked explicit completion and reopening never depend on the destination list', async ({
+test('mocked card completion and details reopening never depend on the destination list', async ({
   page,
+  isMobile,
 }) => {
   const state = await setup(page);
-  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const openTask = page.getByRole('button', { name: 'Server task', exact: true });
+  const completion = page.getByRole('checkbox', { name: 'Completed: Server task', exact: true });
+  await openTask.click();
   const details = page.getByRole('complementary', { name: 'Task details' });
   await details.getByRole('button', { name: 'Status', exact: true }).click();
   await page.getByRole('option', { name: 'Done', exact: true }).click();
   await expect.poll(() => state.cards[0]?.board_list_id).toBe(7);
   await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
   expect(state.cards[0]?.is_completed).toBe(false);
+  await details.getByRole('button', { name: 'Close task details' }).click();
+  await expect(completion).not.toBeChecked();
+
   state.failNextUpdate();
-  await details.getByRole('button', { name: 'Mark complete', exact: true }).click();
+  if (isMobile) await completion.tap();
+  else await completion.click();
   await expect(page.getByRole('alert')).toContainText(
     'You do not have permission for this action.',
   );
-  await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
+  await expect(details).toBeHidden();
+  await expect(completion).not.toBeChecked();
+  await expect(completion).toBeEnabled();
   expect(state.cards[0]?.is_completed).toBe(false);
-  await details.getByRole('button', { name: 'Mark complete', exact: true }).click();
+
+  await completion.focus();
+  await page.keyboard.press('Space');
+  await expect(completion).toBeChecked();
+  await expect(completion).toBeEnabled();
+  await expect(completion).toBeFocused();
+  await expect(details).toBeHidden();
+  expect(state.writes.at(-1)).toEqual({
+    path: '/api/boards/cards/10001/',
+    method: 'PATCH',
+    body: { is_completed: true },
+  });
+  expect(state.cards[0]?.board_list_id).toBe(7);
+  await openTask.click();
   await expect(details.getByRole('button', { name: 'Reopen task', exact: true })).toBeEnabled();
   await expect(details).toContainText(testTime);
-  expect(state.writes.at(-1)?.body).toEqual({ is_completed: true });
   await details.getByRole('button', { name: 'Status', exact: true }).click();
   await page.getByRole('option', { name: 'In progress', exact: true }).click();
   await expect.poll(() => state.cards[0]?.board_list_id).toBe(6);
@@ -363,6 +384,15 @@ test('mocked explicit completion and reopening never depend on the destination l
   await expect(details.getByRole('button', { name: 'Mark complete', exact: true })).toBeEnabled();
   expect(state.writes.at(-1)?.body).toEqual({ is_completed: false });
   expect(state.cards[0]?.completed_at).toBeNull();
+
+  await details.getByRole('button', { name: 'Close task details' }).click();
+  await expect(completion).not.toBeChecked();
+  await completion.click();
+  await expect(completion).toBeChecked();
+  await completion.click();
+  await expect(completion).not.toBeChecked();
+  expect(state.writes.at(-1)?.body).toEqual({ is_completed: false });
+  expect(state.cards[0]?.board_list_id).toBe(6);
 });
 
 test('mocked task creation can select multiple members even when search hides every card', async ({
@@ -493,7 +523,12 @@ test('mocked member checklist toggling and comments remain available without man
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Drag task: KB-101', exact: true })).toBeDisabled();
+  const dragHandle = page.getByRole('button', { name: 'Drag task: KB-101', exact: true });
+  await expect(dragHandle).toBeDisabled();
+  await expect(dragHandle).toHaveCSS('cursor', 'not-allowed');
+  await expect(
+    page.getByRole('checkbox', { name: 'Completed: Server task', exact: true }),
+  ).toBeDisabled();
   await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');

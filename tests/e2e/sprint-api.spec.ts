@@ -177,7 +177,17 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   page,
   isMobile,
 }) => {
-  const requests = await mockBoard(page, { viewOnly: true });
+  const requests = await mockBoard(page, {
+    viewOnly: true,
+    sprintStatus: {
+      capacity: {
+        ...testStatus.capacity,
+        capacity: 20,
+        remaining_capacity: 10,
+        percentage: 50,
+      },
+    },
+  });
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
@@ -195,9 +205,17 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.locator('.sprint-task-card')).toContainText('High');
   const summary = page.getByRole('region', { name: 'Sprint statistics' });
   await expect(summary).toContainText('20%');
-  await expect(
-    summary.getByRole('progressbar', { name: 'Sprint progress' }).locator('div'),
-  ).toHaveCSS('background-image', /linear-gradient/);
+  const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
+  const timelineGradient = await timelineFill
+    .locator('div')
+    .evaluate((fill) => getComputedStyle(fill).backgroundImage);
+  expect(timelineGradient).toMatch(/^linear-gradient/);
+  for (const name of ['Sprint progress', 'Board progress', 'Capacity']) {
+    await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
+      'background-image',
+      timelineGradient,
+    );
+  }
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
   if (!isMobile) await expect(page.locator('.sprint-sidebar')).toContainText('Server workspace');
   await expect(

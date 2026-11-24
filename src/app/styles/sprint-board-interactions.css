@@ -36,10 +36,12 @@
 }
 .sprint-drag-handle {
   touch-action: none;
-  cursor: grab;
   color: var(--kb-text-muted);
 }
-.sprint-drag-handle:active {
+.sprint-drag-handle:enabled {
+  cursor: grab;
+}
+.sprint-drag-handle:enabled:active {
   cursor: grabbing;
 }
 .sprint-card-handle {

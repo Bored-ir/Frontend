@@ -2,6 +2,7 @@ import type { TaskPriority } from '../../../shared/lib/task-priority';
 import type { ReactNode, Ref } from 'react';
 import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
+import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
 import { CommentIcon } from '../../../shared/ui/primitives/icons';
 import './sprint-task-card.css';
@@ -10,6 +11,9 @@ type Props = {
   title: string;
   taskId: string;
   completed: boolean;
+  completionLabel: string;
+  completionPending: boolean;
+  onCompletedChange?: ((completed: boolean) => void) | undefined;
   selected: boolean;
   onOpen: () => void;
   openRef: Ref<HTMLButtonElement>;
@@ -26,6 +30,9 @@ export function SprintTaskCard({
   title,
   taskId,
   completed,
+  completionLabel,
+  completionPending,
+  onCompletedChange,
   selected,
   onOpen,
   openRef,
@@ -54,17 +61,31 @@ export function SprintTaskCard({
           />
         )}
       </div>
-      <h4 className="sprint-task-card__title">
-        <button
-          type="button"
-          ref={openRef}
-          className="sprint-task-card__open"
-          onClick={onOpen}
-          aria-pressed={selected}
-        >
-          <bdi>{title}</bdi>
-        </button>
-      </h4>
+      <div className="sprint-task-card__heading">
+        <Checkbox
+          className="sprint-task-card__completion"
+          shape="circle"
+          hideLabel
+          label={completionLabel}
+          checked={completed}
+          disabled={!onCompletedChange}
+          aria-disabled={completionPending || undefined}
+          onChange={(event) => {
+            if (!completionPending) onCompletedChange?.(event.currentTarget.checked);
+          }}
+        />
+        <h4 className="sprint-task-card__title">
+          <button
+            type="button"
+            ref={openRef}
+            className="sprint-task-card__open"
+            onClick={onOpen}
+            aria-pressed={selected}
+          >
+            <bdi>{title}</bdi>
+          </button>
+        </h4>
+      </div>
       {progress && (
         <ProgressBar
           {...progress}

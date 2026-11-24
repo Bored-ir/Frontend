@@ -420,14 +420,12 @@
   block-size: 3px;
   background: var(--kb-surface-2);
 }
-.sprint-metric-fill-purple {
-  background: linear-gradient(var(--sprint-progress-angle), var(--kb-primary), var(--kb-secondary));
-}
-.sprint-metric-fill-mixed {
-  background: linear-gradient(var(--sprint-progress-angle), var(--kb-primary), var(--kb-accent));
-}
-.sprint-metric-fill-peach {
-  background: linear-gradient(var(--sprint-progress-angle), var(--kb-accent), var(--kb-accent-2));
+.sprint-metric-fill {
+  background-image: linear-gradient(
+    var(--sprint-progress-angle),
+    var(--kb-primary),
+    var(--kb-accent)
+  );
 }
 /* The available width also depends on the navigation and task details. */
 @container sprint-content (max-width: 44rem) {

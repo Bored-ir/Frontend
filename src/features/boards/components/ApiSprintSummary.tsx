@@ -26,7 +26,6 @@ export function ApiSprintSummary({
         </bdi>
       ),
       value: status.sprint_progress.percentage,
-      color: 'purple',
     },
     {
       label: fa ? 'پیشرفت برد' : 'Board progress',
@@ -37,21 +36,18 @@ export function ApiSprintSummary({
         </bdi>
       ),
       value: status.board_progress.percentage,
-      color: 'purple',
     },
     {
       label: fa ? 'ظرفیت' : 'Capacity',
       text: `${status.capacity.cards_in_sprint} / ${status.capacity.capacity ?? '∞'}`,
       detail: fa ? 'کارت در اسپرینت' : 'cards in sprint',
       value: status.capacity.percentage,
-      color: 'peach',
     },
     {
       label: fa ? 'زمان‌بندی' : 'Timeline',
       text: `${status.sprint_day ?? '—'} / ${status.sprint_duration_days}`,
       detail: formatSprintRemaining(status, locale) ?? '—',
       value: status.elapsed_percentage,
-      color: 'mixed',
     },
   ];
   return (
@@ -73,7 +69,7 @@ export function ApiSprintSummary({
                 <ProgressBar
                   label={metric.label}
                   value={metric.value}
-                  fillClassName={`sprint-metric-fill-${metric.color}`}
+                  fillClassName="sprint-metric-fill"
                 />
               )}
             </div>
@@ -103,7 +99,7 @@ export function ApiSprintSummary({
               <ProgressBar
                 label={metric.label}
                 value={metric.value}
-                fillClassName={`sprint-metric-fill-${metric.color}`}
+                fillClassName="sprint-metric-fill"
               />
             )}
           </div>

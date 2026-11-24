@@ -32,6 +32,7 @@ type Props = {
   locale: BoardLocale;
   onActiveColumnChange: (id: string) => void;
   onSelect: (task: SprintTask) => void;
+  onComplete?: ((id: string, completed: boolean) => Promise<void>) | undefined;
   onCreate: (columnId: string) => void;
   onAddList: () => void;
   onRename: (column: BoardColumn) => void;
@@ -56,6 +57,7 @@ export function BoardColumns({
   locale,
   onActiveColumnChange,
   onSelect,
+  onComplete,
   onCreate,
   onAddList,
   onRename,
@@ -231,7 +233,19 @@ export function BoardColumns({
                           selected={selectedId === task.id}
                           onOpen={() => onSelect(task)}
                           completed={
-                            apiMode ? task.isCompleted === true : column.completion === 'complete'
+                            task.isCompleted ?? (!apiMode && column.completion === 'complete')
+                          }
+                          completionLabel={
+                            locale === 'fa'
+                              ? `تکمیل وظیفهٔ ${task.title}`
+                              : `Completed: ${task.title}`
+                          }
+                          completionPending={mutationPending}
+                          onCompletedChange={
+                            onComplete &&
+                            ((completed) => {
+                              void onComplete(task.id, completed).catch(() => {});
+                            })
                           }
                           actions={
                             <DropdownMenu

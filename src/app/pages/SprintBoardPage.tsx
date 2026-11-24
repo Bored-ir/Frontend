@@ -347,6 +347,7 @@ export function SprintBoardView({
                 activeColumnId={visibleColumnId}
                 onActiveColumnChange={setActiveColumn}
                 onSelect={selectTask}
+                onComplete={capabilities.taskCompletion ? board.completeTask : undefined}
                 onCreate={openCreate}
                 onAddList={() => setListDialog('new')}
                 onRename={setListDialog}
