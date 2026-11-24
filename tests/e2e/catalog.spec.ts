@@ -64,8 +64,7 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     state.rejectBoard = false;
     await dialog.getByRole('button', { name: 'Create Board', exact: true }).click();
     await expect(page).toHaveURL(/\/boards\/23$/);
-    await expect(page.getByRole('heading', { name: /^Research Sprint/ })).toBeVisible();
-    await expect(page.locator('.sprint-board')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Research Sprint', exact: true })).toBeVisible();
     await page.getByRole('link', { name: /Back to workspace/ }).click();
     await expect(
       page.getByRole('article').getByRole('link', { name: /Research Sprint/ }),
@@ -172,7 +171,7 @@ test.describe('Catalog edge cases (mocked API)', () => {
     state.workspaces = [];
     state.boards = [];
     await loginToCatalog(page, '/boards');
-    await page.locator('header').getByRole('button', { name: 'Create Board', exact: true }).click();
+    await page.getByRole('button', { name: 'Create Board', exact: true }).click();
     let boardDialog = page.getByRole('dialog', { name: 'Create Board', exact: true });
     await boardDialog.getByRole('button', { name: 'Create Workspace', exact: true }).click();
     const workspaceDialog = page.getByRole('dialog', { name: 'Create Workspace', exact: true });
@@ -183,8 +182,7 @@ test.describe('Catalog edge cases (mocked API)', () => {
     await boardDialog.getByLabel('BOARD NAME', { exact: true }).fill('First Board');
     await boardDialog.getByRole('button', { name: 'Create Board', exact: true }).click();
     await expect(page).toHaveURL(/\/boards\/23$/);
-    await expect(page.getByRole('heading', { name: /^First Board/ })).toBeVisible();
-    await expect(page.locator('.sprint-board')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'First Board', exact: true })).toBeVisible();
   });
   test('forbidden directory responses remain distinct from an expired session', async ({
     page,

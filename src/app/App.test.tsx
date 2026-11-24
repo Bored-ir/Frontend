@@ -1,17 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 
 import { App } from './App';
-
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', (media: string) => ({
-    media,
-    matches: media === '(prefers-reduced-motion: reduce)',
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
-});
-afterEach(() => vi.unstubAllGlobals());
 
 test('renders the UI kit showcase for peer review', () => {
   window.history.pushState({}, '', '/ui-kit');

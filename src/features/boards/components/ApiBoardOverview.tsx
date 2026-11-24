@@ -1,15 +1,19 @@
 import type { Ref } from 'react';
+import { SelectField } from '../../../shared/ui/primitives/Input';
 import { ApiBoardState } from './ApiBoardState';
 import { ApiSprintSummary } from './ApiSprintSummary';
 import type { useSprintBoard } from '../hooks/useSprintBoard';
+import type { BoardFilterState } from '../hooks/useBoardFilters';
 import type { BoardLocale } from '../types/board-types';
 
 export function ApiBoardOverview({
   api,
+  filters,
   locale,
   summaryRef,
 }: {
   api: ReturnType<typeof useSprintBoard>;
+  filters: BoardFilterState;
   locale: BoardLocale;
   summaryRef: Ref<HTMLDivElement>;
 }) {
@@ -45,15 +49,47 @@ export function ApiBoardOverview({
           }}
         />
       )}
-      {api.options.error && (
-        <ApiBoardState
-          locale={locale}
-          error={api.options.error}
-          onRetry={() => {
-            void api.options.refetch();
-          }}
+      <div className="flex flex-wrap items-end gap-3">
+        <SelectField
+          surface="glass"
+          label={fa ? 'دسته‌بندی' : 'Category'}
+          value={filters.category}
+          disabled={!api.options.data?.categories}
+          onValueChange={filters.setCategory}
+          options={[
+            { value: '', label: fa ? 'همه' : 'All' },
+            ...(api.options.data?.categories?.map((c) => ({ value: c, label: c })) ?? []),
+          ]}
         />
-      )}
+        {api.options.data && !api.options.data.categories && (
+          <p className="text-sm text-text-muted">
+            {fa ? 'فیلتر دسته‌بندی در دسترس نیست.' : 'Category filtering is unavailable.'}
+          </p>
+        )}
+        <SelectField
+          surface="glass"
+          label={fa ? 'امتیاز' : 'Story points'}
+          value={filters.storyPoint === null ? '' : String(filters.storyPoint)}
+          disabled={!api.options.data}
+          onValueChange={(value) => filters.setStoryPoint(value === '' ? null : Number(value))}
+          options={[
+            { value: '', label: fa ? 'همه' : 'All' },
+            ...(api.options.data?.story_points.map((p) => ({
+              value: String(p),
+              label: String(p),
+            })) ?? []),
+          ]}
+        />
+        {api.options.error && (
+          <ApiBoardState
+            locale={locale}
+            error={api.options.error}
+            onRetry={() => {
+              void api.options.refetch();
+            }}
+          />
+        )}
+      </div>
     </>
   );
 }

@@ -4,7 +4,7 @@ import type { BoardLocale } from '../types/board-types';
 import { StatCard } from '../../../shared/ui/primitives/StatCard';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
 import { Badge } from '../../../shared/ui/primitives/Badge';
-import { formatSprintRemaining } from '../lib/sprint-timing';
+import { formatTaskDate } from '../../tasks/public-api';
 
 export function ApiSprintSummary({
   status,
@@ -20,66 +20,50 @@ export function ApiSprintSummary({
     {
       label: fa ? 'پیشرفت اسپرینت' : 'Sprint progress',
       text: `${status.sprint_progress.percentage}%`,
-      detail: (
-        <bdi dir="ltr">
-          {status.sprint_progress.completed_cards} / {status.sprint_progress.total_cards}
-        </bdi>
-      ),
+      detail: `${status.sprint_progress.completed_cards} / ${status.sprint_progress.total_cards}`,
       value: status.sprint_progress.percentage,
-      color: 'purple',
     },
     {
       label: fa ? 'پیشرفت برد' : 'Board progress',
       text: `${status.board_progress.percentage}%`,
-      detail: (
-        <bdi dir="ltr">
-          {status.board_progress.completed_cards} / {status.board_progress.total_cards}
-        </bdi>
-      ),
+      detail: `${status.board_progress.completed_cards} / ${status.board_progress.total_cards}`,
       value: status.board_progress.percentage,
-      color: 'purple',
     },
     {
       label: fa ? 'ظرفیت' : 'Capacity',
       text: `${status.capacity.cards_in_sprint} / ${status.capacity.capacity ?? '∞'}`,
       detail: fa ? 'کارت در اسپرینت' : 'cards in sprint',
       value: status.capacity.percentage,
-      color: 'peach',
     },
     {
       label: fa ? 'زمان‌بندی' : 'Timeline',
       text: `${status.sprint_day ?? '—'} / ${status.sprint_duration_days}`,
-      detail: formatSprintRemaining(status, locale) ?? '—',
+      detail: `${status.remaining_days} ${fa ? 'روز باقی‌مانده' : 'days remaining'}`,
       value: status.elapsed_percentage,
-      color: 'mixed',
     },
   ];
   return (
     <div ref={mobileRef}>
-      <section
-        className="sprint-mobile-summary"
-        aria-label={fa ? 'آمار اسپرینت' : 'Sprint statistics'}
-      >
+      <div className="sprint-mobile-summary">
+        <h1>
+          {status.board_name} · {fa ? 'اسپرینت' : 'Sprint'} {status.sprint_number}
+        </h1>
         <div className="sprint-mobile-grid">
           {metrics.map((metric) => (
             <div key={metric.label}>
               <StatCard
                 label={metric.label}
-                value={<bdi dir="ltr">{metric.text}</bdi>}
+                value={<bdi>{metric.text}</bdi>}
                 supportingText={metric.detail}
                 density="compact"
               />
               {metric.value !== null && (
-                <ProgressBar
-                  label={metric.label}
-                  value={metric.value}
-                  fillClassName={`sprint-metric-fill-${metric.color}`}
-                />
+                <ProgressBar label={metric.label} value={metric.value} max={100} />
               )}
             </div>
           ))}
         </div>
-      </section>
+      </div>
       <section className="sprint-metrics" aria-label={fa ? 'آمار اسپرینت' : 'Sprint statistics'}>
         {metrics.map((metric) => (
           <div className="sprint-metric" key={metric.label}>
@@ -95,20 +79,21 @@ export function ApiSprintSummary({
                     : 'Server'}
               </Badge>
               <strong>
-                <bdi dir="ltr">{metric.text}</bdi>
+                <bdi>{metric.text}</bdi>
                 <small>{metric.detail}</small>
               </strong>
             </div>
             {metric.value !== null && (
-              <ProgressBar
-                label={metric.label}
-                value={metric.value}
-                fillClassName={`sprint-metric-fill-${metric.color}`}
-              />
+              <ProgressBar label={metric.label} value={metric.value} max={100} />
             )}
           </div>
         ))}
       </section>
+      <p className="sprint-order-hint">
+        {fa ? 'شروع اسپرینت' : 'Sprint started'}:{' '}
+        {formatTaskDate(status.sprint_start_at, fa ? 'fa-IR' : 'en-US') || '—'} ·{' '}
+        {status.elapsed_days} {fa ? 'روز سپری‌شده' : 'days elapsed'}
+      </p>
     </div>
   );
 }

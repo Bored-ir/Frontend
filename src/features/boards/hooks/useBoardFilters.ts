@@ -8,7 +8,6 @@ export function useBoardFilters() {
   const [priority, setPriority] = useState<TaskPriority | ''>('');
   const [category, setCategory] = useState('');
   const [storyPoint, setStoryPoint] = useState<number | null>(null);
-  const [label, setLabel] = useState('');
   const [sort, setSort] = useState<'manual' | 'priority' | 'title'>('manual');
   const [myWork, setMyWork] = useState(false);
   return {
@@ -18,28 +17,19 @@ export function useBoardFilters() {
     setPriority,
     category,
     setCategory,
-    label,
-    setLabel,
     storyPoint,
     setStoryPoint,
     sort,
     setSort,
     myWork,
     setMyWork,
-    request: { search: query.trim(), priority, label, story_point: storyPoint },
+    request: { search: query.trim(), priority, category, story_point: storyPoint },
     manualOrder:
-      sort === 'manual' &&
-      !query &&
-      !priority &&
-      !category &&
-      !label &&
-      storyPoint === null &&
-      !myWork,
+      sort === 'manual' && !query && !priority && !category && storyPoint === null && !myWork,
     clearFilters() {
       setQuery('');
       setPriority('');
       setCategory('');
-      setLabel('');
       setStoryPoint(null);
       setMyWork(false);
     },

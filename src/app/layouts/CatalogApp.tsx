@@ -14,6 +14,7 @@ import { useWorkspaces, useCreateWorkspace } from '../../features/catalog/catalo
 import { WorkspacesPage } from '../../features/catalog/WorkspacesPage';
 import { BoardsPage } from '../../features/catalog/BoardsPage';
 import { WorkspacePage } from '../../features/catalog/WorkspacePage';
+import { BoardLandingPage } from '../../features/catalog/BoardLandingPage';
 import { CreateBoardModal } from '../../features/catalog/components/CreateBoardModal';
 import { FavoritesProvider } from '../../features/favorites/favorites';
 import { useProfile } from '../../features/profile/profile';
@@ -60,8 +61,10 @@ function AuthenticatedShell() {
   const toast = useToast();
   const mainRef = useRef<HTMLElement>(null);
   const home = pathname === '/home';
-  const workspaceMatch = /^\/workspaces\/([^/]+)\/?$/.exec(pathname);
+  const workspaceMatch = /^\/workspaces\/([^/]+)$/.exec(pathname);
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
+  const boardMatch = /^\/boards\/([^/]+)$/.exec(pathname);
+  const boardId = parseEntityId(boardMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
   const copy = (en: string, fa: string) => tr(language, en, fa);
   const userName =
@@ -163,6 +166,7 @@ function AuthenticatedShell() {
         onCreate={() => openBoard(workspaceId)}
       />
     );
+  else if (boardId) content = <BoardLandingPage key={boardId} id={boardId} language={language} />;
   else
     content = <h1 className="text-xl font-semibold">{copy('Page not found', 'صفحه یافت نشد')}</h1>;
   return (

@@ -1,8 +1,9 @@
 import type { Ref } from 'react';
 import { ProgressBar, ProgressRing } from '../../../shared/ui/primitives/Progress';
 import { StatCard } from '../../../shared/ui/primitives/StatCard';
+import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../shared/ui/primitives/Badge';
-import { CheckIcon, SprintIcon } from '../../../shared/ui/primitives/icons';
+import { CalendarIcon, CheckIcon, SprintIcon } from '../../../shared/ui/primitives/icons';
 import type { SprintBoardData, BoardLocale } from '../types/board-types';
 import { boardCopy } from '../lib/board-copy';
 
@@ -68,6 +69,16 @@ export function SprintSummary({
   return (
     <>
       <div className="sprint-mobile-summary" ref={mobileRef}>
+        <div className="sprint-mobile-heading">
+          <h1>
+            {copy.sprint} <Badge tone="primary">{copy.active}</Badge>
+          </h1>
+          <AvatarGroup people={data.people} max={3} />
+        </div>
+        <p>
+          <CalendarIcon />
+          <bdi>Oct 14 – Oct 28, 2024</bdi>
+        </p>
         <div className="sprint-mobile-ring">
           <ProgressRing
             label={copy.progress}
@@ -112,12 +123,7 @@ export function SprintSummary({
                 }
                 density="compact"
               />
-              <ProgressBar
-                label={metric.label}
-                value={metric.value}
-                max={metric.max}
-                fillClassName={`sprint-metric-fill-${metric.color}`}
-              />
+              <ProgressBar label={metric.label} value={metric.value} max={metric.max} />
             </div>
           ))}
         </div>

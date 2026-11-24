@@ -118,14 +118,6 @@ export function TrashIcon(props: IconProps) {
   );
 }
 
-export function PencilIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="m14 5 5 5M4 20l4-1 12-12a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16l-1 4Z" />
-    </svg>
-  );
-}
-
 export function QuestionIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

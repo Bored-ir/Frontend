@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from '../catalog-mocks';
-import { profile } from '../../fixtures/catalog';
 import {
   testBoard,
-  testMembers,
   testFilterOptions,
   testKanban,
   testStatus,
@@ -33,14 +31,10 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
   await page.route('**/api/accounts/login/', (route) =>
     route.fulfill({ json: { access: 'synthetic-access', refresh: 'synthetic-refresh' } }),
   );
-  await page.route('**/api/accounts/profile/', (route) => route.fulfill({ json: profile }));
   const board = { ...testBoard, background_color: undefined };
   const responses = new Map<string, unknown>([
     ['/api/boards/', [board]],
     ['/api/boards/42/', board],
-    ['/api/boards/42/members/', testMembers],
-    ['/api/boards/42/card-labels/', []],
-    ['/api/boards/dashboard/', { total_board_count: 0, workspaces: [] }],
     ['/api/boards/42/lists/', testKanban],
     ['/api/boards/42/filters/', { ...testFilterOptions, categories: undefined, labels: [] }],
     ['/api/boards/42/status/', testStatus],
@@ -59,7 +53,7 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Label', exact: true })).toBeEnabled();
+  await expect(page.getByText('Category filtering is unavailable.', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Choose a board' })).toBeVisible();
   await page.goForward();

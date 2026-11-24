@@ -83,7 +83,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('checkbox', { name: 'Add event handling tests' }).check();
-  await expect(panel.getByRole('status')).toHaveText('100% complete');
+  await expect(panel.getByRole('status')).toContainText('4/4');
   await panel.getByRole('textbox', { name: 'Add a comment' }).fill('Draft belongs to this task');
   await page
     .getByRole('button', { name: 'Refactor authentication middleware', exact: true })

@@ -23,7 +23,7 @@ export function BoardEntry({
   return (
     <article
       className={cn(
-        'relative flex min-w-0 gap-3 p-3 wrap-anywhere transition-colors hover:bg-glass-strong',
+        'flex min-w-0 gap-3 p-3 wrap-anywhere transition-colors hover:bg-glass-strong',
         view === 'list'
           ? 'flex-wrap items-center first:rounded-t-lg last:rounded-b-lg sm:px-4'
           : cn('flex-1 flex-col rounded-lg', glassPanelClass),
@@ -33,7 +33,7 @@ export function BoardEntry({
         <EntityAccentIcon iconId={board.iconId ?? 1} size="row" />
         <AppLink
           href={`/boards/${board.id}`}
-          className="min-w-0 flex-1 rounded after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:shadow-focus"
+          className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:shadow-focus"
         >
           <span className="block break-words text-sm font-semibold">
             <bdi>{board.name}</bdi>
@@ -70,7 +70,7 @@ export function BoardEntry({
             {tr(language, 'Sprint', 'اسپرینت')} <bdi>{board.currentSprint}</bdi>
           </span>
         )}
-        <span className="relative z-10 ms-auto">
+        <span className="ms-auto">
           <FavoriteButton id={board.id} name={board.name} language={language} />
         </span>
       </div>

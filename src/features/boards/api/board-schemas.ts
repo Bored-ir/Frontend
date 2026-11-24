@@ -1,10 +1,11 @@
-import { taskSummarySchema as cardSchema } from '../../tasks/schemas';
 import { z } from 'zod/mini';
+import { taskPriorityValues } from '../../../shared/lib/task-priority';
 
 export const integerId = z.int();
 const nonnegative = z.int().check(z.nonnegative());
 export const dateTime = z.iso.datetime({ offset: true });
-export const prioritySchema = z.enum(['high', 'medium', 'low']);
+export const prioritySchema = z.enum(taskPriorityValues);
+export const listTypeSchema = z.enum(['todo', 'in_progress', 'review', 'done', 'custom']);
 export const boardSchema = z.object({
   id: integerId,
   workspace_id: integerId,
@@ -12,19 +13,47 @@ export const boardSchema = z.object({
   description: z.string(),
   owner: integerId,
   current_sprint_number: z.int(),
-  sprint_started_at: dateTime,
   sprint_duration_days: z.int(),
   category: z.string(),
-  icon_id: z.int().check(z.minimum(1), z.maximum(20)),
+  background_color: z.optional(z.string()),
   created_at: dateTime,
   updated_at: dateTime,
   is_archived: z.boolean(),
 });
-export { taskSummarySchema as cardSchema } from '../../tasks/schemas';
+const userSummary = z.object({ id: integerId, display_name: z.string() });
+export const cardSchema = z.object({
+  id: integerId,
+  title: z.string(),
+  description: z.string(),
+  created_by_user: userSummary,
+  assignee: z.nullable(userSummary),
+  category: z.string(),
+  priority: prioritySchema,
+  priority_display: z.string(),
+  story_point: z.nullable(nonnegative),
+  sprint_number: z.nullable(z.int()),
+  position: nonnegative,
+  due_date: z.nullable(dateTime),
+  created_at: dateTime,
+  updated_at: dateTime,
+  completed_at: z.nullable(dateTime),
+  is_completed: z.string(),
+  done_label: z.string(),
+  checklist_count: z.string(),
+  checklist_items_total: z.string(),
+  checklist_items_completed: z.string(),
+  checklist_progress_percentage: z.string(),
+  task_duration_seconds: z.string(),
+  elapsed_seconds: z.string(),
+  time_remaining_seconds: z.string(),
+  is_overdue: z.string(),
+});
 export const boardListSchema = z.object({
   id: integerId,
   name: z.string(),
   description: z.string(),
+  list_type: z.optional(listTypeSchema),
+  list_type_display: z.optional(z.string()),
   position: nonnegative,
   color: z.string(),
   created_at: dateTime,
@@ -36,7 +65,6 @@ export const kanbanSchema = z.object({
     id: integerId,
     name: z.string(),
     category: z.string(),
-    icon_id: z.int().check(z.minimum(1), z.maximum(20)),
     created_at: dateTime,
     current_sprint_number: z.int(),
     sprint_duration_days: z.int(),
@@ -50,7 +78,7 @@ export const filterOptionsSchema = z.object({
   board_name: z.string(),
   board_category: z.nullable(z.string()),
   priorities: z.array(z.object({ value: prioritySchema, label: z.string() })),
-  labels: z.array(z.string()),
+  categories: z.optional(z.array(z.string())),
   story_points: z.array(nonnegative),
 });
 const progress = z.object({
@@ -125,16 +153,3 @@ export const workspaceSchema = z.object({
   updated_at: dateTime,
 });
 export type WorkspaceDto = z.infer<typeof workspaceSchema>;
-
-// KarBoard uses member_id as the account user ID accepted by card assignment writes.
-export const boardMemberSchema = z.object({
-  member_id: integerId.check(z.positive()),
-  display_name: z.string(),
-  avatar: z.nullable(z.url()),
-  bio: z.string(),
-  skills: z.string(),
-  role: z.string(),
-  role_display: z.string(),
-  joined_at: dateTime,
-});
-export type BoardMemberDto = z.infer<typeof boardMemberSchema>;

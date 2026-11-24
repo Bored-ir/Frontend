@@ -54,17 +54,21 @@ export function SprintTaskCard({
           />
         )}
       </div>
-      <h4 className="sprint-task-card__title">
-        <button
-          type="button"
-          ref={openRef}
-          className="sprint-task-card__open"
-          onClick={onOpen}
-          aria-pressed={selected}
-        >
-          <bdi>{title}</bdi>
-        </button>
-      </h4>
+      <h3 className="sprint-task-card__title">
+        {onOpen ? (
+          <button
+            type="button"
+            ref={openRef}
+            className="sprint-task-card__open"
+            onClick={onOpen}
+            aria-pressed={selected}
+          >
+            {title}
+          </button>
+        ) : (
+          title
+        )}
+      </h3>
       {progress && (
         <ProgressBar
           {...progress}

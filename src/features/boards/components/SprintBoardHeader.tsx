@@ -1,4 +1,8 @@
-import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
+import {
+  taskPriorityValues,
+  taskPriorityConfig,
+  type TaskPriority,
+} from '../../../shared/lib/task-priority';
 import type { Ref } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
@@ -6,7 +10,6 @@ import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
-import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import {
   BellIcon,
   BoardIcon,
@@ -20,22 +23,10 @@ import {
   SunIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../tasks/public-api';
-import { navigate } from '../../../shared/hooks/usePathname';
-import type { BoardFilterOptions } from '../api/board-schemas';
-import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
-import {
-  formatSprintDateRange,
-  formatSprintElapsed,
-  formatSprintRemaining,
-  formatSprintStart,
-  type SprintTiming,
-} from '../lib/sprint-timing';
 import type { BoardLocale } from '../types/board-types';
 
 type TopbarProps = {
-  userName?: string | undefined;
-  canCreate?: boolean;
   apiMode?: boolean;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef: Ref<HTMLInputElement>;
@@ -74,14 +65,6 @@ export function SprintBoardTopbar(props: TopbarProps) {
     onProfile,
   } = props;
   const copy = boardCopy[locale];
-  const themeLabel =
-    locale === 'fa'
-      ? theme === 'dark'
-        ? 'حالت روشن'
-        : 'حالت تیره'
-      : theme === 'dark'
-        ? 'Light mode'
-        : 'Dark mode';
   return (
     <header
       className="sprint-topbar"
@@ -99,17 +82,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
       >
         <SidebarIcon />
       </Button>
-      <a
-        href={props.apiMode ? '/home' : '/sprint-board?mode=demo'}
-        aria-label="KarBoard"
-        onClick={(event) => {
-          if (props.apiMode) {
-            event.preventDefault();
-            navigate('/home');
-          }
-        }}
-        className="sprint-mobile-brand"
-      >
+      <a href="/sprint-board" className="sprint-mobile-brand">
         <BoardIcon />
         <strong>KarBoard</strong>
         <Badge tone="primary">{locale === 'fa' ? 'اسپرینت' : 'SPRINT'}</Badge>
@@ -128,9 +101,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />
-        <kbd aria-hidden="true">
-          <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
-        </kbd>
+        <kbd>⌘ K</kbd>
       </div>
       <div className="sprint-cycle-switch">
         <span>{copy.activeCycle}</span>
@@ -149,13 +120,14 @@ export function SprintBoardTopbar(props: TopbarProps) {
         <SearchIcon />
       </Button>
       <Tooltip
-        content={
-          locale === 'fa'
-            ? themeLabel
-            : `${theme === 'dark' ? 'Warm Stone' : 'Graphite Sunset'} · ${themeLabel}`
-        }
+        content={theme === 'dark' ? 'Warm Stone · Light mode' : 'Graphite Sunset · Dark mode'}
       >
-        <Button variant="ghost" size="icon" aria-label={themeLabel} onClick={onTheme}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          onClick={onTheme}
+        >
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </Button>
       </Tooltip>
@@ -184,8 +156,8 @@ export function SprintBoardTopbar(props: TopbarProps) {
             id: 'empty',
             label: props.apiMode
               ? locale === 'fa'
-                ? 'اعلان‌ها در این نما متصل نیستند.'
-                : 'Notifications are not connected in this view.'
+                ? 'قرارداد اعلان‌ها کامل نیست.'
+                : 'Notifications API contract is incomplete.'
               : locale === 'fa'
                 ? 'اعلان جدیدی وجود ندارد.'
                 : 'You’re all caught up.',
@@ -198,12 +170,12 @@ export function SprintBoardTopbar(props: TopbarProps) {
         size="sm"
         leadingIcon={<PlusIcon />}
         onClick={onCreate}
-        disabled={props.canCreate === false}
+        disabled={props.apiMode}
       >
         {copy.create}
       </Button>
       <Button variant="ghost" size="icon" aria-label={copy.profile} onClick={onProfile}>
-        <Avatar name={props.userName ?? 'Aria Chen'} size="sm" />
+        <Avatar name={props.apiMode ? '?' : 'Aria Chen'} size="sm" />
       </Button>
     </header>
   );
@@ -212,120 +184,57 @@ export function SprintBoardTopbar(props: TopbarProps) {
 type HeaderProps = {
   apiMode?: boolean;
   boardName?: string | undefined;
-  description?: string | undefined;
-  workspaceId?: number | undefined;
   boardCategory?: string | undefined;
   backgroundColor?: string | undefined;
   sprintDurationDays?: number | undefined;
   sprintNumber?: number | undefined;
   isArchived?: boolean | undefined;
-  timing?: SprintTiming | undefined;
-  options?: BoardFilterOptions | undefined;
-  filters: BoardFilterState;
+  availablePriorities?: TaskPriority[] | undefined;
   locale: BoardLocale;
-  people: Array<Pick<TaskPerson, 'name' | 'src'>>;
+  people: TaskPerson[];
+  priority: TaskPriority | '';
+  onPriority: (value: TaskPriority | '') => void;
+  sort: string;
+  onSort: (value: 'manual' | 'priority' | 'title') => void;
+  myWork: boolean;
+  onMyWork: () => void;
 };
-
-function SprintFacetMenu({
-  label,
-  allLabel,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  allLabel: string;
-  value: string;
-  options: string[] | undefined;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <DropdownMenu
-      label={label}
-      trigger={
-        <Button
-          variant="outline"
-          size="sm"
-          data-active={Boolean(value)}
-          aria-description={value || undefined}
-          disabled={!options}
-        >
-          {label}
-          {value && <bdi className="sprint-facet-value">{value}</bdi>}
-          <ChevronDownIcon />
-        </Button>
-      }
-      items={['', ...(options ?? [])].map((option) => ({
-        id: option,
-        label: option || allLabel,
-        checked: value === option,
-        onSelect: () => onChange(option),
-      }))}
-    />
-  );
-}
-
 export function SprintBoardHeader({
   locale,
   people,
-  filters,
+  priority,
+  onPriority,
+  sort,
+  onSort,
+  myWork,
+  onMyWork,
   apiMode = false,
   boardName,
-  description,
-  workspaceId,
   boardCategory,
   backgroundColor,
   sprintDurationDays,
   sprintNumber,
   isArchived,
-  timing,
-  options,
+  availablePriorities,
 }: HeaderProps) {
   const copy = boardCopy[locale];
-  const fa = locale === 'fa';
-  const { priority, setPriority, sort, setSort, myWork, setMyWork } = filters;
-  const priorities = apiMode
-    ? (options?.priorities.map((entry) => entry.value) ?? [])
-    : taskPriorityValues;
-  const dateRange = apiMode
-    ? timing?.sprint_start_at &&
-      formatSprintDateRange(timing.sprint_start_at, timing.sprint_duration_days, locale)
-    : fa
-      ? formatSprintDateRange('2024-10-14T00:00:00Z', 14, locale)
-      : 'Oct 14 – Oct 28, 2024';
-  const remaining = apiMode ? timing && formatSprintRemaining(timing, locale) : copy.remaining;
-  const sortLabels = fa
-    ? { manual: 'دستی', priority: 'اولویت', title: 'عنوان' }
-    : { manual: 'Manual', priority: 'Priority', title: 'Title' };
   return (
     <section className="sprint-board-heading" aria-label={apiMode ? boardName : copy.sprint}>
       <div className="sprint-heading-copy">
-        <p className="sprint-heading-trail">
-          {fa ? 'اسپرینت‌ها' : 'SPRINTS'} <span aria-hidden="true">/</span>{' '}
-          <span className="sprint-heading-cycle">{copy.activeCycle}</span>
-          {workspaceId !== undefined && (
-            <AppLink
-              className="text-primary-foreground underline underline-offset-2"
-              href={`/workspaces/${workspaceId}`}
-            >
-              {fa ? 'بازگشت به فضای کاری' : 'Back to workspace'}
-            </AppLink>
-          )}
+        <p>
+          {locale === 'fa' ? 'اسپرینت‌ها' : 'SPRINTS'} <span>/</span>{' '}
+          <span>{copy.activeCycle}</span>
         </p>
         <h1>
-          {apiMode ? (
-            <bdi>
-              <bdi>{boardName}</bdi> · {fa ? 'اسپرینت' : 'Sprint'} <bdi>{sprintNumber ?? '—'}</bdi>
-            </bdi>
-          ) : (
-            copy.sprint
-          )}{' '}
+          {apiMode
+            ? `${boardName} · ${locale === 'fa' ? 'اسپرینت' : 'Sprint'} ${sprintNumber ?? '—'}`
+            : copy.sprint}{' '}
           <Badge>
             {apiMode && isArchived ? (locale === 'fa' ? 'بایگانی‌شده' : 'Archived') : copy.active}
           </Badge>
         </h1>
         {apiMode && (
-          <p className="sprint-heading-meta">
+          <p>
             {boardCategory && <Badge>{boardCategory}</Badge>}{' '}
             {backgroundColor && (
               <>
@@ -340,40 +249,18 @@ export function SprintBoardHeader({
             {sprintDurationDays} {locale === 'fa' ? 'روز' : 'days'}
           </p>
         )}
-        {(dateRange || remaining) && (
-          <div className="sprint-heading-timing">
-            {dateRange && (
-              <span className="sprint-heading-dates">
-                <CalendarIcon />
-                <bdi>{dateRange}</bdi>
-              </span>
-            )}
-            {remaining && <strong className="sprint-heading-remaining">{remaining}</strong>}
+        {!apiMode && (
+          <div>
+            <span>
+              <CalendarIcon />
+              <bdi>Oct 14 – Oct 28, 2024</bdi>
+            </span>
+            <strong>{copy.remaining}</strong>
           </div>
         )}
-        {apiMode && timing?.sprint_start_at && (
-          <p className="sprint-heading-start">
-            <span className="sprint-heading-start-time">
-              {fa ? 'شروع اسپرینت' : 'Sprint started'}{' '}
-              <time dateTime={timing.sprint_start_at}>
-                {formatSprintStart(timing.sprint_start_at, locale)}
-              </time>
-            </span>
-            <span className="sprint-heading-elapsed">
-              {formatSprintElapsed(timing.elapsed_days, locale)}
-            </span>
-          </p>
-        )}
       </div>
-      {description?.trim() && (
-        <p className="sprint-heading-description" dir="auto">
-          {description}
-        </p>
-      )}
       <div className="sprint-board-tools">
-        {people.length > 0 && (
-          <AvatarGroup className="sprint-heading-people" people={people} max={3} />
-        )}
+        <AvatarGroup people={people} max={3} />
         <div className="sprint-tool-actions">
           <Tooltip content={copy.myWork}>
             <Button
@@ -381,7 +268,7 @@ export function SprintBoardHeader({
               size="sm"
               aria-label={copy.myWork}
               aria-pressed={myWork}
-              onClick={() => setMyWork((value) => !value)}
+              onClick={onMyWork}
               disabled={apiMode}
             >
               <BoardIcon />
@@ -404,15 +291,13 @@ export function SprintBoardHeader({
             items={[
               {
                 id: 'all',
-                label: copy.allPriorities,
-                checked: !priority,
-                onSelect: () => setPriority(''),
+                label: `${copy.allPriorities}${!priority ? ' ✓' : ''}`,
+                onSelect: () => onPriority(''),
               },
-              ...priorities.map((value) => ({
+              ...(availablePriorities ?? (apiMode ? [] : taskPriorityValues)).map((value) => ({
                 id: value,
-                label: taskPriorityConfig[value][locale],
-                checked: priority === value,
-                onSelect: () => setPriority(value),
+                label: `${taskPriorityConfig[value][locale]}${priority === value ? ' ✓' : ''}`,
+                onSelect: () => onPriority(value),
               })),
             ]}
           />
@@ -421,35 +306,16 @@ export function SprintBoardHeader({
             trigger={
               <Button variant="outline" size="sm">
                 <span className="sprint-status-dot tone-peach" />
-                {fa ? 'ترتیب' : `Sort: ${sortLabels[sort]}`}
+                {locale === 'fa' ? 'ترتیب' : `Sort: ${sort[0]?.toUpperCase()}${sort.slice(1)}`}
                 <ChevronDownIcon />
               </Button>
             }
             items={(['manual', 'priority', 'title'] as const).map((value) => ({
               id: value,
-              label: sortLabels[value],
-              checked: sort === value,
-              onSelect: () => setSort(value),
+              label: `${value.charAt(0).toUpperCase()}${value.slice(1)}${sort === value ? ' ✓' : ''}`,
+              onSelect: () => onSort(value),
             }))}
           />
-          {apiMode && (
-            <>
-              <SprintFacetMenu
-                label={fa ? 'برچسب' : 'Label'}
-                allLabel={fa ? 'همه' : 'All'}
-                value={filters.label}
-                options={options?.labels}
-                onChange={filters.setLabel}
-              />
-              <SprintFacetMenu
-                label={fa ? 'امتیاز' : 'Story points'}
-                allLabel={fa ? 'همه' : 'All'}
-                value={filters.storyPoint === null ? '' : String(filters.storyPoint)}
-                options={options?.story_points.map(String)}
-                onChange={(value) => filters.setStoryPoint(value === '' ? null : Number(value))}
-              />
-            </>
-          )}
         </div>
       </div>
     </section>

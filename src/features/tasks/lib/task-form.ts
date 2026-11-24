@@ -52,7 +52,6 @@ export function validateTaskDraft(
   columns: readonly TaskColumnOption[],
   locale: 'en' | 'fa',
   example: boolean,
-  apiMode = false,
 ): TaskErrors {
   const fa = locale === 'fa';
   const errors: TaskErrors = {};
@@ -62,19 +61,17 @@ export function validateTaskDraft(
       : example
         ? 'Enter an example task title.'
         : 'Enter a task title.';
-  else if (!example && draft.title.trim().length > (apiMode ? 255 : 160))
+  else if (!example && draft.title.trim().length > 160)
     errors.title = fa
       ? 'عنوان باید حداکثر ۱۶۰ نویسه باشد.'
-      : `Keep the task title within ${apiMode ? 255 : 160} characters.`;
+      : 'Keep the task title within 160 characters.';
   if (!columns.some((column) => column.id === draft.columnId))
     errors.columnId = fa ? 'یک فهرست موجود را انتخاب کنید.' : 'Choose an available list.';
   const value = normalizeDigits(draft.points).trim();
-  if (value && (!Number.isSafeInteger(Number(value)) || Number(value) < (apiMode ? 1 : 0)))
+  if (value && (!Number.isSafeInteger(Number(value)) || Number(value) < 0))
     errors.points = fa
       ? 'امتیاز باید عدد صحیح نامنفی باشد.'
-      : apiMode
-        ? 'Enter a positive integer number of points.'
-        : 'Enter a non-negative integer number of points.';
+      : 'Enter a non-negative integer number of points.';
   if (draft.dueDate && !z.iso.datetime({ offset: true }).safeParse(draft.dueDate).success)
     errors.dueDate = fa
       ? 'تاریخ و زمان را همراه منطقهٔ زمانی وارد کنید.'

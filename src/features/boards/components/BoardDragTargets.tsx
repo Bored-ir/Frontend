@@ -12,7 +12,6 @@ import type { BoardColumn, BoardLocale } from '../types/board-types';
 type ColumnProps = {
   column: BoardColumn;
   disabled?: boolean;
-  taskDropDisabled?: boolean;
   index: number;
   count: number;
   active: boolean;
@@ -22,7 +21,6 @@ type ColumnProps = {
 export function BoardStatusTab({
   column,
   disabled = false,
-  taskDropDisabled = disabled,
   index,
   count,
   active,
@@ -50,7 +48,7 @@ export function BoardStatusTab({
     id: `tab-list:${column.id}`,
     type: 'task-list',
     accept: 'task',
-    disabled: taskDropDisabled || !mobile,
+    disabled: disabled || !mobile,
     data: { columnId: column.id, count },
   });
   const registeredHandle = useBoardDragHandle(`tab:${column.id}`, handleRef);
@@ -69,11 +67,10 @@ export function BoardStatusTab({
           size="sm"
           aria-pressed={active}
           aria-controls={`column-${column.id}`}
-          title={name}
           onClick={onSelect}
         >
           <span className={`sprint-status-dot tone-${column.tone}`} />
-          <span className="sprint-status-label">{name}</span>
+          {name}
           <span>{count}</span>
         </Button>
       </div>
@@ -94,7 +91,6 @@ export function BoardStatusTab({
 export function BoardColumnSlot({
   column,
   disabled = false,
-  taskDropDisabled = disabled,
   index,
   count,
   active,
@@ -126,7 +122,7 @@ export function BoardColumnSlot({
     accept: 'task',
     collisionPriority: -1,
     data: { columnId: column.id, count },
-    disabled: taskDropDisabled || (mobile && !active),
+    disabled: disabled || (mobile && !active),
   });
   const registeredHandle = useBoardDragHandle(`column:${column.id}`, handleRef);
   const name = locale === 'fa' ? column.persian : column.name;

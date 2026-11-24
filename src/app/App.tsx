@@ -5,7 +5,7 @@ import { BurndownPreview } from '../features/burndown/dev/BurndownPreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
-import { navigate, parseEntityId, usePathname } from '../shared/hooks/usePathname';
+import { navigate, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
 const CatalogApp = lazy(() =>
@@ -53,21 +53,6 @@ export function App() {
     return <UiKitDemoPage />;
   }
 
-  const boardId = parseEntityId(/^\/boards\/([^/]+)\/?$/.exec(pathname)?.[1]);
-  if (pathname === '/sprint-board' || boardId !== null) {
-    return (
-      <Suspense
-        fallback={
-          <main className="p-6 text-text" role="status">
-            Loading sprint board…
-          </main>
-        }
-      >
-        <SprintBoardPage key={boardId ?? 'sprint-board'} boardId={boardId ?? undefined} />
-      </Suspense>
-    );
-  }
-
   if (
     pathname === '/home' ||
     pathname === '/workspaces' ||
@@ -99,6 +84,20 @@ export function App() {
 
   if (pathname === '/ui-kit-glass') {
     return <GlassKitDemoPage />;
+  }
+
+  if (pathname === '/sprint-board') {
+    return (
+      <Suspense
+        fallback={
+          <main className="p-6 text-text" role="status">
+            Loading sprint board…
+          </main>
+        }
+      >
+        <SprintBoardPage />
+      </Suspense>
+    );
   }
 
   if (pathname === '/ui-kit-header') {

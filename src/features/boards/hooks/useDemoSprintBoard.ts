@@ -162,7 +162,7 @@ export function useDemoSprintBoard() {
     reorderColumn: (id: string, direction: -1 | 1) =>
       dispatch({ type: 'reorder-column', id, direction }),
     moveColumn: (id: string, index: number) => dispatch({ type: 'move-column', id, index }),
-    moveTask: (id: string, columnId: string, index = Number.MAX_SAFE_INTEGER) =>
+    moveTask: (id: string, columnId: string, index: number) =>
       dispatch({ type: 'move-task', id, columnId, index }),
     addComment: (id: string, body: string) => {
       if (body.trim())

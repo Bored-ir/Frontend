@@ -4,12 +4,7 @@ import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
 import { InlineAlert } from '../../../shared/ui/feedback/InlineAlert';
 import type { UiSurface } from '../../../shared/ui/glass';
-import type {
-  TaskColumnOption,
-  TaskInput,
-  TaskPerson,
-  TaskAssignmentRoster,
-} from '../types/task-types';
+import type { TaskColumnOption, TaskInput, TaskPerson } from '../types/task-types';
 import {
   makeTaskDraft,
   taskInputFromDraft,
@@ -20,10 +15,6 @@ import { TaskCreateFields } from './TaskCreateFields';
 import './task-form.css';
 
 export type CreateTaskModalProps = {
-  apiOptions?: { labels: Array<{ id: number; name: string }>; roster: TaskAssignmentRoster };
-  editing?: boolean;
-  sprintNumber?: number | undefined;
-  disabled?: boolean;
   open: boolean;
   onClose: () => void;
   onCreate: (task: TaskInput) => void | Promise<void>;
@@ -48,10 +39,6 @@ export function CreateTaskModal(props: CreateTaskModalProps) {
 }
 
 function TaskFormDialog({
-  apiOptions,
-  editing = false,
-  sprintNumber,
-  disabled = false,
   open,
   onClose,
   onCreate,
@@ -60,42 +47,32 @@ function TaskFormDialog({
   people = [],
   initialTask,
   presentation = 'sprint',
-  surface: requestedSurface,
+  surface = 'solid',
   locale = 'en',
 }: CreateTaskModalProps) {
   const example = presentation === 'example';
-  const surface = requestedSurface ?? (example ? 'solid' : 'glass');
   const fa = locale === 'fa';
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
-  const [draft, setDraft] = useState(() =>
-    makeTaskDraft(
-      initialColumnId,
-      apiOptions && initialTask ? { ...initialTask, checklist: [] } : initialTask,
-    ),
-  );
+  const [draft, setDraft] = useState(() => makeTaskDraft(initialColumnId, initialTask));
   const [errors, setErrors] = useState<TaskErrors>({});
   const [pending, setPending] = useState(false);
-  const title = editing
-    ? fa
-      ? 'ویرایش وظیفه'
-      : 'Edit task'
-    : example
-      ? 'Create example task'
-      : presentation === 'dossier'
-        ? fa
-          ? 'پروندهٔ وظیفهٔ جدید'
-          : 'New Task Dossier'
-        : fa
-          ? 'ایجاد وظیفه'
-          : 'Create Task';
+  const title = example
+    ? 'Create example task'
+    : presentation === 'dossier'
+      ? fa
+        ? 'پروندهٔ وظیفهٔ جدید'
+        : 'New Task Dossier'
+      : fa
+        ? 'ایجاد وظیفه'
+        : 'Create Task';
   const titleLabel = example ? 'Example task title' : fa ? 'عنوان وظیفه' : 'Task summary';
   const columnLabel = example ? 'Example task status' : fa ? 'فهرست / وضعیت' : 'Column / status';
   const errorCount = Object.keys(errors).length;
   async function submit() {
-    if (submitting.current || disabled) return;
-    const nextErrors = validateTaskDraft(draft, columns, locale, example, Boolean(apiOptions));
+    if (submitting.current) return;
+    const nextErrors = validateTaskDraft(draft, columns, locale, example);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       requestAnimationFrame(() =>
@@ -112,13 +89,9 @@ function TaskFormDialog({
       onClose();
     } catch {
       setErrors({
-        submit: editing
-          ? fa
-            ? 'ذخیرهٔ وظیفه انجام نشد. اطلاعات حفظ شده؛ دوباره تلاش کنید.'
-            : 'The task could not be saved. Your draft is preserved. Please try again.'
-          : fa
-            ? 'ایجاد وظیفه انجام نشد. اطلاعات حفظ شده؛ دوباره تلاش کنید.'
-            : 'The task could not be created. Your draft is preserved. Please try again.',
+        submit: fa
+          ? 'ایجاد وظیفه انجام نشد. اطلاعات حفظ شده؛ دوباره تلاش کنید.'
+          : 'The task could not be created. Your draft is preserved. Please try again.',
       });
     } finally {
       submitting.current = false;
@@ -138,13 +111,10 @@ function TaskFormDialog({
       description={
         example
           ? 'Synthetic gallery data only.'
-          : sprintNumber !== undefined
-            ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')} · ${fa ? 'چرخهٔ فعال' : 'Active cycle'}`
-            : fa
-              ? 'اطلاعات وظیفه'
-              : 'Task details'
+          : fa
+            ? 'اسپرینت ۰۹ · چرخهٔ فعال'
+            : 'Sprint 09 · Active Cycle'
       }
-      classNames={example ? {} : { header: 'task-create-header', body: 'task-create-body' }}
       surface={surface}
       {...(!example
         ? {
@@ -156,7 +126,7 @@ function TaskFormDialog({
           {!example && (
             <span className="task-form-shortcut">
               <kbd>↵</kbd> {fa ? 'ایجاد وظیفه' : 'create task'}{' '}
-              {!apiOptions && <span>· {fa ? 'محلی' : 'local only'}</span>}
+              <span>· {fa ? 'محلی' : 'local only'}</span>
             </span>
           )}
           <Button
@@ -171,18 +141,9 @@ function TaskFormDialog({
             type="submit"
             form={formId}
             loading={pending}
-            disabled={disabled}
             className={example ? undefined : 'board-gradient-button'}
           >
-            {editing
-              ? fa
-                ? 'ذخیره'
-                : 'Save task'
-              : example
-                ? 'Add example'
-                : fa
-                  ? 'ایجاد وظیفه'
-                  : 'Create Task'}
+            {example ? 'Add example' : fa ? 'ایجاد وظیفه' : 'Create Task'}
             {!example && errorCount > 0 && (
               <span className="task-form-error-count" aria-hidden="true">
                 {errorCount} {fa ? 'خطا' : 'errors'}
@@ -215,45 +176,41 @@ function TaskFormDialog({
             ))}
           </InlineAlert>
         )}
-        <fieldset className="contents" disabled={disabled || pending}>
-          <TextInput
-            label={titleLabel}
-            name="title"
-            value={draft.title}
-            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-            {...(errors.title ? { error: errors.title } : {})}
+        <TextInput
+          label={titleLabel}
+          name="title"
+          value={draft.title}
+          onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+          {...(errors.title ? { error: errors.title } : {})}
+          surface={surface}
+          required
+          disabled={pending}
+          placeholder={example ? '' : fa ? 'چه کاری باید انجام شود؟' : 'What needs to be done?'}
+        />
+        <div className={example ? undefined : 'task-form-grid'}>
+          <SelectField
+            label={columnLabel}
+            name="columnId"
+            value={draft.columnId}
+            onValueChange={(columnId) => setDraft({ ...draft, columnId })}
             surface={surface}
+            options={columns.map((column) => ({ value: column.id, label: column.name }))}
             required
             disabled={pending}
-            placeholder={example ? '' : fa ? 'چه کاری باید انجام شود؟' : 'What needs to be done?'}
+            {...(errors.columnId ? { error: errors.columnId } : {})}
           />
-          <div className={example ? undefined : 'task-form-grid'}>
-            <SelectField
-              label={columnLabel}
-              name="columnId"
-              value={draft.columnId}
-              onValueChange={(columnId) => setDraft({ ...draft, columnId })}
-              surface={surface}
-              options={columns.map((column) => ({ value: column.id, label: column.name }))}
-              required
-              requiredLabel={fa ? 'الزامی' : 'Required'}
+          {!example && (
+            <TaskCreateFields
+              draft={draft}
+              onChange={setDraft}
+              errors={errors}
+              people={people}
               disabled={pending}
-              {...(errors.columnId ? { error: errors.columnId } : {})}
+              locale={locale}
+              surface={surface}
             />
-            {!example && (
-              <TaskCreateFields
-                apiOptions={apiOptions}
-                draft={draft}
-                onChange={setDraft}
-                errors={errors}
-                people={people}
-                disabled={pending}
-                locale={locale}
-                surface={surface}
-              />
-            )}
-          </div>
-        </fieldset>
+          )}
+        </div>
       </form>
     </Modal>
   );
