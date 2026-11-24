@@ -13,11 +13,12 @@ import {
   XIcon,
 } from '../../../shared/ui/primitives/icons';
 import { boardCopy } from '../lib/board-copy';
-import type { BoardLocale } from '../types/board-types';
+import type { BoardLocale, BoardAccount } from '../types/board-types';
 
 export function SprintBoardNavigation({
   open,
   apiMode = false,
+  account,
   locale,
   workspace,
   presentation,
@@ -27,6 +28,7 @@ export function SprintBoardNavigation({
 }: {
   open: boolean;
   apiMode?: boolean;
+  account?: BoardAccount | undefined;
   locale: BoardLocale;
   workspace: string;
   presentation: 'inline' | 'drawer';
@@ -59,7 +61,12 @@ export function SprintBoardNavigation({
           id: 'main',
           label: copy.workspace,
           items: [
-            { id: 'home', label: copy.home, href: '/ui-kit', icon: <DashboardIcon /> },
+            {
+              id: 'home',
+              label: copy.home,
+              href: apiMode ? '/home' : '/ui-kit',
+              icon: <DashboardIcon />,
+            },
             {
               id: 'sprints',
               label: copy.sprints,
@@ -86,7 +93,7 @@ export function SprintBoardNavigation({
         },
       ]}
       onNavigate={(id) => {
-        if (id === 'home') navigate('/ui-kit');
+        if (id === 'home') navigate(apiMode ? '/home' : '/ui-kit');
       }}
       workspace={{
         name: workspace,
@@ -102,14 +109,10 @@ export function SprintBoardNavigation({
         ],
       }}
       profile={{
-        name: apiMode ? '?' : 'Aria Chen',
-        description: apiMode
-          ? locale === 'fa'
-            ? 'هویت متصل نیست'
-            : 'Identity unavailable'
-          : locale === 'fa'
-            ? 'مهندس ارشد · نمونه'
-            : 'Staff Engineer · Sample',
+        name: account?.name ?? 'Aria Chen',
+        description:
+          account?.description ??
+          (locale === 'fa' ? 'مهندس ارشد · نمونه' : 'Staff Engineer · Sample'),
         menuLabel: locale === 'fa' ? 'منوی حساب کاربری' : 'Account menu',
         items: [
           { id: 'profile', label: copy.profile, onSelect: onProfile },
@@ -120,8 +123,9 @@ export function SprintBoardNavigation({
           },
           {
             id: 'logout',
-            label: locale === 'fa' ? 'خروج (بدون اتصال)' : 'Sign out (not connected)',
-            disabled: true,
+            label: locale === 'fa' ? 'خروج' : 'Sign out',
+            disabled: !account || account.loggingOut,
+            ...(account ? { onSelect: account.onLogout } : {}),
           },
         ],
       }}
@@ -140,8 +144,8 @@ export function SprintBoardNavigation({
             <p>
               {apiMode
                 ? locale === 'fa'
-                  ? 'داده‌های واقعی؛ ذخیرهٔ وظیفه هنوز پشتیبانی نمی‌شود.'
-                  : 'Live data. Task writes are unavailable.'
+                  ? 'تغییرات مجاز با تأیید سرور ذخیره می‌شوند.'
+                  : 'Permitted changes are saved after server confirmation.'
                 : copy.localDescription}
             </p>
             <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>

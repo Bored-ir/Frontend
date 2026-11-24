@@ -17,6 +17,8 @@ const pointer = PointerSensor.configure({
 export function BoardDragProvider({
   children,
   persistent = false,
+  canMoveLists = true,
+  canMoveTasks = true,
   locale,
   onMoveColumn,
   onMoveTask,
@@ -24,10 +26,12 @@ export function BoardDragProvider({
 }: {
   children: ReactNode;
   persistent?: boolean;
+  canMoveLists?: boolean;
+  canMoveTasks?: boolean;
   locale: BoardLocale;
   onDraggingChange: (dragging: boolean) => void;
   onMoveColumn: (id: string, index: number) => void | Promise<void>;
-  onMoveTask: (id: string, columnId: string, index: number) => void;
+  onMoveTask: (id: string, columnId: string, index: number) => void | Promise<void>;
 }) {
   const reducedMotion = useBoardMedia('(prefers-reduced-motion: reduce)');
   const [announcement, setAnnouncement] = useState('');
@@ -56,6 +60,10 @@ export function BoardDragProvider({
       setAnnouncement(fa ? 'جابه‌جایی لغو شد.' : 'Move canceled.');
       return;
     }
+    if ((source.type === 'column' && !canMoveLists) || (source.type === 'task' && !canMoveTasks)) {
+      setAnnouncement(fa ? 'جابه‌جایی مجاز نیست.' : 'Movement is not permitted.');
+      return;
+    }
     const id = source.type === 'column' ? String(source.data.columnId) : String(source.data.taskId);
     if (source.type === 'column' && isSortable(target)) {
       if (persistent) setAnnouncement(fa ? 'در حال ذخیره…' : 'Saving list position…');
@@ -80,13 +88,18 @@ export function BoardDragProvider({
           : isSortable(target)
             ? target.index
             : 0;
-      onMoveTask(id, columnId, index);
+      try {
+        await onMoveTask(id, columnId, index);
+      } catch {
+        setAnnouncement(fa ? 'ذخیره انجام نشد.' : 'Card position was not saved.');
+        return;
+      }
     }
     setAnnouncement(
       persistent
         ? fa
           ? 'موقعیت فهرست با سرور هماهنگ شد.'
-          : 'List position reconciled with the server.'
+          : 'Position reconciled with the server.'
         : fa
           ? 'ترتیب در این جلسه ذخیره شد.'
           : 'Arrangement saved for this session.',

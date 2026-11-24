@@ -119,6 +119,10 @@ test('submits one category, an exact backend priority and the unchanged offset t
       open
       columns={columns}
       initialColumnId="todo"
+      initialTask={taskInputFromDraft({
+        ...makeTaskDraft('todo'),
+        dueDate: '2026-11-12T00:15:00+03:30',
+      })}
       onCreate={create}
       onClose={() => {}}
     />,
@@ -133,9 +137,6 @@ test('submits one category, an exact backend priority and the unchanged offset t
   fireEvent.click(screen.getByRole('button', { name: 'Priority' }));
   expect(screen.getAllByRole('option')).toHaveLength(6);
   fireEvent.click(screen.getByRole('option', { name: 'Very High' }));
-  fireEvent.change(screen.getByLabelText('Due date-time'), {
-    target: { value: '2026-11-12T00:15:00+03:30' },
-  });
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
   await waitFor(() =>
     expect(create).toHaveBeenCalledWith(

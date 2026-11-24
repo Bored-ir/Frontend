@@ -12,7 +12,11 @@ type BoardAction =
   | { type: 'move-column'; id: string; index: number }
   | { type: 'move-task'; id: string; columnId: string; index: number }
   | { type: 'add-task'; task: SprintTask }
-  | { type: 'update-task'; id: string; changes: Partial<TaskInput> }
+  | {
+      type: 'update-task';
+      id: string;
+      changes: Partial<TaskInput & Pick<SprintTask, 'isCompleted'>>;
+    }
   | { type: 'comment'; id: string; body: string; commentId: string; createdAt: string };
 
 export function sprintBoardReducer(state: SprintBoardData, action: BoardAction): SprintBoardData {
@@ -156,13 +160,15 @@ export function useDemoSprintBoard() {
     createTask,
     updateTask: (id: string, changes: Partial<TaskInput>) =>
       dispatch({ type: 'update-task', id, changes }),
+    completeTask: async (id: string, isCompleted: boolean) =>
+      dispatch({ type: 'update-task', id, changes: { isCompleted } }),
     renameColumn: (id: string, name: string) => {
       if (name.trim()) dispatch({ type: 'rename-column', id, name: name.trim() });
     },
     reorderColumn: (id: string, direction: -1 | 1) =>
       dispatch({ type: 'reorder-column', id, direction }),
     moveColumn: (id: string, index: number) => dispatch({ type: 'move-column', id, index }),
-    moveTask: (id: string, columnId: string, index: number) =>
+    moveTask: (id: string, columnId: string, index = Number.MAX_SAFE_INTEGER) =>
       dispatch({ type: 'move-task', id, columnId, index }),
     addComment: (id: string, body: string) => {
       if (body.trim())

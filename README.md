@@ -5,9 +5,10 @@ board directories, workspace overview, board details and device-local favorites.
 [presentation walkthrough](docs/presentation.md) for the suggested route order and API/demo boundaries.
 
 The interactive Sprint Board prototype is available at `/sprint-board?mode=demo`. Add `&theme=dark`,
-`&theme=light`, `&lang=fa` or `&task=kb-101` to inspect reference states. Demo lists, tasks, comments
-and checklists reset on reload. `/sprint-board?board=<id>` uses the authenticated board API for
-reads and list operations; task writes remain unavailable. See the
+`&theme=light`, `&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments
+and checklists reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
+authenticated session for board/task writes, independent completion/reopening, checklists and comments.
+The complete roster loads separately; assignment additions await documented roster user IDs. See the
 [Sprint Board guide](docs/product/sprint-board.md) and [API gaps](docs/api-gaps.md).
 
 React, TypeScript and Tailwind frontend, using the foundation from `main` and the original UI kit
@@ -132,7 +133,8 @@ text Bun lockfile as the only dependency lockfile in this repository. See [AGENT
 The authenticated shell supports `/home`, `/workspaces`, `/boards`, `/boards/starred`,
 `/workspaces/:workspaceId` and `/boards/:boardId`. Log in first; JWT tokens stay in memory and a
 hard reload requires login again. All normal product routes use the configured API. `/boards/:id`
-is an API-backed landing page; full Kanban is separate. No production fixture fallback exists.
+opens that board’s API-backed Kanban view. `/sprint-board?board=<id>` remains available as a legacy
+entry point. No production fixture fallback exists.
 Stars are local device preferences scoped to a numeric account identity (session-only otherwise),
 not server favorites. Theme/language preferences are shared across pages and portaled dialogs.
 
