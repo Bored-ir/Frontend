@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 
 import { RetrospectivePreview } from '../features/retrospectives/dev/RetrospectivePreview';
+import { BurndownPreview } from '../features/burndown/dev/BurndownPreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
@@ -120,6 +121,10 @@ export function App() {
 
   if (import.meta.env.DEV && pathname === '/dev/retrospective') {
     return <RetrospectivePreview />;
+  }
+
+  if (import.meta.env.DEV && pathname === '/dev/burndown') {
+    return <BurndownPreview />;
   }
 
   return (

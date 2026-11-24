@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AdvancedKitExamples } from './AdvancedKitExamples';
+import { DatePickerExamples } from './DatePickerExamples';
 
 import {
   graphiteSunset,
@@ -349,6 +350,7 @@ function GlassKitContent() {
               }
             />
             <DatePickerPopover
+              surface="glass"
               value={selectedDate}
               onChange={setSelectedDate}
               trigger={
@@ -529,6 +531,7 @@ function GlassKitContent() {
           </div>
         </GlassSection>
         <AdvancedKitExamples surface="glass" />
+        <DatePickerExamples surface="glass" />
       </main>
 
       <Modal

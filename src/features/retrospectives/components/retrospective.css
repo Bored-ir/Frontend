@@ -397,6 +397,34 @@ dialog[lang='fa'] {
   block-size: 0.875rem;
 }
 
+.retro-visibility-action[aria-pressed='true'] {
+  color: var(--kb-primary);
+}
+
+.retro-visibility-action[aria-pressed='false'] {
+  color: var(--kb-text-muted);
+}
+
+.retro-visibility-action {
+  inline-size: 2rem;
+  min-inline-size: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.retro-visibility-action:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--kb-primary);
+}
+
+.retro-visibility-action svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
 .retro-review-actions .retro-review-action + .retro-review-action {
   border-inline-start: 1px solid color-mix(in srgb, var(--kb-text) 16%, transparent);
 }

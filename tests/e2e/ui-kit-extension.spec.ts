@@ -252,7 +252,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
           await rtl.getByRole('button', { name: 'تاریخ میلادی' }).click();
           const calendar = page.getByRole('dialog', { name: 'تاریخ میلادی' });
           await expect(calendar).toHaveCSS('direction', 'rtl');
-          await expect(calendar).toHaveAttribute('lang', 'fa');
+          await expect(calendar).toHaveAttribute('lang', 'fa-IR');
           await expect(calendar.locator('[role="grid"] button[tabindex="0"]')).toBeFocused();
           const bounds = await calendar.boundingBox();
           expect(bounds?.x).toBeGreaterThanOrEqual(7);

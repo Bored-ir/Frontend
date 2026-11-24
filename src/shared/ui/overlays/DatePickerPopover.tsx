@@ -1,8 +1,8 @@
 import {
   cloneElement,
+  isValidElement,
   useCallback,
   useEffect,
-  isValidElement,
   useId,
   useRef,
   useState,
@@ -37,11 +37,11 @@ export function DatePickerPopover({
   trigger,
   value,
   onChange,
-  label = 'Pick a date',
+  calendar = 'gregory',
+  label = calendar === 'persian' ? 'انتخاب تاریخ' : 'Pick a date',
   className,
   locale,
-  weekStartsOn,
-  labels,
+  dir = calendar === 'persian' ? 'rtl' : undefined,
   onOpenChange,
   disabled = false,
   ...pickerProps
@@ -108,7 +108,12 @@ export function DatePickerPopover({
   );
 
   return (
-    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+    <div
+      ref={rootRef}
+      lang={locale ?? (calendar === 'persian' ? 'fa-IR' : undefined)}
+      dir={dir}
+      className={cn('relative inline-flex', className)}
+    >
       {renderedTrigger}
       {open && typeof document !== 'undefined' ? (
         <OverlayPortal>
@@ -127,9 +132,9 @@ export function DatePickerPopover({
               {...pickerProps}
               disabled={disabled || saving}
               value={value}
+              calendar={calendar}
               {...(locale ? { locale } : {})}
-              {...(weekStartsOn !== undefined ? { weekStartsOn } : {})}
-              {...(labels ? { labels } : {})}
+              {...(dir ? { dir } : {})}
               onChange={(next) => {
                 if (busy.current || disabled) return;
                 busy.current = true;
