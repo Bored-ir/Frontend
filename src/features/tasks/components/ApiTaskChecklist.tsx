@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { TextInput } from '../../../shared/ui/primitives/Input';
-import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
+import { Checklist } from '../../../shared/ui/compositions/Checklist';
+import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { Modal } from '../../../shared/ui/overlays/Modal';
+import { MoreIcon, PencilIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { formatChecklistCompletion } from '../lib/task-checklist';
 import type { SprintTask, TaskChecklistAction } from '../types/task-types';
 
 export function ApiTaskChecklist({
@@ -26,6 +29,14 @@ export function ApiTaskChecklist({
   const [pending, setPending] = useState(false);
   const [remove, setRemove] = useState<TaskChecklistAction | null>(null);
   const busy = useRef(false);
+  const checklistId = task.checklistId;
+  const draftLabel = checklistId
+    ? fa
+      ? 'زیرکار جدید'
+      : 'New checklist item'
+    : fa
+      ? 'نام چک‌لیست'
+      : 'Checklist title';
   async function save(action: TaskChecklistAction, done?: () => void) {
     if (busy.current) return;
     busy.current = true;
@@ -44,60 +55,90 @@ export function ApiTaskChecklist({
     }
   }
   return (
-    <section className="space-y-3" aria-label={fa ? 'چک‌لیست' : 'Checklist'}>
-      <h3>{task.checklistTitle ?? (fa ? 'چک‌لیست' : 'Checklist')}</h3>
-      {error && <p role="alert">{error}</p>}
-      <fieldset disabled={pending} className="space-y-3">
-        {canManage && task.checklistId && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setEditing('title');
-              setText(task.checklistTitle ?? '');
-            }}
-          >
-            {fa ? 'ویرایش نام چک‌لیست' : 'Rename checklist'}
-          </Button>
-        )}
-        {task.checklist.map((item) => (
-          <div key={item.id} className="flex flex-wrap items-center gap-2">
-            <Checkbox
-              label={item.label}
-              checked={item.completed}
-              disabled={!canToggle}
-              onChange={(event) => {
-                void save({
-                  type: 'update-item',
-                  id: Number(item.id),
-                  is_completed: event.target.checked,
-                });
-              }}
-            />
-            <Button
-              disabled={!canManage}
-              variant="ghost"
-              size="sm"
-              aria-label={`${fa ? 'ویرایش' : 'Edit item'}: ${item.label}`}
-              onClick={() => {
-                setEditing(item.id);
-                setText(item.label);
-              }}
-            >
-              {fa ? 'ویرایش' : 'Edit'}
-            </Button>
-            <Button
-              disabled={!canManage}
-              variant="ghost"
-              size="sm"
-              aria-label={`${fa ? 'حذف' : 'Delete item'}: ${item.label}`}
-              onClick={() => setRemove({ type: 'remove-item', id: Number(item.id) })}
-            >
-              {fa ? 'حذف' : 'Delete'}
-            </Button>
-          </div>
-        ))}
+    <div className="min-w-0 space-y-3">
+      {error && (
+        <p role="alert" className="text-sm text-danger-foreground [overflow-wrap:anywhere]">
+          {error}
+        </p>
+      )}
+      <fieldset disabled={pending} className="min-w-0 space-y-3">
+        <Checklist
+          surface="glass"
+          title={task.checklistTitle ?? (fa ? 'چک‌لیست' : 'Checklist')}
+          items={task.checklist}
+          formatProgress={(completed, total) => formatChecklistCompletion(locale, completed, total)}
+          disabled={!canToggle || pending}
+          onToggle={(id, completed) => {
+            void save({ type: 'update-item', id: Number(id), is_completed: completed });
+          }}
+          {...(fa
+            ? {
+                labels: {
+                  empty: 'زیرکاری وجود ندارد.',
+                  completed: 'تکمیل‌شده',
+                  add: 'افزودن',
+                  newItem: 'زیرکار جدید',
+                },
+              }
+            : {})}
+          itemActions={(item) => (
+            <div className="sprint-checklist-item-actions">
+              <Button
+                disabled={!canManage}
+                variant="ghost"
+                size="icon"
+                aria-label={`${fa ? 'ویرایش' : 'Edit item'}: ${item.label}`}
+                onClick={() => {
+                  setEditing(item.id);
+                  setText(item.label);
+                }}
+              >
+                <PencilIcon />
+              </Button>
+              <Button
+                disabled={!canManage}
+                variant="ghost"
+                size="icon"
+                aria-label={`${fa ? 'حذف' : 'Delete item'}: ${item.label}`}
+                onClick={() => setRemove({ type: 'remove-item', id: Number(item.id) })}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          )}
+          headerActions={
+            canManage &&
+            checklistId && (
+              <DropdownMenu
+                label={fa ? 'گزینه‌های چک‌لیست' : 'Checklist actions'}
+                trigger={
+                  <Button variant="ghost" size="icon">
+                    <MoreIcon />
+                  </Button>
+                }
+                items={[
+                  {
+                    id: 'rename',
+                    label: fa ? 'ویرایش نام چک‌لیست' : 'Rename checklist',
+                    onSelect: () => {
+                      setEditing('title');
+                      setText(task.checklistTitle ?? '');
+                    },
+                  },
+                  {
+                    id: 'delete',
+                    label: fa ? 'حذف چک‌لیست' : 'Delete checklist',
+                    danger: true,
+                    onSelect: () => setRemove({ type: 'remove', id: checklistId }),
+                  },
+                ]}
+              />
+            )
+          }
+        />
         {canManage && editing && (
           <form
+            className="flex flex-wrap items-end"
             onSubmit={(event) => {
               event.preventDefault();
               void save(
@@ -109,22 +150,25 @@ export function ApiTaskChecklist({
             }}
           >
             <TextInput
+              surface="glass"
+              containerClassName="w-full min-w-0"
               label={fa ? 'متن' : 'Checklist text'}
               value={text}
               required
               maxLength={editing === 'title' ? 255 : 500}
               onChange={(event) => setText(event.target.value)}
             />
-            <Button type="submit" disabled={!text.trim()}>
+            <Button type="submit" size="sm" disabled={!text.trim()}>
               {fa ? 'ذخیره' : 'Save checklist text'}
             </Button>
-            <Button variant="ghost" onClick={() => setEditing(null)}>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
               {fa ? 'انصراف' : 'Cancel'}
             </Button>
           </form>
         )}
         {canManage && (
           <form
+            className="flex flex-wrap items-end"
             onSubmit={(event) => {
               event.preventDefault();
               void save(
@@ -136,38 +180,28 @@ export function ApiTaskChecklist({
             }}
           >
             <TextInput
-              label={
-                task.checklistId
-                  ? fa
-                    ? 'زیرکار جدید'
-                    : 'New checklist item'
-                  : fa
-                    ? 'نام چک‌لیست'
-                    : 'Checklist title'
+              surface="glass"
+              containerClassName="min-w-0 flex-1"
+              aria-label={draftLabel}
+              placeholder={
+                checklistId ? (fa ? 'افزودن زیرکار…' : 'Add checklist item…') : draftLabel
               }
               value={draft}
               required
               maxLength={task.checklistId ? 500 : 255}
               onChange={(event) => setDraft(event.target.value)}
             />
-            <Button type="submit" disabled={!draft.trim()}>
-              {task.checklistId
-                ? fa
-                  ? 'افزودن'
-                  : 'Add item'
-                : fa
-                  ? 'ایجاد چک‌لیست'
-                  : 'Create checklist'}
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              surface="glass"
+              aria-label={checklistId ? (fa ? 'افزودن زیرکار' : 'Add item') : undefined}
+              disabled={!draft.trim()}
+            >
+              {checklistId ? (fa ? 'افزودن' : 'Add') : fa ? 'ایجاد چک‌لیست' : 'Create checklist'}
             </Button>
           </form>
-        )}
-        {canManage && task.checklistId && (
-          <Button
-            variant="ghost"
-            onClick={() => setRemove({ type: 'remove', id: task.checklistId ?? 0 })}
-          >
-            {fa ? 'حذف چک‌لیست' : 'Delete checklist'}
-          </Button>
         )}
       </fieldset>
       <Modal
@@ -195,6 +229,6 @@ export function ApiTaskChecklist({
         <p>{fa ? 'این کار قابل بازگشت نیست.' : 'This cannot be undone.'}</p>
         {error && <p role="alert">{error}</p>}
       </Modal>
-    </section>
+    </div>
   );
 }

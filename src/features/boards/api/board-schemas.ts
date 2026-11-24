@@ -126,9 +126,9 @@ export const workspaceSchema = z.object({
 });
 export type WorkspaceDto = z.infer<typeof workspaceSchema>;
 
-// The contract names this member_id without an explicit mapping to assignable user IDs.
+// KarBoard uses member_id as the account user ID accepted by card assignment writes.
 export const boardMemberSchema = z.object({
-  member_id: integerId,
+  member_id: integerId.check(z.positive()),
   display_name: z.string(),
   avatar: z.nullable(z.url()),
   bio: z.string(),

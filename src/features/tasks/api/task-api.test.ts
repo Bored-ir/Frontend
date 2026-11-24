@@ -56,6 +56,40 @@ test('checklists and comments use separate validated endpoints and propagate den
     '/api/boards/comments/9/',
     expect.objectContaining({ method: 'DELETE' }),
   );
+  request.mockResolvedValue({ detail: 'Deleted' });
+  await expect(taskApi.removeComment(9)).resolves.toBeUndefined();
+  request.mockRejectedValue(new Error('Denied'));
+  await expect(taskApi.removeComment(9)).rejects.toThrow('Denied');
+});
+
+test('consumes documented card and checklist success shapes with omitted metadata', async () => {
+  const { created_at, updated_at, ...exampleCard } = detail;
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(exampleCard);
+  await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({ id: 10001, checklist: null });
+  await expect(taskApi.create(42, { title: 'New', board_list_id: 6 })).resolves.toMatchObject({
+    id: 10001,
+  });
+  const saved = await taskApi.update(42, 10001, { title: 'Updated' });
+  expect(mapTaskDetail(saved, mapCard(testCard, 6))).toMatchObject({
+    createdAt: created_at,
+    updatedAt: updated_at,
+  });
+  request.mockResolvedValue({ ...exampleCard, updated_at: 'invalid' });
+  await expect(taskApi.detail(42, 10001)).rejects.toThrow('unexpected response');
+
+  const item = {
+    id: 21,
+    content: 'Run retry tests',
+    story_point: 1,
+    is_completed: false,
+    position: 0,
+  };
+  request.mockResolvedValue(item);
+  await expect(taskApi.addItem(15, { content: item.content })).resolves.toEqual(item);
+  request.mockResolvedValue({ ...item, completed_by_user: '3' });
+  await expect(taskApi.addItem(15, { content: item.content })).rejects.toThrow(
+    'unexpected response',
+  );
 });
 
 test('completion and reopening write only the boolean and preserve canonical timestamps', async () => {

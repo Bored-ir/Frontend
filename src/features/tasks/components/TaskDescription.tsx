@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import type { UiSurface } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Textarea } from '../../../shared/ui/primitives/Input';
+import { PencilIcon } from '../../../shared/ui/primitives/icons';
 import type { SprintTask } from '../types/task-types';
 
 export function TaskDescription({
@@ -63,14 +64,14 @@ export function TaskDescription({
           <Button
             ref={editRef}
             variant="ghost"
-            surface={surface}
-            size="sm"
+            size="icon"
+            aria-label={fa ? 'ویرایش توضیحات' : 'Edit description'}
             onClick={() => {
               setFeedback(null);
               setDrafts((current) => ({ ...current, [task.id]: task.description }));
             }}
           >
-            {fa ? 'ویرایش توضیحات' : 'Edit description'}
+            <PencilIcon />
           </Button>
         )}
       </header>
@@ -113,7 +114,9 @@ export function TaskDescription({
           </div>
         </form>
       ) : (
-        <p>{task.description || (fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.')}</p>
+        <p className="sprint-description-copy" dir="auto">
+          {task.description || (fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.')}
+        </p>
       )}
       {error && <p role="alert">{error}</p>}
       {feedback?.id === task.id && (

@@ -64,11 +64,11 @@ export function SprintBoardView({
     ? {
         members:
           api.members.data?.map((member) => ({
-            memberId: member.member_id,
+            id: String(member.member_id),
             name: member.display_name,
             role: member.role_display,
           })) ?? [],
-        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'unmapped',
+        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'ready',
         onRetry: () => {
           void api.members.refetch();
         },
@@ -98,18 +98,7 @@ export function SprintBoardView({
       '',
   );
   const [deleteTarget, setDeleteTarget] = useState<BoardColumn | null>(null);
-  const {
-    query,
-    setQuery,
-    priority,
-    setPriority,
-    sort,
-    setSort,
-    myWork,
-    setMyWork,
-    clearFilters,
-    manualOrder,
-  } = filters;
+  const { query, setQuery, priority, myWork, setMyWork, clearFilters, manualOrder } = filters;
   const tasks = selectBoardTasks(board.data.tasks, board.data.people, locale, filters, apiMode);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -256,17 +245,23 @@ export function SprintBoardView({
           id="sprint-workspace"
           className="sprint-board-workspace"
           dir={locale === 'fa' ? 'rtl' : 'ltr'}
+          tabIndex={-1}
         >
           <div className="sprint-board-content">
             <SprintBoardHeader
               locale={locale}
               apiMode={apiMode}
               boardName={board.data.name}
+              description={board.data.description}
+              workspaceId={apiMode ? board.data.workspaceId : undefined}
               boardCategory={board.data.category}
               backgroundColor={board.data.backgroundColor}
               sprintDurationDays={board.data.sprintDurationDays}
               sprintNumber={board.data.sprintNumber}
               isArchived={board.data.isArchived}
+              timing={api?.status.data}
+              options={api?.options.data}
+              filters={filters}
               people={
                 apiMode
                   ? (api?.members.data?.map((member) => ({
@@ -275,33 +270,16 @@ export function SprintBoardView({
                     })) ?? [])
                   : board.data.people
               }
-              availablePriorities={api?.options.data?.priorities.map((p) => p.value)}
-              priority={priority}
-              onPriority={setPriority}
-              sort={sort}
-              onSort={setSort}
-              myWork={myWork}
-              onMyWork={() => setMyWork((value) => !value)}
             />
-            <p className="sprint-order-hint" role="status">
-              {apiMode
-                ? locale === 'fa'
-                  ? 'حالت API · تغییرات با دسترسی مجاز در سرور ذخیره می‌شوند.'
-                  : capabilities.taskWrites
-                    ? 'API mode · Changes are saved to the server.'
-                    : 'API mode · Viewing and comments. Board management is restricted.'
-                : locale === 'fa'
+            {!apiMode && (
+              <p className="sprint-order-hint" role="status">
+                {locale === 'fa'
                   ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
                   : 'Demo mode · Changes are local to this session.'}
-            </p>
-            {apiMode && board.data.description && <p>{board.data.description}</p>}
+              </p>
+            )}
             {apiMode && api ? (
-              <ApiBoardOverview
-                api={api}
-                filters={filters}
-                locale={locale}
-                summaryRef={summaryRef}
-              />
+              <ApiBoardOverview api={api} locale={locale} summaryRef={summaryRef} />
             ) : (
               <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
             )}
@@ -487,8 +465,18 @@ export function SprintBoardView({
         {...(template ? { initialTask: template } : {})}
         locale={locale}
         onCreate={async (input) => {
-          if (editingTask) await board.updateTask(editingTask, input);
-          else await board.createTask(input);
+          if (editingTask) {
+            const { assigneeId, assigneeIds = assigneeId ? [assigneeId] : [], ...changes } = input;
+            const originalIds =
+              template?.assigneeIds ?? (template?.assigneeId ? [template.assigneeId] : []);
+            const assignmentChanged =
+              originalIds.length !== assigneeIds.length ||
+              assigneeIds.some((id) => !originalIds.includes(id));
+            await board.updateTask(
+              editingTask,
+              assignmentChanged ? { ...changes, assigneeIds } : changes,
+            );
+          } else await board.createTask(input);
           setActiveColumn(input.columnId);
         }}
       />

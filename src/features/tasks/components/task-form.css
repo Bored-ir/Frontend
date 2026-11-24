@@ -286,9 +286,6 @@ dialog:has(> .task-create-dialog)::backdrop {
   color: var(--kb-text-muted);
   line-height: 1.6;
 }
-.task-roster-panel > button {
-  margin-block-start: 0.75rem;
-}
 @media (pointer: coarse) {
   .task-due-date-picker > button,
   .task-assignees-popover > button {

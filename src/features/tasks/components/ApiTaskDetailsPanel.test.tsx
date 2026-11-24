@@ -62,11 +62,11 @@ test('async detail/comment arrivals and pending transitions retain one checklist
   view.rerender(<ApiTaskDetailsPanel {...props} />);
   for (const mutationPending of [true, false, true, false]) {
     view.rerender(<ApiTaskDetailsPanel {...props} mutationPending={mutationPending} />);
-    expect(screen.getAllByRole('region', { name: 'Checklist' })).toHaveLength(1);
+    expect(screen.getAllByRole('region', { name: 'Steps' })).toHaveLength(1);
     expect(screen.getAllByRole('region', { name: 'Activity' })).toHaveLength(1);
   }
   expect(
-    within(screen.getByRole('region', { name: 'Checklist' })).getByRole('checkbox', {
+    within(screen.getByRole('region', { name: 'Steps' })).getByRole('checkbox', {
       name: 'Step',
     }),
   ).toBeEnabled();

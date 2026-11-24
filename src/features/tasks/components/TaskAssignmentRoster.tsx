@@ -1,7 +1,22 @@
 import { Button } from '../../../shared/ui/primitives/Button';
+import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import type { TaskAssignmentRoster as Roster } from '../types/task-types';
 
-export function TaskAssignmentRoster({ roster, locale }: { roster: Roster; locale: 'en' | 'fa' }) {
+export function TaskAssignmentRoster({
+  roster,
+  members,
+  selection,
+  onToggle,
+  disabled,
+  locale,
+}: {
+  roster: Roster;
+  members: Roster['members'];
+  selection: string[];
+  onToggle?: ((id: string, selected: boolean) => void) | undefined;
+  disabled: boolean;
+  locale: 'en' | 'fa';
+}) {
   const fa = locale === 'fa';
   return (
     <section aria-label={fa ? 'اعضای برد' : 'Board members'} className="space-y-2">
@@ -15,22 +30,26 @@ export function TaskAssignmentRoster({ roster, locale }: { roster: Roster; local
       ) : (
         <>
           <ul>
-            {roster.members.map((member) => (
-              <li key={member.memberId}>
-                {member.name} · {member.role}
+            {members.map((member) => (
+              <li key={member.id} className="flex items-center justify-between gap-2">
+                {onToggle ? (
+                  <Checkbox
+                    className="min-w-0 break-words"
+                    label={member.name}
+                    checked={selection.includes(member.id)}
+                    onChange={(event) => onToggle(member.id, event.currentTarget.checked)}
+                    disabled={disabled}
+                  />
+                ) : (
+                  <span className="min-w-0 break-words">{member.name}</span>
+                )}
+                {member.role && <span className="text-xs text-text-muted">{member.role}</span>}
               </li>
             ))}
           </ul>
-          {roster.members.length === 0 && (
-            <p>{fa ? 'عضوی برگردانده نشد.' : 'No members returned.'}</p>
-          )}
+          {members.length === 0 && <p>{fa ? 'عضوی برگردانده نشد.' : 'No members returned.'}</p>}
         </>
       )}
-      <p role="status">
-        {fa
-          ? 'افزودن مسئول موقتاً در دسترس نیست. مسئول‌های فعلی حفظ می‌شوند.'
-          : 'Adding assignees is temporarily unavailable. Existing assignees are preserved.'}
-      </p>
     </section>
   );
 }

@@ -61,7 +61,11 @@ function setup(manageable = true) {
         Object.assign(card, body);
         if (body.is_completed !== undefined)
           card.completed_at = body.is_completed ? testTime : null;
-        if (Array.isArray(body.assignee_ids) && !body.assignee_ids.length) card.assignees = [];
+        const assigneeIds = body.assignee_ids;
+        if (Array.isArray(assigneeIds))
+          card.assignees = testMembers
+            .filter((member) => assigneeIds.includes(member.member_id))
+            .map((member) => ({ id: member.member_id, display_name: member.display_name }));
         return Response.json(card);
       }
       if (path.endsWith('/lists/'))
@@ -203,6 +207,9 @@ test('ordinary members can toggle items and comment, while all management and mi
   await act(async () => {
     await expect(controller?.completeTask?.('10001', true)).rejects.toMatchObject({ status: 403 });
     await expect(controller?.moveTask('10001', '7', 0)).rejects.toMatchObject({ status: 403 });
+    await expect(controller?.updateTask('10001', { assigneeIds: ['700'] })).rejects.toMatchObject({
+      status: 403,
+    });
     await expect(controller?.renameColumn('6', 'Renamed')).rejects.toMatchObject({ status: 403 });
     await expect(
       controller?.editChecklist?.('10001', {
@@ -218,23 +225,21 @@ test('ordinary members can toggle items and comment, while all management and mi
     { path: '/api/boards/checklist-items/21/', body: { is_completed: true } },
   ]);
 });
-test('loads roster independently, preserves multiple assignments on unrelated updates, rejects guessed IDs, and clears explicitly', async () => {
+test('loads roster and sends numeric user IDs on assignment changes while unrelated updates omit them', async () => {
   const state = setup();
   await waitFor(() => expect(state.result.current.members.data).toEqual(testMembers));
   await waitFor(() => expect(state.result.current.capabilities.taskWrites).toBe(true));
   await act(async () => {
     await state.result.current.controller?.updateTask('10001', {
       title: 'Changed',
-      assigneeIds: ['10', '11'],
     });
   });
   expect(state.writes.at(-1)?.body).toEqual({ title: 'Changed' });
   await act(async () => {
-    await expect(
-      state.result.current.controller?.updateTask('10001', { assigneeIds: ['700'] }),
-    ).rejects.toThrow('user ID');
+    await state.result.current.controller?.updateTask('10001', { assigneeIds: ['700', '701'] });
   });
-  expect(state.writes).toHaveLength(1);
+  expect(state.writes.at(-1)?.body).toEqual({ assignee_ids: [700, 701] });
+  expect(state.result.current.controller?.data.tasks[0]?.assigneeIds).toEqual(['700', '701']);
   await act(async () => {
     await state.result.current.controller?.updateTask('10001', { assigneeIds: [] });
   });

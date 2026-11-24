@@ -36,7 +36,7 @@ type Props = {
   onAddList: () => void;
   onRename: (column: BoardColumn) => void;
   onReorder: (id: string, direction: -1 | 1) => void;
-  onMoveTask: (id: string, columnId: string, index: number) => void;
+  onMoveTask: (id: string, columnId: string, index?: number) => void;
   manualOrder: boolean;
   statusRef: Ref<HTMLElement>;
   onTaskOpenRef: (id: string, element: HTMLButtonElement | null) => void;
@@ -68,24 +68,27 @@ export function BoardColumns({
   const copy = boardCopy[locale];
   return (
     <>
-      <nav
-        ref={statusRef}
-        className="sprint-status-navigation"
-        aria-label={locale === 'fa' ? 'وضعیت وظایف' : 'Task statuses'}
-      >
-        {columns.map((column, index) => (
-          <BoardStatusTab
-            key={column.id}
-            column={column}
-            index={index}
-            count={tasks.filter((task) => task.columnId === column.id).length}
-            active={column.id === activeColumnId}
-            locale={locale}
-            disabled={mutationPending || !canManageLists}
-            taskDropDisabled={mutationPending || !canManageTasks}
-            onSelect={() => onActiveColumnChange(column.id)}
-          />
-        ))}
+      <h2 className="sr-only">{locale === 'fa' ? 'فهرست‌های وظایف' : 'Task lists'}</h2>
+      <div className="sprint-mobile-lists">
+        <nav
+          ref={statusRef}
+          className="sprint-status-navigation"
+          aria-label={locale === 'fa' ? 'وضعیت وظایف' : 'Task statuses'}
+        >
+          {columns.map((column, index) => (
+            <BoardStatusTab
+              key={column.id}
+              column={column}
+              index={index}
+              count={tasks.filter((task) => task.columnId === column.id).length}
+              active={column.id === activeColumnId}
+              locale={locale}
+              disabled={mutationPending || !canManageLists}
+              taskDropDisabled={mutationPending || !canManageTasks}
+              onSelect={() => onActiveColumnChange(column.id)}
+            />
+          ))}
+        </nav>
         <Button
           variant="ghost"
           size="icon"
@@ -95,7 +98,7 @@ export function BoardColumns({
         >
           <PlusIcon />
         </Button>
-      </nav>
+      </div>
       {!manualOrder && !apiMode && (
         <p className="sprint-order-hint" role="status">
           {locale === 'fa'
@@ -111,6 +114,9 @@ export function BoardColumns({
       >
         {columns.map((column, index) => {
           const columnTasks = tasks.filter((task) => task.columnId === column.id);
+          const columnName = locale === 'fa' ? column.persian : column.name;
+          const columnActions =
+            locale === 'fa' ? `عملیات فهرست ${columnName}` : `${columnName} actions`;
           return (
             <BoardColumnSlot
               key={column.id}
@@ -134,7 +140,7 @@ export function BoardColumns({
                     addButton: 'sprint-column-add',
                   }}
                   surface="glass"
-                  title={locale === 'fa' ? column.persian : column.name}
+                  title={columnName}
                   count={columnTasks.length}
                   emptyMessage={copy.empty}
                   className={`sprint-column tone-${column.tone}`}
@@ -147,13 +153,13 @@ export function BoardColumns({
                     <div className="sprint-column-actions">
                       {handle}
                       <DropdownMenu
-                        label={`${column.name} actions`}
+                        label={columnActions}
                         trigger={
                           <Button
                             className="sprint-column-action"
                             variant="ghost"
                             size="icon"
-                            aria-label={`${column.name} actions`}
+                            aria-label={columnActions}
                           >
                             <MoreIcon />
                           </Button>
@@ -204,11 +210,14 @@ export function BoardColumns({
                       (task.assigneeIds ?? [task.assigneeId]).includes(person.id),
                     );
                     const checked = task.checklist.filter((item) => item.completed).length;
+                    const taskKey = formatTaskKey(task.cardNumber ?? task.backendId);
+                    const taskActions =
+                      locale === 'fa' ? `عملیات وظیفهٔ ${taskKey}` : `Actions for ${taskKey}`;
                     return (
                       <BoardTaskSlot
                         key={task.id}
                         id={task.id}
-                        taskKey={formatTaskKey(task.cardNumber ?? task.backendId)}
+                        taskKey={taskKey}
                         title={task.title}
                         columnId={column.id}
                         index={taskIndex}
@@ -218,7 +227,7 @@ export function BoardColumns({
                         <SprintTaskCard
                           openRef={(element) => onTaskOpenRef(task.id, element)}
                           title={task.title}
-                          taskId={formatTaskKey(task.cardNumber ?? task.backendId)}
+                          taskId={taskKey}
                           selected={selectedId === task.id}
                           onOpen={() => onSelect(task)}
                           completed={
@@ -226,13 +235,9 @@ export function BoardColumns({
                           }
                           actions={
                             <DropdownMenu
-                              label={`Actions for ${formatTaskKey(task.cardNumber ?? task.backendId)}`}
+                              label={taskActions}
                               trigger={
-                                <Button
-                                  variant="outline"
-                                  size="icon"
-                                  aria-label={`Actions for ${formatTaskKey(task.cardNumber ?? task.backendId)}`}
-                                >
+                                <Button variant="outline" size="icon" aria-label={taskActions}>
                                   <MoreIcon />
                                 </Button>
                               }
@@ -275,8 +280,7 @@ export function BoardColumns({
                                     id: `move-${item.id}`,
                                     disabled: !canManageTasks || mutationPending,
                                     label: `${locale === 'fa' ? 'انتقال به' : 'Move to'} ${locale === 'fa' ? item.persian : item.name}`,
-                                    onSelect: () =>
-                                      onMoveTask(task.id, item.id, Number.MAX_SAFE_INTEGER),
+                                    onSelect: () => onMoveTask(task.id, item.id),
                                   })),
                               ]}
                             />

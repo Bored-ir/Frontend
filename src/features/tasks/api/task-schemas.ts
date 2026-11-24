@@ -44,9 +44,9 @@ export const checklistItemSchema = z.object({
   story_point: z.optional(points),
   is_completed: z.optional(z.boolean()),
   position: nonnegative,
-  completed_by_user: z.nullable(taskEntityId),
-  completed_at: z.nullable(timestamp),
-  created_at: timestamp,
+  completed_by_user: z.optional(z.nullable(taskEntityId)),
+  completed_at: z.optional(z.nullable(timestamp)),
+  created_at: z.optional(timestamp),
 });
 export const taskChecklistSchema = z.object({
   id: taskEntityId,
@@ -73,8 +73,9 @@ export const taskDetailSchema = z.object({
   is_archived: z.optional(z.boolean()),
   // The checklist endpoint explicitly documents null for cards without a checklist.
   checklist: z.nullable(taskChecklistSchema),
-  created_at: timestamp,
-  updated_at: timestamp,
+  // The published detail and write examples omit these timestamps.
+  created_at: z.optional(timestamp),
+  updated_at: z.optional(timestamp),
 });
 const writableCard = {
   board_list_id: taskEntityId,

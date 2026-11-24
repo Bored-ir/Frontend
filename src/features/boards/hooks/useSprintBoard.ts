@@ -19,15 +19,7 @@ import {
   useBoardFilterOptions,
   useListMutations,
 } from './useBoardQueries';
-import type { TaskInput } from '../../tasks/public-api';
 import type { SprintBoardController } from '../types/board-types';
-
-function withoutAssignments(input: Partial<TaskInput>): Partial<TaskInput> {
-  const changes = { ...input };
-  delete changes.assigneeId;
-  delete changes.assigneeIds;
-  return changes;
-}
 
 export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const session = useApiSession();
@@ -100,7 +92,7 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
             completed_at: card.completed_at,
             is_completed: card.is_completed ?? existing.is_completed,
             position: card.position ?? existing.position,
-            updated_at: card.updated_at,
+            updated_at: card.updated_at ?? existing.updated_at,
           };
           return {
             ...previous,
@@ -190,39 +182,24 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
         reorderColumn: (id, direction) =>
           moveColumn(id, columns.findIndex((c) => c.id === id) + direction),
         createTask: async (input) => {
-          if (input.assigneeIds?.length || input.assigneeId)
-            throw new Error('Assignment changes require a documented roster user ID.');
           if (input.checklist.length)
             throw new Error('Add checklist items after creating the task.');
+          const changes = taskChangesDto(input);
+          if (!changes.assignee_ids?.length) delete changes.assignee_ids;
           await taskWrite({
             type: 'create',
             input: {
-              ...taskChangesDto(withoutAssignments(input)),
+              ...changes,
               board_list_id: Number(input.columnId),
               title: input.title,
             },
           });
         },
         updateTask: async (id, changes) => {
-          const current = data.tasks.find((task) => task.id === id);
-          const assignmentIds =
-            changes.assigneeIds ??
-            (changes.assigneeId !== undefined
-              ? changes.assigneeId
-                ? [changes.assigneeId]
-                : []
-              : undefined);
-          const unchanged =
-            assignmentIds &&
-            current &&
-            assignmentIds.length === (current.assigneeIds ?? []).length &&
-            assignmentIds.every((personId) => current.assigneeIds?.includes(personId));
-          if (assignmentIds?.length && !unchanged)
-            throw new Error('Assignment changes require a documented roster user ID.');
           await taskWrite({
             type: 'update',
             id: Number(id),
-            changes: taskChangesDto(unchanged ? withoutAssignments(changes) : changes),
+            changes: taskChangesDto(changes),
           });
         },
         moveTask: async (id, columnId, index) => {
@@ -234,7 +211,8 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
             id: Number(id),
             changes: {
               board_list_id: Number(columnId),
-              position: Math.max(0, Math.min(index, count)),
+              // The server appends menu transfers to the full list when position is absent.
+              ...(index === undefined ? {} : { position: Math.max(0, Math.min(index, count)) }),
             },
           });
         },

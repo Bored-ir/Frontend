@@ -63,9 +63,8 @@ export type TaskChecklistAction =
   | { type: 'update-item'; id: number; content?: string; is_completed?: boolean }
   | { type: 'remove-item'; id: number };
 
-/** Read-only roster until the API documents membership-to-user identity mapping. */
 export type TaskAssignmentRoster = {
-  members: Array<{ memberId: number; name: string; role: string }>;
-  status: 'loading' | 'error' | 'unmapped';
+  members: Array<{ id: string; name: string; role: string }>;
+  status: 'loading' | 'error' | 'ready';
   onRetry: () => void;
 };

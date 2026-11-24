@@ -1,6 +1,32 @@
 import { expect, test } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { boardDetail } from '../fixtures/catalog';
+import { testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
+
+test('mocked workspace board card opens its Sprint Board and lists directly', async ({ page }) => {
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces');
+  await page.getByRole('link', { name: /University Projects/ }).click();
+  await expect(page).toHaveURL('/workspaces/10');
+  await page.route('**/api/boards/21/lists/', (route) =>
+    route.fulfill({
+      json: {
+        board: { ...testKanban.board, id: 21, name: boardDetail.name },
+        lists: [testList],
+      },
+    }),
+  );
+  const tile = page.getByRole('article').filter({
+    has: page.getByRole('link', { name: /Software Engineering/ }),
+  });
+  await tile.click({ position: { x: 4, y: 4 } });
+  await expect(page).toHaveURL('/boards/21');
+  await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to workspace', exact: true }).click();
+  await expect(page).toHaveURL('/workspaces/10');
+});
 
 test('mocked direct board URL keeps its ID through login and opens Kanban', async ({ page }) => {
   const state = await installCatalogMocks(page);
@@ -14,7 +40,7 @@ test('mocked direct board URL keeps its ID through login and opens Kanban', asyn
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL('/boards/4');
   await expect(page.locator('.sprint-board')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Software Engineering · Sprint/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
   expect(state.requests).toContain('/api/boards/4/lists/');
   expect(state.requests).not.toContain('/api/boards/');
 });
@@ -41,17 +67,17 @@ test('mocked directory links and history open the selected board and reset board
   await expect(page).toHaveURL('/boards/22');
   if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
-  await expect(page.getByRole('heading', { name: /^Database Systems · Sprint/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Database Systems/ })).toBeVisible();
   await page.goBack();
   await page.goForward();
-  await expect(page.getByRole('heading', { name: /^Database Systems · Sprint/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Database Systems/ })).toBeVisible();
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
   const state = await installCatalogMocks(page);
   await loginToCatalog(page, '/boards/21?board=22&mode=demo');
-  await expect(page.locator('.sprint-board')).toContainText('API mode');
-  await expect(page.getByRole('heading', { name: /^Software Engineering · Sprint/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
+  await expect(page.getByText('Demo mode · Changes are local to this session.')).toHaveCount(0);
   expect(state.requests).toContain('/api/boards/21/lists/');
   expect(state.requests).not.toContain('/api/boards/22/lists/');
 });

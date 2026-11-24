@@ -19,8 +19,16 @@ async function navigateToBoard(page: Page, path: string) {
   }, path);
 }
 
-type MockOptions = { failCreate?: boolean; status?: number; viewOnly?: boolean; empty?: boolean };
+type MockOptions = {
+  failCreate?: boolean;
+  status?: number;
+  viewOnly?: boolean;
+  empty?: boolean;
+  description?: string;
+  sprintStatus?: Partial<typeof testStatus>;
+};
 async function mockBoard(page: Page, options: MockOptions = {}) {
+  const board = { ...testBoard, description: options.description ?? testBoard.description };
   let lists = options.empty
     ? []
     : [structuredClone(testList), { ...testList, id: 7, name: 'Done', position: 2, cards: [] }];
@@ -96,7 +104,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       return;
     }
     if (url.pathname.endsWith('/status/')) {
-      await route.fulfill({ json: testStatus });
+      await route.fulfill({ json: { ...testStatus, ...options.sprintStatus } });
       return;
     }
     if (url.pathname.endsWith('/lists/')) {
@@ -160,7 +168,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       await route.fulfill({ json: lists.find((l) => l.id === id) });
       return;
     }
-    await route.fulfill({ json: testBoard });
+    await route.fulfill({ json: board });
   });
   return requests;
 }
@@ -172,12 +180,24 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   const requests = await mockBoard(page, { viewOnly: true });
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
-  await expect(page.locator('.sprint-board')).toContainText('API mode');
+  await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
+  const header = page.locator('.sprint-board-heading');
+  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
+  await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
+  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 12.*26, 2026/);
+  await expect(header.locator('time')).toHaveText('Nov 12, 2026, 12:15 AM');
+  await expect(header.locator('time')).toHaveAttribute(
+    'datetime',
+    testStatus.sprint_start_at ?? '',
+  );
+  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
   await expect(page.locator('.sprint-task-card')).toContainText('KB-101');
   await expect(page.locator('.sprint-task-card')).toContainText('High');
-  await expect(page.locator(isMobile ? '.sprint-mobile-summary' : '.sprint-metrics')).toContainText(
-    '20%',
-  );
+  const summary = page.getByRole('region', { name: 'Sprint statistics' });
+  await expect(summary).toContainText('20%');
+  await expect(
+    summary.getByRole('progressbar', { name: 'Sprint progress' }).locator('div'),
+  ).toHaveCSS('background-image', /linear-gradient/);
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
   if (!isMobile) await expect(page.locator('.sprint-sidebar')).toContainText('Server workspace');
   await expect(
@@ -207,10 +227,22 @@ test('mocked API search, filters, clearing and selected task survive successful 
   await expect(page.getByText(/selected task is absent/)).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-101');
-  await page.getByRole('button', { name: 'Label', exact: true }).click();
-  await page.getByRole('option', { name: 'Engineering', exact: true }).click();
-  await page.getByRole('button', { name: 'Story points', exact: true }).click();
-  await page.getByRole('option', { name: '0', exact: true }).click();
+  const header = page.locator('.sprint-board-heading');
+  const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
+  await labelFilter.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', { name: 'All' })).toBeFocused();
+  await page.getByRole('menuitemradio', { name: 'Engineering', exact: true }).click();
+  await expect(labelFilter).toHaveAttribute('data-active', 'true');
+  await labelFilter.click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Engineering', checked: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(labelFilter).toBeFocused();
+  const pointsFilter = header.getByRole('button', { name: 'Story points', exact: true });
+  await pointsFilter.click();
+  await page.getByRole('menuitemradio', { name: '0', exact: true }).click();
+  await expect(pointsFilter).toHaveAttribute('data-active', 'true');
   await expect
     .poll(() =>
       requests.some(
@@ -220,6 +252,30 @@ test('mocked API search, filters, clearing and selected task survive successful 
     .toBe(true);
   expect(requests.some((r) => r.path.includes('search=missing'))).toBe(true);
 });
+
+for (const [sprintStatus, remaining] of [
+  [{ remaining_days: 1 }, '1 day remaining'],
+  [{ remaining_days: 0 }, '0 days remaining'],
+  [{ remaining_days: 0, is_sprint_overdue: true }, 'Overdue'],
+  [{ sprint_start_at: null }, null],
+] as const) {
+  test(`mocked API header timeline shows ${remaining ?? 'no date or count'} with an empty description`, async ({
+    page,
+  }) => {
+    await mockBoard(page, { description: '  ', sprintStatus });
+    await navigateToBoard(page, '/sprint-board?board=42');
+    const header = page.locator('.sprint-board-heading');
+    await expect(header.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(header.locator('.sprint-heading-description')).toHaveCount(0);
+    if (remaining) {
+      await expect(header.getByText(remaining, { exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
+      await expect(header.locator('.sprint-heading-timing')).toHaveCount(0);
+      await expect(header.locator('.sprint-heading-start')).toHaveCount(0);
+    }
+  });
+}
 test('mocked API list create preserves failed draft, then rename, reorder and confirmed cascading delete', async ({
   page,
   isMobile,
@@ -282,11 +338,17 @@ for (const status of [401, 403, 404, 500])
 test('mocked empty board and Persian RTL render without fabricated columns or progress', async ({
   page,
 }) => {
-  await mockBoard(page, { empty: true });
+  await mockBoard(page, {
+    empty: true,
+    sprintStatus: { sprint_start_at: '2026-11-23T18:48:00+03:30', elapsed_days: 0 },
+  });
   await navigateToBoard(page, '/sprint-board?board=42&lang=fa');
   await expect(page.locator('.sprint-add-list')).toBeVisible();
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const header = page.locator('.sprint-board-heading');
+  await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۸:۴۸');
+  await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);

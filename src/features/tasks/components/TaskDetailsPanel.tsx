@@ -12,8 +12,9 @@ import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
-import { ExpandIcon, MoreIcon } from '../../../shared/ui/primitives/icons';
+import { ExpandIcon, MoreIcon, SprintIcon, TrashIcon } from '../../../shared/ui/primitives/icons';
 import { taskPriorities } from '../lib/task-form';
+import { formatChecklistCompletion } from '../lib/task-checklist';
 import type {
   SprintTask,
   TaskColumnOption,
@@ -27,6 +28,7 @@ import './task-details.css';
 
 export type TaskDetailsPanelProps = {
   resources?: ReactNode;
+  checklist?: ReactNode;
   assignmentRoster?: Roster | undefined;
   onComplete?: ((id: string, completed: boolean) => Promise<void>) | undefined;
   onEdit?: (task: SprintTask) => void;
@@ -46,6 +48,7 @@ export type TaskDetailsPanelProps = {
 
 export function TaskDetailsPanel({
   resources,
+  checklist,
   assignmentRoster,
   onComplete,
   onEdit,
@@ -84,9 +87,10 @@ export function TaskDetailsPanel({
   const fa = locale === 'fa';
   if (!task) return null;
   const cycleNumber = readOnly ? task.sprintNumber : sprintNumber;
-  const assignees = people.filter((person) =>
-    (task.assigneeIds ?? [task.assigneeId]).includes(person.id),
-  );
+  const assignees = (task.assigneeIds ?? [task.assigneeId]).filter(Boolean).map((id) => ({
+    id,
+    name: people.find((person) => person.id === id)?.name ?? `#${id}`,
+  }));
   const assignee = assignees[0];
   const update = (changes: Partial<TaskInput>) => {
     if (!readOnly) return onUpdate(task.id, changes);
@@ -129,7 +133,11 @@ export function TaskDetailsPanel({
             ))}
             <PriorityChip
               priority={task.priority}
-              label={taskPriorityConfig[task.priority][locale]}
+              label={
+                fa
+                  ? `اولویت ${taskPriorityConfig[task.priority].fa}`
+                  : `${taskPriorityConfig[task.priority].en} Priority`
+              }
             />
           </div>
           <div className="sprint-detail-actions">
@@ -197,6 +205,17 @@ export function TaskDetailsPanel({
                 },
               ]}
             />
+            {onDelete && !readOnly && (
+              <Button
+                className="sprint-detail-delete"
+                variant="ghost"
+                size="icon"
+                aria-label={fa ? 'حذف وظیفه' : 'Delete task'}
+                onClick={() => onDelete(task)}
+              >
+                <TrashIcon />
+              </Button>
+            )}
           </div>
         </>
       }
@@ -208,7 +227,30 @@ export function TaskDetailsPanel({
             <span>{fa ? 'چرخهٔ فعال' : 'Active cycle'}</span>
           </p>
         )}
-        <bdi className="sprint-detail-key">{formatTaskKey(task.cardNumber ?? task.backendId)}</bdi>
+        <div className="sprint-detail-heading-line">
+          <bdi className="sprint-detail-key">
+            {formatTaskKey(task.cardNumber ?? task.backendId)}
+          </bdi>
+          {resources && (
+            <Button
+              variant="outline"
+              surface="glass"
+              size="sm"
+              disabled={readOnly || !onComplete}
+              onClick={() => {
+                if (onComplete) void onComplete(task.id, !task.isCompleted).catch(() => {});
+              }}
+            >
+              {task.isCompleted
+                ? fa
+                  ? 'بازگشایی وظیفه'
+                  : 'Reopen task'
+                : fa
+                  ? 'تکمیل وظیفه'
+                  : 'Mark complete'}
+            </Button>
+          )}
+        </div>
         {editingId === task.id ? (
           <form
             className="sprint-title-edit"
@@ -237,28 +279,10 @@ export function TaskDetailsPanel({
         ) : (
           <h2 className="sprint-detail-title">{task.title}</h2>
         )}
-        {resources && (
-          <div>
-            {task.isCompleted && task.completedAt && (
-              <p>
-                {fa ? 'تکمیل‌شده' : 'Completed'}: <bdi>{task.completedAt}</bdi>
-              </p>
-            )}
-            <Button
-              disabled={readOnly || !onComplete}
-              onClick={() => {
-                if (onComplete) void onComplete(task.id, !task.isCompleted).catch(() => {});
-              }}
-            >
-              {task.isCompleted
-                ? fa
-                  ? 'بازگشایی وظیفه'
-                  : 'Reopen task'
-                : fa
-                  ? 'تکمیل وظیفه'
-                  : 'Mark complete'}
-            </Button>
-          </div>
+        {resources && task.isCompleted && task.completedAt && (
+          <p className="sprint-detail-completed">
+            {fa ? 'تکمیل‌شده' : 'Completed'} <bdi>{task.completedAt}</bdi>
+          </p>
         )}
         <div className="sprint-detail-metadata">
           <div>
@@ -268,8 +292,7 @@ export function TaskDetailsPanel({
                 roster={assignmentRoster}
                 locale={locale}
                 assignees={assignees}
-                canClear={!readOnly && assignees.length > 0}
-                onClear={() => onUpdate(task.id, { assigneeIds: [] })}
+                onChange={readOnly ? undefined : (assigneeIds) => update({ assigneeIds })}
               />
             ) : (
               <AssignPopover
@@ -299,10 +322,12 @@ export function TaskDetailsPanel({
           <div>
             <span>{fa ? 'چرخه' : 'Cycle'}</span>
             <strong>
-              <i className="sprint-status-dot tone-peach" />
-              {cycleNumber === undefined || cycleNumber === null
-                ? '—'
-                : `${fa ? 'اسپرینت' : 'Sprint'} ${cycleNumber}`}
+              <SprintIcon />
+              <span>
+                {cycleNumber === undefined || cycleNumber === null
+                  ? '—'
+                  : `${fa ? 'اسپرینت' : 'Sprint'} ${cycleNumber}`}
+              </span>
             </strong>
           </div>
           <SelectField
@@ -372,9 +397,14 @@ export function TaskDetailsPanel({
               : 'Task edits, checklists and comments are unavailable in the API.'}
           </p>
         )}
-        <fieldset disabled={readOnly} className="contents">
+        <div className="sprint-detail-sections">
           {readOnly ? (
-            <p className="whitespace-pre-wrap">{task.description}</p>
+            <section className="sprint-task-description">
+              <h3>{fa ? 'توضیحات' : 'Description'}</h3>
+              <p className="sprint-description-copy" dir="auto">
+                {task.description || (fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.')}
+              </p>
+            </section>
           ) : (
             <TaskDescription
               surface="glass"
@@ -386,14 +416,21 @@ export function TaskDetailsPanel({
               onDraftsChange={setDescriptionDrafts}
             />
           )}
-          {!readOnly && !resources && (
-            <>
+          {checklist ? (
+            <div className="sprint-detail-checklist">{checklist}</div>
+          ) : (
+            !readOnly &&
+            !resources && (
               <div className="sprint-detail-checklist">
                 <Checklist
                   surface="glass"
                   key={task.id}
                   title={fa ? 'چک‌لیست' : 'Checklist'}
                   items={task.checklist}
+                  formatProgress={(completed, total) =>
+                    formatChecklistCompletion(locale, completed, total)
+                  }
+                  addPlaceholder={fa ? 'افزودن زیرکار…' : 'Add checklist item…'}
                   onToggle={(id, completed) =>
                     update({
                       checklist: task.checklist.map((item) =>
@@ -421,19 +458,21 @@ export function TaskDetailsPanel({
                     : {})}
                 />
               </div>
-              <TaskActivity
-                surface="glass"
-                task={task}
-                locale={locale}
-                onComment={onComment}
-                draft={commentDrafts[task.id] ?? ''}
-                onDraftChange={(value) =>
-                  setCommentDrafts((current) => ({ ...current, [task.id]: value }))
-                }
-              />
-            </>
+            )
           )}
-        </fieldset>
+        </div>
+        {!readOnly && !resources && (
+          <TaskActivity
+            surface="glass"
+            task={task}
+            locale={locale}
+            onComment={onComment}
+            draft={commentDrafts[task.id] ?? ''}
+            onDraftChange={(value) =>
+              setCommentDrafts((current) => ({ ...current, [task.id]: value }))
+            }
+          />
+        )}
         {resources}
       </div>
     </SidePanel>

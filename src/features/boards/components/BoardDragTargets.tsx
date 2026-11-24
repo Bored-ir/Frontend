@@ -69,10 +69,11 @@ export function BoardStatusTab({
           size="sm"
           aria-pressed={active}
           aria-controls={`column-${column.id}`}
+          title={name}
           onClick={onSelect}
         >
           <span className={`sprint-status-dot tone-${column.tone}`} />
-          {name}
+          <span className="sprint-status-label">{name}</span>
           <span>{count}</span>
         </Button>
       </div>

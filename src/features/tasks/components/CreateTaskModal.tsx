@@ -236,6 +236,7 @@ function TaskFormDialog({
               surface={surface}
               options={columns.map((column) => ({ value: column.id, label: column.name }))}
               required
+              requiredLabel={fa ? 'الزامی' : 'Required'}
               disabled={pending}
               {...(errors.columnId ? { error: errors.columnId } : {})}
             />

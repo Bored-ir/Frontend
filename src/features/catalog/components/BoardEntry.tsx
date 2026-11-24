@@ -20,7 +20,7 @@ export function BoardEntry({
   const progress = status?.board_progress;
   return (
     <article
-      className={`catalog-board min-w-0 rounded-lg border border-border bg-surface p-3 shadow-sm ${view === 'list' ? 'flex flex-wrap items-center gap-3' : 'flex flex-col gap-3'}`}
+      className={`catalog-board relative min-w-0 rounded-lg border border-border bg-surface p-3 shadow-sm ${view === 'list' ? 'flex flex-wrap items-center gap-3' : 'flex flex-col gap-3'}`}
     >
       <div
         className={`flex min-w-0 items-start gap-2.5 ${view === 'list' ? 'min-w-40 flex-1' : ''}`}
@@ -28,7 +28,7 @@ export function BoardEntry({
         <EntityAccentIcon iconId={board.iconId ?? 1} size="row" />
         <AppLink
           href={`/boards/${board.id}`}
-          className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:shadow-focus"
+          className="min-w-0 flex-1 rounded after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:shadow-focus"
         >
           <span className="block break-words text-sm font-semibold">
             <bdi>{board.name}</bdi>
@@ -65,7 +65,7 @@ export function BoardEntry({
             {tr(language, 'Sprint', 'اسپرینت')} <bdi>{board.currentSprint}</bdi>
           </span>
         )}
-        <span className="ms-auto">
+        <span className="relative z-10 ms-auto">
           <FavoriteButton id={board.id} name={board.name} language={language} />
         </span>
       </div>

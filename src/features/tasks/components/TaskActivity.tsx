@@ -77,7 +77,9 @@ export function TaskActivity({
               calendar: 'gregory',
             }).format(new Date(comment.createdAt))}
           >
-            {comment.body}
+            <p className="sprint-comment-copy" dir="auto">
+              {comment.body}
+            </p>
             {canComment && (canModerate || comment.authorId === accountId) && (
               <div>
                 {onEditComment && (
@@ -150,10 +152,11 @@ export function TaskActivity({
       >
         <TextInput
           surface={surface}
+          containerClassName="sprint-comment-input"
           aria-label={fa ? 'نظر جدید' : 'Add a comment'}
           disabled={pending || !canComment}
           value={draft}
-          placeholder={fa ? 'نظر خود را بنویسید…' : 'Add a comment…'}
+          placeholder={fa ? 'نظر خود را بنویسید…' : 'Write a comment…'}
           onChange={(event) => onDraftChange(event.target.value)}
         />
         <Button

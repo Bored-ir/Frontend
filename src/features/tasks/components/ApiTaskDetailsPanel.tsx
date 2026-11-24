@@ -56,6 +56,19 @@ export function ApiTaskDetailsPanel({
         })) ?? props.people
       }
       readOnly={props.readOnly || !ready}
+      checklist={
+        task &&
+        ready && (
+          <ApiTaskChecklist
+            key={`checklist:${task.id}`}
+            task={task}
+            locale={props.locale}
+            canManage={Boolean(capabilities?.checklistManagement) && !mutationPending}
+            canToggle={Boolean(capabilities?.checklistToggle) && !mutationPending}
+            onChange={(action) => onChecklist(task.id, action)}
+          />
+        )
+      }
       resources={
         <>
           {queries.detail.isPending && (
@@ -72,16 +85,6 @@ export function ApiTaskDetailsPanel({
                 {fa ? 'تلاش دوباره' : 'Retry task details'}
               </Button>
             </p>
-          )}
-          {task && ready && (
-            <ApiTaskChecklist
-              key={`checklist:${task.id}`}
-              task={task}
-              locale={props.locale}
-              canManage={Boolean(capabilities?.checklistManagement) && !mutationPending}
-              canToggle={Boolean(capabilities?.checklistToggle) && !mutationPending}
-              onChange={(action) => onChecklist(task.id, action)}
-            />
           )}
           {queries.comments.isPending && (
             <p role="status">{fa ? 'در حال دریافت نظرها…' : 'Loading comments…'}</p>

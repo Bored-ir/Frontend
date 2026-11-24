@@ -61,7 +61,7 @@ function AuthenticatedShell() {
   const toast = useToast();
   const mainRef = useRef<HTMLElement>(null);
   const home = pathname === '/home';
-  const workspaceMatch = /^\/workspaces\/([^/]+)$/.exec(pathname);
+  const workspaceMatch = /^\/workspaces\/([^/]+)\/?$/.exec(pathname);
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
   const copy = (en: string, fa: string) => tr(language, en, fa);

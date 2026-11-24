@@ -17,14 +17,13 @@ async function setup(
   options: {
     member?: boolean;
     empty?: boolean;
-    filterEmpty?: boolean;
     rosterFailure?: boolean;
   } = {},
 ) {
   await installCatalogMocks(page);
   await loginToCatalog(page, '/workspaces');
   let nextId = 11000;
-  let failTitle = false;
+  let failUpdate = false;
   const cards = [
     {
       ...structuredClone(testCard),
@@ -57,11 +56,19 @@ async function setup(
     updated_at: string;
   }> = [];
   const writes: Array<{ path: string; method: string; body: unknown }> = [];
+  const people = [
+    ...testCard.assignees,
+    ...testMembers.map((member) => ({ id: member.member_id, display_name: member.display_name })),
+  ];
   await page.route('**/api/boards/**', async (route) => {
     const request = route.request(),
-      path = new URL(request.url()).pathname,
+      url = new URL(request.url()),
+      path = url.pathname,
       method = request.method();
     const body = method === 'GET' || method === 'DELETE' ? {} : request.postDataJSON();
+    const assignees = Array.isArray(body.assignee_ids)
+      ? people.filter((person) => body.assignee_ids.includes(person.id))
+      : undefined;
     if (method !== 'GET') writes.push({ path, method, body });
     const respond = (json: unknown, status = 200) => route.fulfill({ json, status });
     if (path.endsWith('/dashboard/'))
@@ -93,27 +100,30 @@ async function setup(
     if (path.endsWith('/filters/')) return respond(testFilterOptions);
     if (path.endsWith('/status/')) return respond(testStatus);
     if (path.endsWith('/card-labels/')) return respond([{ id: 2, name: 'Engineering' }]);
-    if (path.endsWith('/lists/'))
+    if (path.endsWith('/lists/')) {
+      const search = url.searchParams.get('search')?.toLowerCase() ?? '';
+      const visibleCards = options.empty
+        ? []
+        : cards.filter((card) =>
+            `${card.title} ${card.description}`.toLowerCase().includes(search),
+          );
       return respond({
         ...testKanban,
         lists: [
           {
             ...testList,
-            cards:
-              options.empty ||
-              (options.filterEmpty && new URL(request.url()).searchParams.has('search'))
-                ? []
-                : cards.filter((c) => c.board_list_id === 6),
+            cards: visibleCards.filter((c) => c.board_list_id === 6),
           },
           {
             ...testList,
             id: 7,
             name: 'Done',
             position: 2,
-            cards: cards.filter((c) => c.board_list_id === 7),
+            cards: visibleCards.filter((c) => c.board_list_id === 7),
           },
         ],
       });
+    }
     if (path === '/api/boards/42/cards/' && method === 'POST') {
       const card = {
         ...testCard,
@@ -123,7 +133,7 @@ async function setup(
         board_id: 42,
         checklist: null,
         board_list_id: body.board_list_id,
-        assignees: [],
+        assignees: assignees ?? [],
         is_completed: body.is_completed ?? false,
         completed_at: null,
       };
@@ -139,14 +149,23 @@ async function setup(
         return route.fulfill({ status: 204 });
       }
       if (method === 'PATCH') {
-        if (failTitle) {
-          failTitle = false;
+        if (failUpdate) {
+          failUpdate = false;
           return respond({ detail: 'Permission changed' }, 403);
+        }
+        if (
+          body.board_list_id !== undefined &&
+          body.board_list_id !== card.board_list_id &&
+          body.position === undefined
+        ) {
+          card.position = cards.filter(
+            (entry) => entry.board_list_id === body.board_list_id,
+          ).length;
         }
         Object.assign(card, body);
         if (body.is_completed !== undefined)
           card.completed_at = body.is_completed ? testTime : null;
-        if (Array.isArray(body.assignee_ids) && body.assignee_ids.length === 0) card.assignees = [];
+        if (assignees) card.assignees = assignees;
       }
       return respond(card);
     }
@@ -188,7 +207,15 @@ async function setup(
         created_at: testTime,
       };
       card.checklist.items.push(item);
-      return respond(item, 201);
+      return respond(
+        {
+          id: item.id,
+          content: item.content,
+          is_completed: item.is_completed,
+          position: item.position,
+        },
+        201,
+      );
     }
     if (card?.checklist && path === '/api/boards/checklist-items/21/') {
       if (method === 'DELETE') {
@@ -211,7 +238,7 @@ async function setup(
     writes,
     cards,
     failNextUpdate: () => {
-      failTitle = true;
+      failUpdate = true;
     },
   };
 }
@@ -235,23 +262,35 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   await page.getByRole('menuitem', { name: 'Edit title', exact: true }).click();
   form = page.getByRole('dialog', { name: 'Edit task', exact: true });
   await form.getByLabel('Task summary').fill('Edited task');
+  const assigneeButton = form.getByRole('button', { name: 'View assignees', exact: true });
+  await assigneeButton.click();
+  await form.getByRole('checkbox', { name: 'Another roster member', exact: true }).check();
+  await form.getByRole('button', { name: 'Apply assignees', exact: true }).click();
   state.failNextUpdate();
   await form.getByRole('button', { name: 'Save task', exact: true }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(form.getByLabel('Task summary')).toHaveValue('Edited task');
+  await expect(assigneeButton).toContainText('Another roster member');
   await form.getByRole('button', { name: 'Save task', exact: true }).click();
   await expect(form).toBeHidden();
   await expect(page.getByRole('button', { name: 'Edited task', exact: true })).toBeVisible();
+  expect(state.writes.at(-1)?.body).toMatchObject({ assignee_ids: [701] });
+  await expect(details).toContainText('Another roster member');
   await details.getByRole('button', { name: 'Task actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Duplicate task', exact: true }).click();
   form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await expect(form.getByLabel('Task summary')).toHaveValue('Edited task (copy)');
+  await expect(form.getByRole('button', { name: 'View assignees', exact: true })).toContainText(
+    'Unassigned',
+  );
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edited task (copy)', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edited task (copy)', exact: true }).click();
   details = page.getByRole('complementary', { name: 'Task details' });
   await details.getByRole('button', { name: 'Task actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Delete task', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Delete task', exact: true })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await details.getByRole('button', { name: 'Delete task', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete task', exact: true });
   expect(state.writes.filter((entry) => entry.method === 'DELETE')).toHaveLength(0);
   await confirm.getByRole('button', { name: 'Delete permanently' }).click();
@@ -272,6 +311,10 @@ test('mocked checklist and comment writes plus server-confirmed card movement', 
   await details.getByRole('button', { name: 'Add item', exact: true }).click();
   await details.getByRole('checkbox', { name: 'Retry tests', exact: true }).click();
   await expect(details.getByRole('checkbox', { name: 'Retry tests', exact: true })).toBeChecked();
+  await expect(details.getByRole('progressbar', { name: 'Verification' })).toHaveAttribute(
+    'aria-valuetext',
+    '100% complete',
+  );
   await details.getByLabel('Add a comment').fill('Verified');
   await details.getByRole('button', { name: 'Send comment' }).click();
   await expect(details).toContainText('Verified');
@@ -322,35 +365,38 @@ test('mocked explicit completion and reopening never depend on the destination l
   expect(state.cards[0]?.completed_at).toBeNull();
 });
 
-test('mocked full roster remains visible on empty and filtered boards without guessing assignable IDs', async ({
+test('mocked task creation can select multiple members even when search hides every card', async ({
   page,
   isMobile,
 }) => {
-  const state = await setup(page, { filterEmpty: true });
+  const state = await setup(page);
   if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
   await page.getByRole('searchbox').fill('No matching cards');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
   await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByRole('button', { name: 'View assignees', exact: true }).click();
-  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
-    'Unassigned member',
-  );
-  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
-    'Another roster member',
-  );
-  await expect(form).toContainText('Adding assignees is temporarily unavailable.');
-  await page.screenshot({ path: test.info().outputPath('roster-create.png'), scale: 'css' });
-  await page.keyboard.press('Escape');
-  await form.getByLabel('Task summary').fill('Unassigned new task');
+  const firstAssignee = form.getByRole('checkbox', { name: 'Unassigned member', exact: true });
+  await expect(firstAssignee).toBeFocused();
+  await firstAssignee.press('Space');
+  await expect(firstAssignee).toBeChecked();
+  await form.getByRole('checkbox', { name: 'Another roster member', exact: true }).check();
+  await page.screenshot({
+    path: test.info().outputPath('roster-create.png'),
+    scale: 'css',
+    animations: 'disabled',
+  });
+  await form.getByRole('button', { name: 'Apply assignees', exact: true }).click();
+  await expect(form).toContainText('Unassigned member, Another roster member');
+  await form.getByLabel('Task summary').fill('Assigned new task');
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(form).toBeHidden();
-  expect(state.writes.find((write) => write.method === 'POST')?.body).not.toHaveProperty(
-    'assignee_ids',
-  );
+  expect(state.writes.find((write) => write.method === 'POST')?.body).toMatchObject({
+    assignee_ids: [700, 701],
+  });
 });
 
-test('mocked task details preserve multiple assignees on edits and clear them explicitly', async ({
+test('mocked task details preserve assignments on unrelated edits, retry changes, and clear all', async ({
   page,
 }) => {
   const state = await setup(page);
@@ -372,13 +418,53 @@ test('mocked task details preserve multiple assignees on edits and clear them ex
   expect(state.writes.at(-1)?.body).not.toHaveProperty('assignee_ids');
   await expect(details).toContainText('Server assignee, Second assignee');
   await details.getByRole('button', { name: 'View assignees', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Board members', exact: true })
-    .getByRole('button', { name: 'Clear assignees', exact: true })
-    .click();
+  const picker = page.getByRole('dialog', { name: 'Board members', exact: true });
+  await picker.getByRole('checkbox', { name: 'Server assignee', exact: true }).uncheck();
+  await picker.getByRole('checkbox', { name: 'Second assignee', exact: true }).uncheck();
+  const replacement = picker.getByRole('checkbox', { name: 'Unassigned member', exact: true });
+  await replacement.check();
+  state.failNextUpdate();
+  await picker.getByRole('button', { name: 'Apply assignees', exact: true }).click();
+  await expect(picker.getByRole('alert')).toContainText('Permission changed');
+  await expect(replacement).toBeChecked();
+  await picker.getByRole('button', { name: 'Apply assignees', exact: true }).click();
+  await expect(details).toContainText('Unassigned member');
+  expect(state.writes.at(-1)?.body).toEqual({ assignee_ids: [700] });
+  await details.getByRole('button', { name: 'View assignees', exact: true }).click();
+  await picker.getByRole('button', { name: 'Clear assignees', exact: true }).click();
   await expect(details).toContainText('Unassigned');
   await expect.poll(() => state.cards[0]?.assignees).toEqual([]);
   expect(state.writes.at(-1)?.body).toEqual({ assignee_ids: [] });
+});
+
+test('mocked card menu appends a filtered move after hidden destination cards', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await setup(page);
+  const [card] = state.cards;
+  if (!card) throw new Error('Expected a source card');
+  state.cards.push({
+    ...card,
+    id: 10002,
+    card_number: 102,
+    title: 'Hidden destination card',
+    description: '',
+    board_list_id: 7,
+    position: 0,
+  });
+  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  const filteredLists = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/42/lists/') && url.searchParams.get('search') === 'Server task';
+  });
+  await page.getByRole('searchbox').fill('Server task');
+  await filteredLists;
+  await expect(page.getByText('1 matching tasks', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to Done', exact: true }).click();
+  await expect.poll(() => state.writes.at(-1)?.body).toEqual({ board_list_id: 7 });
+  expect(state.cards[0]?.position).toBe(1);
 });
 
 test('mocked member checklist toggling and comments remain available without management controls', async ({
