@@ -1,3 +1,9 @@
+import { useRef, useState } from 'react';
+import { useProfile } from '../../features/profile/profile';
+import { logout } from '../../features/auth/auth';
+import { getSession } from '../../shared/api/session';
+import { navigate } from '../../shared/hooks/usePathname';
+import { ProfileDialog } from '../layouts/ProfileDialog';
 import { ApiError } from '../../shared/api/http';
 import { useApiSession } from '../../shared/api/session';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
@@ -17,6 +23,30 @@ function ApiBoard({
   onLocale: () => void;
 }) {
   const filters = useBoardFilters();
+  const profile = useProfile();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logoutBusy = useRef(false);
+  async function signOut() {
+    if (logoutBusy.current) return;
+    logoutBusy.current = true;
+    setLoggingOut(true);
+    const returnTo = window.location.pathname + window.location.search;
+    const revision = getSession().revision;
+    let unconfirmed = false;
+    try {
+      await logout();
+    } catch {
+      unconfirmed = true;
+    }
+    // Logout clears exactly this session. A newer login must not be navigated away.
+    if (getSession().status !== 'authenticated' && getSession().revision === revision + 1)
+      navigate(
+        `/login?returnTo=${encodeURIComponent(returnTo)}${unconfirmed ? '&logout=unconfirmed' : ''}`,
+      );
+    logoutBusy.current = false;
+    setLoggingOut(false);
+  }
   const api = useSprintBoard(boardId, filters.request);
   if (
     api.authenticationRequired ||
@@ -35,14 +65,29 @@ function ApiBoard({
       </main>
     );
   return (
-    <SprintBoardView
-      board={api.controller}
-      mode="api"
-      filters={filters}
-      locale={locale}
-      onLocale={onLocale}
-      api={api}
-    />
+    <>
+      <SprintBoardView
+        account={{
+          name:
+            profile.data?.display_name ||
+            profile.data?.user_display_name ||
+            (locale === 'fa' ? 'حساب کاربری' : 'Account'),
+          description: profile.data?.bio || (locale === 'fa' ? 'حساب کاربری' : 'Account'),
+          onProfile: () => setProfileOpen(true),
+          onLogout: () => {
+            void signOut();
+          },
+          loggingOut,
+        }}
+        board={api.controller}
+        mode="api"
+        filters={filters}
+        locale={locale}
+        onLocale={onLocale}
+        api={api}
+      />
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={locale} />
+    </>
   );
 }
 function ChooseBoard({ locale }: { locale: BoardLocale }) {
@@ -89,15 +134,17 @@ function ChooseBoard({ locale }: { locale: BoardLocale }) {
   );
 }
 export function ApiSprintBoardPage({
+  boardId: routeBoardId,
   locale,
   onLocale,
 }: {
+  boardId?: number | undefined;
   locale: BoardLocale;
   onLocale: () => void;
 }) {
   const session = useApiSession();
   const raw = new URLSearchParams(window.location.search).get('board');
-  const boardId = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  const boardId = routeBoardId ?? (raw && /^\d+$/.test(raw) ? Number(raw) : NaN);
   if (!Number.isSafeInteger(boardId) || boardId <= 0) return <ChooseBoard locale={locale} />;
   return (
     <ApiBoard

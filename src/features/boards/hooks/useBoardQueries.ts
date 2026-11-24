@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   getSessionSnapshot,
   isAuthenticationRequired,
+  privateKey,
   useApiSession,
+  useSession,
 } from '../../../shared/api/session';
 import { boardApi, type BoardFilters } from '../api/board-api';
 import type { CreateListDto, UpdateListDto, KanbanDto, BoardListDto } from '../api/board-schemas';
@@ -45,8 +48,18 @@ function useBoardQuery<T>(
     meta: { private: true },
   });
 }
-export const useBoard = (id: number, enabled = true) =>
-  useBoardQuery(id, 'metadata', boardApi.detail, enabled);
+export function useBoard(id: number, enabled = true) {
+  const query = useBoardQuery(id, 'metadata', boardApi.detail, enabled);
+  const client = useQueryClient();
+  const { revision } = useSession();
+  useEffect(() => {
+    if (query.dataUpdatedAt)
+      void client.invalidateQueries({ queryKey: [...privateKey(revision), 'recents'] });
+  }, [client, revision, query.dataUpdatedAt]);
+  return query;
+}
+export const useBoardMembers = (id: number, enabled = true) =>
+  useBoardQuery(id, 'members', boardApi.members, enabled);
 export const useBoardStatus = (id: number, enabled = true) =>
   useBoardQuery(id, 'status', boardApi.status, enabled);
 export const useBoardFilterOptions = (id: number, enabled = true) =>

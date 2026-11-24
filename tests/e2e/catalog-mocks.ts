@@ -14,6 +14,12 @@ import {
   boardCreateSchema,
   workspaceCreateSchema,
 } from '../../src/features/catalog/api/catalog-schemas';
+import {
+  testFilterOptions,
+  testMembers,
+  testKanban,
+  testStatus,
+} from '../../src/features/boards/api/board-test-fixtures';
 
 // Synthetic JWT-shaped value for deterministic browser tests. No live credentials are used.
 const syntheticAccess = `synthetic.${btoa(JSON.stringify({ user_id: 1 }))}.synthetic`;
@@ -136,14 +142,32 @@ export async function installCatalogMocks(page: Page) {
         );
       return respond({ ...workspaceDetail, ...workspace });
     }
-    const boardMatch = /^\/api\/boards\/(\d+)\/(status\/|activities\/)?$/.exec(path);
+    const boardMatch =
+      /^\/api\/boards\/(\d+)\/(status\/|activities\/|lists\/|filters\/|members\/|card-labels\/)?$/.exec(
+        path,
+      );
     if (boardMatch) {
       const id = Number(boardMatch[1]);
       const board = state.boards.find((item) => item.id === id);
       if (!board) return respond({ detail: 'Board not found' }, 404);
+      if (boardMatch[2] === 'card-labels/') return respond([]);
+      if (boardMatch[2] === 'members/') return respond(testMembers);
+      if (boardMatch[2] === 'lists/')
+        return respond({
+          board: {
+            ...testKanban.board,
+            id,
+            name: board.name,
+            current_sprint_number: board.current_sprint_number,
+          },
+          lists: [],
+        });
+      if (boardMatch[2] === 'filters/')
+        return respond({ ...testFilterOptions, board_id: id, board_name: board.name });
       if (boardMatch[2] === 'status/') {
         if (state.statusFailures.includes(id)) return respond({ detail: 'Statistics denied' }, 403);
         return respond({
+          ...testStatus,
           ...status,
           board_id: id,
           board_name: board.name,

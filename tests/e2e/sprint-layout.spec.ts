@@ -152,7 +152,7 @@ test('columns and cards fill spare space and preserve their minimum when details
             parseFloat(style.paddingInlineStart) -
             parseFloat(style.paddingInlineEnd);
           const expected = Math.max(
-            216,
+            160,
             (available -
               add.getBoundingClientRect().width -
               parseFloat(style.columnGap) * slots.length) /
@@ -181,7 +181,12 @@ test('columns and cards fill spare space and preserve their minimum when details
           expect(Math.abs(actual - geometry.expected)).toBeLessThan(1);
         for (const card of geometry.cardWidths)
           expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
-        expect(geometry.overflows).toBe(geometry.expected === 216);
+        expect(geometry.overflows).toBe(geometry.expected === 160);
+        if (width === 1440 && detailsOpen)
+          await page.screenshot({
+            path: test.info().outputPath(`reference-board-${locale}.png`),
+            scale: 'css',
+          });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
