@@ -11,8 +11,8 @@
   status responses and samples five recent events per accessible board, with explicit partial states.
   Server aggregation/pagination would reduce requests for very large workspaces; current concurrency
   is bounded at four and no directory row fans out into board requests.
-- There is no full board screen on `feature/home-page`. `/boards/:id` is an intentional API-backed
-  landing page with actual details and workspace navigation. Full Kanban work is separate.
+- `/boards/:id` now opens the existing API-backed Sprint Board directly. It shares the board
+  adapters and their documented write/capability limitations with `/sprint-board?board=<id>`.
 - JWT authentication is memory-only, including refresh tokens; reload/new tabs require login. The
   existing Remember me control does not change that policy. Server logout failure clears the local
   session and displays that server revocation could not be confirmed.
@@ -26,7 +26,7 @@
 
 ## Card Details API (reconciled 2026-11-19)
 
-Live OpenAPI at https://api.karboard.fpna.ir/api/docs/ and `/api/schema/` now expose card CRUD,
+Live OpenAPI now expose card CRUD,
 checklists, comments, board labels, and board members. Sprint Board API mode wires those endpoints
 through `card-api.ts` / `useSprintBoard` / `useCardDetails`. Auth remains `POST /api/accounts/login/`
 (`accounts_login_create`) with in-memory JWT.

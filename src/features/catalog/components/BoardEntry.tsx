@@ -1,5 +1,7 @@
 import { tr, type Language } from '../../../shared/config/locale';
+import { cn } from '../../../shared/lib/cn';
 import { EntityAccentIcon } from '../../../shared/ui/entity-icons/EntityAccentIcon';
+import { glassPanelClass } from '../../../shared/ui/glass';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
@@ -20,21 +22,24 @@ export function BoardEntry({
   const progress = status?.board_progress;
   return (
     <article
-      className={`catalog-board min-w-0 rounded-lg border border-border bg-surface p-3 shadow-sm ${view === 'list' ? 'flex flex-wrap items-center gap-3' : 'flex flex-col gap-3'}`}
+      className={cn(
+        'relative flex min-w-0 gap-3 p-3 wrap-anywhere transition-colors hover:bg-glass-strong',
+        view === 'list'
+          ? 'flex-wrap items-center first:rounded-t-lg last:rounded-b-lg sm:px-4'
+          : cn('flex-1 flex-col rounded-lg', glassPanelClass),
+      )}
     >
-      <div
-        className={`flex min-w-0 items-start gap-2.5 ${view === 'list' ? 'min-w-40 flex-1' : ''}`}
-      >
+      <div className={cn('flex min-w-0 items-start gap-2.5', view === 'list' && 'flex-1 basis-40')}>
         <EntityAccentIcon iconId={board.iconId ?? 1} size="row" />
         <AppLink
           href={`/boards/${board.id}`}
-          className="min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:shadow-focus"
+          className="min-w-0 flex-1 rounded after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:shadow-focus"
         >
           <span className="block break-words text-sm font-semibold">
             <bdi>{board.name}</bdi>
           </span>
           <span className="mt-1 line-clamp-2 text-xs text-text-muted">
-            {board.description || tr(language, 'No description', 'بدون توضیحات')}
+            <bdi>{board.description || tr(language, 'No description', 'بدون توضیحات')}</bdi>
           </span>
         </AppLink>
       </div>
@@ -65,7 +70,7 @@ export function BoardEntry({
             {tr(language, 'Sprint', 'اسپرینت')} <bdi>{board.currentSprint}</bdi>
           </span>
         )}
-        <span className="ms-auto">
+        <span className="relative z-10 ms-auto">
           <FavoriteButton id={board.id} name={board.name} language={language} />
         </span>
       </div>

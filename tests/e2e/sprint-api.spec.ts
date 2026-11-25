@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import {
   testBoard,
+  testMembers,
   testWorkspace,
   testCard,
   testFilterOptions,
@@ -18,14 +19,19 @@ async function navigateToBoard(page: Page, path: string) {
   }, path);
 }
 
-type MockOptions = { failCreate?: boolean; status?: number; empty?: boolean };
+type MockOptions = {
+  failCreate?: boolean;
+  status?: number;
+  viewOnly?: boolean;
+  empty?: boolean;
+  description?: string;
+  sprintStatus?: Partial<typeof testStatus>;
+};
 async function mockBoard(page: Page, options: MockOptions = {}) {
+  const board = { ...testBoard, description: options.description ?? testBoard.description };
   let lists = options.empty
     ? []
-    : [
-        structuredClone(testList),
-        { ...testList, id: 7, name: 'Done', list_type: 'done' as const, position: 2, cards: [] },
-      ];
+    : [structuredClone(testList), { ...testList, id: 7, name: 'Done', position: 2, cards: [] }];
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
   await installCatalogMocks(page);
@@ -44,6 +50,51 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       await route.fulfill({ json: testWorkspace });
       return;
     }
+    if (url.pathname === '/api/boards/dashboard/') {
+      await route.fulfill({
+        json: {
+          total_board_count: 1,
+          workspaces: [
+            {
+              workspace_name: 'Server workspace',
+              board_count: 1,
+              boards: [
+                {
+                  id: 42,
+                  name: 'API board',
+                  description: '',
+                  icon_id: 1,
+                  updated_at: testBoard.updated_at,
+                  current_sprint_number: 3,
+                  access_label: options.viewOnly ? 'view_only' : 'manageable',
+                  total_people_count: 2,
+                  other_people_count: 1,
+                },
+              ],
+            },
+          ],
+        },
+      });
+      return;
+    }
+    if (url.pathname === '/api/boards/card-labels/' || url.pathname.endsWith('/card-labels/')) {
+      await route.fulfill({ json: [] });
+      return;
+    }
+    if (url.pathname === '/api/boards/cards/10001/') {
+      await route.fulfill({
+        json: { ...testCard, board_id: 42, board_list_id: 6, checklist: null },
+      });
+      return;
+    }
+    if (url.pathname.endsWith('/members/')) {
+      await route.fulfill({ json: testMembers });
+      return;
+    }
+    if (url.pathname.endsWith('/comments/')) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (url.pathname === '/api/boards/') {
       await route.fulfill({ json: [testBoard] });
       return;
@@ -53,7 +104,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       return;
     }
     if (url.pathname.endsWith('/status/')) {
-      await route.fulfill({ json: testStatus });
+      await route.fulfill({ json: { ...testStatus, ...options.sprintStatus } });
       return;
     }
     if (url.pathname.endsWith('/lists/')) {
@@ -87,6 +138,20 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
           ...list,
           cards: list.cards.filter((c) => c.priority === url.searchParams.get('priority')),
         }));
+      if (url.searchParams.has('label'))
+        filtered = filtered.map((list) => ({
+          ...list,
+          cards: list.cards.filter((card) =>
+            card.labels.some((label) => label.name === url.searchParams.get('label')),
+          ),
+        }));
+      if (url.searchParams.has('story_point'))
+        filtered = filtered.map((list) => ({
+          ...list,
+          cards: list.cards.filter(
+            (card) => card.story_point === Number(url.searchParams.get('story_point')),
+          ),
+        }));
       await route.fulfill({ json: { ...testKanban, lists: filtered } });
       return;
     }
@@ -103,7 +168,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       await route.fulfill({ json: lists.find((l) => l.id === id) });
       return;
     }
-    await route.fulfill({ json: testBoard });
+    await route.fulfill({ json: board });
   });
   return requests;
 }
@@ -112,26 +177,67 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   page,
   isMobile,
 }) => {
-  const requests = await mockBoard(page);
+  const requests = await mockBoard(page, {
+    viewOnly: true,
+    sprintStatus: {
+      capacity: {
+        ...testStatus.capacity,
+        capacity: 20,
+        remaining_capacity: 10,
+        percentage: 50,
+      },
+    },
+  });
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
-  await expect(page.locator('.sprint-board')).toContainText('API mode');
-  await expect(page.locator('.sprint-task-card')).toContainText('KB-10001');
-  await expect(page.locator('.sprint-task-card')).toContainText('Critical');
-  await expect(page.locator(isMobile ? '.sprint-mobile-summary' : '.sprint-metrics')).toContainText(
-    '20%',
+  await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
+  const header = page.locator('.sprint-board-heading');
+  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
+  await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
+  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 12.*26, 2026/);
+  await expect(header.locator('time')).toHaveText('Nov 12, 2026, 12:15 AM');
+  await expect(header.locator('time')).toHaveAttribute(
+    'datetime',
+    testStatus.sprint_start_at ?? '',
   );
+  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
+  await expect(page.locator('.sprint-task-card')).toContainText('KB-101');
+  await expect(page.locator('.sprint-task-card')).toContainText('High');
+  const summary = page.getByRole('region', { name: 'Sprint statistics' });
+  await expect(summary).toContainText('20%');
+  const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
+  const timelineGradient = await timelineFill
+    .locator('div')
+    .evaluate((fill) => getComputedStyle(fill).backgroundImage);
+  expect(timelineGradient).toMatch(/^linear-gradient/);
+  for (const name of ['Sprint progress', 'Board progress', 'Capacity']) {
+    await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
+      'background-image',
+      timelineGradient,
+    );
+  }
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
-  if (!isMobile) await expect(page.locator('.sprint-sidebar')).toContainText('Server workspace');
+  if (!isMobile) {
+    await expect(
+      page.locator('.sprint-sidebar').getByRole('button', {
+        name: 'Select sprint · API board · Sprint 3',
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   const details = page.getByRole('complementary', { name: 'Task details' });
   await expect(details).toContainText('Server assignee');
+  await expect(details).toContainText('Second assignee');
+  await expect(page.locator('.sprint-task-card')).toContainText('1/2');
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  await expect(details.getByLabel('Due date-time')).toHaveValue(testCard.due_date ?? '');
-  await expect(details).toContainText('unavailable in the API');
+  await expect(
+    details.getByRole('button', { name: 'Due date-time', exact: true }),
+  ).toHaveAccessibleDescription(/Nov 12, 2026.*00:15/);
+  await expect(details.getByLabel('Add a comment')).toBeVisible();
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
 });
 test('mocked API search, filters, clearing and selected task survive successful refetch', async ({
@@ -145,20 +251,56 @@ test('mocked API search, filters, clearing and selected task survive successful 
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await expect(page.getByText(/selected task is absent/)).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-10001');
-  await page.getByRole('button', { name: 'Category', exact: true }).click();
-  await page.getByRole('option', { name: 'Engineering', exact: true }).click();
-  await page.getByRole('button', { name: 'Story points', exact: true }).click();
-  await page.getByRole('option', { name: '0', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-101');
+  const header = page.locator('.sprint-board-heading');
+  const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
+  await labelFilter.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', { name: 'All' })).toBeFocused();
+  await page.getByRole('menuitemradio', { name: 'Engineering', exact: true }).click();
+  await expect(labelFilter).toHaveAttribute('data-active', 'true');
+  await labelFilter.click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Engineering', checked: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(labelFilter).toBeFocused();
+  const pointsFilter = header.getByRole('button', { name: 'Story points', exact: true });
+  await pointsFilter.click();
+  await page.getByRole('menuitemradio', { name: '0', exact: true }).click();
+  await expect(pointsFilter).toHaveAttribute('data-active', 'true');
   await expect
     .poll(() =>
       requests.some(
-        (r) => r.path.includes('category=Engineering') && r.path.includes('story_point=0'),
+        (r) => r.path.includes('label=Engineering') && r.path.includes('story_point=0'),
       ),
     )
     .toBe(true);
   expect(requests.some((r) => r.path.includes('search=missing'))).toBe(true);
 });
+
+for (const [sprintStatus, remaining] of [
+  [{ remaining_days: 1 }, '1 day remaining'],
+  [{ remaining_days: 0 }, '0 days remaining'],
+  [{ remaining_days: 0, is_sprint_overdue: true }, 'Overdue'],
+  [{ sprint_start_at: null }, null],
+] as const) {
+  test(`mocked API header timeline shows ${remaining ?? 'no date or count'} with an empty description`, async ({
+    page,
+  }) => {
+    await mockBoard(page, { description: '  ', sprintStatus });
+    await navigateToBoard(page, '/sprint-board?board=42');
+    const header = page.locator('.sprint-board-heading');
+    await expect(header.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(header.locator('.sprint-heading-description')).toHaveCount(0);
+    if (remaining) {
+      await expect(header.getByText(remaining, { exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
+      await expect(header.locator('.sprint-heading-timing')).toHaveCount(0);
+      await expect(header.locator('.sprint-heading-start')).toHaveCount(0);
+    }
+  });
+}
 test('mocked API list create preserves failed draft, then rename, reorder and confirmed cascading delete', async ({
   page,
   isMobile,
@@ -213,17 +355,25 @@ for (const status of [401, 403, 404, 500])
   test(`mocked API ${status} is explicit and never falls back to demo`, async ({ page }) => {
     await mockBoard(page, { status });
     await navigateToBoard(page, '/sprint-board?board=42');
-    await expect(page.getByRole('alert')).toBeVisible();
+    if (status === 401)
+      await expect(page.getByRole('heading', { name: 'Your session has expired' })).toBeVisible();
+    else await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByText('Implement real-time updates', { exact: true })).toHaveCount(0);
   });
 test('mocked empty board and Persian RTL render without fabricated columns or progress', async ({
   page,
 }) => {
-  await mockBoard(page, { empty: true });
+  await mockBoard(page, {
+    empty: true,
+    sprintStatus: { sprint_start_at: '2026-11-23T18:48:00+03:30', elapsed_days: 0 },
+  });
   await navigateToBoard(page, '/sprint-board?board=42&lang=fa');
   await expect(page.locator('.sprint-add-list')).toBeVisible();
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const header = page.locator('.sprint-board-heading');
+  await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۸:۴۸');
+  await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
@@ -235,7 +385,7 @@ test('mocked owned-board chooser navigates using the real integer board identity
   await mockBoard(page);
   await navigateToBoard(page, '/sprint-board');
   await page.getByRole('link', { name: 'API board', exact: true }).click();
-  await expect(page).toHaveURL(/board=42/);
+  await expect(page).toHaveURL('/boards/42?sprint=3');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
 });
 
@@ -394,14 +544,14 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   page,
   isMobile,
 }) => {
-  const requests = await mockBoard(page);
+  const requests = await mockBoard(page, { viewOnly: true });
   await navigateToBoard(page, '/sprint-board?board=42');
   const task = page.getByRole('button', { name: 'Server task', exact: true });
   await task.waitFor();
   const create = page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create');
   await expect(create).toBeDisabled();
   await create.click({ force: true });
-  const handle = page.getByRole('button', { name: 'Drag task: KB-10001', exact: true });
+  const handle = page.getByRole('button', { name: 'Drag task: KB-101', exact: true });
   await expect(handle).toBeDisabled();
   const bounds = await handle.boundingBox();
   if (!bounds) throw new Error('The disabled drag handle must remain discoverable.');
@@ -410,20 +560,49 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await page.mouse.move(bounds.x + 90, bounds.y + 90, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
-  await page.getByRole('button', { name: 'Actions for KB-10001', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await task.focus();
   await page.keyboard.press('Enter');
   const details = page.getByRole('complementary', { name: 'Task details' });
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  await expect(details.getByLabel('Due date-time')).toHaveAttribute('readonly', '');
-  await details.getByLabel('Due date-time').focus();
-  await page.keyboard.press('Control+a');
-  await page.keyboard.type('invalid edit');
-  await expect(details.getByLabel('Due date-time')).toHaveValue(testCard.due_date ?? '');
+  const date = details.getByRole('button', { name: 'Due date-time', exact: true });
+  await expect(date).toBeDisabled();
+  await date.dispatchEvent('click');
+  await date.dispatchEvent('keydown', { key: 'Enter' });
+  await expect(date).toHaveAccessibleDescription(/Nov 12, 2026.*00:15/);
+  await expect(page.getByRole('dialog', { name: 'Choose due date and time' })).toHaveCount(0);
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('dialog', { name: /Create task/ })).toHaveCount(0);
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+
+test('mocked completed cards use server completion regardless of list name', async ({ page }) => {
+  await mockBoard(page);
+  await page.route('**/api/boards/42/lists/', (route) =>
+    route.fulfill({
+      json: {
+        ...testKanban,
+        lists: [
+          {
+            ...testList,
+            name: 'Review',
+            cards: [
+              {
+                ...testCard,
+                is_completed: true,
+                completed_at: testCard.updated_at,
+                done_label: { id: 3, name: 'Delivered' },
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await navigateToBoard(page, '/sprint-board?board=42');
+  await expect(page.locator('.sprint-task-card')).toHaveAttribute('data-completed', 'true');
+  await expect(page.locator('.sprint-task-card')).toContainText('KB-101');
 });

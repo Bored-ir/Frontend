@@ -2,6 +2,8 @@ import type { RetrospectiveLanguage } from '../types/retrospective';
 
 export const translations = {
   en: {
+    sampleNotice: 'Prototype · Sample data and local changes',
+    noSprintSample: 'No retrospective sample is available for this sprint.',
     title: 'Sprint Retrospective Board',
     titleLine1: 'Sprint',
     titleLine2: 'Retrospective',
@@ -61,8 +63,10 @@ export const translations = {
     feedbackContent: 'Feedback content',
     commentPlaceholder: 'Share your thought...',
     submitAnonymously: 'Submit anonymously',
-    anonymousFeedback: 'Anonymous feedback',
-    verifiedContributor: 'Verified contributor',
+    anonymousFeedback: 'Anonymous',
+    verifiedContributor: 'Verified',
+    showToDevelopers: 'Show to developers',
+    hideFromDevelopers: 'Hide from developers',
     listCreatorFirstComment: "List creator's first comment",
     columnName: 'Column name',
     firstComment: 'First comment',
@@ -111,6 +115,8 @@ export const translations = {
     justNow: 'Just now',
   },
   fa: {
+    sampleNotice: 'نسخهٔ آزمایشی · داده‌های نمونه و تغییرات محلی',
+    noSprintSample: 'برای این اسپرینت نمونهٔ بازنگری وجود ندارد.',
     editList: 'ویرایش فهرست',
     save: 'ذخیره',
     deleteComment: 'حذف دیدگاه',
@@ -173,8 +179,10 @@ export const translations = {
     feedbackContent: 'متن بازخورد',
     commentPlaceholder: 'نظر خود را بنویسید...',
     submitAnonymously: 'ناشناس ارسال شود',
-    anonymousFeedback: 'بازخورد ناشناس',
-    verifiedContributor: 'مشارکت‌کنندهٔ تأییدشده',
+    anonymousFeedback: 'ناشناس',
+    verifiedContributor: 'تأییدشده',
+    showToDevelopers: 'نمایش برای توسعه‌دهندگان',
+    hideFromDevelopers: 'پنهان‌کردن از توسعه‌دهندگان',
     listCreatorFirstComment: 'اولین دیدگاه سازندهٔ فهرست',
     columnName: 'نام فهرست',
     firstComment: 'نخستین دیدگاه',

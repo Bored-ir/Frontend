@@ -1,4 +1,11 @@
-import type { BoardDto, CardDto, BoardListDto, KanbanDto, BoardStatus } from './board-schemas';
+import type {
+  BoardDto,
+  CardDto,
+  BoardListDto,
+  KanbanDto,
+  BoardStatus,
+  BoardMemberDto,
+} from './board-schemas';
 
 export const testTime = '2026-11-12T00:15:00+03:30';
 export const testBoard: BoardDto = {
@@ -10,7 +17,8 @@ export const testBoard: BoardDto = {
   current_sprint_number: 3,
   sprint_duration_days: 14,
   category: 'Product',
-  background_color: '#FFFFFF',
+  icon_id: 1,
+  sprint_started_at: testTime,
   created_at: testTime,
   updated_at: testTime,
   is_archived: false,
@@ -21,8 +29,12 @@ export const testCard: CardDto = {
   title: 'Server task',
   description: 'Server brief',
   created_by_user: { id: 9, display_name: 'Creator' },
-  assignees: [{ id: 10, display_name: 'Server assignee' }],
-  labels: [{ id: 3, name: 'Frontend' }],
+  card_number: 101,
+  assignees: [
+    { id: 10, display_name: 'Server assignee' },
+    { id: 11, display_name: 'Second assignee' },
+  ],
+  labels: [{ id: 2, name: 'Engineering' }],
   priority: 'high',
   priority_display: 'High',
   story_point: 5,
@@ -34,7 +46,7 @@ export const testCard: CardDto = {
   completed_at: null,
   is_completed: false,
   done_label: null,
-  checklist_count: 2,
+  checklist_count: 1,
   checklist_items_total: 2,
   checklist_items_completed: 1,
   checklist_progress_percentage: 50,
@@ -47,8 +59,6 @@ export const testList: BoardListDto = {
   id: 6,
   name: 'In progress',
   description: '',
-  list_type: 'in_progress',
-  list_type_display: 'In Progress',
   position: 1,
   color: '#FFFFFF',
   created_at: testTime,
@@ -60,6 +70,7 @@ export const testKanban: KanbanDto = {
     id: 42,
     name: 'API board',
     category: 'Product',
+    icon_id: 1,
     created_at: testTime,
     current_sprint_number: 3,
     sprint_duration_days: 14,
@@ -97,10 +108,10 @@ export const testFilterOptions = {
   board_name: 'API board',
   board_category: null,
   priorities: [
-    { value: 'high' as const, label: 'High' },
-    { value: 'low' as const, label: 'Low' },
+    { value: 'high', label: 'High' },
+    { value: 'low', label: 'Low' },
   ],
-  labels: ['Frontend'],
+  labels: ['Engineering'],
   story_points: [0, 5],
 };
 
@@ -113,3 +124,26 @@ export const testWorkspace = {
   created_at: testTime,
   updated_at: testTime,
 };
+
+export const testMembers: BoardMemberDto[] = [
+  {
+    member_id: 700,
+    display_name: 'Unassigned member',
+    avatar: null,
+    bio: '',
+    skills: '',
+    role: 'observer',
+    role_display: 'Member',
+    joined_at: testTime,
+  },
+  {
+    member_id: 701,
+    display_name: 'Another roster member',
+    avatar: null,
+    bio: '',
+    skills: '',
+    role: 'admin',
+    role_display: 'Admin',
+    joined_at: testTime,
+  },
+];

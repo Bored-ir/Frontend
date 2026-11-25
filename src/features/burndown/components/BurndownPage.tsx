@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { BurndownChart } from '../../../shared/ui/charts/BurndownChart';
 import { glassFieldClass } from '../../../shared/ui/glass';
+import { Badge } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { StatCard } from '../../../shared/ui/primitives/StatCard';
 import { SelectField } from '../../../shared/ui/primitives/Input';
@@ -22,16 +23,59 @@ import { BurndownContributionLog } from './BurndownContributionLog';
 import { BurndownDailyEffort } from './BurndownDailyEffort';
 import { CsvIcon, SprintAccessIcon, SummaryIcon } from './BurndownIcons';
 
-export function BurndownPage({ configuration }: { configuration: BurndownPreviewConfiguration }) {
+import './burndown.css';
+
+export function BurndownPage({
+  configuration,
+  sprintSelection,
+}: {
+  configuration: BurndownPreviewConfiguration;
+  sprintSelection?: { number: number | undefined; onChange: (number: number) => void };
+}) {
   const { theme, role, pageState, language } = configuration;
   const copy = burndownCopy[language];
-  const board = useBurndownBoard(pageState === 'empty');
+  const locale = language === 'fa' ? 'fa-IR' : 'en-US';
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const selectedSprint =
+    sprintSelection && burndownSprints.find((sprint) => sprint.number === sprintSelection.number);
+  const board = useBurndownBoard(pageState === 'empty', selectedSprint?.id);
+  const Page = sprintSelection ? 'section' : 'main';
+  const sprintOptions = burndownSprints.map((item) => ({
+    value: item.id,
+    label: `${copy.sprint} ${number.format(item.number)}${item.active ? ` (${copy.active})` : ''}`,
+  }));
+  function changeSprint(id: string) {
+    if (!sprintSelection) {
+      board.changeSprint(id);
+      return;
+    }
+    const sample = burndownSprints.find((sprint) => sprint.id === id);
+    if (sample) sprintSelection.onChange(sample.number);
+  }
+  const sampleUnavailable = sprintSelection && !selectedSprint;
+  if (sampleUnavailable) {
+    const sprintNumber = sprintSelection.number;
+    sprintOptions.unshift({
+      value: 'unavailable',
+      label:
+        sprintNumber === undefined ? copy.sprint : `${copy.sprint} ${number.format(sprintNumber)}`,
+    });
+  }
+  const sprintSelector = (
+    <SelectField
+      label={copy.sprint}
+      options={sprintOptions}
+      value={sampleUnavailable ? 'unavailable' : board.sprintId}
+      onValueChange={changeSprint}
+      surface="glass"
+      containerClassName="burndown-sprint-select__field"
+      className="burndown-header-select ps-10 text-xs"
+    />
+  );
   const isAdmin = role === 'admin';
   const isForbidden = pageState === 'forbidden' || (!isAdmin && board.accessMode === 'disable');
   const canEdit = isAdmin || board.accessMode === 'edit';
-  const locale = language === 'fa' ? 'fa-IR' : 'en-US';
   const dateLocale = language === 'fa' ? 'fa-IR-u-ca-persian' : locale;
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const percent = new Intl.NumberFormat(locale, {
     style: 'percent',
     maximumFractionDigits: 1,
@@ -94,17 +138,13 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
   }
 
   const accessLabel = `${copy.accessMode}: ${copy[board.accessMode]}`;
-  const sprintOptions = burndownSprints.map((item) => ({
-    value: item.id,
-    label: `${copy.sprint} ${number.format(item.number)}${item.active ? ` (${copy.active})` : ''}`,
-  }));
   const memberOptions = [
     { value: '', label: copy.allMembers },
     ...burndownMembers.map((member) => ({ value: member.id, label: member.name })),
   ];
   if (pageState === 'loading') {
     return (
-      <main
+      <Page
         className="grid min-h-screen place-items-center p-6 text-center text-text"
         data-theme={theme}
         dir={language === 'fa' ? 'rtl' : 'ltr'}
@@ -113,14 +153,15 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
         <p role="status" className="burndown-state-message">
           {copy.loading}
         </p>
-      </main>
+      </Page>
     );
   }
 
   return (
-    <main
+    <Page
       className={`burndown-page mx-auto w-full max-w-[90rem] min-w-0 px-3 pb-8 pt-4 sm:px-5 sm:pt-6 lg:px-7${isForbidden ? ' burndown-page--forbidden' : ''}`}
     >
+      {sprintSelection && <Badge className="mb-2">{copy.sampleNotice}</Badge>}
       <header
         className={`burndown-page-heading mb-6 flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center sm:justify-between${isForbidden ? ' burndown-page-heading--forbidden' : ''}`}
       >
@@ -136,16 +177,8 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
           className={`burndown-header-controls${isForbidden ? ' burndown-header-controls--forbidden' : ''}`}
         >
           <div className="burndown-sprint-select">
-            <SelectField
-              label={copy.sprint}
-              options={sprintOptions}
-              value={board.sprintId}
-              onValueChange={board.changeSprint}
-              surface="glass"
-              containerClassName="burndown-sprint-select__field"
-              className="burndown-header-select ps-10 text-xs"
-            />
-            {isAdmin ? (
+            {sprintSelector}
+            {isAdmin && !sampleUnavailable ? (
               <button
                 type="button"
                 className="burndown-access-toggle"
@@ -160,16 +193,18 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
               </button>
             ) : null}
           </div>
-          <div className={`${glassFieldClass} burndown-date-field`}>
-            <CalendarIcon className="burndown-date-icon" />
-            <span
-              className="min-w-0 truncate"
-              title={`${dateRange} · ${selectedDaySubtitle} ${copy.of} ${number.format(sprint.durationDays)}`}
-            >
-              {dateRange} · {selectedDaySubtitle} {copy.of} {number.format(sprint.durationDays)}
-            </span>
-          </div>
-          {!isForbidden ? (
+          {!sampleUnavailable && (
+            <div className={`${glassFieldClass} burndown-date-field`}>
+              <CalendarIcon className="burndown-date-icon" />
+              <span
+                className="min-w-0 truncate"
+                title={`${dateRange} · ${selectedDaySubtitle} ${copy.of} ${number.format(sprint.durationDays)}`}
+              >
+                {dateRange} · {selectedDaySubtitle} {copy.of} {number.format(sprint.durationDays)}
+              </span>
+            </div>
+          )}
+          {!sampleUnavailable && !isForbidden ? (
             <div className="burndown-sprint-select burndown-filter-select">
               <SelectField
                 label={copy.filterMember}
@@ -183,7 +218,7 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
               <FilterIcon className="burndown-filter-icon" />
             </div>
           ) : null}
-          {!isForbidden ? (
+          {!sampleUnavailable && !isForbidden ? (
             <Button
               variant="soft"
               size="sm"
@@ -199,7 +234,11 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
         </div>
       </header>
 
-      {isForbidden ? (
+      {sampleUnavailable ? (
+        <p className="burndown-state-message" role="status">
+          {copy.noSprintSample}
+        </p>
+      ) : isForbidden ? (
         <section className="burndown-state-area" aria-live="polite">
           <p className="burndown-state-message">{copy.forbidden}</p>
         </section>
@@ -300,6 +339,6 @@ export function BurndownPage({ configuration }: { configuration: BurndownPreview
           </div>
         </>
       )}
-    </main>
+    </Page>
   );
 }

@@ -23,7 +23,13 @@ export type FloatingSidebarProps = {
   groups: readonly SidebarGroup[];
   activeId: string;
   onNavigate?: (id: string) => void;
-  workspace: { name: string; label: string; icon: ReactNode; items: DropdownItem[] };
+  workspace: {
+    name: string;
+    label: string;
+    menuLabel?: string;
+    icon: ReactNode;
+    items: DropdownItem[];
+  };
   profile: { name: string; description: string; menuLabel: string; items: DropdownItem[] };
   context?: {
     eyebrow: string;

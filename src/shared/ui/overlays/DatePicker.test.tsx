@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { Button } from '../primitives/Button';
@@ -247,3 +247,47 @@ test.each(['gregory', 'persian'] as const)(
     expect(trigger).toHaveFocus();
   },
 );
+
+test('saving a bounded date disables the calendar and its time field until the save finishes', async () => {
+  let rejectSave: (error: Error) => void = () => {};
+  const pendingSave = new Promise<void>((_, reject) => {
+    rejectSave = reject;
+  });
+  render(
+    <DatePickerPopover
+      value={new Date(2026, 2, 18)}
+      minDate={new Date(2026, 2, 18)}
+      maxDate={new Date(2026, 3, 2)}
+      onChange={() => pendingSave}
+      trigger={<Button>Choose date and time</Button>}
+    >
+      <label>
+        Due time
+        <input type="time" defaultValue="09:00" />
+      </label>
+    </DatePickerPopover>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Choose date and time' }));
+  const selected = day(new Date(2026, 2, 19));
+  const nextMonth = screen.getByRole('button', { name: 'Next month' });
+  const apply = screen.getByRole('button', { name: 'Apply' });
+  const time = screen.getByLabelText('Due time');
+  fireEvent.click(selected);
+  fireEvent.change(time, { target: { value: '09:45' } });
+  fireEvent.click(apply);
+  expect(enabledDays()).toHaveLength(0);
+  expect(nextMonth).toBeDisabled();
+  expect(apply).toBeDisabled();
+  expect(time).toBeDisabled();
+
+  await act(async () => {
+    rejectSave(new Error('Save failed'));
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('Save failed');
+  expect(day(new Date(2026, 2, 17))).toBeDisabled();
+  expect(selected.closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'true');
+  expect(nextMonth).toBeEnabled();
+  expect(apply).toBeEnabled();
+  expect(time).toBeEnabled();
+  expect(time).toHaveValue('09:45');
+});

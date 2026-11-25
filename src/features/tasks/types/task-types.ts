@@ -8,65 +8,22 @@ export type TaskPerson = {
   role?: string;
   src?: string;
 };
-
 export type TaskComment = {
   id: string;
   author: string;
-  authorId?: string;
   body: string;
   createdAt: string;
-  updatedAt?: string;
+  authorId?: string;
 };
-
-export type TaskLabelColor =
-  | 'green'
-  | 'yellow'
-  | 'orange'
-  | 'red'
-  | 'purple'
-  | 'blue'
-  | 'sky'
-  | 'lime'
-  | 'pink'
-  | 'black';
-
-export type TaskLabel = {
-  id: string;
-  name: string;
-  color: TaskLabelColor;
-};
-
-export type TaskChecklistGroup = {
-  id: string;
-  title: string;
-  items: ChecklistItem[];
-};
-
-export type TaskAttachment = {
-  id: string;
-  name: string;
-  mimeType: string;
-  size: number;
-  url: string;
-  isImage: boolean;
-  createdAt: string;
-};
-
-export type TaskActivityEvent = {
-  id: string;
-  actor: string;
-  action: string;
-  createdAt: string;
-};
+export type TaskLabel = { id: string; name: string };
 
 export type TaskInput = {
   title: string;
   columnId: string;
   priority: TaskPriority;
   assigneeId: string;
-  memberIds: string[];
-  labelIds: string[];
-  startDate: string | null;
+  assigneeIds?: string[];
+  labelIds?: string[];
   dueDate: string | null;
   category: string;
   points: number | null;
@@ -82,12 +39,21 @@ export type TaskInput = {
 export type SprintTask = TaskInput & {
   id: string;
   backendId: number;
+  cardNumber?: number;
+  labels?: TaskLabel[];
+  checklistId?: number | undefined;
+  checklistTitle?: string | undefined;
   createdAt?: string;
   updatedAt?: string;
   completedAt?: string | null;
   sprintNumber?: number | null;
-  isCompleted?: string;
-  checklistSummary?: { total: string; completed: string; percentage: string };
+  doneLabel?: { id: number; name: string } | null;
+  isOverdue?: boolean;
+  durationSeconds?: number | null;
+  elapsedSeconds?: number;
+  remainingSeconds?: number | null;
+  isCompleted?: boolean;
+  checklistSummary?: { total: number; completed: number; percentage: number };
   order: number;
   comments: TaskComment[];
   activity: TaskActivityEvent[];
@@ -95,15 +61,16 @@ export type SprintTask = TaskInput & {
 
 export type TaskColumnOption = { id: string; name: string };
 
-export const TASK_LABEL_COLORS: readonly TaskLabelColor[] = [
-  'green',
-  'yellow',
-  'orange',
-  'red',
-  'purple',
-  'blue',
-  'sky',
-  'lime',
-  'pink',
-  'black',
-] as const;
+export type TaskChecklistAction =
+  | { type: 'create'; title: string }
+  | { type: 'rename'; id: number; title: string }
+  | { type: 'remove'; id: number }
+  | { type: 'add-item'; id: number; content: string }
+  | { type: 'update-item'; id: number; content?: string; is_completed?: boolean }
+  | { type: 'remove-item'; id: number };
+
+export type TaskAssignmentRoster = {
+  members: Array<{ id: string; name: string; role: string }>;
+  status: 'loading' | 'error' | 'ready';
+  onRetry: () => void;
+};

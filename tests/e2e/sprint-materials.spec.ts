@@ -26,6 +26,8 @@ for (const theme of ['light', 'dark']) {
   test(`details and lists share glass surfaces and status labels stay readable (${theme})`, async ({
     page,
   }) => {
+    const glass = theme === 'light' ? 'rgba(255, 255, 255, 0.42)' : 'rgba(30, 34, 48, 0.48)';
+    const strongGlass = theme === 'light' ? 'rgba(255, 255, 255, 0.76)' : 'rgba(30, 34, 48, 0.8)';
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const locale of ['en', 'fa']) {
       for (const width of [320, 768, 1440]) {
@@ -63,17 +65,14 @@ for (const theme of ['light', 'dark']) {
             listBlur: listStyle.backdropFilter,
           };
         });
-        expect(material.fill).toBe(material.listFill);
-        expect(material.fill).toMatch(/rgba\(.+, 0\.(42|48)\)/);
+        expect(material.fill).toBe(strongGlass);
+        expect(material.listFill).toBe(glass);
         expect(material.blur).toContain('blur(24px)');
         expect(material.listBlur).toBe(material.blur);
         await status.click();
         const menu = page.getByRole('listbox');
         await expect(menu).toHaveCSS('backdrop-filter', 'blur(24px) saturate(1.5)');
-        await expect(menu).toHaveCSS(
-          'background-color',
-          theme === 'light' ? 'rgba(255, 255, 255, 0.76)' : 'rgba(30, 34, 48, 0.8)',
-        );
+        await expect(menu).toHaveCSS('background-color', strongGlass);
         await expect(page.getByRole('option', { selected: true })).toHaveText(
           locale === 'fa' ? 'در دست انجام' : 'In Progress',
         );
