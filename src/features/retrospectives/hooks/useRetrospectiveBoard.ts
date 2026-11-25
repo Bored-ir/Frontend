@@ -8,20 +8,30 @@ import type {
   Reaction,
 } from '../types/retrospective';
 
-export function useRetrospectiveBoard(startEmpty = false) {
-  const [columns, setColumns] = useState<RetrospectiveColumn[]>(() =>
-    startEmpty
-      ? []
-      : initialColumns.map((column) => ({
-          ...column,
-          cards: column.cards.map((card) => ({
-            ...card,
-            ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
-            reactions: { ...card.reactions },
-          })),
-        })),
-  );
-  const [accessMode, setAccessMode] = useState<DeveloperAccessMode>('edit');
+const sampleColumns = initialColumns.map((column) => ({
+  ...column,
+  cards: column.cards.map((card) => ({
+    ...card,
+    ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
+    reactions: { ...card.reactions },
+  })),
+}));
+const emptyColumns: RetrospectiveColumn[] = [];
+
+export function useRetrospectiveBoard(startEmpty = false, scope = 'preview') {
+  const [columnsBySprint, setColumnsBySprint] = useState<Record<string, RetrospectiveColumn[]>>({});
+  const [accessBySprint, setAccessBySprint] = useState<Record<string, DeveloperAccessMode>>({});
+  const initial = startEmpty ? emptyColumns : sampleColumns;
+  const columns = columnsBySprint[scope] ?? initial;
+  const accessMode = accessBySprint[scope] ?? 'edit';
+
+  function setColumns(update: (current: RetrospectiveColumn[]) => RetrospectiveColumn[]) {
+    setColumnsBySprint((current) => ({ ...current, [scope]: update(current[scope] ?? initial) }));
+  }
+
+  function setAccessMode(mode: DeveloperAccessMode) {
+    setAccessBySprint((current) => ({ ...current, [scope]: mode }));
+  }
 
   function addColumn(title: string, firstComment: string, role: RetrospectiveRole) {
     const columnId = `column-${crypto.randomUUID()}`;

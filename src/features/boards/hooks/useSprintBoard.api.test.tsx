@@ -82,29 +82,6 @@ function setup(manageable = true) {
       if (path.endsWith('/status/')) return Response.json(testStatus);
       if (path.endsWith('/filters/')) return Response.json(testFilterOptions);
       if (path.endsWith('/card-labels/')) return Response.json([]);
-      if (path.endsWith('/dashboard/'))
-        return Response.json({
-          total_board_count: 1,
-          workspaces: [
-            {
-              workspace_name: 'Workspace',
-              board_count: 1,
-              boards: [
-                {
-                  id: 42,
-                  name: 'Board',
-                  description: '',
-                  icon_id: 1,
-                  updated_at: testTime,
-                  current_sprint_number: 3,
-                  access_label: manageable ? 'manageable' : 'view_only',
-                  total_people_count: 3,
-                  other_people_count: 2,
-                },
-              ],
-            },
-          ],
-        });
       if (path.includes('/workspaces/')) return Response.json(testWorkspace);
       return Response.json(testBoard);
     }),
@@ -116,7 +93,9 @@ function setup(manageable = true) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const hook = renderHook(() => useSprintBoard(42, {}), { wrapper });
+  const hook = renderHook(() => useSprintBoard(42, {}, { dashboardManageable: manageable }), {
+    wrapper,
+  });
   return {
     ...hook,
     client,

@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 /** Focus targets are registered by their owners; CSS and markup are not behavior contracts. */
 export function useBoardFocus() {
   const taskOpeners = useRef(new Map<string, HTMLButtonElement>());
-  const navigationToggleRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const statusRef = useRef<HTMLElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -26,7 +25,6 @@ export function useBoardFocus() {
   }
 
   return {
-    navigationToggleRef,
     searchRef,
     statusRef,
     summaryRef,
@@ -37,9 +35,6 @@ export function useBoardFocus() {
     },
     focusTask(id: string) {
       afterRender(() => taskOpeners.current.get(id)?.focus({ preventScroll: true }));
-    },
-    focusNavigation() {
-      afterRender(() => navigationToggleRef.current?.focus({ preventScroll: true }));
     },
     focusSearch() {
       afterRender(() => searchRef.current?.focus());

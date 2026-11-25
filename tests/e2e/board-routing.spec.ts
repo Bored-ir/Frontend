@@ -20,7 +20,7 @@ test('mocked workspace board card opens its Sprint Board and lists directly', as
     has: page.getByRole('link', { name: /Software Engineering/ }),
   });
   await tile.click({ position: { x: 4, y: 4 } });
-  await expect(page).toHaveURL('/boards/21');
+  await expect(page).toHaveURL('/boards/21?sprint=3');
   await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
@@ -38,7 +38,7 @@ test('mocked direct board URL keeps its ID through login and opens Kanban', asyn
   await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await expect(page).toHaveURL('/boards/4');
+  await expect(page).toHaveURL('/boards/4?sprint=3');
   await expect(page.locator('.sprint-board')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
   expect(state.requests).toContain('/api/boards/4/lists/');
@@ -55,7 +55,7 @@ test('mocked directory links and history open the selected board and reset board
     .getByRole('article')
     .getByRole('link', { name: /Software Engineering/ })
     .click();
-  await expect(page).toHaveURL('/boards/21');
+  await expect(page).toHaveURL('/boards/21?sprint=3');
   await expect(page.locator('.sprint-board')).toBeVisible();
   if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
   await page.getByRole('searchbox').fill('previous board filter');
@@ -64,7 +64,7 @@ test('mocked directory links and history open the selected board and reset board
     .getByRole('article')
     .getByRole('link', { name: /Database Systems/ })
     .click();
-  await expect(page).toHaveURL('/boards/22');
+  await expect(page).toHaveURL('/boards/22?sprint=3');
   if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(page.getByRole('heading', { name: /^Database Systems/ })).toBeVisible();
@@ -97,7 +97,7 @@ for (const status of [403, 404]) {
   });
 }
 
-test('mocked board Home, profile and logout reuse the app session and preserve the return destination', async ({
+test('mocked board workspace navigation, profile and logout reuse the app session and preserve the return destination', async ({
   page,
   isMobile,
 }) => {
@@ -113,11 +113,17 @@ test('mocked board Home, profile and logout reuse the app session and preserve t
   };
   await openNavigation();
   await expect(page.locator('.sprint-sidebar')).toContainText('Test Member');
-  await page.locator('.sprint-sidebar').getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(page).toHaveURL('/home');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Test Member');
+  if (isMobile) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Workspace', exact: true })).toBeHidden();
+  }
+  await page.getByRole('link', { name: 'Back to workspace', exact: true }).click();
+  await expect(page).toHaveURL('/workspaces/10');
+  await expect(
+    page.getByRole('heading', { name: 'University Projects', exact: true }),
+  ).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL('/boards/21?lang=en');
+  await expect(page).toHaveURL('/boards/21?lang=en&sprint=3');
   await openNavigation();
   await page
     .locator('.sprint-sidebar')
@@ -132,7 +138,7 @@ test('mocked board Home, profile and logout reuse the app session and preserve t
     .getByRole('button', { name: 'Account menu', exact: true })
     .click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
-  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den');
+  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den%26sprint%3D3');
   expect(state.requests).toContain('/api/accounts/logout/');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
@@ -146,7 +152,7 @@ test('mocked board locale survives navigation and failed logout reports local si
   await installCatalogMocks(page);
   await loginToCatalog(page, '/boards/21');
   await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
-  await expect(page).toHaveURL('/boards/21?lang=fa');
+  await expect(page).toHaveURL('/boards/21?sprint=3&lang=fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.route('**/api/accounts/logout/', (route) =>
     route.fulfill({ status: 503, json: { detail: 'Unavailable' } }),
@@ -162,6 +168,8 @@ test('mocked board locale survives navigation and failed logout reports local si
     .click();
   await page.getByRole('menuitem', { name: 'خروج', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Server logout could not be confirmed');
-  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Dfa&logout=unconfirmed');
+  await expect(page).toHaveURL(
+    '/login?returnTo=%2Fboards%2F21%3Fsprint%3D3%26lang%3Dfa&logout=unconfirmed',
+  );
   expect(await page.evaluate(() => localStorage.getItem('tak-ray-language'))).toBe('fa');
 });

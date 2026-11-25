@@ -57,7 +57,7 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
   const link = page.getByRole('link', { name: 'API board', exact: true });
   await link.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/sprint-board?board=42');
+  await expect(page).toHaveURL('/boards/42?sprint=3');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Label', exact: true })).toBeEnabled();
   await page.goBack();

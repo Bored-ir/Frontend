@@ -135,3 +135,42 @@ test('optional sidebar fields remain unknown and archived boards remain explicit
   expect(mapSidebarBoard(dto).isArchived).toBe(true);
   expect(mapSidebarBoard(dto).description).toBeUndefined();
 });
+
+test('reads a validated activity page and keeps the existing workspace preview contract', async () => {
+  const signal = new AbortController().signal;
+  const event = {
+    id: 101,
+    board_id: 21,
+    actor_id: 5,
+    actor_display_name: null,
+    action: 'updated',
+    created_at: boardDetail.created_at,
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ count: 120, limit: 50, offset: 50, results: [event] }))
+    .mockResolvedValueOnce(Response.json({ count: 120, limit: 5, offset: 0, results: [event] }))
+    .mockResolvedValueOnce(
+      Response.json({ count: 1, limit: 50, offset: 0, results: [{ ...event, board_id: 22 }] }),
+    );
+  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(catalogApi.activityPage(21, { limit: 50, offset: 50 }, signal)).resolves.toEqual({
+    count: 120,
+    limit: 50,
+    offset: 50,
+    results: [event],
+  });
+  await expect(catalogApi.activities(21, signal)).resolves.toEqual([event]);
+  await expect(
+    catalogApi.activityPage(21, { limit: 50, offset: 0 }, signal),
+  ).rejects.toBeInstanceOf(ContractError);
+  expect(
+    fetch.mock.calls.map(([url]) => new URL(String(url), window.location.origin).pathname),
+  ).toEqual(Array(3).fill('/api/boards/21/activities/'));
+  expect(
+    fetch.mock.calls.map(([url]) => new URL(String(url), window.location.origin).search),
+  ).toEqual(['?limit=50&offset=50', '?limit=5&offset=0', '?limit=50&offset=0']);
+  expect(fetch.mock.calls[0]?.[1]).toMatchObject({ signal });
+});

@@ -950,6 +950,11 @@
     backdrop-filter: blur(24px) saturate(150%);
     box-shadow: var(--kb-shadow-lg);
   }
+  .sprint-bottom-navigation[data-compact] {
+    inline-size: fit-content;
+    inset-inline-start: auto;
+    margin-inline: 0;
+  }
   .sprint-bottom-navigation > button {
     display: flex;
     flex-direction: column;
@@ -1010,5 +1015,18 @@
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.sprint-workspace-page {
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+}
+
+@media (max-width: 767px) {
+  .sprint-workspace-page {
+    overflow: visible;
   }
 }

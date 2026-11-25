@@ -60,8 +60,15 @@ export function useBoard(id: number, enabled = true) {
 }
 export const useBoardMembers = (id: number, enabled = true) =>
   useBoardQuery(id, 'members', boardApi.members, enabled);
-export const useBoardStatus = (id: number, enabled = true) =>
-  useBoardQuery(id, 'status', boardApi.status, enabled);
+export function useBoardStatus(id: number, sprintNumber?: number) {
+  const session = useApiSession();
+  return useQuery({
+    queryKey: [...boardKeys.detail(session.scope, id), 'status', sprintNumber],
+    queryFn: ({ signal }) => boardApi.status(id, signal, sprintNumber),
+    enabled: Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
+    meta: { private: true },
+  });
+}
 export const useBoardFilterOptions = (id: number, enabled = true) =>
   useBoardQuery(id, 'filters', boardApi.filters, enabled);
 export function useBoardLists(id: number, filters: BoardFilters, enabled = true) {

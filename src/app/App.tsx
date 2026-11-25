@@ -5,7 +5,7 @@ import { BurndownPreview } from '../features/burndown/dev/BurndownPreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
-import { navigate, parseEntityId, usePathname } from '../shared/hooks/usePathname';
+import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
 const CatalogApp = lazy(() =>
@@ -53,8 +53,8 @@ export function App() {
     return <UiKitDemoPage />;
   }
 
-  const boardId = parseEntityId(/^\/boards\/([^/]+)\/?$/.exec(pathname)?.[1]);
-  if (pathname === '/sprint-board' || boardId !== null) {
+  const sprintWorkspace = parseSprintWorkspacePath(pathname);
+  if (pathname === '/sprint-board' || sprintWorkspace) {
     return (
       <Suspense
         fallback={
@@ -63,7 +63,7 @@ export function App() {
           </main>
         }
       >
-        <SprintBoardPage key={boardId ?? 'sprint-board'} boardId={boardId ?? undefined} />
+        <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
       </Suspense>
     );
   }

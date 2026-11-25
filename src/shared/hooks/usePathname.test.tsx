@@ -17,3 +17,26 @@ test('query-only navigation is observable without a document reload and external
   for (const id of ['NaN', '-1', '0', '1e3', '9007199254740992'])
     expect(parseEntityId(id)).toBeNull();
 });
+
+test('login return validation accepts only the supported nested board routes', () => {
+  for (const path of [
+    '/boards/12',
+    '/boards/12/retrospective?sprint=3&lang=fa',
+    '/boards/12/burndown?sprint=3',
+    '/boards/12/logs?sprint=3&focus=activity',
+  ]) {
+    window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(path)}`);
+    expect(loginDestination()).toBe(path);
+  }
+  for (const path of [
+    '/boards/0/logs',
+    '/boards/-3/logs',
+    '/boards/12/roadmap',
+    '/boards/12/logs/extra',
+    '//outside.example/boards/12/logs',
+    '/boards/12/%2Flogs',
+  ]) {
+    window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(path)}`);
+    expect(loginDestination()).toBe('/home');
+  }
+});

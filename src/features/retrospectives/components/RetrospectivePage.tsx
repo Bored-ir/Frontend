@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { SelectField, TextInput, Textarea } from '../../../shared/ui/primitives/Input';
+import { Badge } from '../../../shared/ui/primitives/Badge';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { CalendarIcon, PlusIcon, TrashIcon } from '../../../shared/ui/primitives/icons';
 import { Modal } from '../../../shared/ui/overlays/Modal';
@@ -15,7 +16,13 @@ import { RetrospectiveModal } from './RetrospectiveModal';
 import { RetrospectiveShell } from './RetrospectiveShell';
 import { EditAccessIcon, LockAccessIcon, ViewAccessIcon } from './RetrospectiveIcons';
 
-export type RetrospectivePageProps = PreviewConfiguration;
+export type RetrospectivePageProps = PreviewConfiguration & {
+  sprintSelection?: { number: number | undefined; onChange: (number: number) => void };
+};
+
+function sampleSprintNumber(sprint: (typeof previewSprints)[number]) {
+  return Number(sprint.name.match(/\d+/)?.[0]);
+}
 
 type PendingConfirmation =
   | { type: 'delete-list'; listId: string }
@@ -23,15 +30,54 @@ type PendingConfirmation =
   | { type: 'reject-card'; cardId: string };
 
 export function RetrospectivePage(props: RetrospectivePageProps) {
-  return <RetrospectivePageContent key={props.pageState} {...props} />;
+  return <RetrospectivePageScope key={props.pageState} {...props} />;
 }
 
-function RetrospectivePageContent({ theme, role, pageState, language }: RetrospectivePageProps) {
-  const board = useRetrospectiveBoard(pageState === 'empty');
+function RetrospectivePageScope(props: RetrospectivePageProps) {
+  const { pageState, sprintSelection } = props;
+  const [previewSprintId, setPreviewSprintId] = useState(() => previewSprints[0]?.id);
+  const selectedSprint = sprintSelection
+    ? previewSprints.find((sprint) => sampleSprintNumber(sprint) === sprintSelection.number)
+    : previewSprints.find((sprint) => sprint.id === previewSprintId);
+  const board = useRetrospectiveBoard(
+    pageState === 'empty' || !selectedSprint,
+    sprintSelection ? (selectedSprint?.id ?? 'unavailable') : 'preview',
+  );
+  function changeSprint(id: string) {
+    const sprint = previewSprints.find((entry) => entry.id === id);
+    if (!sprint) return;
+    if (sprintSelection) sprintSelection.onChange(sampleSprintNumber(sprint));
+    else setPreviewSprintId(id);
+  }
+  return (
+    <RetrospectivePageContent
+      key={sprintSelection ? selectedSprint?.id : 'preview'}
+      {...props}
+      selectedSprint={selectedSprint}
+      board={board}
+      changeSprint={changeSprint}
+    />
+  );
+}
+
+function RetrospectivePageContent({
+  theme,
+  role,
+  pageState,
+  language,
+  sprintSelection,
+  selectedSprint,
+  board,
+  changeSprint,
+}: RetrospectivePageProps & {
+  selectedSprint: (typeof previewSprints)[number] | undefined;
+  board: ReturnType<typeof useRetrospectiveBoard>;
+  changeSprint: (id: string) => void;
+}) {
   const copy = translations[language];
   const isOwner = role === 'owner';
   const developerForbidden = !isOwner && board.accessMode === 'disable';
-  const [sprintId, setSprintId] = useState(previewSprints[0]!.id);
+  const Page = sprintSelection ? 'section' : 'main';
   const [modal, setModal] = useState<'comment' | 'column' | 'edit-column' | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [commentColumn, setCommentColumn] = useState('');
@@ -44,8 +90,6 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
   const [formError, setFormError] = useState('');
   const [newContentAdded, setNewContentAdded] = useState(false);
   const currentUserId = 'sarah';
-  const selectedSprint =
-    previewSprints.find((sprint) => sprint.id === sprintId) ?? previewSprints[0]!;
   const effectiveState =
     pageState === 'loading' ? 'loading' : developerForbidden ? 'forbidden' : pageState;
   const emptyState = effectiveState === 'empty' && !(isOwner && newContentAdded);
@@ -61,13 +105,14 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
     return sprint.status === 'active' ? `${localizedName} (${copy.active})` : localizedName;
   };
   const sprintDateLabel =
-    language === 'fa'
+    selectedSprint &&
+    (language === 'fa'
       ? ({
           'sprint-09': copy.sprint09Date,
           'sprint-08': copy.sprint08Date,
           'sprint-07': copy.sprint07Date,
         }[selectedSprint.id] ?? selectedSprint.dateLabel)
-      : selectedSprint.dateLabel;
+      : selectedSprint.dateLabel);
   const visibleCards = (columnId: string) => {
     const column = board.columns.find((item) => item.id === columnId);
     if (!column) return [];
@@ -208,10 +253,27 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
     setModal(null);
   }
 
+  const sprintOptions = previewSprints.map((sprint) => ({
+    value: sprint.id,
+    label: sprintName(sprint),
+  }));
+  if (sprintSelection && !selectedSprint) {
+    const formatted =
+      sprintSelection.number === undefined
+        ? ''
+        : new Intl.NumberFormat(language === 'fa' ? 'fa-IR' : 'en', { useGrouping: false }).format(
+            sprintSelection.number,
+          );
+    sprintOptions.unshift({
+      value: 'unavailable',
+      label: formatted ? `${copy.sprint} ${formatted}` : copy.sprint,
+    });
+  }
+
   if (effectiveState === 'loading') {
     return (
-      <RetrospectiveShell language={language} theme={theme}>
-        <main
+      <RetrospectiveShell language={language} theme={theme} embedded={Boolean(sprintSelection)}>
+        <Page
           id="retro"
           dir={language === 'fa' ? 'rtl' : 'ltr'}
           lang={language}
@@ -220,20 +282,21 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
           <p className="retro-state-message" role="status">
             {copy.loading}
           </p>
-        </main>
+        </Page>
       </RetrospectiveShell>
     );
   }
 
   return (
-    <RetrospectiveShell language={language} theme={theme}>
-      <main
+    <RetrospectiveShell language={language} theme={theme} embedded={Boolean(sprintSelection)}>
+      <Page
         id="retro"
         dir={language === 'fa' ? 'rtl' : 'ltr'}
         lang={language}
-        className="retro-main min-h-screen overflow-x-hidden px-4 py-5 text-text sm:px-6 sm:py-7 lg:px-8"
+        className="retro-main overflow-x-hidden px-4 py-5 text-text sm:px-6 sm:py-7 lg:px-8"
       >
         <div className="mx-auto w-full max-w-360">
+          {sprintSelection && <Badge className="mb-2">{copy.sampleNotice}</Badge>}
           <header className="retro-page-heading mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <h1 className={`retro-page-title${language === 'fa' ? ' retro-page-title--fa' : ''}`}>
               {language === 'en' ? (
@@ -256,16 +319,13 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
               <div className="retro-sprint-select" data-testid="sprint-selector">
                 <SelectField
                   label={copy.sprint}
-                  value={sprintId}
-                  onValueChange={setSprintId}
+                  value={selectedSprint?.id ?? 'unavailable'}
+                  onValueChange={changeSprint}
                   className="retro-sprint-select__trigger"
                   containerClassName="retro-sprint-select__field"
-                  options={previewSprints.map((sprint) => ({
-                    value: sprint.id,
-                    label: sprintName(sprint),
-                  }))}
+                  options={sprintOptions}
                 />
-                {isOwner ? (
+                {isOwner && selectedSprint ? (
                   <button
                     type="button"
                     className="retro-access-toggle"
@@ -279,20 +339,27 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
                   </button>
                 ) : null}
               </div>
-              <time className="retro-sprint-date" aria-label={copy.date}>
-                <CalendarIcon className="retro-field-icon retro-sprint-date__icon" />
-                <bdi dir={language === 'fa' ? 'rtl' : 'ltr'}>{sprintDateLabel}</bdi>
-              </time>
+              {selectedSprint && (
+                <time className="retro-sprint-date" aria-label={copy.date}>
+                  <CalendarIcon className="retro-field-icon retro-sprint-date__icon" />
+                  <bdi dir={language === 'fa' ? 'rtl' : 'ltr'}>{sprintDateLabel}</bdi>
+                </time>
+              )}
             </div>
           </header>
 
-          {effectiveState === 'forbidden' ? (
+          {!selectedSprint && (
+            <p className="retro-state-message" role="status">
+              {copy.noSprintSample}
+            </p>
+          )}
+          {selectedSprint && effectiveState === 'forbidden' ? (
             <section className="retro-state-area" aria-live="polite">
               <p className="retro-state-message">{copy.forbidden}</p>
             </section>
           ) : null}
 
-          {emptyState ? (
+          {selectedSprint && emptyState ? (
             <section
               className={`retro-empty-state${isOwner ? ' retro-empty-state--owner' : ''}`}
               aria-live="polite"
@@ -313,8 +380,9 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
             </section>
           ) : null}
 
-          {effectiveState === 'normal' ||
-          (effectiveState === 'empty' && isOwner && newContentAdded) ? (
+          {selectedSprint &&
+          (effectiveState === 'normal' ||
+            (effectiveState === 'empty' && isOwner && newContentAdded)) ? (
             <section aria-label={copy.title}>
               <div className="retro-mobile-categories" role="group" aria-label={copy.selectColumn}>
                 {board.columns.map((column) => (
@@ -555,7 +623,7 @@ function RetrospectivePageContent({ theme, role, pageState, language }: Retrospe
             </>
           }
         />
-      </main>
+      </Page>
     </RetrospectiveShell>
   );
 }

@@ -52,6 +52,5 @@ export type BoardAccount = {
   name: string;
   description: string;
   loggingOut: boolean;
-  onProfile: () => void;
   onLogout: () => void;
 };
