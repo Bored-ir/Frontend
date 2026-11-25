@@ -23,7 +23,7 @@ export function SidePanel({
     return <DockedPanel {...props} header={header} closeLabel={closeLabel} />;
   if (presentation === 'centered')
     return (
-      <Modal {...props} size="large" placement="center" header={header} closeLabel={closeLabel} />
+      <Modal {...props} size="xl" placement="center" header={header} closeLabel={closeLabel} />
     );
   return <Modal {...props} size="standard" placement="end" />;
 }

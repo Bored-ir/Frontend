@@ -12,7 +12,11 @@ import {
   type TaskInput,
   type TaskAssignmentRoster,
 } from '../../features/tasks/public-api';
-import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
+import {
+  mergeCardDetail,
+  useCardDetails,
+  type useSprintBoard,
+} from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
 import {
   selectBoardTasks,
@@ -98,7 +102,21 @@ export function SprintBoardView({
   } = useBoardFocus();
   const draggingRef = useRef(false);
   const copy = boardCopy[locale];
-  const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
+  const selectedBaseTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
+  const cardDetails = useCardDetails(
+    board.data.boardId,
+    selectedBaseTask ? selectedBaseTask.backendId : null,
+    apiMode && detailsOpen && Boolean(selectedBaseTask),
+  );
+  const selectedTask =
+    apiMode && selectedBaseTask && cardDetails.data
+      ? mergeCardDetail(
+          selectedBaseTask,
+          cardDetails.data.detail,
+          cardDetails.data.checklists,
+          cardDetails.data.comments,
+        )
+      : selectedBaseTask;
   const visibleColumnId = board.columns.some((column) => column.id === activeColumn)
     ? activeColumn
     : (board.columns[0]?.id ?? '');

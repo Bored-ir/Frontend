@@ -28,7 +28,12 @@ export type TaskInput = {
   category: string;
   points: number | null;
   description: string;
+  /** Flat checklist retained for create-form and card progress; synced from checklists. */
   checklist: ChecklistItem[];
+  checklists: TaskChecklistGroup[];
+  attachments: TaskAttachment[];
+  coverAttachmentId: string | null;
+  completed: boolean;
 };
 
 export type SprintTask = TaskInput & {
@@ -51,6 +56,7 @@ export type SprintTask = TaskInput & {
   checklistSummary?: { total: number; completed: number; percentage: number };
   order: number;
   comments: TaskComment[];
+  activity: TaskActivityEvent[];
 };
 
 export type TaskColumnOption = { id: string; name: string };

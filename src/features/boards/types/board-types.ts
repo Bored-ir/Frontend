@@ -25,6 +25,7 @@ export type SprintBoardData = {
   columns: BoardColumn[];
   tasks: SprintTask[];
   people: TaskPerson[];
+  labels: TaskLabel[];
 };
 export type BoardLocale = 'en' | 'fa';
 

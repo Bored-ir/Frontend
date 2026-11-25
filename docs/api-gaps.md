@@ -22,28 +22,40 @@
 - Date-time display uses the browser timezone with English/Persian locale; a server-defined project
   timezone has not been added to this contract. Workspace metrics use card counts, not story points.
 
-# Sprint Board integration gaps — latest YAML review (2026-11-21)
+# Backend integration gaps
 
-The supplied KarBoard API (3).yaml supersedes the earlier missing-task-API inventory. Task CRUD,
-movement, independent completion/reopening, label reads, checklists, comments and the roster have
-implemented frontend consumers. The transport uses the existing memory JWT/login/refresh/logout
-flow. No backend work or live writes occurred.
+## Card Details API (reconciled 2026-11-19)
 
-| Gap                                | Current behavior / required decision                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| member_id versus user ID           | Roster schema exists, but no explicit mapping to assignee_ids user identities is documented. Full roster loads independently in create/edit/details; adding/replacing assignees is gated. Existing multiple assignees stay visible; unrelated PATCH omits them; [] clears. API owner must document the mapping or expose user_id. Maintainer accepted this gate on 2026-11-21. |
-| Embedded checklist nullability     | Card.checklist schema references a non-null object while checklist-read prose documents null when absent. Frontend accepts null and validates objects. Backend should reconcile the descriptions/schema.                                                                                                                                                                       |
-| Comment DELETE description         | YAML copies PATCH prose/200 response. Frontend sends bodyless DELETE, consumes no response fields and honors non-success. Backend should document canonical deletion status/body.                                                                                                                                                                                              |
-| Reminder preference ranges         | Prose and schema ranges differ. No reminder UI added; clarify before follow-up.                                                                                                                                                                                                                                                                                                |
-| Concurrent order writes            | Frontend sends a single entity position, waits for canonical response/refetch and never guesses sibling rewrites. Live concurrent/denied ordering remains unverified.                                                                                                                                                                                                          |
-| Live integration                   | No authorized isolated test environment/session supplied. Browser flows are mocked; real permission changes, completion timestamps, ordering, revocation and server persistence remain unverified.                                                                                                                                                                             |
-| Cookie/CSRF and production serving | Current integration uses JWT. Credential-compatible Fetch does not establish a cookie session/CSRF contract or production CORS behavior; server-team agreement remains required.                                                                                                                                                                                               |
-| Production presentation            | Existing authorized reference UI is reused. Required approved clickable Figma evidence is not created or inferred by this API correction.                                                                                                                                                                                                                                      |
+Live OpenAPI now expose card CRUD,
+checklists, comments, board labels, and board members. Sprint Board API mode wires those endpoints
+through `card-api.ts` / `useSprintBoard` / `useCardDetails`. Auth remains `POST /api/accounts/login/`
+(`accounts_login_create`) with in-memory JWT.
 
-The member checklist permission conflict is resolved for this task: the maintainer explicitly
-approved ordinary-member item toggling on 2026-11-21. Content/estimate/checklist management,
-task completion and task/list writes remain management-only. No policy file was amended.
+### Available (wired)
 
-Notifications, label CRUD, reminders, archive/sprint reassignment, invitations and settings are
-supported by YAML but outside this task's UI scope. My Work, formatted Markdown, burndown and
-retrospective integration are separate decisions. Disabled controls do not imply missing schemas.
+| Feature | Endpoints |
+| --- | --- |
+| Login / session | `POST /api/accounts/login/`, refresh, logout |
+| Board lists / cards read | `GET /api/boards/{id}/lists/` |
+| Card create / patch / delete | `/api/boards/{id}/cards/`, `/api/boards/cards/{id}/` |
+| Assignees + labels on card | `assignee_ids`, `label_ids` on create/patch |
+| Due date, description, priority, story points, completion | card PATCH fields |
+| Checklists + items | `/api/boards/cards/{id}/checklist/`, `/api/boards/checklists/…`, checklist items |
+| Comments | card comments list/create; comment patch/delete |
+| Board labels CRUD (name only) | `/api/boards/{id}/labels/` |
+| Board members roster | `GET /api/boards/{id}/members/` |
+
+### Missing from live OpenAPI (demo-only UI)
+
+| Frontend feature | Gap |
+| --- | --- |
+| Card attachments / file upload | No attachment create/list/delete endpoints |
+| Card cover image | No cover field or attachment binding |
+| Card start date | Only `due_date` on card schema |
+| Label colors | Label DTO has name only; no color field |
+| Activity / audit feed | Comments only; no activity events endpoint |
+| Mentions, watch, notifications on card | Out of product scope / incomplete contracts |
+| My Work identity filter | No reliable current-user id for board filter in API mode |
+
+API mode hides attachments, cover, start date, and label-color controls. Demo mode
+(`/sprint-board?mode=demo`) keeps the local prototype for those surfaces.

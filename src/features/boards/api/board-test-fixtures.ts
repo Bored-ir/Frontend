@@ -25,6 +25,7 @@ export const testBoard: BoardDto = {
 };
 export const testCard: CardDto = {
   id: 10001,
+  card_number: 12,
   title: 'Server task',
   description: 'Server brief',
   created_by_user: { id: 9, display_name: 'Creator' },

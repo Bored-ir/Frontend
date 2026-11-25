@@ -7,7 +7,7 @@ import { Button } from '../primitives/Button';
 import { XIcon } from '../primitives/icons';
 import { OverlayContainer } from './overlay-context';
 
-export type ModalSize = 'small' | 'standard' | 'large';
+export type ModalSize = 'small' | 'standard' | 'large' | 'xl';
 
 export type ModalProps = {
   open: boolean;
@@ -39,6 +39,7 @@ const sizeClass: Record<ModalSize, string> = {
   small: 'max-w-modal-sm',
   standard: 'max-w-modal',
   large: 'max-w-modal-lg',
+  xl: 'max-w-modal-xl',
 };
 
 export function Modal({
