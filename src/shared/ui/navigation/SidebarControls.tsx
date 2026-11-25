@@ -16,17 +16,24 @@ export function SidebarWorkspace({
 }) {
   return (
     <DropdownMenu
-      label={`${workspace.label}: ${workspace.name}`}
+      label={workspace.menuLabel ?? `${workspace.label}: ${workspace.name}`}
       className="sidebar-workspace-menu"
       align="start"
       items={workspace.items}
       trigger={
-        <Button variant="ghost" surface={surface} className="sidebar-workspace">
+        <Button
+          variant="ghost"
+          surface={surface}
+          className="sidebar-workspace"
+          title={workspace.menuLabel}
+        >
           <span className="sidebar-workspace__icon">{workspace.icon}</span>
           {!collapsed && (
             <>
               <span className="sidebar-workspace__copy">
-                <span className="sidebar-eyebrow">{workspace.label}</span>
+                <span className="sidebar-eyebrow">
+                  <bdi>{workspace.label}</bdi>
+                </span>
                 <span className="sidebar-workspace__name">
                   <bdi>{workspace.name}</bdi>
                 </span>

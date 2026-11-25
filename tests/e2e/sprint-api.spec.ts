@@ -217,7 +217,14 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
     );
   }
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
-  if (!isMobile) await expect(page.locator('.sprint-sidebar')).toContainText('Server workspace');
+  if (!isMobile) {
+    await expect(
+      page.locator('.sprint-sidebar').getByRole('button', {
+        name: 'Select sprint · API board · Sprint 3',
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
@@ -378,7 +385,7 @@ test('mocked owned-board chooser navigates using the real integer board identity
   await mockBoard(page);
   await navigateToBoard(page, '/sprint-board');
   await page.getByRole('link', { name: 'API board', exact: true }).click();
-  await expect(page).toHaveURL(/board=42/);
+  await expect(page).toHaveURL('/boards/42?sprint=3');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
 });
 

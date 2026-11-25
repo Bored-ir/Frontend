@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { BurndownPage } from '../components/BurndownPage';
 import { burndownCopy } from '../lib/translations';
 import type { BurndownPreviewConfiguration } from '../types/burndown';
-import '../components/burndown.css';
 
 const initialConfiguration: BurndownPreviewConfiguration = {
   theme: 'light',

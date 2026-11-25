@@ -23,6 +23,7 @@ export type CreateTaskModalProps = {
   apiOptions?: { labels: Array<{ id: number; name: string }>; roster: TaskAssignmentRoster };
   editing?: boolean;
   sprintNumber?: number | undefined;
+  activeSprint?: boolean;
   disabled?: boolean;
   open: boolean;
   onClose: () => void;
@@ -51,6 +52,7 @@ function TaskFormDialog({
   apiOptions,
   editing = false,
   sprintNumber,
+  activeSprint = true,
   disabled = false,
   open,
   onClose,
@@ -139,7 +141,7 @@ function TaskFormDialog({
         example
           ? 'Synthetic gallery data only.'
           : sprintNumber !== undefined
-            ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')} · ${fa ? 'چرخهٔ فعال' : 'Active cycle'}`
+            ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')}${activeSprint ? (fa ? ' · چرخهٔ فعال' : ' · Active cycle') : ''}`
             : fa
               ? 'اطلاعات وظیفه'
               : 'Task details'

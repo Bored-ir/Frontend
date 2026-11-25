@@ -1,4 +1,3 @@
-import { useDashboard } from '../../catalog/catalog';
 import { useSession, getSessionSnapshot, privateKey } from '../../../shared/api/session';
 import { useTaskOperations, useTaskLabels, taskChangesDto, type TaskChange } from '../../tasks/api';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,10 +20,16 @@ import {
 } from './useBoardQueries';
 import type { SprintBoardController } from '../types/board-types';
 
-export function useSprintBoard(boardId: number, filters: BoardFilters) {
+export function useSprintBoard(
+  boardId: number,
+  filters: BoardFilters,
+  {
+    sprintNumber,
+    dashboardManageable,
+  }: { sprintNumber?: number | undefined; dashboardManageable?: boolean } = {},
+) {
   const session = useApiSession();
   const identity = useSession();
-  const dashboard = useDashboard();
   const labels = useTaskLabels(boardId);
   const busy = useRef(false);
   const queryClient = useQueryClient();
@@ -36,7 +41,7 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const metadata = useBoard(boardId);
   const workspace = useBoardWorkspace(metadata.data?.workspace_id ?? 0, Boolean(metadata.data));
   const lists = useBoardLists(boardId, { ...filters, search });
-  const status = useBoardStatus(boardId);
+  const status = useBoardStatus(boardId, sprintNumber);
   const members = useBoardMembers(boardId);
   const options = useBoardFilterOptions(boardId);
   const mutations = useListMutations(boardId);
@@ -61,12 +66,7 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
   const columns = data?.columns ?? [];
   const manageable =
     !data?.isArchived &&
-    (metadata.data?.owner === Number(identity.accountId) ||
-      dashboard.data?.groups.some((workspace) =>
-        workspace.boards.some(
-          (board) => board.id === boardId && board.accessLabel === 'manageable',
-        ),
-      ) === true);
+    (metadata.data?.owner === Number(identity.accountId) || dashboardManageable === true);
   const capabilities = boardCapabilities('api', manageable, data?.isArchived);
   const taskMutations = useTaskOperations(boardId, async (change: TaskChange) => {
     if (session.scope !== getSessionSnapshot()) return;
@@ -90,6 +90,8 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
             story_point: card.story_point === undefined ? existing.story_point : card.story_point,
             due_date: card.due_date === undefined ? existing.due_date : card.due_date,
             completed_at: card.completed_at,
+            sprint_number:
+              card.sprint_number === undefined ? existing.sprint_number : card.sprint_number,
             is_completed: card.is_completed ?? existing.is_completed,
             position: card.position ?? existing.position,
             updated_at: card.updated_at ?? existing.updated_at,
@@ -162,7 +164,13 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
   }
   const controller: SprintBoardController | undefined = data
     ? {
-        data,
+        data:
+          sprintNumber === undefined
+            ? data
+            : {
+                ...data,
+                tasks: data.tasks.filter((task) => task.sprintNumber === sprintNumber),
+              },
         columns,
         addColumn: async (name) => {
           if (!capabilities.listWrites) throw new ApiError('Permission denied.', 403);
@@ -192,6 +200,10 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
               ...changes,
               board_list_id: Number(input.columnId),
               title: input.title,
+              ...(sprintNumber !== undefined &&
+              sprintNumber !== metadata.data?.current_sprint_number
+                ? { sprint_number: sprintNumber }
+                : {}),
             },
           });
         },
@@ -203,16 +215,28 @@ export function useSprintBoard(boardId: number, filters: BoardFilters) {
           });
         },
         moveTask: async (id, columnId, index) => {
-          const count = data.tasks.filter(
+          const listTasks = data.tasks.filter(
             (task) => task.columnId === columnId && task.id !== id,
-          ).length;
+          );
+          const sprintTasks =
+            sprintNumber === undefined
+              ? listTasks
+              : listTasks.filter((task) => task.sprintNumber === sprintNumber);
+          const before = index === undefined ? undefined : sprintTasks[Math.max(0, index)];
+          const last = sprintTasks.at(-1);
+          // Card positions are relative to the full list, including other sprints.
+          const position = before
+            ? listTasks.indexOf(before)
+            : last
+              ? listTasks.indexOf(last) + 1
+              : listTasks.length;
           await taskWrite({
             type: 'update',
             id: Number(id),
             changes: {
               board_list_id: Number(columnId),
               // The server appends menu transfers to the full list when position is absent.
-              ...(index === undefined ? {} : { position: Math.max(0, Math.min(index, count)) }),
+              ...(index === undefined ? {} : { position }),
             },
           });
         },

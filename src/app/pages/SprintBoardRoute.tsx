@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { useSession } from '../../shared/api/session';
-import { navigate } from '../../shared/hooks/usePathname';
+import { navigate, useLocation, type SprintPage } from '../../shared/hooks/usePathname';
 import { SessionGate } from '../layouts/SessionGate';
 
 const ApiSprintBoardPage = lazy(() =>
@@ -12,15 +12,18 @@ const DemoSprintBoardPage = lazy(() =>
   import('./DemoSprintBoardPage').then((module) => ({ default: module.DemoSprintBoardPage })),
 );
 
-export function SprintBoardPage({ boardId }: { boardId?: number | undefined }) {
-  const params = new URLSearchParams(window.location.search);
+export function SprintBoardPage({
+  route,
+}: {
+  route: { boardId: number; page: SprintPage } | null;
+}) {
+  const location = useLocation();
+  const params = new URL(location, window.location.origin).searchParams;
   const session = useSession();
-  const [locale, setLocale] = useState<BoardLocale>(() =>
-    (params.get('lang') ?? localStorage.getItem('tak-ray-language')) === 'fa' ? 'fa' : 'en',
-  );
+  const locale: BoardLocale =
+    (params.get('lang') ?? localStorage.getItem('tak-ray-language')) === 'fa' ? 'fa' : 'en';
   const onLocale = () => {
     const next = locale === 'en' ? 'fa' : 'en';
-    setLocale(next);
     try {
       localStorage.setItem('tak-ray-language', next);
     } catch {
@@ -28,12 +31,9 @@ export function SprintBoardPage({ boardId }: { boardId?: number | undefined }) {
     }
     const url = new URL(window.location.href);
     url.searchParams.set('lang', next);
-    navigate(url.pathname + url.search, { replace: true });
+    navigate(url.pathname + url.search + url.hash, { replace: true });
   };
-  if (
-    (boardId !== undefined || params.get('mode') !== 'demo') &&
-    session.status !== 'authenticated'
-  )
+  if ((route || params.get('mode') !== 'demo') && session.status !== 'authenticated')
     return <SessionGate language={locale} expired={session.status === 'expired'} />;
   return (
     <Suspense
@@ -43,10 +43,10 @@ export function SprintBoardPage({ boardId }: { boardId?: number | undefined }) {
         </main>
       }
     >
-      {boardId === undefined && params.get('mode') === 'demo' ? (
-        <DemoSprintBoardPage locale={locale} onLocale={onLocale} />
+      {!route && params.get('mode') === 'demo' ? (
+        <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />
       ) : (
-        <ApiSprintBoardPage boardId={boardId} locale={locale} onLocale={onLocale} />
+        <ApiSprintBoardPage route={route} location={location} locale={locale} onLocale={onLocale} />
       )}
     </Suspense>
   );

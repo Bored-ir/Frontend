@@ -35,6 +35,11 @@
   min-block-size: 100dvh;
 }
 
+.retro-app-shell--embedded,
+.retro-app-shell--embedded .retro-main {
+  min-block-size: auto;
+}
+
 html[lang='fa'],
 .retro-app-shell[lang='fa'],
 dialog[lang='fa'] {

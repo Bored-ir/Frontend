@@ -21,9 +21,24 @@ export function parseEntityId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
+export const sprintPages = ['board', 'retrospective', 'burndown', 'logs'] as const;
+export type SprintPage = (typeof sprintPages)[number];
+
+export function parseSprintWorkspacePath(pathname: string) {
+  const match = /^\/boards\/([^/]+)(?:\/(retrospective|burndown|logs))?\/?$/.exec(pathname);
+  const boardId = parseEntityId(match?.[1]);
+  const page = sprintPages.find((entry) => entry === match?.[2]) ?? 'board';
+  return boardId === null ? null : { boardId, page };
+}
+
+export function sprintWorkspaceHref(boardId: number, page: SprintPage, search: string) {
+  return `/boards/${boardId}${page === 'board' ? '' : `/${page}`}${search}`;
+}
+
 export function loginDestination() {
   const value = new URLSearchParams(window.location.search).get('returnTo');
-  if (!value || !value.startsWith('/') || /[\\\r\n\t#]/.test(value)) return '/home';
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\r\n\t#]/.test(value))
+    return '/home';
   const url = new URL(value, window.location.origin);
   if (url.origin !== window.location.origin) return '/home';
   const staticRoute = [
@@ -33,6 +48,8 @@ export function loginDestination() {
     '/boards/starred',
     '/sprint-board',
   ].includes(url.pathname);
-  const dynamic = /^\/(?:workspaces|boards)\/([^/]+)\/?$/.exec(url.pathname);
-  return staticRoute || (dynamic && parseEntityId(dynamic[1])) ? value : '/home';
+  const workspace = /^\/workspaces\/([^/]+)\/?$/.exec(url.pathname);
+  return staticRoute || parseSprintWorkspacePath(url.pathname) || parseEntityId(workspace?.[1])
+    ? value
+    : '/home';
 }

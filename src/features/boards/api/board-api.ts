@@ -1,5 +1,5 @@
 import { z } from 'zod/mini';
-import { apiRequest } from '../../../shared/api/http';
+import { apiRequest, type HttpRequestOptions } from '../../../shared/api/http';
 import {
   boardSchema,
   boardMemberSchema,
@@ -24,7 +24,7 @@ export type BoardFilters = {
   story_point?: number | null;
 };
 const boardPath = (id: number) => `/api/boards/${integerId.parse(id)}/`;
-const protectedRead = (path: string, signal?: AbortSignal, query?: BoardFilters) =>
+const protectedRead = (path: string, signal?: AbortSignal, query?: HttpRequestOptions['query']) =>
   apiRequest(path, {
     auth: 'protected',
     ...(signal ? { signal } : {}),
@@ -70,12 +70,14 @@ export const boardApi = {
     ensureIdentity(id, result.board_id);
     return result;
   },
-  status: async (id: number, signal?: AbortSignal) => {
+  status: async (id: number, signal?: AbortSignal, sprintNumber?: number) => {
     const result = parseResponse(
       boardStatusSchema,
-      await protectedRead(`${boardPath(id)}status/`, signal),
+      await protectedRead(`${boardPath(id)}status/`, signal, { sprint_number: sprintNumber }),
     );
     ensureIdentity(id, result.board_id);
+    if (sprintNumber !== undefined && result.sprint_number !== sprintNumber)
+      throw new Error('The server returned status for a different sprint.');
     return result;
   },
   createList: async (id: number, input: CreateListDto) =>

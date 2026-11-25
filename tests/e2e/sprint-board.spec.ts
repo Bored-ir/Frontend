@@ -129,7 +129,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
     await page.getByRole('button', { name: 'Close navigation', exact: true }).first().click();
   if (!isMobile) {
     await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
-    await expect(navigation.getByRole('link', { name: 'Sprints', exact: true })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Sprint Board', exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Open navigation', exact: true }).first().click();
   if (isMobile) {

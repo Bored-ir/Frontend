@@ -15,6 +15,7 @@ import {
   testKanban,
   testList,
   testTime,
+  testStatus,
 } from './board-test-fixtures';
 import { mapBoard, mapList } from './board-adapters';
 import { formatTaskKey, formatTaskCardDate } from '../../tasks/public-api';
@@ -201,4 +202,25 @@ test('loads the full roster without renaming member identities to user identitie
   });
   request.mockResolvedValue([{ ...testMembers[0], member_id: '10' }]);
   await expect(boardApi.members(42)).rejects.toThrow('member_id');
+});
+
+test('passes the selected sprint to status only and validates the response sprint', async () => {
+  const signal = new AbortController().signal;
+  const request = vi
+    .spyOn(http, 'apiRequest')
+    .mockResolvedValue({ ...testStatus, sprint_number: 2 });
+  await expect(boardApi.status(42, signal, 2)).resolves.toMatchObject({ sprint_number: 2 });
+  expect(request).toHaveBeenCalledWith('/api/boards/42/status/', {
+    auth: 'protected',
+    signal,
+    query: { sprint_number: 2 },
+  });
+  await expect(boardApi.status(42, signal, 3)).rejects.toThrow('different sprint');
+  request.mockResolvedValue(testKanban);
+  await boardApi.lists(42, { search: 'task' }, signal);
+  expect(request).toHaveBeenLastCalledWith('/api/boards/42/lists/', {
+    auth: 'protected',
+    signal,
+    query: { search: 'task' },
+  });
 });

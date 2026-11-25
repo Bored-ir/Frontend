@@ -84,10 +84,9 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
     ? page.getByRole('dialog', { name: 'Workspace', exact: true })
     : page.locator('.sprint-navigation-slot');
   await expect(nav.locator('.floating-sidebar')).toHaveCount(1);
-  await expect(nav.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Sprints', exact: true })).toBeVisible();
-  await expect(nav.getByText('Roadmap', { exact: true })).toBeVisible();
-  await expect(nav.getByText('Reports', { exact: true })).toBeVisible();
+  await expect(
+    nav.getByRole('navigation', { name: 'Workspace', exact: true }).getByRole('link'),
+  ).toHaveText(['Sprint Board', 'Activity Logs']);
   await nav.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'View profile', exact: true }).click();
   const profile = page.getByRole('dialog', { name: 'View profile', exact: true });
@@ -279,11 +278,11 @@ for (const theme of ['dark', 'light']) {
           nodes.map((node) => ({
             width: node.clientWidth,
             scroll: node.scrollWidth,
-            padding: parseFloat(getComputedStyle(node).paddingInlineStart),
+            height: node.getBoundingClientRect().height,
           })),
         );
         expect(
-          buttons.every((button) => button.padding >= 8 && button.scroll <= button.width + 1),
+          buttons.every((button) => button.height >= 32 && button.scroll <= button.width + 1),
         ).toBe(true);
         if (width < 768) {
           const summary = page.locator('.sprint-mobile-summary');

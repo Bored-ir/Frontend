@@ -33,44 +33,41 @@ import {
 } from '../lib/sprint-timing';
 import type { BoardLocale } from '../types/board-types';
 
-type TopbarProps = {
-  userName?: string | undefined;
-  canCreate?: boolean;
-  apiMode?: boolean;
-  navigationToggleRef: Ref<HTMLButtonElement>;
-  searchRef: Ref<HTMLInputElement>;
-  locale: BoardLocale;
-  theme: 'light' | 'dark';
-  navigationOpen: boolean;
+export type SprintBoardTopbarControls = {
+  canCreate: boolean;
   searchOpen: boolean;
   query: string;
   myWork: boolean;
   onQuery: (value: string) => void;
   onMyWork: () => void;
-  onNavigation: () => void;
   onSearchToggle: () => void;
+  onCreate: () => void;
+};
+type TopbarProps = {
+  userName?: string | undefined;
+  apiMode?: boolean;
+  boardControls?: SprintBoardTopbarControls | undefined;
+  navigationToggleRef: Ref<HTMLButtonElement>;
+  searchRef?: Ref<HTMLInputElement> | undefined;
+  locale: BoardLocale;
+  theme: 'light' | 'dark';
+  navigationOpen: boolean;
+  onNavigation: () => void;
   onTheme: () => void;
   onLocale: () => void;
-  onCreate: () => void;
   onProfile: () => void;
 };
 export function SprintBoardTopbar(props: TopbarProps) {
   const {
+    boardControls,
     navigationToggleRef,
     searchRef,
     locale,
     theme,
     navigationOpen,
-    searchOpen,
-    query,
-    myWork,
-    onQuery,
-    onMyWork,
     onNavigation,
-    onSearchToggle,
     onTheme,
     onLocale,
-    onCreate,
     onProfile,
   } = props;
   const copy = boardCopy[locale];
@@ -85,7 +82,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
   return (
     <header
       className="sprint-topbar"
-      data-search-open={searchOpen}
+      data-search-open={boardControls?.searchOpen}
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
     >
       <Button
@@ -114,40 +111,51 @@ export function SprintBoardTopbar(props: TopbarProps) {
         <strong>KarBoard</strong>
         <Badge tone="primary">{locale === 'fa' ? 'اسپرینت' : 'SPRINT'}</Badge>
       </a>
-      <div className="sprint-global-search">
-        <SearchInput
-          ref={searchRef}
-          aria-label={copy.searchLabel}
-          placeholder={
-            props.apiMode
-              ? locale === 'fa'
-                ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
-                : 'Search task titles and descriptions…'
-              : copy.search
-          }
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-        />
-        <kbd aria-hidden="true">
-          <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
-        </kbd>
-      </div>
-      <div className="sprint-cycle-switch">
-        <span>{copy.activeCycle}</span>
-        <button type="button" disabled={props.apiMode} aria-pressed={myWork} onClick={onMyWork}>
-          {copy.myWork}
-        </button>
-      </div>
-      <Button
-        className="sprint-mobile-search-toggle"
-        variant="ghost"
-        size="icon"
-        aria-label={locale === 'fa' ? 'نمایش جست‌وجو' : 'Toggle search'}
-        aria-expanded={searchOpen}
-        onClick={onSearchToggle}
-      >
-        <SearchIcon />
-      </Button>
+      {boardControls ? (
+        <>
+          <div className="sprint-global-search">
+            <SearchInput
+              ref={searchRef ?? null}
+              aria-label={copy.searchLabel}
+              placeholder={
+                props.apiMode
+                  ? locale === 'fa'
+                    ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
+                    : 'Search task titles and descriptions…'
+                  : copy.search
+              }
+              value={boardControls.query}
+              onChange={(event) => boardControls.onQuery(event.target.value)}
+            />
+            <kbd aria-hidden="true">
+              <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
+            </kbd>
+          </div>
+          <div className="sprint-cycle-switch">
+            <span>{copy.activeCycle}</span>
+            <button
+              type="button"
+              disabled={props.apiMode}
+              aria-pressed={boardControls.myWork}
+              onClick={boardControls.onMyWork}
+            >
+              {copy.myWork}
+            </button>
+          </div>
+          <Button
+            className="sprint-mobile-search-toggle"
+            variant="ghost"
+            size="icon"
+            aria-label={locale === 'fa' ? 'نمایش جست‌وجو' : 'Toggle search'}
+            aria-expanded={boardControls.searchOpen}
+            onClick={boardControls.onSearchToggle}
+          >
+            <SearchIcon />
+          </Button>
+        </>
+      ) : (
+        <div className="flex-1 max-md:hidden" />
+      )}
       <Tooltip
         content={
           locale === 'fa'
@@ -193,15 +201,17 @@ export function SprintBoardTopbar(props: TopbarProps) {
           },
         ]}
       />
-      <Button
-        className="sprint-topbar-create board-gradient-button"
-        size="sm"
-        leadingIcon={<PlusIcon />}
-        onClick={onCreate}
-        disabled={props.canCreate === false}
-      >
-        {copy.create}
-      </Button>
+      {boardControls && (
+        <Button
+          className="sprint-topbar-create board-gradient-button"
+          size="sm"
+          leadingIcon={<PlusIcon />}
+          onClick={boardControls.onCreate}
+          disabled={!boardControls.canCreate}
+        >
+          {copy.create}
+        </Button>
+      )}
       <Button variant="ghost" size="icon" aria-label={copy.profile} onClick={onProfile}>
         <Avatar name={props.userName ?? 'Aria Chen'} size="sm" />
       </Button>
@@ -218,6 +228,7 @@ type HeaderProps = {
   backgroundColor?: string | undefined;
   sprintDurationDays?: number | undefined;
   sprintNumber?: number | undefined;
+  currentSprintNumber?: number | undefined;
   isArchived?: boolean | undefined;
   timing?: SprintTiming | undefined;
   options?: BoardFilterOptions | undefined;
@@ -277,12 +288,14 @@ export function SprintBoardHeader({
   backgroundColor,
   sprintDurationDays,
   sprintNumber,
+  currentSprintNumber,
   isArchived,
   timing,
   options,
 }: HeaderProps) {
   const copy = boardCopy[locale];
   const fa = locale === 'fa';
+  const current = !apiMode || sprintNumber === currentSprintNumber;
   const { priority, setPriority, sort, setSort, myWork, setMyWork } = filters;
   const priorities = apiMode
     ? (options?.priorities.map((entry) => entry.value) ?? [])
@@ -302,7 +315,7 @@ export function SprintBoardHeader({
       <div className="sprint-heading-copy">
         <p className="sprint-heading-trail">
           {fa ? 'اسپرینت‌ها' : 'SPRINTS'} <span aria-hidden="true">/</span>{' '}
-          <span className="sprint-heading-cycle">{copy.activeCycle}</span>
+          {current && <span className="sprint-heading-cycle">{copy.activeCycle}</span>}
           {workspaceId !== undefined && (
             <AppLink
               className="text-primary-foreground underline underline-offset-2"
@@ -320,9 +333,9 @@ export function SprintBoardHeader({
           ) : (
             copy.sprint
           )}{' '}
-          <Badge>
-            {apiMode && isArchived ? (locale === 'fa' ? 'بایگانی‌شده' : 'Archived') : copy.active}
-          </Badge>
+          {(isArchived || current) && (
+            <Badge>{isArchived ? (fa ? 'بایگانی‌شده' : 'Archived') : copy.active}</Badge>
+          )}
         </h1>
         {apiMode && (
           <p className="sprint-heading-meta">

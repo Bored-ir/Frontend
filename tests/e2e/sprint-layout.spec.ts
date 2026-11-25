@@ -38,12 +38,12 @@ for (const theme of ['light', 'dark']) {
       await expect.poll(() => navigation.evaluate((node) => node.clientWidth)).toBe(76);
       await expect(navigation).not.toHaveAttribute('inert');
       const active = navigation.getByRole('link', {
-        name: locale === 'fa' ? 'اسپرینت‌ها' : 'Sprints',
+        name: locale === 'fa' ? 'برد اسپرینت' : 'Sprint Board',
         exact: true,
       });
       await expect(active).toBeVisible();
       await expect(active).toHaveAttribute('aria-current', 'page');
-      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(4);
+      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(2);
       await expect(navigation.locator('.sidebar-link__label')).toHaveCount(0);
       const railGeometry = await sidebar.evaluate((node) => {
         const bounds = node.getBoundingClientRect();
@@ -64,11 +64,14 @@ for (const theme of ['light', 'dark']) {
       }
       await active.focus();
       await expect(page.getByRole('tooltip')).toHaveText(
-        locale === 'fa' ? 'اسپرینت‌ها' : 'Sprints',
+        locale === 'fa' ? 'برد اسپرینت' : 'Sprint Board',
       );
       await navigation.locator('.sidebar-workspace').click();
       await expect(
-        page.getByRole('menuitem', { name: /Sidebar designs|نمایش سایدبارها/ }),
+        page.getByRole('menuitemradio', {
+          name: locale === 'fa' ? 'اسپرینت ۹' : 'Sprint 9',
+          checked: true,
+        }),
       ).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(navigation.locator('.sidebar-workspace')).toBeFocused();
@@ -207,7 +210,10 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
   await expect(navigation).toBeHidden();
   await opener.click();
-  await expect(drawer.locator('.sidebar-link__label')).toHaveCount(4);
+  await expect(drawer.locator('.sidebar-link__label')).toHaveText([
+    'Sprint Board',
+    'Activity Logs',
+  ]);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
   await expect(opener).toBeFocused();

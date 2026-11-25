@@ -36,7 +36,7 @@ additive response fields are ignored and unsupported write fields rejected.
 | GET    | `/api/boards/{board_id}/`                 | `Board`: owner, workspace_id, icon_id, sprint metadata, archive state, timestamps                    |
 | GET    | `/api/boards/{board_id}/lists/`           | `search`, `priority=high/medium/low`, `label`, `story_point` (including zero); `BoardKanbanResponse` |
 | GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                             |
-| GET    | `/api/boards/{board_id}/status/`          | Server progress, capacity and sprint timing; null/unknown values remain null                         |
+| GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                |
 | GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML            |
 | POST   | `/api/boards/{board_id}/lists/`           | Strict name plus optional description/position/color; UI sends name; canonical list                  |
 | PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Changed name or zero-based position; canonical list                                                  |
@@ -299,7 +299,7 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Create board          | `POST /api/boards/create/`                 | `{ workspace_id, name, description?, sprint_duration_days?, category?, icon_id? }` | Full `Board`; map **workspace_id** to workspaceId                                                                                                   |
 | Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived     |
 | Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage      |
-| Board activity        | `GET /api/boards/{id}/activities/`         | `limit=5`, `offset=0`                                                              | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
+| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
 | Refresh               | `POST /api/accounts/refresh/`              | `{ refresh }`                                                                      | required access; optional rotated refresh                                                                                                           |
 | Logout                | `POST /api/accounts/logout/`               | `{ refresh }`                                                                      | success body unused; session and private cache clear even if revocation cannot be confirmed                                                         |
 
@@ -315,6 +315,15 @@ Board detail is fetched only when opening a board, since successful reads change
 `/boards/:id` opens the API-backed Sprint Board with that path ID, using the existing board detail,
 lists, filters, status and workspace adapters. `/sprint-board?board=<id>` remains a compatible entry
 point. The board path takes precedence over legacy query IDs and cannot enable demo fixtures.
+
+The Sprint Workspace uses `?sprint=N` for the board, retrospective and burndown routes. The Kanban
+filters the lists response by each card's `sprint_number`. The board status request passes the
+selected sprint explicitly. Retrospective and burndown use local sample data.
+
+The Activity Logs route loads all activity for its board in pages of 50. The workspace overview
+keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
+in the Sprint Workspace. The activity endpoint still permits authorized board members to read
+board activity. The endpoint has no sprint filter.
 
 Creation rules: workspace names trim to 1–150 characters; board names to 1–255. Category is free text
 up to 100 characters, not a fabricated enum. Sprint duration is integer 1–365, default 14; localized

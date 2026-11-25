@@ -1,28 +1,79 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
-import { navigate } from '../../shared/hooks/usePathname';
+import {
+  navigate,
+  parseEntityId,
+  sprintPages,
+  sprintWorkspaceHref,
+  type SprintPage,
+} from '../../shared/hooks/usePathname';
+import { useTheme } from '../../shared/hooks/useTheme';
+import { isTheme } from '../../shared/config/theme';
+import { tr } from '../../shared/config/locale';
+import { useDashboard } from '../../features/catalog/catalog';
+import { RetrospectivePage } from '../../features/retrospectives/components/RetrospectivePage';
+import { BurndownPage } from '../../features/burndown/components/BurndownPage';
+import { ActivityAccessState } from '../../features/activity-logs/ActivityAccessState';
+import {
+  SprintWorkspaceLayout,
+  type SprintWorkspaceChrome,
+} from '../layouts/SprintWorkspaceLayout';
+import { ActivityLogsRoute } from './ActivityLogsRoute';
 import { ProfileDialog } from '../layouts/ProfileDialog';
 import { ApiError } from '../../shared/api/http';
 import { useApiSession } from '../../shared/api/session';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { SprintBoardView } from './SprintBoardPage';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
-import { useBoards } from '../../features/boards/hooks/useBoardQueries';
+import { useBoard, useBoards } from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 function ApiBoard({
   boardId,
+  page,
+  location,
   locale,
   onLocale,
 }: {
   boardId: number;
+  page: SprintPage;
+  location: string;
   locale: BoardLocale;
   onLocale: () => void;
 }) {
-  const filters = useBoardFilters();
+  const url = new URL(location, window.location.origin);
+  const queryTheme = url.searchParams.get('theme');
+  const { theme, toggleTheme } = useTheme(isTheme(queryTheme) ? queryTheme : undefined);
+  const metadata = useBoard(boardId);
+  const board = metadata.data;
+  const dashboard = useDashboard();
+  const canViewLogs =
+    dashboard.isSuccess &&
+    dashboard.data.groups.some((group) =>
+      group.boards.some((entry) => entry.id === boardId && entry.accessLabel === 'manageable'),
+    );
+  const requestedSprint = parseEntityId(url.searchParams.get('sprint') ?? undefined);
+  const currentSprint = parseEntityId(board?.current_sprint_number.toString());
+  const sprintNumber = requestedSprint ?? currentSprint ?? undefined;
+
+  useEffect(() => {
+    if (requestedSprint !== null || currentSprint === null) return;
+    if (window.location.pathname + window.location.search !== location) return;
+    const current = new URL(window.location.href);
+    current.searchParams.set('sprint', String(currentSprint));
+    navigate(current.pathname + current.search + current.hash, { replace: true });
+  }, [currentSprint, location, requestedSprint]);
+
+  function onSprintChange(number: number) {
+    if (!Number.isSafeInteger(number) || number < 1) return;
+    const current = new URL(window.location.href);
+    current.searchParams.set('sprint', String(number));
+    navigate(current.pathname + current.search + current.hash);
+  }
+
   const profile = useProfile();
   const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -47,16 +98,138 @@ function ApiBoard({
     logoutBusy.current = false;
     setLoggingOut(false);
   }
-  const api = useSprintBoard(boardId, filters.request);
   if (
-    api.authenticationRequired ||
-    !api.controller ||
-    (api.error instanceof ApiError && [403, 404].includes(api.error.status))
-  )
+    !board ||
+    (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
+  ) {
     return (
       <main>
         <ApiBoardState
           locale={locale}
+          loading={metadata.isPending}
+          error={metadata.error}
+          onRetry={() => {
+            void metadata.refetch();
+          }}
+        />
+      </main>
+    );
+  }
+
+  const returnSearch = new URLSearchParams(url.search);
+  if (sprintNumber !== undefined && requestedSprint === null)
+    returnSearch.set('sprint', String(sprintNumber));
+  const search = returnSearch.size ? `?${returnSearch}` : '';
+  const links: SprintWorkspaceChrome['navigation']['links'] = {};
+  for (const target of sprintPages) {
+    if (target !== 'logs' || canViewLogs)
+      links[target] = sprintWorkspaceHref(boardId, target, search);
+  }
+  const chrome: SprintWorkspaceChrome = {
+    account: {
+      name:
+        profile.data?.display_name ||
+        profile.data?.user_display_name ||
+        tr(locale, 'Account', 'حساب کاربری'),
+      description: profile.data?.bio || tr(locale, 'Account', 'حساب کاربری'),
+      onLogout: () => {
+        void signOut();
+      },
+      loggingOut,
+    },
+    apiMode: true,
+    locale,
+    navigation: { activePage: page, links },
+    theme,
+    title: board.name,
+    sprint: {
+      boardName: board.name,
+      number: sprintNumber,
+      currentNumber: currentSprint ?? undefined,
+      onChange: onSprintChange,
+    },
+    onLocale,
+    onProfile: () => setProfileOpen(true),
+    onTheme: toggleTheme,
+  };
+  const sprintSelection = { number: sprintNumber, onChange: onSprintChange };
+
+  return (
+    <>
+      {page === 'board' ? (
+        <ApiKanban
+          boardId={boardId}
+          chrome={chrome}
+          sprintNumber={sprintNumber}
+          dashboardManageable={canViewLogs}
+        />
+      ) : (
+        <SprintWorkspaceLayout {...chrome}>
+          {page === 'retrospective' && (
+            <RetrospectivePage
+              language={locale}
+              theme={theme}
+              role={canViewLogs ? 'owner' : 'developer'}
+              pageState="normal"
+              sprintSelection={sprintSelection}
+            />
+          )}
+          {page === 'burndown' && (
+            <BurndownPage
+              configuration={{
+                theme,
+                role: canViewLogs ? 'admin' : 'member',
+                pageState: 'normal',
+                language: locale,
+              }}
+              sprintSelection={sprintSelection}
+            />
+          )}
+          {page === 'logs' &&
+            (canViewLogs ? (
+              <ActivityLogsRoute boardId={boardId} boardName={board.name} locale={locale} />
+            ) : (
+              <ActivityAccessState
+                locale={locale}
+                pending={dashboard.isPending}
+                error={dashboard.isError}
+                onRetry={() => {
+                  void dashboard.refetch();
+                }}
+              />
+            ))}
+        </SprintWorkspaceLayout>
+      )}
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={locale} />
+    </>
+  );
+}
+
+function ApiKanban({
+  boardId,
+  chrome,
+  sprintNumber,
+  dashboardManageable,
+}: {
+  boardId: number;
+  chrome: SprintWorkspaceChrome;
+  sprintNumber: number | undefined;
+  dashboardManageable: boolean;
+}) {
+  const filters = useBoardFilters();
+  const api = useSprintBoard(boardId, filters.request, {
+    sprintNumber,
+    dashboardManageable,
+  });
+  if (
+    api.authenticationRequired ||
+    !api.controller ||
+    (api.error instanceof ApiError && [403, 404].includes(api.error.status))
+  ) {
+    return (
+      <main>
+        <ApiBoardState
+          locale={chrome.locale}
           loading={api.loading && !api.authenticationRequired && !api.error}
           error={api.error}
           authenticationRequired={api.authenticationRequired}
@@ -64,32 +237,19 @@ function ApiBoard({
         />
       </main>
     );
+  }
   return (
-    <>
-      <SprintBoardView
-        account={{
-          name:
-            profile.data?.display_name ||
-            profile.data?.user_display_name ||
-            (locale === 'fa' ? 'حساب کاربری' : 'Account'),
-          description: profile.data?.bio || (locale === 'fa' ? 'حساب کاربری' : 'Account'),
-          onProfile: () => setProfileOpen(true),
-          onLogout: () => {
-            void signOut();
-          },
-          loggingOut,
-        }}
-        board={api.controller}
-        mode="api"
-        filters={filters}
-        locale={locale}
-        onLocale={onLocale}
-        api={api}
-      />
-      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={locale} />
-    </>
+    <SprintBoardView
+      board={api.controller}
+      mode="api"
+      filters={filters}
+      chrome={chrome}
+      api={api}
+      sprintNumber={sprintNumber}
+    />
   );
 }
+
 function ChooseBoard({ locale }: { locale: BoardLocale }) {
   const query = useBoards();
   const session = useApiSession();
@@ -117,7 +277,7 @@ function ChooseBoard({ locale }: { locale: BoardLocale }) {
           <li key={board.id}>
             <AppLink
               className="inline-block break-words py-2 text-primary underline focus-visible:outline"
-              href={`/sprint-board?board=${board.id}${locale === 'fa' ? '&lang=fa' : ''}`}
+              href={`/boards/${board.id}${locale === 'fa' ? '?lang=fa' : ''}`}
             >
               {board.name}
             </AppLink>
@@ -134,22 +294,26 @@ function ChooseBoard({ locale }: { locale: BoardLocale }) {
   );
 }
 export function ApiSprintBoardPage({
-  boardId: routeBoardId,
+  route,
+  location,
   locale,
   onLocale,
 }: {
-  boardId?: number | undefined;
+  route: { boardId: number; page: SprintPage } | null;
+  location: string;
   locale: BoardLocale;
   onLocale: () => void;
 }) {
   const session = useApiSession();
-  const raw = new URLSearchParams(window.location.search).get('board');
-  const boardId = routeBoardId ?? (raw && /^\d+$/.test(raw) ? Number(raw) : NaN);
-  if (!Number.isSafeInteger(boardId) || boardId <= 0) return <ChooseBoard locale={locale} />;
+  const raw = new URL(location, window.location.origin).searchParams.get('board');
+  const boardId = route?.boardId ?? parseEntityId(raw ?? undefined);
+  if (boardId === null) return <ChooseBoard locale={locale} />;
   return (
     <ApiBoard
       key={`${session.scope}:${boardId}`}
       boardId={boardId}
+      page={route?.page ?? 'board'}
+      location={location}
       locale={locale}
       onLocale={onLocale}
     />
