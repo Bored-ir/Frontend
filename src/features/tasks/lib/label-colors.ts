@@ -1,4 +1,4 @@
-import type { TaskLabelColor } from '../types/task-types';
+import type { TaskLabelColor } from './card-defaults';
 
 export const labelColorStyles: Record<
   TaskLabelColor,
@@ -18,5 +18,21 @@ export const labelColorStyles: Record<
 
 export function labelToneClass(color: TaskLabelColor, colorblind: boolean): string {
   const base = 'card-label-chip';
-  return colorblind ? `${base} card-label-chip--${color} card-label-chip--pattern` : `${base} card-label-chip--${color}`;
+  return colorblind
+    ? `${base} card-label-chip--${color} card-label-chip--pattern`
+    : `${base} card-label-chip--${color}`;
+}
+
+/** Map API `#RRGGBB` onto the fixed card palette; unknown values fall back to blue. */
+export function hexToLabelColor(hex: string | null | undefined): TaskLabelColor {
+  if (!hex) return 'blue';
+  const normalized = hex.trim().toLowerCase();
+  const match = (Object.entries(labelColorStyles) as [TaskLabelColor, { fill: string }][]).find(
+    ([, style]) => style.fill.toLowerCase() === normalized,
+  );
+  return match?.[0] ?? 'blue';
+}
+
+export function labelColorToHex(color: TaskLabelColor): string {
+  return labelColorStyles[color].fill;
 }

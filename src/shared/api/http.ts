@@ -135,7 +135,11 @@ export async function apiRequest<T = unknown>(
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   headers.delete('Authorization');
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const formDataBody =
+    typeof FormData !== 'undefined' && options.body instanceof FormData ? options.body : null;
+  // Let the browser set multipart boundaries; JSON still needs an explicit content type.
+  if (options.body !== undefined && !formDataBody) headers.set('Content-Type', 'application/json');
+  if (formDataBody) headers.delete('Content-Type');
   const controller = new AbortController();
   const abort = () => controller.abort(options.signal?.reason);
   options.signal?.addEventListener('abort', abort, { once: true });
@@ -162,7 +166,7 @@ export async function apiRequest<T = unknown>(
       credentials: 'include',
       headers,
       signal: controller.signal,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.body !== undefined ? { body: formDataBody ?? JSON.stringify(options.body) } : {}),
     });
   }
   try {

@@ -8,13 +8,19 @@ import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { SelectField, Textarea, TextInput } from '../../../shared/ui/primitives/Input';
-import { PlusIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { CheckIcon, PlusIcon, XIcon } from '../../../shared/ui/primitives/icons';
 import type { UiSurface } from '../../../shared/ui/glass';
+import { hexToLabelColor, labelColorStyles } from '../lib/label-colors';
 import { taskCategories, taskPriorities, type TaskDraft, type TaskErrors } from '../lib/task-form';
 import type { TaskPerson, TaskAssignmentRoster as Roster } from '../types/task-types';
 
 type Props = {
-  apiOptions?: { labels: Array<{ id: number; name: string }>; roster: Roster } | undefined;
+  apiOptions?:
+    | {
+        labels: Array<{ id: number; name: string; color?: string | null | undefined }>;
+        roster: Roster;
+      }
+    | undefined;
   draft: TaskDraft;
   onChange: (draft: TaskDraft) => void;
   errors: TaskErrors;
@@ -144,24 +150,46 @@ export function TaskCreateFields({
         </fieldset>
       )}
       {apiOptions && (
-        <fieldset disabled={disabled}>
+        <fieldset className="task-form-labels" disabled={disabled}>
           <legend>{fa ? 'برچسب‌ها' : 'Labels'}</legend>
-          {apiOptions.labels.map((label) => (
-            <Checkbox
-              key={label.id}
-              className="task-option-label"
-              label={label.name}
-              checked={(draft.labelIds ?? []).includes(String(label.id))}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  labelIds: event.target.checked
-                    ? [...(draft.labelIds ?? []), String(label.id)]
-                    : (draft.labelIds ?? []).filter((id) => id !== String(label.id)),
-                })
-              }
-            />
-          ))}
+          <div className="task-form-labels-list">
+            {apiOptions.labels.length === 0 ? (
+              <p className="task-form-labels-empty">
+                {fa ? 'برچسبی تعریف نشده است.' : 'No labels yet.'}
+              </p>
+            ) : (
+              apiOptions.labels.map((label) => {
+                const id = String(label.id);
+                const selected = (draft.labelIds ?? []).includes(id);
+                const color = hexToLabelColor(label.color);
+                return (
+                  <button
+                    key={label.id}
+                    type="button"
+                    className="task-form-label-option"
+                    aria-pressed={selected}
+                    disabled={disabled}
+                    onClick={() =>
+                      onChange({
+                        ...draft,
+                        labelIds: selected
+                          ? (draft.labelIds ?? []).filter((item) => item !== id)
+                          : [...(draft.labelIds ?? []), id],
+                      })
+                    }
+                  >
+                    <span
+                      className="task-form-label-chip"
+                      style={{ backgroundColor: labelColorStyles[color].fill }}
+                    >
+                      {label.name.trim() || labelColorStyles[color].label}
+                    </span>
+                    {selected ? <CheckIcon className="task-form-label-check" /> : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
         </fieldset>
       )}
       <div className="task-form-points">

@@ -101,10 +101,7 @@ export const cardApi = {
         body: createChecklistItemSchema.parse(input),
       }),
     ),
-  patchChecklistItem: async (
-    itemId: number,
-    input: { content?: string; is_completed?: boolean },
-  ) =>
+  patchChecklistItem: async (itemId: number, input: { content?: string; is_completed?: boolean }) =>
     parseResponse(
       checklistItemSchema,
       await apiRequest(`/api/boards/checklist-items/${integerId.parse(itemId)}/`, {

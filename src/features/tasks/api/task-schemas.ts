@@ -7,7 +7,32 @@ const timestamp = z.iso.datetime({ offset: true });
 export const apiTaskPriorities = ['high', 'medium', 'low'] as const;
 export const taskPrioritySchema = z.enum(apiTaskPriorities);
 const person = z.object({ id: taskEntityId, display_name: z.string() });
-export const taskLabelSchema = z.object({ id: taskEntityId, name: z.string() });
+const labelColorHex = z.string().check(z.minLength(4), z.maxLength(7));
+export const taskLabelSchema = z.object({
+  id: taskEntityId,
+  name: z.string(),
+  // Live API returns a hex color; keep parsing tolerant of null/omission.
+  color: z.optional(z.nullable(labelColorHex)),
+});
+export const createTaskLabelSchema = z.strictObject({
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(100)),
+  color: z.optional(labelColorHex),
+});
+export const patchTaskLabelSchema = z
+  .strictObject({
+    name: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(100))),
+    color: z.optional(labelColorHex),
+  })
+  .check(z.refine((value) => Object.keys(value).length > 0, 'Supply a label change.'));
+export const taskAttachmentSchema = z.object({
+  id: taskEntityId,
+  original_name: z.string(),
+  content_type: z.string(),
+  file_size: z.int().check(z.nonnegative()),
+  uploaded_by_id: taskEntityId,
+  uploaded_at: timestamp,
+  download_url: z.string(),
+});
 
 /** Kanban summaries and card details are different server representations. */
 export const taskSummarySchema = z.object({
@@ -73,6 +98,7 @@ export const taskDetailSchema = z.object({
   is_archived: z.optional(z.boolean()),
   // The checklist endpoint explicitly documents null for cards without a checklist.
   checklist: z.nullable(taskChecklistSchema),
+  attachments: z.optional(z.array(taskAttachmentSchema)),
   // The published detail and write examples omit these timestamps.
   created_at: z.optional(timestamp),
   updated_at: z.optional(timestamp),
@@ -139,6 +165,8 @@ export type TaskSummaryDto = z.infer<typeof taskSummarySchema>;
 export type TaskDetailDto = z.infer<typeof taskDetailSchema>;
 export type TaskChecklistDto = z.infer<typeof taskChecklistSchema>;
 export type TaskCommentDto = z.infer<typeof taskCommentSchema>;
+export type TaskLabelDto = z.infer<typeof taskLabelSchema>;
+export type TaskAttachmentDto = z.infer<typeof taskAttachmentSchema>;
 export type CreateTaskDto = z.infer<typeof createTaskSchema>;
 export type UpdateTaskDto = z.infer<typeof updateTaskSchema>;
 export type ChecklistItemInput = z.infer<typeof createChecklistItemSchema>;

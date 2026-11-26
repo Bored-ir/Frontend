@@ -38,6 +38,7 @@ export const commentSchema = z.object({
 export const cardLabelSchema = z.object({
   id: integerId,
   name: z.string(),
+  color: z.optional(z.string().check(z.minLength(7), z.maxLength(7))),
 });
 
 export const boardMemberSchema = z.object({
@@ -129,10 +130,14 @@ export const patchCommentSchema = z.strictObject({
 });
 export const createLabelSchema = z.strictObject({
   name: z.string().check(z.trim(), z.minLength(1)),
+  color: z.optional(z.string().check(z.minLength(7), z.maxLength(7))),
 });
-export const patchLabelSchema = z.strictObject({
-  name: z.string().check(z.trim(), z.minLength(1)),
-});
+export const patchLabelSchema = z
+  .strictObject({
+    name: z.optional(z.string().check(z.trim(), z.minLength(1))),
+    color: z.optional(z.string().check(z.minLength(7), z.maxLength(7))),
+  })
+  .check(z.refine((value) => Object.keys(value).length > 0, 'Supply a label change.'));
 
 export type DetailCardDto = z.infer<typeof detailCardSchema>;
 export type CardChecklistDto = z.infer<typeof cardChecklistSchema>;

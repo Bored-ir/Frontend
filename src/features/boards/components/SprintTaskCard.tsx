@@ -5,6 +5,8 @@ import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
 import { CommentIcon } from '../../../shared/ui/primitives/icons';
+import { labelColorStyles } from '../../tasks/lib/label-colors';
+import type { TaskLabelColor } from '../../tasks/lib/card-defaults';
 import './sprint-task-card.css';
 
 type Props = {
@@ -18,7 +20,7 @@ type Props = {
   onOpen: () => void;
   openRef: Ref<HTMLButtonElement>;
   priority: { value: TaskPriority; label: string };
-  tags: Array<{ label: string; className?: string }>;
+  tags: Array<{ label: string; className?: string; color?: TaskLabelColor }>;
   people: Array<{ name: string }>;
   commentCount?: number;
   progress?: { value: number; max: number; label: string };
@@ -95,11 +97,21 @@ export function SprintTaskCard({
       )}
       {tags && tags.length > 0 && (
         <div className="sprint-task-card__tags">
-          {tags.map((tag) => (
-            <Badge key={tag.label} className={tag.className}>
-              {tag.label}
-            </Badge>
-          ))}
+          {tags.map((tag) =>
+            tag.color ? (
+              <span
+                key={tag.label}
+                className="sprint-task-label"
+                style={{ backgroundColor: labelColorStyles[tag.color].fill }}
+              >
+                {tag.label}
+              </span>
+            ) : (
+              <Badge key={tag.label} className={tag.className}>
+                {tag.label}
+              </Badge>
+            ),
+          )}
         </div>
       )}
       <div className="sprint-task-card__bottom">

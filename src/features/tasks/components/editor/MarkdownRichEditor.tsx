@@ -1,28 +1,25 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { UiSurface } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import {
   ChecklistIcon,
   InfoIcon,
   PaperclipIcon,
-  PlusIcon,
   UploadIcon,
 } from '../../../../shared/ui/primitives/icons';
 import {
+  applyBulletList,
   applyHeading,
+  applyNormalText,
+  applyOrderedList,
   clearInlineFormatting,
+  continueListOnEnter,
   htmlToMarkdown,
   indentLines,
   insertAtCursor,
   prefixLines,
   wrapSelection,
+  type MarkdownHeadingLevel,
 } from '../../lib/markdown';
 import { MarkdownView } from './MarkdownView';
 import './markdown-editor.css';
@@ -59,7 +56,11 @@ function applyTextareaEdit(
   ref: RefObject<HTMLTextAreaElement | null>,
   value: string,
   onChange: (value: string) => void,
-  edit: (value: string, start: number, end: number) => {
+  edit: (
+    value: string,
+    start: number,
+    end: number,
+  ) => {
     value: string;
     selectionStart: number;
     selectionEnd: number;
@@ -109,7 +110,9 @@ export function MarkdownRichEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectionRef = useRef({ start: 0, end: 0 });
   const helpId = useId();
-  const [internalMode, setInternalMode] = useState<EditorMode>('markdown');
+  const [internalMode, setInternalMode] = useState<EditorMode>(
+    toolbar === 'comment' ? 'rich' : 'markdown',
+  );
   const mode = controlledMode ?? internalMode;
   const setMode = (next: EditorMode) => {
     onModeChange?.(next);
@@ -118,6 +121,28 @@ export function MarkdownRichEditor({
   const [helpOpen, setHelpOpen] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [future, setFuture] = useState<HistoryEntry[]>([]);
+  const [commentFocused, setCommentFocused] = useState(false);
+  const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [activeStyle, setActiveStyle] = useState<MarkdownHeadingLevel | 0>(0);
+  const [marks, setMarks] = useState({
+    bold: false,
+    italic: false,
+    bullet: false,
+    numbered: false,
+  });
+  const styleMenuId = useId();
+  const commentToolbarVisible =
+    toolbar !== 'comment' || commentFocused || styleMenuOpen || Boolean(value.trim());
+
+  function syncRichMarks() {
+    if (mode !== 'rich' || typeof document === 'undefined') return;
+    setMarks({
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      bullet: document.queryCommandState('insertUnorderedList'),
+      numbered: document.queryCommandState('insertOrderedList'),
+    });
+  }
 
   function rememberSelection() {
     const el = textareaRef.current;
@@ -201,17 +226,10 @@ export function MarkdownRichEditor({
       document.execCommand('styleWithCSS', false, 'false');
       return;
     }
-    applyTextareaEdit(
-      textareaRef,
-      value,
-      onChange,
-      mapper,
-      pushHistory,
-      selectionRef.current,
-    );
+    applyTextareaEdit(textareaRef, value, onChange, mapper, pushHistory, selectionRef.current);
   }
 
-  function runHeading(level: 1 | 2 | 3) {
+  function runHeading(level: MarkdownHeadingLevel) {
     if (readOnly || disabled) return;
     if (mode === 'rich') {
       const selection = window.getSelection();
@@ -228,13 +246,42 @@ export function MarkdownRichEditor({
             richRef.current.dataset.source = markdown;
             onChange(markdown);
           }
+          setActiveStyle(level);
           return;
         }
       }
       runRich('formatBlock', `h${level}`);
+      setActiveStyle(level);
       return;
     }
     edit((v, s, e) => applyHeading(v, s, e, level));
+    setActiveStyle(level);
+  }
+
+  function runNormalText() {
+    if (readOnly || disabled) return;
+    if (mode === 'rich') {
+      runRich('formatBlock', 'p');
+      setActiveStyle(0);
+      return;
+    }
+    edit((v, s, e) => applyNormalText(v, s, e));
+    setActiveStyle(0);
+  }
+
+  function toggleMark(
+    key: 'bold' | 'italic' | 'bullet' | 'numbered',
+    richCommand: string,
+    markdown: () => void,
+  ) {
+    if (readOnly || disabled) return;
+    if (mode === 'rich') {
+      runRich(richCommand);
+      syncRichMarks();
+      return;
+    }
+    markdown();
+    setMarks((current) => ({ ...current, [key]: !current[key] }));
   }
 
   function runRich(command: string, commandValue?: string) {
@@ -249,6 +296,37 @@ export function MarkdownRichEditor({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement | HTMLDivElement>) {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
+      if (mode === 'markdown' && !readOnly && !disabled) {
+        const el = textareaRef.current;
+        const start = el?.selectionStart ?? selectionRef.current.start;
+        const end = el?.selectionEnd ?? selectionRef.current.end;
+        const continued = continueListOnEnter(value, start, end);
+        if (continued) {
+          event.preventDefault();
+          pushHistory({ value, start, end });
+          onChange(continued.value);
+          requestAnimationFrame(() => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            textarea.focus();
+            textarea.setSelectionRange(continued.selectionStart, continued.selectionEnd);
+            selectionRef.current = {
+              start: continued.selectionStart,
+              end: continued.selectionEnd,
+            };
+          });
+          return;
+        }
+      }
+    }
+
     const meta = event.metaKey || event.ctrlKey;
     if (!meta) return;
     const key = event.key.toLowerCase();
@@ -287,67 +365,102 @@ export function MarkdownRichEditor({
     if (!file || !onInsertImage) return;
     const url = await onInsertImage(file);
     if (mode === 'rich') runRich('insertImage', url);
-    else
-      edit((v, s, e) =>
-        insertAtCursor(v, s, e, `\n![${file.name}](${url})\n`),
-      );
+    else edit((v, s, e) => insertAtCursor(v, s, e, `\n![${file.name}](${url})\n`));
   }
 
   async function handleFile(files: FileList | null) {
     const file = files?.[0];
     if (!file) return;
     onInsertFile?.(file);
-    if (mode === 'markdown')
-      edit((v, s, e) => insertAtCursor(v, s, e, `\n📎 ${file.name}\n`));
+    if (mode === 'markdown') edit((v, s, e) => insertAtCursor(v, s, e, `\n📎 ${file.name}\n`));
   }
 
   const showFull = toolbar === 'full';
   const showComment = toolbar === 'comment' || showFull;
   const canSave = !(saveDisabled ?? false);
 
+  const styleOptions: { id: string; level: MarkdownHeadingLevel | 0; label: string }[] = [
+    { id: 'normal', level: 0, label: fa ? 'متن عادی' : 'Normal text' },
+    { id: 'h1', level: 1, label: fa ? 'عنوان ۱' : 'Heading 1' },
+    { id: 'h2', level: 2, label: fa ? 'عنوان ۲' : 'Heading 2' },
+    { id: 'h3', level: 3, label: fa ? 'عنوان ۳' : 'Heading 3' },
+    { id: 'h4', level: 4, label: fa ? 'عنوان ۴' : 'Heading 4' },
+    { id: 'h5', level: 5, label: fa ? 'عنوان ۵' : 'Heading 5' },
+    { id: 'h6', level: 6, label: fa ? 'عنوان ۶' : 'Heading 6' },
+  ];
+
   return (
     <div
       className={['card-md-editor', className].filter(Boolean).join(' ')}
       data-surface={surface}
+      data-toolbar={toolbar}
+      data-focused={commentFocused || styleMenuOpen ? 'true' : undefined}
       lang={fa ? 'fa' : 'en'}
       dir={fa ? 'rtl' : 'ltr'}
+      onFocus={() => {
+        if (toolbar === 'comment') setCommentFocused(true);
+      }}
+      onBlur={(event) => {
+        if (toolbar !== 'comment') return;
+        const next = event.relatedTarget;
+        if (next instanceof Node && event.currentTarget.contains(next)) return;
+        setCommentFocused(false);
+        setStyleMenuOpen(false);
+      }}
     >
-      {!readOnly && (
+      {!readOnly && commentToolbarVisible && (
         <div
           className="card-md-toolbar"
           role="toolbar"
           aria-label={fa ? 'نوار قالب‌بندی' : 'Formatting toolbar'}
           onMouseDown={preserveToolbarFocus}
         >
-          {showFull && (
-            <div className="card-md-toolbar-group">
+          {showComment && (
+            <div className="card-md-toolbar-group card-md-style-wrap">
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Heading 1"
+                aria-haspopup="menu"
+                aria-expanded={styleMenuOpen}
+                aria-controls={styleMenuOpen ? styleMenuId : undefined}
+                aria-label={fa ? 'سبک متن' : 'Text style'}
                 disabled={disabled}
-                onClick={() => runHeading(1)}
+                onClick={() => setStyleMenuOpen((open) => !open)}
               >
-                H1
+                <span className="card-md-tt-label">
+                  Tt
+                  <span className="card-md-tt-caret" aria-hidden="true" />
+                </span>
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Heading 2"
-                disabled={disabled}
-                onClick={() => runHeading(2)}
-              >
-                H2
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Heading 3"
-                disabled={disabled}
-                onClick={() => runHeading(3)}
-              >
-                H3
-              </Button>
+              {styleMenuOpen ? (
+                <div
+                  id={styleMenuId}
+                  role="menu"
+                  className="card-md-style-menu"
+                  aria-label={fa ? 'سبک متن' : 'Text style'}
+                >
+                  {styleOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitem"
+                      aria-current={activeStyle === option.level ? 'true' : undefined}
+                      className={`card-md-style-option card-md-style-option--${option.id}`}
+                      onMouseDown={preserveToolbarFocus}
+                      onClick={() => {
+                        if (option.level === 0) runNormalText();
+                        else runHeading(option.level);
+                        setStyleMenuOpen(false);
+                      }}
+                    >
+                      <span className="card-md-style-option-icon" aria-hidden="true">
+                        {option.level === 0 ? 'Tt' : `H${option.level}`}
+                      </span>
+                      <span className="card-md-style-option-label">{option.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           )}
           {showComment && (
@@ -357,10 +470,15 @@ export function MarkdownRichEditor({
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-pressed={marks.bold}
                   aria-label={fa ? 'پررنگ' : 'Bold'}
                   disabled={disabled}
                   onClick={() =>
-                    mode === 'rich' ? runRich('bold') : edit((v, s, e) => wrapSelection(v, s, e, '**'))
+                    toggleMark('bold', 'bold', () =>
+                      edit((v, s, e) =>
+                        marks.bold ? clearInlineFormatting(v, s, e) : wrapSelection(v, s, e, '**'),
+                      ),
+                    )
                   }
                 >
                   <strong>B</strong>
@@ -368,12 +486,15 @@ export function MarkdownRichEditor({
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-pressed={marks.italic}
                   aria-label={fa ? 'کج' : 'Italic'}
                   disabled={disabled}
                   onClick={() =>
-                    mode === 'rich'
-                      ? runRich('italic')
-                      : edit((v, s, e) => wrapSelection(v, s, e, '*'))
+                    toggleMark('italic', 'italic', () =>
+                      edit((v, s, e) =>
+                        marks.italic ? clearInlineFormatting(v, s, e) : wrapSelection(v, s, e, '*'),
+                      ),
+                    )
                   }
                 >
                   <em>I</em>
@@ -409,6 +530,37 @@ export function MarkdownRichEditor({
                   </>
                 )}
               </div>
+              <span className="card-md-toolbar-sep" aria-hidden="true" />
+              <div className="card-md-toolbar-group">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={marks.bullet}
+                  aria-label={fa ? 'فهرست نقطه‌ای' : 'Bullet list'}
+                  disabled={disabled}
+                  onClick={() =>
+                    toggleMark('bullet', 'insertUnorderedList', () =>
+                      edit((v, s, e) => applyBulletList(v, s, e)),
+                    )
+                  }
+                >
+                  <ChecklistIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={marks.numbered}
+                  aria-label={fa ? 'فهرست شماره‌دار' : 'Numbered list'}
+                  disabled={disabled}
+                  onClick={() =>
+                    toggleMark('numbered', 'insertOrderedList', () =>
+                      edit((v, s, e) => applyOrderedList(v, s, e)),
+                    )
+                  }
+                >
+                  1.
+                </Button>
+              </div>
             </>
           )}
           {showFull && (
@@ -418,29 +570,33 @@ export function MarkdownRichEditor({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={fa ? 'فهرست نقطه‌ای' : 'Bullet list'}
+                  aria-label="Heading 1"
                   disabled={disabled}
-                  onClick={() =>
-                    mode === 'rich'
-                      ? runRich('insertUnorderedList')
-                      : edit((v, s, e) => prefixLines(v, s, e, '- '))
-                  }
+                  onClick={() => runHeading(1)}
                 >
-                  <ChecklistIcon />
+                  H1
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={fa ? 'فهرست شماره‌دار' : 'Numbered list'}
+                  aria-label="Heading 2"
                   disabled={disabled}
-                  onClick={() =>
-                    mode === 'rich'
-                      ? runRich('insertOrderedList')
-                      : edit((v, s, e) => prefixLines(v, s, e, '1. '))
-                  }
+                  onClick={() => runHeading(2)}
                 >
-                  1.
+                  H2
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Heading 3"
+                  disabled={disabled}
+                  onClick={() => runHeading(3)}
+                >
+                  H3
+                </Button>
+              </div>
+              <span className="card-md-toolbar-sep" aria-hidden="true" />
+              <div className="card-md-toolbar-group">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -566,76 +722,82 @@ export function MarkdownRichEditor({
                 >
                   Tx
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={mode === 'markdown'}
+                  aria-label={fa ? 'حالت مارک‌داون' : 'Markdown mode'}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (mode === 'rich' && richRef.current)
+                      onChange(htmlToMarkdown(richRef.current));
+                    setMode('markdown');
+                  }}
+                >
+                  M↓
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={mode === 'rich'}
+                  aria-label={fa ? 'حالت متن غنی' : 'Rich text mode'}
+                  disabled={disabled}
+                  onClick={() => setMode('rich')}
+                >
+                  Aa
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-pressed={helpOpen}
+                  aria-controls={helpId}
+                  aria-label={fa ? 'راهنمای قالب‌بندی' : 'Formatting help'}
+                  onClick={() => setHelpOpen((open) => !open)}
+                >
+                  <InfoIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={fa ? 'بازگردانی' : 'Undo'}
+                  disabled={disabled}
+                  onClick={undo}
+                >
+                  ↶
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={fa ? 'انجام دوباره' : 'Redo'}
+                  disabled={disabled}
+                  onClick={redo}
+                >
+                  ↷
+                </Button>
               </div>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                className="card-md-hidden-file"
+                tabIndex={-1}
+                onChange={(event) => {
+                  void handleImage(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="card-md-hidden-file"
+                tabIndex={-1}
+                onChange={(event) => {
+                  void handleFile(event.target.files);
+                  event.target.value = '';
+                }}
+              />
             </>
           )}
-          <span className="card-md-toolbar-sep" aria-hidden="true" />
-          <div className="card-md-toolbar-group">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={mode === 'markdown'}
-              aria-label={fa ? 'حالت مارک‌داون' : 'Markdown mode'}
-              disabled={disabled}
-              onClick={() => {
-                if (mode === 'rich' && richRef.current) onChange(htmlToMarkdown(richRef.current));
-                setMode('markdown');
-              }}
-            >
-              M↓
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={mode === 'rich'}
-              aria-label={fa ? 'حالت متن غنی' : 'Rich text mode'}
-              disabled={disabled}
-              onClick={() => setMode('rich')}
-            >
-              Aa
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={helpOpen}
-              aria-controls={helpId}
-              aria-label={fa ? 'راهنمای قالب‌بندی' : 'Formatting help'}
-              onClick={() => setHelpOpen((open) => !open)}
-            >
-              <InfoIcon />
-            </Button>
-            {showFull && (
-              <Button variant="ghost" size="icon" aria-label={fa ? 'بازگردانی' : 'Undo'} disabled={disabled} onClick={undo}>
-                ↶
-              </Button>
-            )}
-            {showFull && (
-              <Button variant="ghost" size="icon" aria-label={fa ? 'انجام دوباره' : 'Redo'} disabled={disabled} onClick={redo}>
-                ↷
-              </Button>
-            )}
-          </div>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            className="card-md-hidden-file"
-            tabIndex={-1}
-            onChange={(event) => {
-              void handleImage(event.target.files);
-              event.target.value = '';
-            }}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="card-md-hidden-file"
-            tabIndex={-1}
-            onChange={(event) => {
-              void handleFile(event.target.files);
-              event.target.value = '';
-            }}
-          />
         </div>
       )}
       <div className="card-md-body">
@@ -679,12 +841,15 @@ export function MarkdownRichEditor({
               const markdown = htmlToMarkdown(richRef.current);
               richRef.current.dataset.source = markdown;
               onChange(markdown);
+              syncRichMarks();
             }}
+            onKeyUp={syncRichMarks}
+            onMouseUp={syncRichMarks}
             onKeyDown={onKeyDown}
           />
         )}
       </div>
-      {helpOpen && (
+      {showFull && helpOpen && (
         <div id={helpId} className="card-md-help" role="region" aria-label={fa ? 'راهنما' : 'Help'}>
           <p>
             {fa
@@ -703,7 +868,14 @@ export function MarkdownRichEditor({
           <Button type="button" size="sm" disabled={disabled || !canSave} onClick={onSave}>
             {saveLabel ?? (fa ? 'ذخیره' : 'Save')}
           </Button>
-          <Button type="button" size="sm" variant="outline" surface={surface} disabled={disabled} onClick={onCancel}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            surface={surface}
+            disabled={disabled}
+            onClick={onCancel}
+          >
             {cancelLabel ?? (fa ? 'انصراف' : 'Cancel')}
           </Button>
           {!value.trim() && toolbar === 'comment' && (
@@ -712,9 +884,10 @@ export function MarkdownRichEditor({
             </span>
           )}
           {toolbar === 'full' && (
-            <span className="ms-auto inline-flex items-center gap-1 text-xs text-text-muted">
-              <PlusIcon className="size-3" />
-              {fa ? 'پیش‌نویس تا ذخیره یا انصراف نگه داشته می‌شود.' : 'Draft kept until save or cancel.'}
+            <span className="ms-auto text-xs text-text-muted">
+              {fa
+                ? 'پیش‌نویس تا ذخیره یا انصراف نگه داشته می‌شود.'
+                : 'Draft kept until save or cancel.'}
             </span>
           )}
         </div>

@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { z } from 'zod/mini';
-import { DatePickerPopover } from '../../../../shared/ui/overlays/DatePickerPopover';
+import { OverlayPortal } from '../../../../shared/ui/overlays/OverlayPortal';
+import { DatePicker } from '../../../../shared/ui/overlays/DatePicker';
+import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPanel';
+import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { TextInput } from '../../../../shared/ui/primitives/Input';
 import { CalendarIcon } from '../../../../shared/ui/primitives/icons';
@@ -38,170 +41,151 @@ function dueTime(value: string | null): string {
 }
 
 export function CardDates({
-  startDate,
   dueDate,
   completed,
   locale,
   readOnly,
   onChange,
   defaultOpen = false,
-  allowStartDate = true,
 }: {
-  startDate: string | null;
   dueDate: string | null;
   completed: boolean;
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  onChange: (changes: { startDate?: string | null; dueDate?: string | null }) => void;
+  onChange: (changes: { dueDate?: string | null }) => void;
   defaultOpen?: boolean;
-  allowStartDate?: boolean;
 }) {
   const fa = locale === 'fa';
-  const [editing, setEditing] = useState(defaultOpen);
-  const [draftStart, setDraftStart] = useState<Date | null>(() => toDateOnly(startDate));
+  const [open, setOpen] = useState(defaultOpen);
   const [draftDue, setDraftDue] = useState<Date | null>(() => toDateOnly(dueDate));
   const [draftTime, setDraftTime] = useState(() => dueTime(dueDate));
   const [error, setError] = useState('');
   const [nowMs] = useState(() => Date.now());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start', {
+    allowAnchorOverlap: false,
+  });
+  usePopup(open, rootRef, panelRef, setOpen, 'input');
+
   const dueTimeMs = dueDate ? new Date(dueDate).getTime() : Number.NaN;
-  const overdue =
-    !completed && Boolean(dueDate) && !Number.isNaN(dueTimeMs) && dueTimeMs < nowMs;
+  const overdue = !completed && Boolean(dueDate) && !Number.isNaN(dueTimeMs) && dueTimeMs < nowMs;
   const state = completed ? 'complete' : overdue ? 'overdue' : 'default';
 
   function openEditor() {
-    setDraftStart(toDateOnly(startDate));
+    if (readOnly) return;
     setDraftDue(toDateOnly(dueDate));
     setDraftTime(dueTime(dueDate));
     setError('');
-    setEditing(true);
+    setOpen(true);
   }
 
-  function save() {
-    if (
-      allowStartDate &&
-      draftStart &&
-      draftDue &&
-      draftStart.getTime() > draftDue.getTime()
-    ) {
-      setError(fa ? 'تاریخ شروع نمی‌تواند بعد از مهلت باشد.' : 'Start date cannot be after due date.');
+  function commit(nextDate: Date | null, time = draftTime) {
+    if (nextDate === null) {
+      setError('');
+      onChange({ dueDate: null });
+      setOpen(false);
       return;
     }
-    const nextDue = combineDue(draftDue, draftTime, dueDate);
-    if (draftDue && !nextDue) {
+    const nextDue = combineDue(nextDate, time, dueDate);
+    if (!nextDue) {
       setError(fa ? 'زمان مهلت نامعتبر است.' : 'Due time is invalid.');
       return;
     }
     setError('');
-    onChange({
-      ...(allowStartDate ? { startDate: formatDateOnly(draftStart) } : {}),
-      dueDate: nextDue,
-    });
-    setEditing(false);
+    onChange({ dueDate: nextDue });
+    setOpen(false);
   }
 
   return (
     <div className="card-details-meta-block">
       <span>{fa ? 'تاریخ‌ها' : 'Dates'}</span>
-      <div className="flex flex-wrap items-center gap-2">
-        {((allowStartDate && startDate) || dueDate) && (
-          <span className="card-date-badge" data-state={state}>
+      <div ref={rootRef} className="relative flex flex-wrap items-center gap-2">
+        {dueDate ? (
+          <button
+            type="button"
+            className="card-date-badge"
+            data-state={state}
+            disabled={readOnly}
+            onClick={openEditor}
+          >
             <CalendarIcon className="size-3.5" />
-            {allowStartDate && startDate ? `${startDate} → ` : ''}
-            {dueDate
-              ? formatTaskDate(dueDate, fa ? 'fa-IR' : 'en-US')
-              : fa
-                ? 'بدون مهلت'
-                : 'No due date'}
-            {completed ? (fa ? ' · تکمیل' : ' · Done') : overdue ? (fa ? ' · دیرکرد' : ' · Overdue') : ''}
-          </span>
-        )}
-        {!readOnly && !editing && (
-          <Button variant="outline" size="sm" onClick={openEditor}>
-            {(allowStartDate && startDate) || dueDate
+            {formatTaskDate(dueDate, fa ? 'fa-IR' : 'en-US')}
+            {completed
               ? fa
-                ? 'ویرایش تاریخ'
-                : 'Edit dates'
-              : fa
-                ? 'افزودن تاریخ'
-                : 'Add dates'}
+                ? ' · تکمیل'
+                : ' · Done'
+              : overdue
+                ? fa
+                  ? ' · دیرکرد'
+                  : ' · Overdue'
+                : ''}
+          </button>
+        ) : null}
+        {!readOnly && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls={open ? panelId : undefined}
+            onClick={() => {
+              if (open) setOpen(false);
+              else openEditor();
+            }}
+          >
+            <CalendarIcon />
+            {dueDate ? (fa ? 'ویرایش تاریخ' : 'Edit date') : fa ? 'افزودن تاریخ' : 'Add date'}
           </Button>
         )}
-      </div>
-      {editing && !readOnly ? (
-        <div className="card-dates-inline" role="group" aria-label={fa ? 'ویرایش تاریخ‌ها' : 'Edit dates'}>
-          {allowStartDate ? (
-            <div className="space-y-2">
-              <p className="m-0 text-sm font-semibold text-text">{fa ? 'تاریخ شروع' : 'Start date'}</p>
-              <DatePickerPopover
-                value={draftStart}
-                onChange={setDraftStart}
+        {open && !readOnly && typeof document !== 'undefined' ? (
+          <OverlayPortal>
+            <div
+              ref={panelRef}
+              id={panelId}
+              role="dialog"
+              tabIndex={-1}
+              aria-label={fa ? 'انتخاب مهلت' : 'Choose due date'}
+              className="card-dates-popover"
+              style={panelStyle}
+              lang={fa ? 'fa' : 'en'}
+              dir={fa ? 'rtl' : 'ltr'}
+            >
+              <DatePicker
+                value={draftDue}
+                onChange={(next) => {
+                  setDraftDue(next);
+                  commit(next, draftTime);
+                }}
                 locale={fa ? 'fa-IR' : 'en-US'}
                 {...(fa ? { calendar: 'persian' as const } : {})}
-                trigger={
-                  <Button variant="outline" size="sm">
-                    {draftStart
-                      ? draftStart.toLocaleDateString(fa ? 'fa-IR' : 'en-US')
-                      : fa
-                        ? 'انتخاب'
-                        : 'Pick start'}
-                  </Button>
+                labels={
+                  fa
+                    ? { apply: 'ذخیره', clear: 'حذف مهلت', previous: 'ماه قبل', next: 'ماه بعد' }
+                    : { apply: 'Save', clear: 'Remove due date' }
                 }
-              />
-              <Button size="sm" variant="ghost" onClick={() => setDraftStart(null)}>
-                {fa ? 'حذف شروع' : 'Remove start'}
-              </Button>
-            </div>
-          ) : null}
-          <div className="space-y-2">
-            <p className="m-0 text-sm font-semibold text-text">{fa ? 'مهلت' : 'Due date'}</p>
-            <DatePickerPopover
-              value={draftDue}
-              onChange={setDraftDue}
-              locale={fa ? 'fa-IR' : 'en-US'}
-              {...(fa ? { calendar: 'persian' as const } : {})}
-              trigger={
-                <Button variant="outline" size="sm">
-                  {draftDue
-                    ? draftDue.toLocaleDateString(fa ? 'fa-IR' : 'en-US')
-                    : fa
-                      ? 'انتخاب'
-                      : 'Pick due'}
+              >
+                <TextInput
+                  dir="ltr"
+                  label={fa ? 'زمان مهلت' : 'Due time'}
+                  type="time"
+                  value={draftTime}
+                  onChange={(event) => setDraftTime(event.target.value)}
+                />
+                {error ? (
+                  <p role="alert" className="m-0 text-sm text-danger-foreground">
+                    {error}
+                  </p>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                  {fa ? 'انصراف' : 'Cancel'}
                 </Button>
-              }
-            />
-            <TextInput
-              dir="ltr"
-              label={fa ? 'زمان مهلت' : 'Due time'}
-              type="time"
-              value={draftTime}
-              onChange={(event) => setDraftTime(event.target.value)}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDraftDue(null);
-                setDraftTime('12:00');
-              }}
-            >
-              {fa ? 'حذف مهلت' : 'Remove due date'}
-            </Button>
-          </div>
-          {error ? (
-            <p role="alert" className="m-0 text-sm text-danger">
-              {error}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={save}>
-              {fa ? 'ذخیره' : 'Save'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              {fa ? 'انصراف' : 'Cancel'}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+              </DatePicker>
+            </div>
+          </OverlayPortal>
+        ) : null}
+      </div>
     </div>
   );
 }

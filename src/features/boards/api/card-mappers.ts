@@ -1,4 +1,5 @@
-import type { TaskInput, TaskPriority } from '../../tasks/public-api';
+import type { TaskInput } from '../../tasks/public-api';
+import type { TaskPriority } from '../../../shared/lib/task-priority';
 import type { CreateCardDto, PatchCardDto } from './card-schemas';
 
 export function toApiPriority(priority: TaskPriority): 'high' | 'medium' | 'low' {
@@ -8,15 +9,20 @@ export function toApiPriority(priority: TaskPriority): 'high' | 'medium' | 'low'
 }
 
 export function toCreateCardDto(input: TaskInput): CreateCardDto {
+  const assigneeIds = input.assigneeIds?.length
+    ? input.assigneeIds
+    : input.assigneeId
+      ? [input.assigneeId]
+      : [];
   return {
     board_list_id: Number(input.columnId),
     title: input.title,
     description: input.description,
     priority: toApiPriority(input.priority),
-    assignee_ids: input.memberIds
+    assignee_ids: assigneeIds
       .map((id) => Number(id))
       .filter((id) => Number.isSafeInteger(id) && id > 0),
-    label_ids: input.labelIds
+    label_ids: (input.labelIds ?? [])
       .map((id) => Number(id))
       .filter((id) => Number.isSafeInteger(id) && id > 0),
     story_point: input.points,
@@ -30,8 +36,8 @@ export function toPatchCardDto(changes: Partial<TaskInput>): PatchCardDto {
   if (changes.title !== undefined) patch.title = changes.title;
   if (changes.description !== undefined) patch.description = changes.description;
   if (changes.priority !== undefined) patch.priority = toApiPriority(changes.priority);
-  if (changes.memberIds !== undefined) {
-    patch.assignee_ids = changes.memberIds
+  if (changes.assigneeIds !== undefined) {
+    patch.assignee_ids = changes.assigneeIds
       .map((id) => Number(id))
       .filter((id) => Number.isSafeInteger(id) && id > 0);
   } else if (changes.assigneeId !== undefined) {

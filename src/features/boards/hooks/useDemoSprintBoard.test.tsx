@@ -21,18 +21,11 @@ test('creates demo ordered lists and tasks, preserving stable completion when li
       columnId: id,
       priority: 'medium',
       assigneeId: '',
-      memberIds: [],
-      labelIds: [],
-      startDate: null,
-      dueDate: null,
+      dueDate: '',
       category: '',
       points: 5,
       description: '',
       checklist: [],
-      checklists: [],
-      attachments: [],
-      coverAttachmentId: null,
-      completed: false,
     });
   });
   expect(result.current.data.tasks.at(-1)).toMatchObject({

@@ -1,36 +1,57 @@
 import type { ChecklistItem } from '../../../shared/ui/compositions/Checklist';
-import type {
-  TaskActivityEvent,
-  TaskAttachment,
-  TaskChecklistGroup,
-  TaskInput,
-} from '../types/task-types';
+import type { SprintTask } from '../types/task-types';
 
-export function emptyCardFields(): Pick<
-  TaskInput,
-  | 'memberIds'
-  | 'labelIds'
-  | 'startDate'
-  | 'checklists'
-  | 'attachments'
-  | 'coverAttachmentId'
-  | 'completed'
-> {
-  return {
-    memberIds: [],
-    labelIds: [],
-    startDate: null,
-    checklists: [],
-    attachments: [],
-    coverAttachmentId: null,
-    completed: false,
-  };
-}
+export type TaskLabelColor =
+  'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'blue' | 'sky' | 'lime' | 'pink' | 'black';
+
+export type CardLabel = { id: string; name: string; color?: TaskLabelColor };
+export type CardChecklistGroup = { id: string; title: string; items: ChecklistItem[] };
+export type CardAttachment = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  url: string;
+  isImage: boolean;
+  createdAt: string;
+};
+export type CardActivityEvent = {
+  id: string;
+  actor: string;
+  action: string;
+  createdAt: string;
+};
+
+/** View-model extras for CardDetailsShell; does not change board TaskInput. */
+export type CardTaskView = SprintTask & {
+  memberIds: string[];
+  labelIds: string[];
+  startDate: string | null;
+  checklists: CardChecklistGroup[];
+  attachments: CardAttachment[];
+  coverAttachmentId: string | null;
+  completed: boolean;
+  activity: CardActivityEvent[];
+  labels: CardLabel[];
+};
+
+export const TASK_LABEL_COLORS: readonly TaskLabelColor[] = [
+  'green',
+  'yellow',
+  'orange',
+  'red',
+  'purple',
+  'blue',
+  'sky',
+  'lime',
+  'pink',
+  'black',
+] as const;
 
 export function syncChecklistFields(input: {
   checklist?: ChecklistItem[];
-  checklists?: TaskChecklistGroup[];
-}): { checklist: ChecklistItem[]; checklists: TaskChecklistGroup[] } {
+  checklists?: CardChecklistGroup[];
+}): { checklist: ChecklistItem[]; checklists: CardChecklistGroup[] } {
   if (input.checklists && input.checklists.length > 0) {
     return {
       checklists: input.checklists,
@@ -45,27 +66,44 @@ export function syncChecklistFields(input: {
   };
 }
 
-export function emptyActivity(): TaskActivityEvent[] {
-  return [];
-}
-
-export function emptyAttachments(): TaskAttachment[] {
-  return [];
-}
-
-export function withCardDefaults<T extends Partial<TaskInput>>(
-  input: T,
-): T & ReturnType<typeof emptyCardFields> {
+/** Normalize a sprint/API task into the Card Details view-model. */
+export function asCardTask(task: SprintTask): CardTaskView {
+  const memberIds = task.assigneeIds?.length
+    ? [...task.assigneeIds]
+    : task.assigneeId
+      ? [task.assigneeId]
+      : [];
   const synced = syncChecklistFields({
-    ...(input.checklist ? { checklist: input.checklist } : {}),
-    ...(input.checklists ? { checklists: input.checklists } : {}),
+    checklist: task.checklist,
+    ...(task.checklistId !== undefined
+      ? {
+          checklists: [
+            {
+              id: String(task.checklistId),
+              title: task.checklistTitle ?? 'Checklist',
+              items: task.checklist,
+            },
+          ],
+        }
+      : {}),
   });
   return {
-    ...emptyCardFields(),
-    ...input,
+    ...task,
+    memberIds,
+    assigneeIds: memberIds,
+    assigneeId: memberIds[0] ?? '',
+    labelIds: task.labelIds ?? task.labels?.map((label) => label.id) ?? [],
+    labels: (task.labels ?? []).map((label) => ({
+      id: label.id,
+      name: label.name,
+      color: (label.color as TaskLabelColor | undefined) ?? 'blue',
+    })),
+    startDate: null,
     ...synced,
-    memberIds:
-      input.memberIds ??
-      (input.assigneeId ? [input.assigneeId] : emptyCardFields().memberIds),
+    attachments: [],
+    coverAttachmentId: null,
+    completed: Boolean(task.isCompleted) || Boolean(task.completedAt),
+    activity: [],
+    comments: task.comments ?? [],
   };
 }

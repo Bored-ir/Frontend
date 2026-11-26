@@ -20,7 +20,10 @@ import { TaskCreateFields } from './TaskCreateFields';
 import './task-form.css';
 
 export type CreateTaskModalProps = {
-  apiOptions?: { labels: Array<{ id: number; name: string }>; roster: TaskAssignmentRoster };
+  apiOptions?: {
+    labels: Array<{ id: number; name: string; color?: string | null | undefined }>;
+    roster: TaskAssignmentRoster;
+  };
   editing?: boolean;
   sprintNumber?: number | undefined;
   activeSprint?: boolean;

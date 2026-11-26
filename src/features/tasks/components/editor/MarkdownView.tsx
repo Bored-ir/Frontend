@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { parseMarkdown, type MdInline } from '../../lib/markdown';
+import './markdown-editor.css';
 
 function renderInlines(nodes: MdInline[], keyPrefix: string): ReactNode[] {
   return nodes.map((node, index) => {
@@ -23,13 +24,7 @@ function renderInlines(nodes: MdInline[], keyPrefix: string): ReactNode[] {
         );
       case 'image':
         return (
-          <img
-            key={key}
-            src={node.src}
-            alt={node.alt}
-            className="card-md-image"
-            loading="lazy"
-          />
+          <img key={key} src={node.src} alt={node.alt} className="card-md-image" loading="lazy" />
         );
     }
   });
@@ -44,7 +39,7 @@ export function MarkdownView({ value, className }: { value: string; className?: 
         const key = `b-${index}`;
         switch (block.type) {
           case 'heading': {
-            const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3';
+            const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
             return (
               <Tag key={key} className={`card-md-h${block.level}`}>
                 {renderInlines(block.children, key)}

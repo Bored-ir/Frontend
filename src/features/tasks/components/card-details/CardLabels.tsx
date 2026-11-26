@@ -10,9 +10,9 @@ import { CheckIcon, PlusIcon, TrashIcon } from '../../../../shared/ui/primitives
 import { labelColorStyles, labelToneClass } from '../../lib/label-colors';
 import {
   TASK_LABEL_COLORS,
-  type TaskLabel,
+  type CardLabel as TaskLabel,
   type TaskLabelColor,
-} from '../../types/task-types';
+} from '../../lib/card-defaults';
 
 const COLLAPSED_COUNT = 3;
 
@@ -23,6 +23,9 @@ export function CardLabels({
   readOnly,
   onSelectedChange,
   onLabelsChange,
+  onCreateLabel,
+  onUpdateLabel,
+  onDeleteLabel,
   allowColors = true,
 }: {
   labels: TaskLabel[];
@@ -30,7 +33,17 @@ export function CardLabels({
   locale: 'en' | 'fa';
   readOnly?: boolean;
   onSelectedChange: (ids: string[]) => void;
-  onLabelsChange: (labels: TaskLabel[]) => void;
+  onLabelsChange?: (labels: TaskLabel[]) => void;
+  onCreateLabel?: (input: {
+    name: string;
+    color: TaskLabelColor;
+  }) => void | Promise<TaskLabel | void>;
+  onUpdateLabel?: (input: {
+    id: string;
+    name: string;
+    color: TaskLabelColor;
+  }) => void | Promise<void>;
+  onDeleteLabel?: (id: string) => void | Promise<void>;
   allowColors?: boolean;
 }) {
   const fa = locale === 'fa';
@@ -41,6 +54,8 @@ export function CardLabels({
   const [draftName, setDraftName] = useState('');
   const [draftColor, setDraftColor] = useState<TaskLabelColor>('blue');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -60,34 +75,58 @@ export function CardLabels({
     );
   }
 
-  function saveLabel() {
+  async function saveLabel() {
     const name = draftName.trim();
-    if (!name) return;
-    if (editingId) {
-      onLabelsChange(
-        labels.map((label) =>
-          label.id === editingId ? { ...label, name, color: draftColor } : label,
-        ),
+    if (!name || pending) return;
+    setError('');
+    setPending(true);
+    try {
+      if (editingId) {
+        if (onUpdateLabel) {
+          await onUpdateLabel({ id: editingId, name, color: draftColor });
+        } else {
+          onLabelsChange?.(
+            labels.map((label) =>
+              label.id === editingId ? { ...label, name, color: draftColor } : label,
+            ),
+          );
+        }
+      } else if (onCreateLabel) {
+        const created = await onCreateLabel({ name, color: draftColor });
+        if (created?.id) onSelectedChange([...selectedIds, created.id]);
+      } else {
+        const id = crypto.randomUUID();
+        onLabelsChange?.([...labels, { id, name, color: draftColor }]);
+        onSelectedChange([...selectedIds, id]);
+      }
+      setDraftName('');
+      setDraftColor('blue');
+      setEditingId(null);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message.trim()
+          ? cause.message
+          : fa
+            ? 'ذخیره برچسب ناموفق بود.'
+            : 'Could not save label.',
       );
-    } else {
-      const id = crypto.randomUUID();
-      onLabelsChange([...labels, { id, name, color: draftColor }]);
-      onSelectedChange([...selectedIds, id]);
+    } finally {
+      setPending(false);
     }
-    setDraftName('');
-    setDraftColor('blue');
-    setEditingId(null);
   }
 
   return (
     <div className="card-details-meta-block">
       <span>{fa ? 'برچسب‌ها' : 'Labels'}</span>
       <div className="card-labels-row">
-        {visible.map((label) => (
-          <span key={label.id} className={labelToneClass(label.color, colorblind)}>
-            {label.name || labelColorStyles[label.color].label}
-          </span>
-        ))}
+        {visible.map((label) => {
+          const color = label.color ?? 'blue';
+          return (
+            <span key={label.id} className={labelToneClass(color, colorblind)}>
+              {label.name || labelColorStyles[color].label}
+            </span>
+          );
+        })}
         {hiddenCount > 0 && (
           <button
             type="button"
@@ -102,19 +141,23 @@ export function CardLabels({
             {fa ? 'کمتر' : 'Show fewer'}
           </Button>
         )}
-        {!readOnly && (
+        {(!readOnly || open) && (
           <div ref={rootRef} className="relative inline-flex">
-            <Button
-              variant="outline"
-              size="icon"
+            <button
+              type="button"
+              className="card-meta-add"
+              disabled={readOnly}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
               aria-label={fa ? 'مدیریت برچسب‌ها' : 'Manage labels'}
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => {
+                if (readOnly) return;
+                setOpen((value) => !value);
+              }}
             >
               <PlusIcon />
-            </Button>
+            </button>
             {open && typeof document !== 'undefined' ? (
               <OverlayPortal>
                 <div
@@ -143,11 +186,16 @@ export function CardLabels({
                   <ul className="card-picker-list">
                     {filtered.map((label) => {
                       const pressed = selectedIds.includes(label.id);
+                      const color = label.color ?? 'blue';
                       return (
                         <li key={label.id}>
-                          <button type="button" aria-pressed={pressed} onClick={() => toggle(label.id)}>
-                            <span className={labelToneClass(label.color, colorblind)}>
-                              {label.name || labelColorStyles[label.color].label}
+                          <button
+                            type="button"
+                            aria-pressed={pressed}
+                            onClick={() => toggle(label.id)}
+                          >
+                            <span className={labelToneClass(color, colorblind)}>
+                              {label.name || labelColorStyles[color].label}
                             </span>
                             <span className="ms-auto inline-flex gap-1">
                               {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
@@ -159,7 +207,7 @@ export function CardLabels({
                                   event.stopPropagation();
                                   setEditingId(label.id);
                                   setDraftName(label.name);
-                                  setDraftColor(label.color);
+                                  setDraftColor(color);
                                 }}
                                 onKeyDown={(event) => {
                                   if (event.key === 'Enter' || event.key === ' ') {
@@ -167,7 +215,7 @@ export function CardLabels({
                                     event.stopPropagation();
                                     setEditingId(label.id);
                                     setDraftName(label.name);
-                                    setDraftColor(label.color);
+                                    setDraftColor(color);
                                   }
                                 }}
                               >
@@ -179,9 +227,15 @@ export function CardLabels({
                                 aria-label={fa ? 'حذف برچسب' : 'Delete label'}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  onLabelsChange(labels.filter((item) => item.id !== label.id));
-                                  onSelectedChange(selectedIds.filter((id) => id !== label.id));
-                                  if (editingId === label.id) setEditingId(null);
+                                  void (async () => {
+                                    if (onDeleteLabel) await onDeleteLabel(label.id);
+                                    else
+                                      onLabelsChange?.(
+                                        labels.filter((item) => item.id !== label.id),
+                                      );
+                                    onSelectedChange(selectedIds.filter((id) => id !== label.id));
+                                    if (editingId === label.id) setEditingId(null);
+                                  })();
                                 }}
                               >
                                 <TrashIcon className="size-3.5" />
@@ -194,12 +248,24 @@ export function CardLabels({
                   </ul>
                   <div className="mt-3 space-y-2 border-t border-border pt-3">
                     <TextInput
-                      label={editingId ? (fa ? 'ویرایش برچسب' : 'Edit label') : fa ? 'برچسب جدید' : 'New label'}
+                      label={
+                        editingId
+                          ? fa
+                            ? 'ویرایش برچسب'
+                            : 'Edit label'
+                          : fa
+                            ? 'برچسب جدید'
+                            : 'New label'
+                      }
                       value={draftName}
                       onChange={(event) => setDraftName(event.target.value)}
                     />
                     {allowColors ? (
-                      <div className="card-color-grid" role="group" aria-label={fa ? 'رنگ' : 'Color'}>
+                      <div
+                        className="card-color-grid"
+                        role="group"
+                        aria-label={fa ? 'رنگ' : 'Color'}
+                      >
                         {TASK_LABEL_COLORS.map((color) => (
                           <button
                             key={color}
@@ -212,16 +278,31 @@ export function CardLabels({
                           />
                         ))}
                       </div>
-                    ) : (
-                      <p className="m-0 text-xs text-text-muted">
-                        {fa
-                          ? 'رنگ برچسب در API پشتیبانی نمی‌شود.'
-                          : 'Label colors are not supported by the API.'}
+                    ) : null}
+                    {error ? (
+                      <p role="alert" className="m-0 text-xs text-danger-foreground">
+                        {error}
                       </p>
-                    )}
+                    ) : null}
                     <div className="flex gap-2">
-                      <Button size="sm" disabled={!draftName.trim()} onClick={saveLabel}>
-                        {editingId ? (fa ? 'ذخیره' : 'Save') : fa ? 'ایجاد' : 'Create'}
+                      <Button
+                        size="sm"
+                        disabled={readOnly || !draftName.trim() || pending}
+                        onClick={() => {
+                          void saveLabel();
+                        }}
+                      >
+                        {pending
+                          ? fa
+                            ? 'در حال ذخیره…'
+                            : 'Saving…'
+                          : editingId
+                            ? fa
+                              ? 'ذخیره'
+                              : 'Save'
+                            : fa
+                              ? 'ایجاد'
+                              : 'Create'}
                       </Button>
                       {editingId && (
                         <Button

@@ -4,7 +4,6 @@ import { OverlayPortal } from '../../../../shared/ui/overlays/OverlayPortal';
 import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPanel';
 import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
-import { Button } from '../../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../../shared/ui/primitives/Input';
 import { CheckIcon, PlusIcon } from '../../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../types/task-types';
@@ -37,9 +36,7 @@ export function CardMembers({
 
   function toggle(id: string) {
     if (readOnly) return;
-    onChange(
-      memberIds.includes(id) ? memberIds.filter((item) => item !== id) : [...memberIds, id],
-    );
+    onChange(memberIds.includes(id) ? memberIds.filter((item) => item !== id) : [...memberIds, id]);
   }
 
   return (
@@ -47,13 +44,18 @@ export function CardMembers({
       <span>{fa ? 'اعضا' : 'Members'}</span>
       <div className="card-members-row">
         {selected.map((person) => (
-          <Avatar key={person.id} name={person.name} size="sm" {...(person.src ? { src: person.src } : {})} />
+          <Avatar
+            key={person.id}
+            name={person.name}
+            size="sm"
+            {...(person.src ? { src: person.src } : {})}
+          />
         ))}
         {!readOnly && (
           <div ref={rootRef} className="relative inline-flex">
-            <Button
-              variant="outline"
-              size="icon"
+            <button
+              type="button"
+              className="card-meta-add"
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
@@ -61,7 +63,7 @@ export function CardMembers({
               onClick={() => setOpen((value) => !value)}
             >
               <PlusIcon />
-            </Button>
+            </button>
             {open && typeof document !== 'undefined' ? (
               <OverlayPortal>
                 <div
@@ -95,7 +97,11 @@ export function CardMembers({
                               aria-pressed={pressed}
                               onClick={() => toggle(person.id)}
                             >
-                              <Avatar name={person.name} size="sm" {...(person.src ? { src: person.src } : {})} />
+                              <Avatar
+                                name={person.name}
+                                size="sm"
+                                {...(person.src ? { src: person.src } : {})}
+                              />
                               <span className="min-w-0 flex-1 truncate">{person.name}</span>
                               {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
                             </button>

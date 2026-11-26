@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { PaperclipIcon, TrashIcon, UploadIcon } from '../../../../shared/ui/primitives/icons';
 import { createAttachmentFromFile } from '../../lib/create-attachment';
-import type { TaskAttachment } from '../../types/task-types';
+import type { CardAttachment as TaskAttachment } from '../../lib/card-defaults';
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -12,18 +12,18 @@ function formatSize(bytes: number): string {
 
 export function CardAttachments({
   attachments,
-  coverAttachmentId,
   locale,
   readOnly,
   onChange,
-  onCoverChange,
+  onUploadFiles,
+  onDeleteAttachment,
 }: {
   attachments: TaskAttachment[];
-  coverAttachmentId: string | null;
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  onChange: (attachments: TaskAttachment[]) => void;
-  onCoverChange: (id: string | null) => void;
+  onChange?: (attachments: TaskAttachment[]) => void;
+  onUploadFiles?: (files: File[]) => void | Promise<void>;
+  onDeleteAttachment?: (id: string) => void | Promise<void>;
 }) {
   const fa = locale === 'fa';
   const inputRef = useRef<HTMLInputElement>(null);
@@ -31,15 +31,19 @@ export function CardAttachments({
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  function addFiles(files: FileList | File[]) {
+  async function addFiles(files: FileList | File[]) {
     if (readOnly) return;
     const list = [...files];
     if (!list.length) return;
     setError('');
     setProgress(fa ? 'در حال بارگذاری…' : 'Uploading…');
     try {
-      const next = list.map(createAttachmentFromFile);
-      onChange([...attachments, ...next]);
+      if (onUploadFiles) {
+        await onUploadFiles(list);
+      } else {
+        const next = list.map(createAttachmentFromFile);
+        onChange?.([...attachments, ...next]);
+      }
       setProgress(null);
     } catch {
       setProgress(null);
@@ -50,14 +54,23 @@ export function CardAttachments({
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setActive(false);
-    if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
+    if (event.dataTransfer.files.length) void addFiles(event.dataTransfer.files);
   }
 
-  function remove(id: string) {
-    const target = attachments.find((item) => item.id === id);
-    if (target?.url.startsWith('blob:')) URL.revokeObjectURL(target.url);
-    onChange(attachments.filter((item) => item.id !== id));
-    if (coverAttachmentId === id) onCoverChange(null);
+  async function remove(id: string) {
+    if (readOnly) return;
+    setError('');
+    try {
+      if (onDeleteAttachment) {
+        await onDeleteAttachment(id);
+        return;
+      }
+      const target = attachments.find((item) => item.id === id);
+      if (target?.url.startsWith('blob:')) URL.revokeObjectURL(target.url);
+      onChange?.(attachments.filter((item) => item.id !== id));
+    } catch {
+      setError(fa ? 'حذف پیوست ناموفق بود.' : 'Could not delete attachment.');
+    }
   }
 
   return (
@@ -85,7 +98,9 @@ export function CardAttachments({
         >
           <PaperclipIcon className="mx-auto mb-1 size-5" />
           <p className="m-0 text-sm">
-            {fa ? 'پرونده را اینجا رها کنید یا بارگذاری را بزنید.' : 'Drop files here or use Upload.'}
+            {fa
+              ? 'پرونده را اینجا رها کنید یا بارگذاری را بزنید.'
+              : 'Drop files here or use Upload.'}
           </p>
           <input
             ref={inputRef}
@@ -93,7 +108,7 @@ export function CardAttachments({
             multiple
             className="sr-only"
             onChange={(event) => {
-              if (event.target.files) addFiles(event.target.files);
+              if (event.target.files) void addFiles(event.target.files);
               event.target.value = '';
             }}
           />
@@ -131,30 +146,14 @@ export function CardAttachments({
                   <a href={file.url} download={file.name} className="text-primary underline">
                     {fa ? 'دانلود' : 'Download'}
                   </a>
-                  {file.isImage && !readOnly && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={coverAttachmentId === file.id}
-                      onClick={() =>
-                        onCoverChange(coverAttachmentId === file.id ? null : file.id)
-                      }
-                    >
-                      {coverAttachmentId === file.id
-                        ? fa
-                          ? 'حذف کاور'
-                          : 'Remove cover'
-                        : fa
-                          ? 'کاور کارت'
-                          : 'Set cover'}
-                    </Button>
-                  )}
                   {!readOnly && (
                     <Button
                       variant="ghost"
                       size="icon"
                       aria-label={fa ? 'حذف پیوست' : 'Delete attachment'}
-                      onClick={() => remove(file.id)}
+                      onClick={() => {
+                        void remove(file.id);
+                      }}
                     >
                       <TrashIcon />
                     </Button>
