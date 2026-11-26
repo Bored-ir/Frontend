@@ -1,23 +1,38 @@
 import { useState } from 'react';
-import { initialColumns } from '../lib/mock-data';
+import { initialColumns, mockReactionActors } from '../lib/mock-data';
 import type {
   DeveloperAccessMode,
   RetrospectiveCard,
   RetrospectiveColumn,
   RetrospectiveRole,
   Reaction,
+  RetrospectiveReactionUser,
 } from '../types/retrospective';
 
-export function useRetrospectiveBoard(startEmpty = false) {
+type RetrospectiveBoardOptions = {
+  startEmpty?: boolean;
+  initialColumns?: RetrospectiveColumn[];
+  reactionActors?: Record<RetrospectiveRole, RetrospectiveReactionUser>;
+};
+
+export function useRetrospectiveBoard({
+  startEmpty = false,
+  initialColumns: sourceColumns = initialColumns,
+  reactionActors = mockReactionActors,
+}: RetrospectiveBoardOptions = {}) {
   const [columns, setColumns] = useState<RetrospectiveColumn[]>(() =>
     startEmpty
       ? []
-      : initialColumns.map((column) => ({
+      : sourceColumns.map((column) => ({
           ...column,
           cards: column.cards.map((card) => ({
             ...card,
             ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
             reactions: { ...card.reactions },
+            reactionUsers: {
+              like: [...card.reactionUsers.like],
+              dislike: [...card.reactionUsers.dislike],
+            },
           })),
         })),
   );
@@ -43,6 +58,7 @@ export function useRetrospectiveBoard(startEmpty = false) {
       approval: 'accepted',
       visibleToDevelopers: true,
       reactions: {},
+      reactionUsers: { like: [], dislike: [] },
     };
     setColumns((current) => [...current, { id: columnId, title: title.trim(), cards: [card] }]);
   }
@@ -99,6 +115,7 @@ export function useRetrospectiveBoard(startEmpty = false) {
       approval: role === 'owner' ? 'accepted' : 'pending',
       visibleToDevelopers: role === 'owner',
       reactions: {},
+      reactionUsers: { like: [], dislike: [] },
     };
     setColumns((current) =>
       current.map((column) =>
@@ -155,12 +172,18 @@ export function useRetrospectiveBoard(startEmpty = false) {
           if (card.id !== cardId) return card;
           const previous = card.reactions[role] ?? null;
           const next: Reaction = previous === reaction ? null : reaction;
+          const actor = reactionActors[role];
+          const nextReactionUsers = {
+            like: card.reactionUsers.like.filter((user) => user.id !== actor.id),
+            dislike: card.reactionUsers.dislike.filter((user) => user.id !== actor.id),
+          };
+          if (next) nextReactionUsers[next].push(actor);
           return {
             ...card,
-            likes: card.likes + (next === 'like' ? 1 : 0) - (previous === 'like' ? 1 : 0),
-            dislikes:
-              card.dislikes + (next === 'dislike' ? 1 : 0) - (previous === 'dislike' ? 1 : 0),
+            likes: nextReactionUsers.like.length,
+            dislikes: nextReactionUsers.dislike.length,
             reactions: { ...card.reactions, [role]: next },
+            reactionUsers: nextReactionUsers,
           };
         }),
       })),

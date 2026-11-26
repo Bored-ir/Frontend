@@ -27,7 +27,7 @@ export function RetrospectivePage(props: RetrospectivePageProps) {
 }
 
 function RetrospectivePageContent({ theme, role, pageState, language }: RetrospectivePageProps) {
-  const board = useRetrospectiveBoard(pageState === 'empty');
+  const board = useRetrospectiveBoard({ startEmpty: pageState === 'empty' });
   const copy = translations[language];
   const isOwner = role === 'owner';
   const developerForbidden = !isOwner && board.accessMode === 'disable';
