@@ -56,29 +56,21 @@ context. Focus restoration survives a cross-list remount without querying child 
 document search shortcut also works when initial focus is on the body and respects open dialogs.
 
 `boards/components/SprintTaskCard.tsx` and its stylesheet own the sprint card presentation. The shared
-TaskCard keeps its gallery presentation without a sprint mode. `tasks/components/task-details.css`
-owns docking, dossier and task content styling; the app supplies only the available detail width.
-KanbanColumn exposes named styling slots for its header, title group/title, count, body, empty message
-and add button. Modal/SidePanel expose header/body/close-button slots, and SelectField exposes control
-and value classes. Board consumers use these contracts rather than positional selectors into shared
-markup. Overview container queries wrap headings/metrics when navigation and details reduce their
-available width. Numeric ratios are isolated for RTL without changing their values or calculations.
+TaskCard keeps its gallery presentation without a sprint mode. Card detail presentation lives in
+`tasks/components/card-details/`. The Card details dialog renders in the browser's top layer and
+leaves the board grid, sidebar and scroll position in place. Opening a nested selector keeps it in
+the active dialog. Native refs identify task, search and navigation focus targets.
 
-`features/tasks/public-api.ts` is the narrow task boundary used by board code. The Create Task JSX
-previously embedded in AdvancedKitExamples is extracted once, with shared validation and existing
-Modal/fields. Gallery and board callbacks own the resulting updates. Same task details/checklist/
-activity content serves desktop docking, mobile sheets and centered dossier expansion. TaskDetailsPanel
-owns comment and description drafts partitioned by task ID so replacing the presentation cannot lose
-unsaved content. The reducer owns saved task content and explicit movement/order updates. Shared code still imports no features/app modules.
+`features/tasks/public-api.ts` is the narrow task boundary used by board code. The Create Task form
+shares validation and existing Modal fields between the gallery and the board. TaskDetailsPanel
+keeps comment and description drafts by task ID across dismissal and reopening. The board
+controller owns saved task content and explicit movement and ordering updates. The assignee and
+deadline pickers keep their drafts until a save succeeds or the user dismisses them. Shared
+code imports only shared modules and external dependencies.
 
-SidePanel keeps its original modal behavior and adds a docked aside presentation. The page owns
-animated available width; the shared panel owns entry opacity/position and focus lifecycle.
-Docked panels honor the same optional solid/glass surface contract as modal panels. The board opts
-into glass for its columns, details and editable fields; shared solid defaults are retained. Native
-Modal and nested-popup infrastructure remain intact. The theme hook applies existing document tokens
-before paint to prevent a mixed-theme frame. The board shares the gallery's glass sidebar and
-decorative circle backdrop. Its application geometry and typography live in scoped board styles,
-without a separate shared-sidebar board mode. See [scope and interactions](product/sprint-board.md).
+The theme hook applies existing document tokens before paint. Board layout and typography live in
+scoped board styles. Overview container queries respond to the space available beside navigation.
+Numeric ratios are isolated for RTL. See [scope and interactions](product/sprint-board.md).
 
 The board drag provider uses the existing reducer only at drop completion. dnd-kit owns sensors,
 collisions, keyboard target navigation, overlay and autoscroll; React retains DOM ownership by omitting

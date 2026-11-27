@@ -91,7 +91,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       await route.fulfill({ json: testMembers });
       return;
     }
-    if (url.pathname.endsWith('/comments/')) {
+    if (url.pathname.endsWith('/comments/') || url.pathname.endsWith('/attachments/')) {
       await route.fulfill({ json: [] });
       return;
     }
@@ -229,29 +229,33 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  const details = page.getByRole('complementary', { name: 'Task details' });
+  const details = page.getByRole('dialog', { name: 'Card details' });
   await expect(details).toContainText('Server assignee');
   await expect(details).toContainText('Second assignee');
   await expect(page.locator('.sprint-task-card')).toContainText('1/2');
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  await expect(
-    details.getByRole('button', { name: 'Due date-time', exact: true }),
-  ).toHaveAccessibleDescription(/Nov 12, 2026.*00:15/);
-  await expect(details.getByLabel('Add a comment')).toBeVisible();
+  await expect(details.getByRole('button', { name: /Nov 12, 2026.*12:15 AM/ })).toBeDisabled();
+  await expect(details.getByRole('textbox', { name: 'New comment' })).toBeVisible();
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
 });
-test('mocked API search, filters, clearing and selected task survive successful refetch', async ({
+test('mocked API search, filters and clearing refetch the board and retain card access', async ({
   page,
 }) => {
   const requests = await mockBoard(page);
   await navigateToBoard(page, '/sprint-board?board=42');
-  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const opener = page.getByRole('button', { name: 'Server task', exact: true });
+  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
+  await opener.click();
+  await expect(details).toContainText('KB-101');
+  await details.getByRole('button', { name: 'Close card details' }).click();
   await page.keyboard.press('Control+k');
   await page.getByRole('searchbox').fill('missing');
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
-  await expect(page.getByText(/selected task is absent/)).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Task details' })).toContainText('KB-101');
+  await opener.click();
+  await expect(details).toContainText('KB-101');
+  await details.getByRole('button', { name: 'Close card details' }).click();
+  await expect(opener).toBeFocused();
   const header = page.locator('.sprint-board-heading');
   const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
   await labelFilter.press('ArrowDown');
@@ -460,48 +464,52 @@ test('mocked delayed search retains useful rows while loading and never applies 
   await expect(page.getByRole('button', { name: 'Newest response', exact: true })).toBeVisible();
 });
 
+async function refetchStaleBoard(page: Page) {
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
+  );
+}
+
 test('mocked permission revocation after a successful load hides private board details without expiring the session', async ({
   page,
 }) => {
+  await page.clock.install();
   await mockBoard(page);
-  await page.route('**/api/boards/42/lists/?search=revoked', (route) =>
-    route.fulfill({ status: 403, json: { detail: 'Permission changed' } }),
-  );
   await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible();
-  await page.keyboard.press('Control+k');
-  await page.getByRole('searchbox').fill('revoked');
+  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
+  await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeEnabled();
+  await page.route('**/api/boards/42/lists/', (route) =>
+    route.fulfill({ status: 403, json: { detail: 'Permission changed' } }),
+  );
+  await refetchStaleBoard(page);
   await expect(page.getByRole('alert')).toContainText(
     'You do not have permission for this action.',
   );
-  await expect(page.locator('.sprint-task-card, .sprint-task-details')).toHaveCount(0);
+  await expect(details).toBeHidden();
+  await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await expect(page.getByText(/Authentication required/)).toHaveCount(0);
 });
 
 test('mocked remote deletion removes selected details after canonical refetch', async ({
   page,
 }) => {
+  await page.clock.install();
   await mockBoard(page);
-  let deleted = false;
-  await page.route('**/api/boards/42/lists/', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({
-          json: { ...testKanban, lists: [{ ...testList, cards: deleted ? [] : [testCard] }] },
-        })
-      : route.fallback(),
-  );
   await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  await page.getByRole('button', { name: 'In progress actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Rename list', exact: true }).click();
-  deleted = true;
-  const dialog = page.getByRole('dialog', { name: 'Rename list', exact: true });
-  await dialog.getByLabel('List name').fill('Renamed');
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
+  await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeEnabled();
+  await page.route('**/api/boards/42/lists/', (route) =>
+    route.fulfill({
+      json: { ...testKanban, lists: [{ ...testList, cards: [] }] },
+    }),
+  );
+  await refetchStaleBoard(page);
   await expect(page.getByText(/selected task is absent/)).toBeVisible();
-  await expect(page.locator('.sprint-task-card, .sprint-task-details')).toHaveCount(0);
+  await expect(details).toBeHidden();
+  await expect(page.locator('.sprint-task-card')).toHaveCount(0);
 });
 
 test('mocked confirmed list save with failed refresh reports stale data and retries reads without duplicating the write', async ({
@@ -565,14 +573,13 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await page.keyboard.press('Escape');
   await task.focus();
   await page.keyboard.press('Enter');
-  const details = page.getByRole('complementary', { name: 'Task details' });
+  const details = page.getByRole('dialog', { name: 'Card details' });
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  const date = details.getByRole('button', { name: 'Due date-time', exact: true });
+  const date = details.getByRole('button', { name: /Nov 12, 2026.*12:15 AM/ });
   await expect(date).toBeDisabled();
   await date.dispatchEvent('click');
   await date.dispatchEvent('keydown', { key: 'Enter' });
-  await expect(date).toHaveAccessibleDescription(/Nov 12, 2026.*00:15/);
-  await expect(page.getByRole('dialog', { name: 'Choose due date and time' })).toHaveCount(0);
+  await expect(details.getByRole('dialog', { name: 'Choose due date' })).toHaveCount(0);
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('dialog', { name: /Create task/ })).toHaveCount(0);

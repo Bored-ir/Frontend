@@ -19,6 +19,10 @@ export const taskKeys = {
     [...taskKeys.board(scope, boardId), id, 'detail'] as const,
   comments: (scope: string, boardId: number, id: number) =>
     [...taskKeys.board(scope, boardId), id, 'comments'] as const,
+  attachments: (scope: string, boardId: number, id: number) =>
+    [...taskKeys.board(scope, boardId), id, 'attachments'] as const,
+  labels: (scope: string, boardId: number) =>
+    [...taskKeys.board(scope, boardId), 'labels'] as const,
 };
 export function useTaskDetails(boardId: number, id: number | null) {
   const session = useApiSession();
@@ -35,12 +39,18 @@ export function useTaskDetails(boardId: number, id: number | null) {
     enabled,
     meta: { private: true },
   });
-  return { detail, comments };
+  const attachments = useQuery({
+    queryKey: taskKeys.attachments(session.scope, boardId, id ?? 0),
+    queryFn: ({ signal }) => taskApi.attachments(id ?? 0, signal),
+    enabled,
+    meta: { private: true },
+  });
+  return { detail, comments, attachments };
 }
 export function useTaskLabels(boardId: number) {
   const session = useApiSession();
   return useQuery({
-    queryKey: [...taskKeys.board(session.scope, boardId), 'labels'],
+    queryKey: taskKeys.labels(session.scope, boardId),
     queryFn: ({ signal }) => taskApi.labels(boardId, signal),
     enabled: !session.authenticationRequired,
     meta: { private: true },
@@ -76,7 +86,7 @@ export function useTaskOperations(
   function setComments(id: number, update: (comments: TaskCommentDto[]) => TaskCommentDto[]) {
     if (active())
       client.setQueryData<TaskCommentDto[]>(taskKeys.comments(scope, boardId, id), (comments) =>
-        comments ? update(comments) : comments,
+        update(comments ?? []),
       );
   }
   const mutation = useMutation({

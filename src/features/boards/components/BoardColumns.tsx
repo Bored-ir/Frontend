@@ -16,6 +16,8 @@ import {
   SprintIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { BoardColumn, BoardLocale } from '../types/board-types';
+import { labelColorStyles } from '../../tasks/lib/label-colors';
+import type { TaskLabelColor } from '../../tasks/lib/card-defaults';
 import { boardCopy, categoryClass } from '../lib/board-copy';
 
 type Props = {
@@ -303,13 +305,24 @@ export function BoardColumns({
                             value: task.priority,
                             label: taskPriorityConfig[task.priority][locale],
                           }}
-                          tags={(
-                            task.labels?.map((label) => label.name) ??
-                            (task.category ? [task.category] : [])
-                          ).map((label) => ({
-                            label,
-                            className: categoryClass(label),
-                          }))}
+                          tags={
+                            task.labels?.length
+                              ? task.labels.map((label) => ({
+                                  label: label.name,
+                                  color:
+                                    label.color && label.color in labelColorStyles
+                                      ? (label.color as TaskLabelColor)
+                                      : ('blue' as const),
+                                }))
+                              : task.category
+                                ? [
+                                    {
+                                      label: task.category,
+                                      className: categoryClass(task.category),
+                                    },
+                                  ]
+                                : []
+                          }
                           people={assignees.map((person) => ({ name: person.name }))}
                           {...(task.comments.length ? { commentCount: task.comments.length } : {})}
                           {...(task.checklist.length

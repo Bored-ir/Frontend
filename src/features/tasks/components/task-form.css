@@ -4,20 +4,6 @@
   --spacing-field: 2.25rem;
   max-inline-size: 30rem;
 }
-.task-create-dossier {
-  max-inline-size: 24rem;
-  background-image: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--kb-primary) 8%, transparent),
-    transparent 35%
-  );
-}
-.task-create-dossier .task-create-form {
-  gap: 1.125rem;
-}
-.task-create-dossier .task-form-subtasks {
-  background: color-mix(in srgb, var(--kb-surface-2) 35%, transparent);
-}
 .task-create-header h2::before {
   content: '';
   display: inline-block;
@@ -298,6 +284,78 @@ dialog:has(> .task-create-dialog)::backdrop {
   line-height: 1.6;
   color: var(--kb-text-muted);
 }
+
+.task-form-labels {
+  min-width: 0;
+}
+
+.task-form-labels legend {
+  margin-block-end: 0.45rem;
+}
+
+.task-form-labels-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.task-form-labels-empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--kb-text-muted);
+}
+
+.task-form-label-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.15rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.task-form-label-option:hover:not(:disabled),
+.task-form-label-option:focus-visible {
+  border-color: var(--kb-border);
+  background: var(--kb-surface-2);
+  outline: none;
+}
+
+.task-form-label-option[aria-pressed='true'] {
+  border-color: color-mix(in oklab, var(--kb-primary) 45%, var(--kb-border));
+  background: color-mix(in oklab, var(--kb-primary) 10%, transparent);
+}
+
+.task-form-label-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.task-form-label-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 10rem;
+  min-height: 1.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.35rem;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-form-label-check {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  color: var(--kb-primary);
+}
+
 .task-create-form .task-option-label {
   text-transform: none;
   letter-spacing: normal;

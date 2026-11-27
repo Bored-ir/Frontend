@@ -1,6 +1,6 @@
-import type { TaskAttachment } from '../types/task-types';
+import type { CardAttachment } from './card-defaults';
 
-export function createAttachmentFromFile(file: File): TaskAttachment {
+export function createAttachmentFromFile(file: File): CardAttachment {
   const url = URL.createObjectURL(file);
   return {
     id: crypto.randomUUID(),

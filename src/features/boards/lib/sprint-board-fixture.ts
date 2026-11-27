@@ -24,13 +24,6 @@ export function createSprintBoardFixture(): SprintBoardData {
     boardId: 1,
     sprintNumber: 9,
     workspace: 'Acme Core Engine',
-    labels: [
-      { id: 'label-frontend', name: 'Frontend', color: 'blue' },
-      { id: 'label-backend', name: 'Backend', color: 'green' },
-      { id: 'label-design', name: 'Design', color: 'pink' },
-      { id: 'label-urgent', name: 'Urgent', color: 'red' },
-      { id: 'label-docs', name: 'Docs', color: 'yellow' },
-    ],
     columns: [
       {
         id: '1',
@@ -79,9 +72,22 @@ export function createSprintBoardFixture(): SprintBoardData {
       { id: '3', backendId: 3, name: 'James Wilson', role: 'Backend Engineer' },
       { id: '4', backendId: 4, name: 'Lina Patel', role: 'Frontend Engineer' },
     ],
-    tasks: tasks.map(([key, title, columnId, priority, category, points], index) => {
-      const assigneeId = ['2', '3', '1', '1', '3', '4', '1', '3', '3', '1', '4', '3'][index] ?? '1';
-      const checklist =
+    tasks: tasks.map(([key, title, columnId, priority, category, points], index) => ({
+      id: key.slice(3),
+      backendId: Number(key.slice(3)),
+      title,
+      columnId: demoColumnIds[columnId] ?? columnId,
+      priority,
+      category,
+      points,
+      order: (index + 1) * 100,
+      assigneeId: ['2', '3', '1', '1', '3', '4', '1', '3', '3', '1', '4', '3'][index] ?? '1',
+      dueDate: columnId === 'done' ? '2024-10-21T12:00:00+03:30' : '2024-10-24T12:00:00+03:30',
+      description:
+        key === 'KB-101'
+          ? 'Add live task synchronization so the board stays up to date across connected clients. Handle reconnects gracefully and preserve the current board and sprint context.'
+          : `${title} for the current sprint. Review the implementation with the team, include the relevant tests, and document the result before moving this task to review.`,
+      checklist:
         key === 'KB-101'
           ? [
               { id: 'socket', label: 'Set up WebSocket connection', completed: true },
@@ -89,62 +95,18 @@ export function createSprintBoardFixture(): SprintBoardData {
               { id: 'sync', label: 'Sync task updates', completed: true },
               { id: 'test', label: 'Add event handling tests', completed: false },
             ]
-          : [];
-      return {
-        id: key.slice(3),
-        backendId: Number(key.slice(3)),
-        title,
-        columnId: demoColumnIds[columnId] ?? columnId,
-        priority,
-        category,
-        points,
-        order: (index + 1) * 100,
-        assigneeId,
-        memberIds: key === 'KB-101' ? ['1', '4'] : assigneeId ? [assigneeId] : [],
-        labelIds: key === 'KB-101' ? ['label-frontend', 'label-urgent'] : [],
-        startDate: key === 'KB-101' ? '2024-10-18' : null,
-        dueDate: columnId === 'done' ? '2024-10-21T12:00:00+03:30' : '2024-10-24T12:00:00+03:30',
-        description:
-          key === 'KB-101'
-            ? 'Add live task synchronization so the board stays up to date across connected clients.\n\n## Goals\n\n- Handle reconnects gracefully\n- Preserve the current board and sprint context\n\n---\n\nUse **WebSockets** with a fallback path.'
-            : `${title} for the current sprint. Review the implementation with the team, include the relevant tests, and document the result before moving this task to review.`,
-        checklist,
-        checklists: checklist.length
-          ? [{ id: 'kb-101-checklist', title: 'Implementation', items: checklist }]
           : [],
-        attachments: [],
-        coverAttachmentId: null,
-        completed: columnId === 'done',
-        comments:
-          key === 'KB-101'
-            ? [
-                {
-                  id: 'comment-reference',
-                  author: 'Aria Chen',
-                  authorId: '1',
-                  createdAt: '2024-10-22T10:30:00+03:30',
-                  body: 'The connection and reconnect flow are ready for review. Next up: test updates across multiple clients.',
-                },
-              ]
-            : [],
-        activity:
-          key === 'KB-101'
-            ? [
-                {
-                  id: 'act-1',
-                  actor: 'Aria Chen',
-                  action: 'moved this card from To Do to In Progress',
-                  createdAt: '2024-10-20T09:15:00+03:30',
-                },
-                {
-                  id: 'act-2',
-                  actor: 'Aria Chen',
-                  action: 'added Lina Patel to this card',
-                  createdAt: '2024-10-20T09:20:00+03:30',
-                },
-              ]
-            : [],
-      };
-    }),
+      comments:
+        key === 'KB-101'
+          ? [
+              {
+                id: 'comment-reference',
+                author: 'Aria Chen',
+                createdAt: '2024-10-22T10:30:00+03:30',
+                body: 'The connection and reconnect flow are ready for review. Next up: test updates across multiple clients.',
+              },
+            ]
+          : [],
+    })),
   };
 }

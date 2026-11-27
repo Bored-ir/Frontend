@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { XIcon } from '../../../../shared/ui/primitives/icons';
@@ -12,9 +6,9 @@ import { OverlayContainer } from '../../../../shared/ui/overlays/overlay-context
 import './card-details.css';
 
 type Props = {
-  open: boolean;
   title: string;
   onClose: () => void;
+  getReturnFocus?: (() => HTMLElement | undefined) | undefined;
   closeLabel: string;
   headerActions?: ReactNode;
   cover?: ReactNode;
@@ -25,9 +19,9 @@ type Props = {
 
 /** Card-only overlay. Not the shared UI-kit Modal/SidePanel. */
 export function CardDetailsShell({
-  open,
   title,
   onClose,
+  getReturnFocus,
   closeLabel,
   headerActions,
   cover,
@@ -37,29 +31,20 @@ export function CardDetailsShell({
 }: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (lang) dialog.lang = lang;
-    if (dir) dialog.dir = dir;
-    if (!dialog.open) dialog.showModal();
-    const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    focusables?.[0]?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const opener = document.activeElement;
+    dialog.showModal();
+    closeRef.current?.focus({ preventScroll: true });
     return () => {
-      if (dialog.open) dialog.close();
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused.current?.focus();
+      dialog.close();
+      const target = getReturnFocus?.() ?? opener;
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
     };
-  }, [open, lang, dir]);
+  }, [getReturnFocus]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.defaultPrevented) return;
@@ -87,13 +72,13 @@ export function CardDetailsShell({
     }
   }
 
-  if (!open || typeof document === 'undefined') return null;
-
   return createPortal(
     <dialog
       ref={dialogRef}
       className="card-details-dialog"
       aria-labelledby={titleId}
+      lang={lang}
+      dir={dir}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault();
@@ -103,11 +88,11 @@ export function CardDetailsShell({
       <button
         type="button"
         className="card-details-backdrop"
-        aria-label={closeLabel}
+        aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
       />
-      <div ref={panelRef} className="card-details-panel" tabIndex={-1}>
+      <div className="card-details-panel">
         <OverlayContainer.Provider value={dialogRef}>
           {cover}
           <header className="card-details-topbar">
@@ -116,6 +101,7 @@ export function CardDetailsShell({
             </h2>
             <div className="card-details-topbar-actions">{headerActions}</div>
             <Button
+              ref={closeRef}
               variant="ghost"
               size="icon"
               aria-label={closeLabel}

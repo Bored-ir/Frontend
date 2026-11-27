@@ -110,6 +110,16 @@
   border-radius: 0.25rem;
   font-size: var(--board-text-xs, 0.75rem);
 }
+.sprint-task-label {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-weight: 650;
+}
 .sprint-task-card__bottom {
   min-block-size: 1.5rem;
 }

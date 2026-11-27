@@ -1,11 +1,3 @@
-@font-face {
-  font-family: 'Vazirmatn';
-  src: url('../../../assets/fonts/vazirmatn-v33.003-variable.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 .retro-app-shell {
   --retro-control-height: 2.375rem;
 
@@ -38,12 +30,6 @@
 .retro-app-shell--embedded,
 .retro-app-shell--embedded .retro-main {
   min-block-size: auto;
-}
-
-html[lang='fa'],
-.retro-app-shell[lang='fa'],
-dialog[lang='fa'] {
-  font-family: 'Vazirmatn', var(--kb-font-sans);
 }
 
 .retro-page-title {
@@ -553,10 +539,6 @@ dialog[lang='fa'] {
   inset-block-end: 1rem;
   max-inline-size: calc(100vw - 2rem);
   color: var(--kb-text);
-}
-
-[lang='fa'] .retro-preview-controls {
-  font-family: 'Vazirmatn', var(--kb-font-sans);
 }
 
 .retro-preview-controls__trigger {

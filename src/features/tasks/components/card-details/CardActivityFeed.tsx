@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../../shared/ui/primitives/Button';
-import type { TaskActivityEvent, TaskComment } from '../../types/task-types';
+import type { TaskComment } from '../../types/task-types';
+import type { CardActivityEvent as TaskActivityEvent } from '../../lib/card-defaults';
 import { MarkdownRichEditor } from '../editor/MarkdownRichEditor';
 import { MarkdownView } from '../editor/MarkdownView';
 
@@ -21,7 +22,9 @@ export function CardActivityFeed({
   comments,
   activity,
   locale,
-  readOnly,
+  canComment = true,
+  canModerate = false,
+  accountId = null,
   draft,
   onDraftChange,
   onComment,
@@ -31,17 +34,22 @@ export function CardActivityFeed({
   comments: TaskComment[];
   activity: TaskActivityEvent[];
   locale: 'en' | 'fa';
-  readOnly?: boolean;
+  canComment?: boolean;
+  canModerate?: boolean;
+  accountId?: string | null;
   draft: string;
   onDraftChange: (value: string) => void;
-  onComment: (body: string) => void;
-  onEditComment: (id: string, body: string) => void;
-  onDeleteComment: (id: string) => void;
+  onComment: (body: string) => void | Promise<void>;
+  onEditComment?: (id: string, body: string) => void | Promise<void>;
+  onDeleteComment?: (id: string) => void | Promise<void>;
 }) {
   const fa = locale === 'fa';
   const [showDetails, setShowDetails] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const busy = useRef(false);
 
   const timeline = [
     ...comments.map((comment) => ({
@@ -58,15 +66,44 @@ export function CardActivityFeed({
     })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
+  async function save(operation: () => void | Promise<void>, done?: () => void) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    try {
+      await operation();
+      done?.();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : fa ? 'ذخیره نشد.' : 'Could not save.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  function canManageComment(comment: TaskComment) {
+    return canModerate || (accountId !== null && comment.authorId === accountId);
+  }
+
   return (
-    <section className="card-details-section" aria-label={fa ? 'نظرها و فعالیت' : 'Comments and activity'}>
+    <section
+      className="card-details-section"
+      aria-label={fa ? 'نظرها و فعالیت' : 'Comments and activity'}
+    >
       <header>
         <h3>{fa ? 'نظرها و فعالیت' : 'Comments and activity'}</h3>
         <Button variant="ghost" size="sm" onClick={() => setShowDetails((value) => !value)}>
-          {showDetails ? (fa ? 'پنهان کردن جزئیات' : 'Hide details') : fa ? 'نمایش جزئیات' : 'Show details'}
+          {showDetails
+            ? fa
+              ? 'پنهان کردن جزئیات'
+              : 'Hide details'
+            : fa
+              ? 'نمایش جزئیات'
+              : 'Show details'}
         </Button>
       </header>
-      {!readOnly && (
+      {canComment && (
         <div className="mb-4">
           <MarkdownRichEditor
             value={draft}
@@ -75,19 +112,26 @@ export function CardActivityFeed({
             locale={locale}
             placeholder={fa ? 'نظر بنویسید…' : 'Write a comment…'}
             showActions
-            saveDisabled={!draft.trim()}
+            saveDisabled={pending || !draft.trim()}
             saveLabel={fa ? 'ذخیره' : 'Save'}
             cancelLabel={fa ? 'انصراف' : 'Cancel'}
             onSave={() => {
               if (!draft.trim()) return;
-              onComment(draft.trim());
-              onDraftChange('');
+              void save(
+                () => onComment(draft.trim()),
+                () => onDraftChange(''),
+              );
             }}
             onCancel={() => onDraftChange('')}
             ariaLabel={fa ? 'نظر جدید' : 'New comment'}
           />
         </div>
       )}
+      {error ? (
+        <p role="alert" className="mb-3 text-sm text-danger-foreground">
+          {error}
+        </p>
+      ) : null}
       {!showDetails ? (
         <p className="text-sm text-text-muted">
           {fa ? 'جزئیات فعالیت پنهان است.' : 'Activity details are hidden.'}
@@ -106,13 +150,16 @@ export function CardActivityFeed({
                   <p className="card-activity-meta m-0">
                     <strong>{entry.event.actor}</strong> {entry.event.action}
                   </p>
-                  <p className="card-activity-time m-0">{formatStamp(entry.event.createdAt, locale)}</p>
+                  <p className="card-activity-time m-0">
+                    {formatStamp(entry.event.createdAt, locale)}
+                  </p>
                 </div>
               </div>
             );
           }
           const comment = entry.comment;
           const editing = editingId === comment.id;
+          const manage = canComment && canManageComment(comment);
           return (
             <div key={comment.id} className="card-activity-item">
               <Avatar name={comment.author} size="sm" />
@@ -120,10 +167,7 @@ export function CardActivityFeed({
                 <p className="card-activity-meta m-0">
                   <strong>{comment.author}</strong>
                 </p>
-                <p className="card-activity-time m-0">
-                  {formatStamp(comment.updatedAt ?? comment.createdAt, locale)}
-                  {comment.updatedAt ? (fa ? ' · ویرایش‌شده' : ' · edited') : ''}
-                </p>
+                <p className="card-activity-time m-0">{formatStamp(comment.createdAt, locale)}</p>
                 {editing ? (
                   <div className="mt-2">
                     <MarkdownRichEditor
@@ -132,11 +176,13 @@ export function CardActivityFeed({
                       toolbar="comment"
                       locale={locale}
                       showActions
-                      saveDisabled={!editDraft.trim()}
+                      saveDisabled={pending || !editDraft.trim()}
                       onSave={() => {
-                        if (!editDraft.trim()) return;
-                        onEditComment(comment.id, editDraft.trim());
-                        setEditingId(null);
+                        if (!editDraft.trim() || !onEditComment) return;
+                        void save(
+                          () => onEditComment(comment.id, editDraft.trim()),
+                          () => setEditingId(null),
+                        );
                       }}
                       onCancel={() => setEditingId(null)}
                     />
@@ -144,21 +190,33 @@ export function CardActivityFeed({
                 ) : (
                   <MarkdownView value={comment.body} className="mt-1 text-sm" />
                 )}
-                {!readOnly && !editing && (
+                {manage && !editing && (
                   <div className="card-comment-actions">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setEditingId(comment.id);
-                        setEditDraft(comment.body);
-                      }}
-                    >
-                      {fa ? 'ویرایش' : 'Edit'}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => onDeleteComment(comment.id)}>
-                      {fa ? 'حذف' : 'Delete'}
-                    </Button>
+                    {onEditComment ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => {
+                          setEditingId(comment.id);
+                          setEditDraft(comment.body);
+                        }}
+                      >
+                        {fa ? 'ویرایش' : 'Edit'}
+                      </Button>
+                    ) : null}
+                    {onDeleteComment ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => {
+                          void save(() => onDeleteComment(comment.id));
+                        }}
+                      >
+                        {fa ? 'حذف' : 'Delete'}
+                      </Button>
+                    ) : null}
                   </div>
                 )}
               </div>

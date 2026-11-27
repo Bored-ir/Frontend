@@ -8,6 +8,9 @@
   background: var(--kb-surface);
   overflow: hidden;
 }
+.card-md-editor[data-toolbar='comment'] {
+  overflow: visible;
+}
 .card-md-editor[data-surface='glass'] {
   border-color: var(--kb-glass-border);
   background: var(--kb-glass-field);
@@ -37,20 +40,127 @@
   margin-inline: 0.25rem;
   background: var(--kb-border);
 }
-.card-md-toolbar button {
+.card-md-toolbar > .card-md-toolbar-group > button {
   inline-size: 1.75rem;
   block-size: 1.75rem;
   color: var(--kb-text-muted);
 }
-.card-md-toolbar button[aria-pressed='true'] {
+.card-md-toolbar > .card-md-toolbar-group > button[aria-pressed='true'] {
   color: var(--kb-primary);
   background: var(--kb-primary-soft);
+}
+.card-md-editor[data-toolbar='comment'] .card-md-toolbar {
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+.card-md-style-wrap {
+  position: relative;
+}
+.card-md-style-wrap > button {
+  inline-size: auto;
+  min-inline-size: 2.25rem;
+  padding-inline: 0.4rem;
+}
+.card-md-tt-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.card-md-tt-caret {
+  inline-size: 0;
+  block-size: 0;
+  border-inline: 0.22rem solid transparent;
+  border-top: 0.28rem solid currentColor;
+  margin-block-start: 0.12rem;
+}
+.card-md-style-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 15rem;
+  max-inline-size: min(18rem, 80vw);
+  padding: 0.4rem;
+  border: 1px solid var(--kb-border);
+  border-radius: 0.65rem;
+  background: var(--kb-surface);
+  box-shadow: var(--kb-shadow-md);
+}
+.card-md-style-option {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-block-size: 2.35rem;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--kb-text);
+  text-align: start;
+  cursor: pointer;
+}
+.card-md-style-option:hover,
+.card-md-style-option:focus-visible {
+  background: color-mix(in oklab, var(--kb-primary) 14%, var(--kb-surface-2));
+  outline: none;
+}
+.card-md-style-option[aria-current='true'] {
+  background: color-mix(in oklab, var(--kb-primary) 18%, var(--kb-surface-2));
+}
+.card-md-style-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kb-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.card-md-style-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.card-md-style-option--h1 .card-md-style-option-label {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.card-md-style-option--h2 .card-md-style-option-label {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.card-md-style-option--h3 .card-md-style-option-label {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.card-md-style-option--h4 .card-md-style-option-label,
+.card-md-style-option--h5 .card-md-style-option-label,
+.card-md-style-option--h6 .card-md-style-option-label {
+  font-size: 0.875rem;
+  font-weight: 650;
 }
 .card-md-body {
   min-block-size: 8rem;
   max-block-size: 18rem;
   overflow: auto;
   padding: 0.75rem;
+}
+.card-md-editor[data-toolbar='comment'] .card-md-body {
+  min-block-size: 4.5rem;
+  max-block-size: 12rem;
 }
 .card-md-textarea {
   width: 100%;
@@ -63,12 +173,34 @@
   line-height: 1.5;
   outline: none;
 }
+.card-md-editor[data-toolbar='comment'] .card-md-textarea {
+  min-block-size: 4.5rem;
+}
 .card-md-rich {
   min-block-size: 8rem;
   outline: none;
   line-height: 1.55;
   color: var(--kb-text);
   overflow-wrap: anywhere;
+}
+.card-md-editor[data-toolbar='comment'] .card-md-rich {
+  min-block-size: 4.5rem;
+}
+.card-md-rich ul {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+.card-md-rich ol {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  list-style-type: decimal;
+  list-style-position: outside;
+}
+.card-md-rich li {
+  display: list-item;
+  margin-block: 0.15rem;
 }
 .card-md-rich:empty::before {
   content: attr(data-placeholder);
@@ -115,6 +247,17 @@
   font-weight: 650;
   margin: 0.25rem 0 0.5rem;
 }
+.card-md-h4 {
+  font-size: 0.95rem;
+  font-weight: 650;
+  margin: 0.25rem 0 0.5rem;
+}
+.card-md-h5,
+.card-md-h6 {
+  font-size: 0.875rem;
+  font-weight: 650;
+  margin: 0.25rem 0 0.5rem;
+}
 .card-md-quote {
   margin: 0.5rem 0;
   padding-inline-start: 0.75rem;
@@ -143,9 +286,22 @@
   border-block-start: 1px solid var(--kb-border);
   margin: 0.75rem 0;
 }
-.card-md-list {
+/* Tailwind preflight sets list-style: none; restore markers for saved markdown. */
+ul.card-md-list {
   margin: 0.5rem 0;
   padding-inline-start: 1.25rem;
+  list-style-type: disc;
+  list-style-position: outside;
+}
+ol.card-md-list {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  list-style-type: decimal;
+  list-style-position: outside;
+}
+.card-md-list > li {
+  display: list-item;
+  margin-block: 0.15rem;
 }
 .card-md-table-wrap {
   overflow: auto;

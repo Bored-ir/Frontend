@@ -1,6 +1,35 @@
 import type { SprintTask, TaskComment, TaskInput } from '../types/task-types';
+import { hexToLabelColor } from '../lib/label-colors';
+import type { CardAttachment } from '../lib/card-defaults';
 import { taskPrioritySchema } from './task-schemas';
-import type { TaskDetailDto, TaskCommentDto, UpdateTaskDto } from './task-schemas';
+import type {
+  TaskDetailDto,
+  TaskCommentDto,
+  TaskAttachmentDto,
+  TaskLabelDto,
+  UpdateTaskDto,
+} from './task-schemas';
+
+export function mapTaskLabel(label: TaskLabelDto) {
+  return {
+    id: String(label.id),
+    name: label.name,
+    color: hexToLabelColor(label.color ?? undefined),
+  };
+}
+
+export function mapTaskAttachment(file: TaskAttachmentDto): CardAttachment {
+  const mimeType = file.content_type || 'application/octet-stream';
+  return {
+    id: String(file.id),
+    name: file.original_name,
+    mimeType,
+    size: file.file_size,
+    url: file.download_url,
+    isImage: mimeType.startsWith('image/'),
+    createdAt: file.uploaded_at,
+  };
+}
 
 export function mapTaskDetail(card: TaskDetailDto, previous: SprintTask): SprintTask {
   return {
@@ -14,7 +43,7 @@ export function mapTaskDetail(card: TaskDetailDto, previous: SprintTask): Sprint
     priority: card.priority ?? previous.priority,
     assigneeId: card.assignees[0] ? String(card.assignees[0].id) : '',
     assigneeIds: card.assignees.map((person) => String(person.id)),
-    labels: card.labels.map((label) => ({ id: String(label.id), name: label.name })),
+    labels: card.labels.map(mapTaskLabel),
     labelIds: card.labels.map((label) => String(label.id)),
     points: card.story_point === undefined ? previous.points : card.story_point,
     dueDate: card.due_date === undefined ? previous.dueDate : card.due_date,
