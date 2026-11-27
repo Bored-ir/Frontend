@@ -45,6 +45,7 @@ export function CardDates({
   completed,
   locale,
   readOnly,
+  pending = false,
   onChange,
   defaultOpen = false,
 }: {
@@ -52,7 +53,8 @@ export function CardDates({
   completed: boolean;
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  onChange: (changes: { dueDate?: string | null }) => void;
+  pending?: boolean;
+  onChange: (dueDate: string | null) => void | Promise<void>;
   defaultOpen?: boolean;
 }) {
   const fa = locale === 'fa';
@@ -60,42 +62,62 @@ export function CardDates({
   const [draftDue, setDraftDue] = useState<Date | null>(() => toDateOnly(dueDate));
   const [draftTime, setDraftTime] = useState(() => dueTime(dueDate));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [nowMs] = useState(() => Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start', {
-    allowAnchorOverlap: false,
+    allowAnchorOverlap: true,
   });
-  usePopup(open, rootRef, panelRef, setOpen, 'input');
+  const popup = usePopup(open, rootRef, panelRef, setOpen, 'input');
 
   const dueTimeMs = dueDate ? new Date(dueDate).getTime() : Number.NaN;
   const overdue = !completed && Boolean(dueDate) && !Number.isNaN(dueTimeMs) && dueTimeMs < nowMs;
   const state = completed ? 'complete' : overdue ? 'overdue' : 'default';
 
-  function openEditor() {
-    if (readOnly) return;
+  function openEditor(button: HTMLButtonElement) {
+    if (readOnly || pending) return;
+    opener.current = button;
     setDraftDue(toDateOnly(dueDate));
     setDraftTime(dueTime(dueDate));
     setError('');
     setOpen(true);
   }
 
-  function commit(nextDate: Date | null, time = draftTime) {
-    if (nextDate === null) {
-      setError('');
-      onChange({ dueDate: null });
-      setOpen(false);
-      return;
-    }
-    const nextDue = combineDue(nextDate, time, dueDate);
-    if (!nextDue) {
+  function closeEditor() {
+    popup.close(false);
+    (opener.current ?? triggerRef.current)?.focus({ preventScroll: true });
+  }
+
+  async function commit(nextDate: Date | null) {
+    if (readOnly || pending || busy.current) return;
+    const nextDue = combineDue(nextDate, draftTime, dueDate);
+    if (nextDate && !nextDue) {
       setError(fa ? 'زمان مهلت نامعتبر است.' : 'Due time is invalid.');
       return;
     }
+    busy.current = true;
+    setSaving(true);
     setError('');
-    onChange({ dueDate: nextDue });
-    setOpen(false);
+    try {
+      await onChange(nextDue);
+      closeEditor();
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : fa
+            ? 'مهلت ذخیره نشد.'
+            : 'Could not save the due date.',
+      );
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -108,7 +130,7 @@ export function CardDates({
             className="card-date-badge"
             data-state={state}
             disabled={readOnly}
-            onClick={openEditor}
+            onClick={(event) => openEditor(event.currentTarget)}
           >
             <CalendarIcon className="size-3.5" />
             {formatTaskDate(dueDate, fa ? 'fa-IR' : 'en-US')}
@@ -125,14 +147,15 @@ export function CardDates({
         ) : null}
         {!readOnly && (
           <Button
+            ref={triggerRef}
             variant="outline"
             size="sm"
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-controls={open ? panelId : undefined}
-            onClick={() => {
-              if (open) setOpen(false);
-              else openEditor();
+            onClick={(event) => {
+              if (open) closeEditor();
+              else openEditor(event.currentTarget);
             }}
           >
             <CalendarIcon />
@@ -149,15 +172,19 @@ export function CardDates({
               aria-label={fa ? 'انتخاب مهلت' : 'Choose due date'}
               className="card-dates-popover"
               style={panelStyle}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                closeEditor();
+              }}
               lang={fa ? 'fa' : 'en'}
               dir={fa ? 'rtl' : 'ltr'}
             >
               <DatePicker
                 value={draftDue}
-                onChange={(next) => {
-                  setDraftDue(next);
-                  commit(next, draftTime);
-                }}
+                disabled={pending || saving}
+                onChange={(next) => void commit(next)}
                 locale={fa ? 'fa-IR' : 'en-US'}
                 {...(fa ? { calendar: 'persian' as const } : {})}
                 labels={
@@ -170,6 +197,7 @@ export function CardDates({
                   dir="ltr"
                   label={fa ? 'زمان مهلت' : 'Due time'}
                   type="time"
+                  disabled={pending || saving}
                   value={draftTime}
                   onChange={(event) => setDraftTime(event.target.value)}
                 />
@@ -178,7 +206,7 @@ export function CardDates({
                     {error}
                   </p>
                 ) : null}
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                <Button size="sm" variant="ghost" onClick={closeEditor}>
                   {fa ? 'انصراف' : 'Cancel'}
                 </Button>
               </DatePicker>

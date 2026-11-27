@@ -14,15 +14,15 @@ fillClassName for semantic gradients. `SidePanel presentation="docked"` is an in
 non-modal aside with slide/opacity and focus lifecycle. It honors `surface="glass"`, while its
 default surface remains solid. Checklist fields also accept the optional shared `surface` prop;
 existing gallery defaults are preserved. SidePanel's default presentation remains a native modal.
-`presentation="centered"` reuses Modal for expanded task details. Modal's optional custom header and
-close label preserve its accessible title and existing consumer defaults.
+Modal's optional custom header and close label preserve its accessible title and existing
+consumer defaults.
 Modal and SidePanel accept optional `classNames` for header, body and closeButton. SelectField accepts
 controlClassName/valueClassName in addition to its existing button/container classes. TextInput,
 SearchInput and Textarea accept native React refs. StatCard supportingText accepts a React node,
 allowing callers to isolate numeric ratios with `bdi` while retaining the surrounding language.
 
 The gallery creation form is extracted to `features/tasks/components/CreateTaskModal.tsx`, reused
-in example, sprint and dossier presentations. It is a feature composition of existing shared
+in example and sprint presentations. It is a feature composition of existing shared
 controls, not a second modal infrastructure. Shared UI never imports it or other feature modules.
 
 Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,

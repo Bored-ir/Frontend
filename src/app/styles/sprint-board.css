@@ -3,7 +3,6 @@
   --board-text-xs: 0.75rem;
   --board-text-sm: 0.875rem;
   --board-text-base: 1rem;
-  --board-detail-width: clamp(17rem, 50vw - 16rem, 28rem);
   --board-column-min: 10rem;
   --board-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --board-edge: color-mix(in srgb, var(--kb-border) 48%, transparent);
@@ -180,21 +179,12 @@
   display: none;
 }
 .sprint-board-workspace {
-  --detail-size: 0rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--detail-size);
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-block-size: 0;
   padding: 1.25rem;
-  gap: 0;
   direction: ltr;
-  transition:
-    grid-template-columns 280ms var(--board-ease),
-    gap 280ms var(--board-ease);
-}
-.sprint-board[data-details-open='true'] .sprint-board-workspace {
-  --detail-size: var(--board-detail-width);
-  gap: 1rem;
 }
 .sprint-board-content {
   --sprint-progress-angle: 90deg;
@@ -627,12 +617,6 @@
   block-size: 1.5rem;
   font-size: var(--board-text-sm, 0.875rem);
 }
-.sprint-details-slot {
-  --task-details-width: var(--board-detail-width);
-  overflow: hidden;
-  min-inline-size: 0;
-  min-block-size: 0;
-}
 .sprint-mobile-summary,
 .sprint-mobile-lists,
 .sprint-bottom-navigation {
@@ -659,7 +643,6 @@
 @media (max-width: 767px) {
   .sprint-board {
     --board-nav-width: 12rem;
-    --board-detail-width: 100%;
     block-size: auto;
     min-block-size: 100dvh;
     overflow: clip;
@@ -921,16 +904,6 @@
   }
   .sprint-add-list > span {
     display: inline;
-  }
-  .sprint-details-slot {
-    scroll-margin-block-start: 5rem;
-    max-block-size: 0;
-    overflow: hidden;
-  }
-  .sprint-details-slot[data-open='true'] {
-    max-block-size: 200rem;
-    margin-block-start: 1.5rem;
-    overflow: visible;
   }
   .sprint-bottom-navigation {
     position: fixed;

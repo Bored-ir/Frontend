@@ -14,6 +14,7 @@ function SortableItem({
   index,
   groupId,
   readOnly,
+  canToggle,
   locale,
   onToggle,
   onRename,
@@ -23,6 +24,7 @@ function SortableItem({
   index: number;
   groupId: string;
   readOnly?: boolean;
+  canToggle: boolean;
   locale: 'en' | 'fa';
   onToggle: (completed: boolean) => void;
   onRename: (label: string) => void;
@@ -41,21 +43,21 @@ function SortableItem({
   });
   return (
     <li ref={ref} className="card-checklist-item" data-dragging={isDragSource || undefined}>
-      {!readOnly && (
-        <button
-          type="button"
-          ref={handleRef}
-          className="card-checklist-grip"
-          aria-label={fa ? 'جابه‌جایی' : 'Reorder item'}
-        >
-          <GripIcon />
-        </button>
-      )}
+      <button
+        type="button"
+        ref={handleRef}
+        className="card-checklist-grip"
+        aria-label={fa ? 'جابه‌جایی' : 'Reorder item'}
+        hidden={readOnly}
+        disabled={readOnly}
+      >
+        <GripIcon />
+      </button>
       <Checkbox
         label={item.label}
         hideLabel={editing}
         checked={item.completed}
-        disabled={readOnly}
+        disabled={!canToggle}
         onChange={(event) => onToggle(event.target.checked)}
       />
       {editing ? (
@@ -110,6 +112,7 @@ export function CardChecklists({
   checklists,
   locale,
   readOnly,
+  canToggle,
   onChange,
   onCreateChecklist,
   onRenameChecklist,
@@ -119,6 +122,7 @@ export function CardChecklists({
   checklists: TaskChecklistGroup[];
   locale: 'en' | 'fa';
   readOnly?: boolean;
+  canToggle: boolean;
   onChange: (checklists: TaskChecklistGroup[]) => void;
   onCreateChecklist?: (title: string) => void | Promise<void>;
   onRenameChecklist?: (id: string, title: string) => void | Promise<void>;
@@ -272,7 +276,7 @@ export function CardChecklists({
                 label={group.title}
                 value={done}
                 max={group.items.length || 1}
-                valueText={`${percent}%`}
+                valueText={fa ? `${percent}٪ تکمیل` : `${percent}% complete`}
               />
               <p className="mb-2 text-xs text-text-muted">
                 {done}/{group.items.length} · {percent}%
@@ -298,6 +302,7 @@ export function CardChecklists({
                       index={index}
                       groupId={group.id}
                       {...(readOnly !== undefined ? { readOnly } : {})}
+                      canToggle={canToggle}
                       locale={locale}
                       onToggle={(completed) =>
                         updateGroup(group.id, (current) => ({

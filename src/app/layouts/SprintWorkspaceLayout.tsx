@@ -47,7 +47,6 @@ export function SprintWorkspaceLayout({
   boardControls,
   searchRef,
   boardActions,
-  detailsOpen = false,
   onEscape,
 }: SprintWorkspaceChrome & {
   children: ReactNode;
@@ -55,7 +54,6 @@ export function SprintWorkspaceLayout({
   boardControls?: SprintBoardTopbarControls;
   searchRef?: Ref<HTMLInputElement>;
   boardActions?: SprintBoardMobileActions;
-  detailsOpen?: boolean;
   onEscape?: () => boolean;
 }) {
   const drawer = useBoardMedia('(max-width: 767px)');
@@ -94,7 +92,6 @@ export function SprintWorkspaceLayout({
       className="sprint-board"
       data-theme={theme}
       data-navigation-open={open && !drawer}
-      data-details-open={detailsOpen}
       lang={locale}
       dir="ltr"
       onKeyDown={(event) => {

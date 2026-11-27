@@ -64,7 +64,7 @@ export type TaskChecklistAction =
   | { type: 'remove-item'; id: number };
 
 export type TaskAssignmentRoster = {
-  members: Array<{ id: string; name: string; role: string }>;
+  members: Array<Pick<TaskPerson, 'id' | 'name' | 'src'> & { role: string }>;
   status: 'loading' | 'error' | 'ready';
   onRetry: () => void;
 };

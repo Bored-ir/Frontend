@@ -16,9 +16,9 @@ test('search and task focus survive closing details and transferring a card to a
   await search.fill('');
 
   const task = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
-  const panel = page.getByRole('complementary', { name: 'Task details' });
+  const panel = page.getByRole('dialog', { name: 'Card details' });
   await task.click();
-  await panel.getByRole('button', { name: 'Close task details', exact: true }).click();
+  await panel.getByRole('button', { name: 'Close card details', exact: true }).click();
   await expect(task).toBeFocused();
 
   await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();

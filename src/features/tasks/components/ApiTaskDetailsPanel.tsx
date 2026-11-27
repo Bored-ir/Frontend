@@ -24,7 +24,6 @@ export function ApiTaskDetailsPanel({
   ...props
 }: TaskDetailsPanelProps & {
   boardId: number;
-  mutationPending?: boolean;
   capabilities?:
     | {
         checklistToggle: boolean;
@@ -151,15 +150,22 @@ export function ApiTaskDetailsPanel({
       {...props}
       task={task}
       people={
-        queries.detail.data?.assignees.map((person) => ({
-          id: String(person.id),
-          backendId: person.id,
-          name: person.display_name,
-        })) ?? props.people
+        ready && queries.detail.data
+          ? [
+              ...props.people,
+              ...queries.detail.data.assignees.map((person) => ({
+                id: String(person.id),
+                backendId: person.id,
+                name: person.display_name,
+              })),
+            ]
+          : props.people
       }
       labels={boardLabels}
       attachments={attachments}
-      readOnly={props.readOnly || !ready || mutationPending}
+      readOnly={props.readOnly || !ready}
+      mutationPending={mutationPending}
+      canToggleChecklist={Boolean(capabilities?.checklistToggle) && ready}
       features={{
         attachments: true,
         labelColors: true,

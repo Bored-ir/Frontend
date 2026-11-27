@@ -85,16 +85,13 @@ in the adapter; the existing creation UI starts a new unfinished task.
 ### Membership and assignments
 
 Roster items contain member_id, display_name, nullable avatar URL, bio, skills, role,
-role_display and joined_at. The operation prose mentions user IDs but does not explicitly map
-member_id to a user identity. No names, order, roles, equal numbers or visible-card assignees
-are used to invent that mapping. The full roster is available through compact popovers in create/edit/details, including empty
-boards and filtered views; loading, denial and retry are explicit.
+role_display and joined_at. KarBoard uses `member_id` as the account user ID accepted by card
+assignment writes, as recorded in `boardMemberSchema`. The create, edit and card details pickers
+use the board roster, including on filtered and empty boards, and expose loading, denial and retry.
 
-Adding/replacing assignees is gated pending API clarification, as accepted by the maintainer on
-2026-11-21. Existing multiple assignments stay visible; unrelated form saves omit assignee_ids.
-An explicit clear sends `assignee_ids: []`. The adapter supports multiple documented user IDs
-and preserves PATCH omission; the UI does not submit membership IDs. Duplicate creation omits
-assignments while this mapping is unresolved, and excludes comments/checklists/completion history.
+Existing assignments remain visible when a member is absent from the roster. Unrelated edits omit
+`assignee_ids`, and applying an empty selection sends `assignee_ids: []`. Duplicate creation omits
+assignments, comments, checklists and completion history.
 
 ### Action-specific permissions
 

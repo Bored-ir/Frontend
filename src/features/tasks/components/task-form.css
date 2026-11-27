@@ -4,20 +4,6 @@
   --spacing-field: 2.25rem;
   max-inline-size: 30rem;
 }
-.task-create-dossier {
-  max-inline-size: 24rem;
-  background-image: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--kb-primary) 8%, transparent),
-    transparent 35%
-  );
-}
-.task-create-dossier .task-create-form {
-  gap: 1.125rem;
-}
-.task-create-dossier .task-form-subtasks {
-  background: color-mix(in srgb, var(--kb-surface-2) 35%, transparent);
-}
 .task-create-header h2::before {
   content: '';
   display: inline-block;
