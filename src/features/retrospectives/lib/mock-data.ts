@@ -1,4 +1,25 @@
-import type { RetrospectiveColumn, Sprint } from '../types/retrospective';
+import type {
+  RetrospectiveColumn,
+  RetrospectiveReactionUser,
+  RetrospectiveRole,
+  Sprint,
+} from '../types/retrospective';
+
+export const mockReactionActors: Record<RetrospectiveRole, RetrospectiveReactionUser> = {
+  owner: { id: 'alex', name: 'Alex Morgan' },
+  developer: { id: 'sarah', name: 'Sarah Chen' },
+};
+
+const mockReactionPeople: RetrospectiveReactionUser[] = [
+  { id: 'marcus', name: 'Marcus Ray' },
+  { id: 'elena', name: 'Elena Lin' },
+  { id: 'tariq', name: 'Tariq Chen' },
+  { id: 'jordan', name: 'Jordan Lee' },
+  { id: 'maria', name: 'Maria Garcia' },
+  { id: 'grace', name: 'Grace Kim' },
+  { id: 'omar', name: 'Omar Patel' },
+  { id: 'nina', name: 'Nina Shah' },
+];
 
 export const previewSprints: Sprint[] = [
   {
@@ -43,6 +64,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: { like: mockReactionPeople.slice(0, 5), dislike: [] },
       },
       {
         id: 'thought-2',
@@ -54,6 +76,10 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: {
+          like: mockReactionPeople.slice(0, 8),
+          dislike: mockReactionPeople.slice(0, 1),
+        },
       },
       {
         id: 'thought-3',
@@ -70,6 +96,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'pending',
         visibleToDevelopers: false,
         reactions: {},
+        reactionUsers: { like: [], dislike: [] },
       },
     ],
   },
@@ -94,6 +121,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: { like: mockReactionPeople.slice(2, 4), dislike: [] },
       },
       {
         id: 'thought-5',
@@ -111,6 +139,10 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: {
+          like: mockReactionPeople.slice(1, 5),
+          dislike: mockReactionPeople.slice(3, 4),
+        },
       },
       {
         id: 'thought-6',
@@ -127,6 +159,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'rejected',
         visibleToDevelopers: false,
         reactions: {},
+        reactionUsers: { like: [], dislike: [] },
       },
     ],
   },
@@ -146,6 +179,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: { like: mockReactionPeople.slice(0, 6), dislike: [] },
       },
       {
         id: 'thought-8',
@@ -162,6 +196,7 @@ export const initialColumns: RetrospectiveColumn[] = [
         approval: 'accepted',
         visibleToDevelopers: true,
         reactions: {},
+        reactionUsers: { like: mockReactionPeople.slice(2, 4), dislike: [] },
       },
     ],
   },

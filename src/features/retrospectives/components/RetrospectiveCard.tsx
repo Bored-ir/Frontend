@@ -1,13 +1,172 @@
+import {
+  cloneElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactElement,
+} from 'react';
 import type {
   RetrospectiveCard as CardModel,
   RetrospectiveLanguage,
+  RetrospectiveReactionUser,
   RetrospectiveRole,
 } from '../types/retrospective';
 import type { RetrospectiveCopy } from '../lib/translations';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
-import { Button } from '../../../shared/ui/primitives/Button';
+import { Button, type ButtonProps } from '../../../shared/ui/primitives/Button';
 import { CheckIcon, EyeIcon, TrashIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { OverlayPortal } from '../../../shared/ui/overlays/OverlayPortal';
+import { useAnchoredPanel } from '../../../shared/ui/overlays/useAnchoredPanel';
 import { EyeHiddenIcon, PinIcon, ThumbsDownIcon, ThumbsUpIcon } from './RetrospectiveIcons';
+
+type ReactionUserPopoverProps = {
+  trigger: ReactElement<ButtonProps>;
+  users: RetrospectiveReactionUser[];
+  label: string;
+};
+
+function ReactionUserPopover({ trigger, users, label }: ReactionUserPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverWithin = useRef(false);
+  const focusWithin = useRef(false);
+  const popoverId = useId();
+  const style = useAnchoredPanel(open, rootRef, panelRef, 'start');
+
+  function clearShowTimer() {
+    if (showTimer.current) clearTimeout(showTimer.current);
+    showTimer.current = null;
+  }
+
+  function clearCloseTimer() {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }
+
+  function scheduleOpen() {
+    clearCloseTimer();
+    if (!users.length || open || showTimer.current) return;
+    showTimer.current = setTimeout(() => {
+      showTimer.current = null;
+      setOpen(true);
+    }, 3000);
+  }
+
+  function scheduleClose() {
+    if (hoverWithin.current || focusWithin.current) return;
+    clearShowTimer();
+    if (!open) return;
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setOpen(false);
+    }, 180);
+  }
+
+  function schedulePointerClose() {
+    if (!focusWithin.current) clearShowTimer();
+    if (hoverWithin.current || !open) return;
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setOpen(false);
+    }, 180);
+  }
+
+  function onTriggerLeave(event: MouseEvent<HTMLSpanElement>) {
+    if (event.relatedTarget instanceof Node && panelRef.current?.contains(event.relatedTarget)) {
+      return;
+    }
+    hoverWithin.current = false;
+    schedulePointerClose();
+  }
+
+  function onTriggerBlur(event: FocusEvent<HTMLSpanElement>) {
+    if (event.relatedTarget instanceof Node && panelRef.current?.contains(event.relatedTarget)) {
+      return;
+    }
+    focusWithin.current = false;
+    scheduleClose();
+  }
+
+  useEffect(
+    () => () => {
+      if (showTimer.current) clearTimeout(showTimer.current);
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      clearShowTimer();
+      clearCloseTimer();
+      setOpen(false);
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [open]);
+
+  const renderedTrigger = cloneElement(trigger, {
+    'aria-describedby': open ? popoverId : trigger.props['aria-describedby'],
+    'aria-expanded': open,
+  });
+
+  return (
+    <span
+      ref={rootRef}
+      className="inline-flex"
+      onMouseEnter={() => {
+        hoverWithin.current = true;
+        scheduleOpen();
+      }}
+      onMouseLeave={onTriggerLeave}
+      onFocus={() => {
+        focusWithin.current = true;
+        scheduleOpen();
+      }}
+      onBlur={onTriggerBlur}
+    >
+      {renderedTrigger}
+      {open && users.length > 0 && typeof document !== 'undefined' ? (
+        <OverlayPortal>
+          <div
+            ref={panelRef}
+            id={popoverId}
+            role="tooltip"
+            style={style}
+            onMouseEnter={() => {
+              hoverWithin.current = true;
+              clearCloseTimer();
+            }}
+            onMouseLeave={() => {
+              hoverWithin.current = false;
+              schedulePointerClose();
+            }}
+            className="w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface p-2.5 text-start shadow-md"
+          >
+            <p className="mb-1.5 text-xs font-semibold text-text">{label}</p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-text-muted">
+              {users.map((user) => (
+                <li key={user.id} className="truncate">
+                  <bdi dir="auto">{user.name}</bdi>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </OverlayPortal>
+      ) : null}
+    </span>
+  );
+}
 
 type Props = {
   card: CardModel;
@@ -85,32 +244,76 @@ export function RetrospectiveCard({
       </p>
       <footer className="flex items-center justify-between gap-2 border-t border-border pt-1.5">
         <div className="flex gap-1.5">
-          <Button
-            size="sm"
-            className="retro-footer-action retro-reaction-button"
-            variant={myReaction === 'like' ? 'secondary' : 'soft'}
-            disabled={!canReact}
-            aria-label={`${copy.like}: ${card.likes}`}
-            aria-pressed={myReaction === 'like'}
-            onClick={() => onReaction('like')}
-          >
-            <ThumbsUpIcon className="size-3" />
-            <span>{card.likes}</span>
-            <span className="sr-only">{copy.like}</span>
-          </Button>
-          <Button
-            size="sm"
-            className="retro-footer-action retro-reaction-button"
-            variant={myReaction === 'dislike' ? 'secondary' : 'soft'}
-            disabled={!canReact}
-            aria-label={`${copy.dislike}: ${card.dislikes}`}
-            aria-pressed={myReaction === 'dislike'}
-            onClick={() => onReaction('dislike')}
-          >
-            <ThumbsDownIcon className="size-3" />
-            <span>{card.dislikes}</span>
-            <span className="sr-only">{copy.dislike}</span>
-          </Button>
+          {isOwner ? (
+            <ReactionUserPopover
+              users={card.reactionUsers.like}
+              label={copy.likedBy}
+              trigger={
+                <Button
+                  size="sm"
+                  className="retro-footer-action retro-reaction-button"
+                  variant={myReaction === 'like' ? 'secondary' : 'soft'}
+                  disabled={!canReact}
+                  aria-label={`${copy.like}: ${card.likes}`}
+                  aria-pressed={myReaction === 'like'}
+                  onClick={() => onReaction('like')}
+                >
+                  <ThumbsUpIcon className="size-3" />
+                  <span>{card.likes}</span>
+                  <span className="sr-only">{copy.like}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <Button
+              size="sm"
+              className="retro-footer-action retro-reaction-button"
+              variant={myReaction === 'like' ? 'secondary' : 'soft'}
+              disabled={!canReact}
+              aria-label={`${copy.like}: ${card.likes}`}
+              aria-pressed={myReaction === 'like'}
+              onClick={() => onReaction('like')}
+            >
+              <ThumbsUpIcon className="size-3" />
+              <span>{card.likes}</span>
+              <span className="sr-only">{copy.like}</span>
+            </Button>
+          )}
+          {isOwner ? (
+            <ReactionUserPopover
+              users={card.reactionUsers.dislike}
+              label={copy.dislikedBy}
+              trigger={
+                <Button
+                  size="sm"
+                  className="retro-footer-action retro-reaction-button"
+                  variant={myReaction === 'dislike' ? 'secondary' : 'soft'}
+                  disabled={!canReact}
+                  aria-label={`${copy.dislike}: ${card.dislikes}`}
+                  aria-pressed={myReaction === 'dislike'}
+                  onClick={() => onReaction('dislike')}
+                >
+                  <ThumbsDownIcon className="size-3" />
+                  <span>{card.dislikes}</span>
+                  <span className="sr-only">{copy.dislike}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <Button
+              size="sm"
+              className="retro-footer-action retro-reaction-button"
+              variant={myReaction === 'dislike' ? 'secondary' : 'soft'}
+              disabled={!canReact}
+              aria-label={`${copy.dislike}: ${card.dislikes}`}
+              aria-pressed={myReaction === 'dislike'}
+              onClick={() => onReaction('dislike')}
+            >
+              <ThumbsDownIcon className="size-3" />
+              <span>{card.dislikes}</span>
+              <span className="sr-only">{copy.dislike}</span>
+            </Button>
+          )}
         </div>
         {isOwner &&
         !card.isListCreatorComment &&
