@@ -2,6 +2,8 @@ import type { RetrospectiveLanguage } from '../types/retrospective';
 
 export const translations = {
   en: {
+    sampleNotice: 'Prototype · Sample data and local changes',
+    noSprintSample: 'No retrospective sample is available for this sprint.',
     title: 'Sprint Retrospective Board',
     titleLine1: 'Sprint',
     titleLine2: 'Retrospective',
@@ -115,6 +117,8 @@ export const translations = {
     justNow: 'Just now',
   },
   fa: {
+    sampleNotice: 'نسخهٔ آزمایشی · داده‌های نمونه و تغییرات محلی',
+    noSprintSample: 'برای این اسپرینت نمونهٔ بازنگری وجود ندارد.',
     editList: 'ویرایش فهرست',
     save: 'ذخیره',
     deleteComment: 'حذف دیدگاه',

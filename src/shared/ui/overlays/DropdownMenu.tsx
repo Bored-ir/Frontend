@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from '../../lib/cn';
+import { CheckIcon } from '../primitives/icons';
 import { OverlayPortal } from './OverlayPortal';
 import { useAnchoredPanel } from './useAnchoredPanel';
 import { usePopup } from './usePopup';
@@ -20,6 +21,7 @@ export type DropdownItem = {
   icon?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  checked?: boolean;
   onSelect?: () => void;
 };
 export type DropdownMenuProps = {
@@ -38,6 +40,8 @@ type TriggerProps = {
   onClick: (event: MouseEvent<HTMLElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 };
+const enabledMenuItem = '[role^="menuitem"]:not(:disabled)';
+
 export function DropdownMenu({
   trigger,
   items,
@@ -57,15 +61,12 @@ export function DropdownMenu({
     rootRef,
     panelRef,
     setOpen,
-    entry === 'last' ? '[data-menu-last]' : '[role="menuitem"]:not(:disabled)',
+    entry === 'last' ? '[data-menu-last]' : enabledMenuItem,
   );
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     popup.onKeyDown(event);
-    const entries = [
-      ...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ??
-        []),
-    ];
+    const entries = [...(panelRef.current?.querySelectorAll<HTMLElement>(enabledMenuItem) ?? [])];
     const index = entries.findIndex((item) => item === document.activeElement);
     let next: number | undefined;
     if (event.key === 'ArrowDown') next = (index + 1) % entries.length;
@@ -143,7 +144,8 @@ export function DropdownMenu({
               <button
                 key={item.id}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.checked}
                 tabIndex={-1}
                 disabled={item.disabled}
                 data-menu-last={item.id === lastEnabled ? '' : undefined}
@@ -160,7 +162,12 @@ export function DropdownMenu({
                 )}
               >
                 {item.icon}
-                {item.label}
+                <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
+                  {item.label}
+                </span>
+                {item.checked && (
+                  <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
+                )}
               </button>
             ))}
           </div>

@@ -76,6 +76,7 @@
   --max-width-modal-sm: 25rem;
   --max-width-modal: 30rem;
   --max-width-modal-lg: 45rem;
+  --max-width-modal-xl: 64rem;
   --min-width-toast: 15rem;
   --max-width-toast: 22.5rem;
   --max-width-task-card: 17.5rem;
@@ -231,6 +232,27 @@
     color: var(--kb-text);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+
+  :where(
+    a[href],
+    button,
+    select,
+    summary,
+    input:is(
+      [type='button'],
+      [type='checkbox'],
+      [type='file'],
+      [type='radio'],
+      [type='reset'],
+      [type='submit']
+    )
+  ) {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, summary, textarea):where(:disabled, [aria-disabled='true']) {
+    cursor: not-allowed;
   }
 
   :focus-visible {

@@ -186,11 +186,20 @@ popup discards cancelled drafts. Use a board/sprint key when context changes but
 The gallery's **11. Sprint date pickers** section demonstrates a 14-day Gregorian range and a
 custom Persian sprint across Nowruz, both inline and in popovers.
 
+Optional `children` add related controls below the grid. `applyDisabled` can require those controls,
+and `disabled` gates calendar navigation, selection, and actions. `DatePickerPopover` also accepts
+`onOpenChange` and async `onChange` callbacks. While saving, it disables the picker controls. A
+rejected Apply keeps the draft and shows an error for retry. A successful save closes the popup
+and returns focus when the trigger is enabled. Tall popups can overlap the trigger to fit the viewport.
+
 Input/output dates remain local JavaScript Date objects; no Persian strings, UTC conversion,
 millisecond-based day arithmetic or API serialization are introduced. Consumers must map backend
 date-only fields explicitly and agree on timezone/serialization semantics. Calendar arithmetic
 uses native [Intl calendar formatting](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#calendar),
 with no additional dependency. See [ADR 0004](../../../docs/decisions/0004-date-picker-calendars.md).
+
+The task deadline field adds a time control and maps local dates to offset ISO timestamps,
+preserving existing offsets and precision.
 
 SidePanel takes the same content/footer/surface props as Modal and opens at the logical end.
 Use its shared behavior for detail examples rather than creating another focus trap.

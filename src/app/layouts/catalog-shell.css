@@ -1,67 +1,104 @@
-/* Directory surfaces retain the kit tokens; Home retains its existing glass scene. */
-.catalog-scene .home-desktop-sidebar {
-  flex-basis: 14rem;
-  padding: 0;
+.catalog-shell {
+  position: relative;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--kb-bg);
 }
-.catalog-scene .home-desktop-sidebar .floating-sidebar {
-  --sidebar-width: 14rem;
-  border-block: 0;
-  border-inline-start: 0;
-  border-radius: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.catalog-scene .home-topbar {
-  padding: 0;
-  border-block-end: 1px solid var(--kb-border);
-  background: var(--kb-surface);
-}
-.catalog-scene .app-header {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.catalog-toolbar {
+
+.catalog-shell-topbar {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-block-end: 1.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--kb-border);
-  border-radius: var(--radius-control);
-  background: var(--kb-surface);
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
 }
-.catalog-toolbar > :first-child {
-  min-inline-size: min(100%, 14rem);
+
+.catalog-shell-topbar .app-header {
+  min-inline-size: 0;
+  flex: 1;
 }
-.catalog-select {
-  min-block-size: 2.75rem;
-  max-inline-size: 100%;
-  border: 1px solid var(--kb-border);
-  border-radius: var(--radius-control);
-  background: var(--kb-surface-2);
-  color: var(--kb-text);
-  padding-inline: 0.75rem;
-  font-size: 0.8125rem;
+
+.catalog-shell-layout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  block-size: 100%;
+  min-block-size: 0;
 }
-.catalog-select:focus-visible {
-  outline: 2px solid var(--kb-primary);
-  outline-offset: 2px;
+
+.catalog-shell-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100dvh;
+  flex: 0 0 16.5rem;
+  padding-inline-start: 1rem;
+  padding-block: 0.75rem;
 }
-.catalog-workspace,
-.catalog-board {
-  overflow-wrap: anywhere;
+
+.catalog-shell-sidebar .floating-sidebar {
+  overflow: hidden;
+  border: 1px solid var(--kb-glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--kb-glass-shadow);
+  backdrop-filter: blur(24px) saturate(150%);
 }
+
+.catalog-shell-main {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.catalog-shell-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100dvh;
+}
+
+.catalog-shell-mobile-navigation {
+  display: none;
+}
+
+.catalog-shell-mobile-sidebar {
+  inline-size: min(20rem, calc(100vw - 2rem));
+}
+
+.catalog-shell-mobile-sidebar .floating-sidebar {
+  inline-size: 100%;
+  min-block-size: min(65dvh, 38rem);
+  border: 1px solid var(--kb-glass-border);
+  border-radius: var(--radius-card);
+}
+
 @media (max-width: 767px) {
-  .catalog-scene .home-topbar {
-    padding-inline: 0.5rem;
-  }
-  .catalog-toolbar {
+  .catalog-shell-topbar {
     padding: 0.5rem;
-    gap: 0.5rem;
   }
-  .catalog-toolbar > :first-child {
-    flex-basis: 100%;
+
+  .catalog-shell-mobile-navigation {
+    display: inline-flex;
+  }
+
+  .catalog-shell-sidebar {
+    display: none;
+  }
+
+  .catalog-shell-main {
+    padding-block-start: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-shell *,
+  .catalog-shell *::before,
+  .catalog-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,5 +1,6 @@
 import { useReducer } from 'react';
-import type { SprintTask, TaskInput } from '../../tasks/public-api';
+import { emptyCardFields, syncChecklistFields } from '../../tasks/lib/card-defaults';
+import type { SprintTask, TaskInput, TaskLabel } from '../../tasks/public-api';
 import { createSprintBoardFixture } from '../lib/sprint-board-fixture';
 import { moveColumn, moveTask } from '../lib/board-order';
 import type { BoardColumn, SprintBoardData } from '../types/board-types';
@@ -12,7 +13,11 @@ type BoardAction =
   | { type: 'move-column'; id: string; index: number }
   | { type: 'move-task'; id: string; columnId: string; index: number }
   | { type: 'add-task'; task: SprintTask }
-  | { type: 'update-task'; id: string; changes: Partial<TaskInput> }
+  | {
+      type: 'update-task';
+      id: string;
+      changes: Partial<TaskInput & Pick<SprintTask, 'isCompleted'>>;
+    }
   | { type: 'comment'; id: string; body: string; commentId: string; createdAt: string };
 
 export function sprintBoardReducer(state: SprintBoardData, action: BoardAction): SprintBoardData {
@@ -79,7 +84,35 @@ export function sprintBoardReducer(state: SprintBoardData, action: BoardAction):
           : state.tasks;
       return {
         ...state,
-        tasks: tasks.map((task) => (task.id === action.id ? { ...task, ...action.changes } : task)),
+        tasks: tasks.map((task) => {
+          if (task.id !== action.id) return task;
+          const synced =
+            action.changes.checklists || action.changes.checklist
+              ? syncChecklistFields({
+                  checklist: action.changes.checklist ?? task.checklist,
+                  checklists: action.changes.checklists ?? task.checklists,
+                })
+              : null;
+          const next: SprintTask = {
+            ...task,
+            ...action.changes,
+            ...(synced ?? {}),
+            activity: task.activity,
+          };
+          if (action.changes.columnId && action.changes.columnId !== task.columnId) {
+            const from = state.columns.find((column) => column.id === task.columnId)?.name ?? 'list';
+            const to =
+              state.columns.find((column) => column.id === action.changes.columnId)?.name ?? 'list';
+            return withActivity(next, 'Aria Chen', `moved this card from ${from} to ${to}`);
+          }
+          if (action.changes.memberIds) {
+            return withActivity(next, 'Aria Chen', 'updated the members on this card');
+          }
+          if (action.changes.labelIds) {
+            return withActivity(next, 'Aria Chen', 'updated the labels on this card');
+          }
+          return next;
+        }),
       };
     }
     case 'comment':
@@ -87,21 +120,60 @@ export function sprintBoardReducer(state: SprintBoardData, action: BoardAction):
         ...state,
         tasks: state.tasks.map((task) =>
           task.id === action.id
+            ? withActivity(
+                {
+                  ...task,
+                  comments: [
+                    ...task.comments,
+                    {
+                      id: action.commentId,
+                      author: 'Aria Chen',
+                      authorId: '1',
+                      body: action.body,
+                      createdAt: action.createdAt,
+                    },
+                  ],
+                },
+                'Aria Chen',
+                'added a comment',
+              )
+            : task,
+        ),
+      };
+    case 'edit-comment':
+      return {
+        ...state,
+        tasks: state.tasks.map((task) =>
+          task.id === action.taskId
             ? {
                 ...task,
-                comments: [
-                  ...task.comments,
-                  {
-                    id: action.commentId,
-                    author: 'Aria Chen',
-                    body: action.body,
-                    createdAt: action.createdAt,
-                  },
-                ],
+                comments: task.comments.map((comment) =>
+                  comment.id === action.commentId
+                    ? {
+                        ...comment,
+                        body: action.body,
+                        updatedAt: new Date().toISOString(),
+                      }
+                    : comment,
+                ),
               }
             : task,
         ),
       };
+    case 'delete-comment':
+      return {
+        ...state,
+        tasks: state.tasks.map((task) =>
+          task.id === action.taskId
+            ? {
+                ...task,
+                comments: task.comments.filter((comment) => comment.id !== action.commentId),
+              }
+            : task,
+        ),
+      };
+    case 'set-labels':
+      return { ...state, labels: action.labels };
   }
 }
 
@@ -132,18 +204,27 @@ export function useDemoSprintBoard() {
     if (!columns.some((column) => column.id === input.columnId))
       throw new Error('Choose an available list.');
     const nextKey = Math.max(118, ...data.tasks.map((task) => task.backendId)) + 1;
+    const synced = syncChecklistFields(input);
     const task: SprintTask = {
+      ...emptyCardFields(),
       ...input,
+      ...synced,
       id: String(nextKey),
       backendId: nextKey,
       order:
         Math.max(
           0,
           ...data.tasks
-            .filter((task) => task.columnId === input.columnId)
-            .map((task) => task.order),
+            .filter((item) => item.columnId === input.columnId)
+            .map((item) => item.order),
         ) + 100,
       comments: [],
+      activity: [],
+      memberIds: input.memberIds.length
+        ? input.memberIds
+        : input.assigneeId
+          ? [input.assigneeId]
+          : [],
     };
     dispatch({ type: 'add-task', task });
     return task;
@@ -156,13 +237,15 @@ export function useDemoSprintBoard() {
     createTask,
     updateTask: (id: string, changes: Partial<TaskInput>) =>
       dispatch({ type: 'update-task', id, changes }),
+    completeTask: async (id: string, isCompleted: boolean) =>
+      dispatch({ type: 'update-task', id, changes: { isCompleted } }),
     renameColumn: (id: string, name: string) => {
       if (name.trim()) dispatch({ type: 'rename-column', id, name: name.trim() });
     },
     reorderColumn: (id: string, direction: -1 | 1) =>
       dispatch({ type: 'reorder-column', id, direction }),
     moveColumn: (id: string, index: number) => dispatch({ type: 'move-column', id, index }),
-    moveTask: (id: string, columnId: string, index: number) =>
+    moveTask: (id: string, columnId: string, index = Number.MAX_SAFE_INTEGER) =>
       dispatch({ type: 'move-task', id, columnId, index }),
     addComment: (id: string, body: string) => {
       if (body.trim())
@@ -174,5 +257,11 @@ export function useDemoSprintBoard() {
           createdAt: new Date().toISOString(),
         });
     },
+    editComment: (taskId: string, commentId: string, body: string) => {
+      if (body.trim()) dispatch({ type: 'edit-comment', taskId, commentId, body: body.trim() });
+    },
+    deleteComment: (taskId: string, commentId: string) =>
+      dispatch({ type: 'delete-comment', taskId, commentId }),
+    setLabels: (labels: TaskLabel[]) => dispatch({ type: 'set-labels', labels }),
   };
 }

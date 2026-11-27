@@ -11,6 +11,7 @@ import type { EntityIconId } from '../../../shared/ui/entity-icons/entity-icon-r
 import { useCreateBoard, useWorkspaces } from '../hooks/useCatalog';
 import { boardCreateSchema } from '../api/catalog-schemas';
 import { CatalogState } from './CatalogState';
+import '../catalog.css';
 
 export function CreateBoardModal({
   open,
@@ -90,6 +91,7 @@ export function CreateBoardModal({
     >
       <CatalogState
         language={language}
+        surface="glass"
         pending={workspaces.isPending}
         error={workspaces.error}
         onRetry={() => {
@@ -149,7 +151,7 @@ export function CreateBoardModal({
                 onChange={(event) => setSelectedWorkspace(event.target.value)}
                 aria-invalid={Boolean(errors.workspace_id)}
                 aria-describedby="board-workspace-hint"
-                className="catalog-select w-full"
+                className="catalog-select w-full rounded-control border border-border bg-surface-2 focus-visible:outline-none focus-visible:shadow-focus"
               >
                 <option value="">{tr(language, 'Select a workspace', 'انتخاب فضای کاری')}</option>
                 {workspaces.data?.map((workspace) => (

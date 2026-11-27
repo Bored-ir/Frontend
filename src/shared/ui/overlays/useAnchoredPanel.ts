@@ -7,6 +7,7 @@ export function useAnchoredPanel(
   anchorRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
   align: AnchorAlign = 'start',
+  { allowAnchorOverlap = false }: { allowAnchorOverlap?: boolean } = {},
 ): CSSProperties {
   const [style, setStyle] = useState<CSSProperties>({});
   useLayoutEffect(() => {
@@ -34,14 +35,21 @@ export function useAnchoredPanel(
       const below = Math.max(0, bottomEdge - rect.bottom - 8);
       const above = Math.max(0, rect.top - topEdge - 8);
       const flip = bounds.height > below && above > below;
+      // Taller composed pickers may use the viewport instead of clipping at their trigger.
+      const naturalHeight = Math.max(bounds.height, panel.scrollHeight);
+      const overlap = allowAnchorOverlap && naturalHeight > Math.max(above, below);
       const height = Math.min(bounds.height, flip ? above : below);
       const next: CSSProperties & { '--anchor-width': string } = {
         '--anchor-width': rect.width + 'px',
         position: 'fixed',
         left,
-        top: flip ? Math.max(topEdge, rect.top - height - 8) : Math.max(topEdge, rect.bottom + 8),
+        top: overlap
+          ? Math.max(topEdge, Math.min(rect.bottom + 8, bottomEdge - naturalHeight))
+          : flip
+            ? Math.max(topEdge, rect.top - height - 8)
+            : Math.max(topEdge, rect.bottom + 8),
         maxWidth: width,
-        maxHeight: Math.max(0, flip ? above : below),
+        maxHeight: Math.max(0, overlap ? bottomEdge - topEdge : flip ? above : below),
         overflowY: 'auto',
         zIndex: 60,
         direction: rtl ? 'rtl' : 'ltr',
@@ -63,6 +71,6 @@ export function useAnchoredPanel(
       window.visualViewport?.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('scroll', update);
     };
-  }, [open, anchorRef, panelRef, align]);
+  }, [open, anchorRef, panelRef, align, allowAnchorOverlap]);
   return style;
 }

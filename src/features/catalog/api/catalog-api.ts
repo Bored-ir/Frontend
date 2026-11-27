@@ -8,6 +8,7 @@ import {
   boardSchema,
   statusSchema,
   activityPageSchema,
+  entityId,
   workspaceCreateSchema,
   boardCreateSchema,
   type CreateWorkspacePayload,
@@ -103,6 +104,24 @@ export function mapBoard(dto: BoardDto): BoardSummary {
     isArchived: dto.is_archived,
   };
 }
+async function loadActivityPage(
+  id: number,
+  pagination: { limit: number; offset: number },
+  signal: AbortSignal,
+) {
+  const dto = await validatedRequest(
+    activityPageSchema,
+    `/api/boards/${entityId.parse(id)}/activities/`,
+    {
+      query: pagination,
+      signal,
+    },
+  );
+  if (dto.offset !== pagination.offset || dto.results.some((item) => item.board_id !== id))
+    throw new ContractError();
+  return dto;
+}
+
 export const catalogApi = {
   async workspaces(search = '', sort: 'recent' | 'most_board' = 'recent', signal?: AbortSignal) {
     return (
@@ -152,13 +171,9 @@ export const catalogApi = {
     if (dto.board_id !== id) throw new ContractError();
     return dto;
   },
+  activityPage: loadActivityPage,
   async activities(id: number, signal: AbortSignal) {
-    const dto = await validatedRequest(activityPageSchema, `/api/boards/${id}/activities/`, {
-      query: { limit: 5, offset: 0 },
-      signal,
-    });
-    if (dto.results.some((item) => item.board_id !== id)) throw new ContractError();
-    return dto.results;
+    return (await loadActivityPage(id, { limit: 5, offset: 0 }, signal)).results;
   },
   async createWorkspace(input: CreateWorkspacePayload) {
     return mapWorkspace(

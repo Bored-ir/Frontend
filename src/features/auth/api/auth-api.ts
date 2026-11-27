@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { clearSession, establishSession, getRefreshToken } from '../../../shared/api/session';
+import {
+  clearSession,
+  establishSession,
+  getRefreshToken,
+  getSession,
+} from '../../../shared/api/session';
 export { getAccessToken, getRefreshToken } from '../../../shared/api/session';
 import { ApiHttpError, apiRequest } from '../../../shared/api/http';
 import { normalizeOtpDigits } from '../lib/validate-signup';
@@ -106,6 +111,7 @@ export function clearAuthTokens() {
   clearSession();
 }
 export async function logout() {
+  const revision = getSession().revision;
   const refresh = getRefreshToken();
   try {
     if (refresh)
@@ -115,7 +121,7 @@ export async function logout() {
         auth: 'protected',
       });
   } finally {
-    clearSession();
+    if (getSession().revision === revision) clearSession();
   }
 }
 

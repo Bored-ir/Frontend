@@ -15,28 +15,49 @@ type RetrospectiveBoardOptions = {
   reactionActors?: Record<RetrospectiveRole, RetrospectiveReactionUser>;
 };
 
-export function useRetrospectiveBoard({
-  startEmpty = false,
-  initialColumns: sourceColumns = initialColumns,
-  reactionActors = mockReactionActors,
-}: RetrospectiveBoardOptions = {}) {
-  const [columns, setColumns] = useState<RetrospectiveColumn[]>(() =>
-    startEmpty
-      ? []
-      : sourceColumns.map((column) => ({
-          ...column,
-          cards: column.cards.map((card) => ({
-            ...card,
-            ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
-            reactions: { ...card.reactions },
-            reactionUsers: {
-              like: [...card.reactionUsers.like],
-              dislike: [...card.reactionUsers.dislike],
-            },
-          })),
-        })),
-  );
-  const [accessMode, setAccessMode] = useState<DeveloperAccessMode>('edit');
+function cloneColumns(sourceColumns: RetrospectiveColumn[]) {
+  return sourceColumns.map((column) => ({
+    ...column,
+    cards: column.cards.map((card) => ({
+      ...card,
+      ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
+      reactions: { ...card.reactions },
+      reactionUsers: {
+        like: [...card.reactionUsers.like],
+        dislike: [...card.reactionUsers.dislike],
+      },
+    })),
+  }));
+}
+
+export function useRetrospectiveBoard(
+  {
+    startEmpty = false,
+    initialColumns: sourceColumns = initialColumns,
+    reactionActors = mockReactionActors,
+  }: RetrospectiveBoardOptions = {},
+  scope = 'preview',
+) {
+  const [columnsBySprint, setColumnsBySprint] = useState<Record<string, RetrospectiveColumn[]>>({});
+  const [accessBySprint, setAccessBySprint] = useState<Record<string, DeveloperAccessMode>>({});
+
+  const initial = startEmpty ? [] : cloneColumns(sourceColumns);
+  const columns = columnsBySprint[scope] ?? initial;
+  const accessMode = accessBySprint[scope] ?? 'edit';
+
+  function setColumns(update: (current: RetrospectiveColumn[]) => RetrospectiveColumn[]) {
+    setColumnsBySprint((current) => ({
+      ...current,
+      [scope]: update(current[scope] ?? initial),
+    }));
+  }
+
+  function setAccessMode(mode: DeveloperAccessMode) {
+    setAccessBySprint((current) => ({
+      ...current,
+      [scope]: mode,
+    }));
+  }
 
   function addColumn(title: string, firstComment: string, role: RetrospectiveRole) {
     const columnId = `column-${crypto.randomUUID()}`;

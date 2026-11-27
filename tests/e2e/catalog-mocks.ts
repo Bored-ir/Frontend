@@ -14,6 +14,12 @@ import {
   boardCreateSchema,
   workspaceCreateSchema,
 } from '../../src/features/catalog/api/catalog-schemas';
+import {
+  testFilterOptions,
+  testMembers,
+  testKanban,
+  testStatus,
+} from '../../src/features/boards/api/board-test-fixtures';
 
 // Synthetic JWT-shaped value for deterministic browser tests. No live credentials are used.
 const syntheticAccess = `synthetic.${btoa(JSON.stringify({ user_id: 1 }))}.synthetic`;
@@ -136,17 +142,38 @@ export async function installCatalogMocks(page: Page) {
         );
       return respond({ ...workspaceDetail, ...workspace });
     }
-    const boardMatch = /^\/api\/boards\/(\d+)\/(status\/|activities\/)?$/.exec(path);
+    const boardMatch =
+      /^\/api\/boards\/(\d+)\/(status\/|activities\/|lists\/|filters\/|members\/|card-labels\/)?$/.exec(
+        path,
+      );
     if (boardMatch) {
       const id = Number(boardMatch[1]);
       const board = state.boards.find((item) => item.id === id);
       if (!board) return respond({ detail: 'Board not found' }, 404);
+      if (boardMatch[2] === 'card-labels/') return respond([]);
+      if (boardMatch[2] === 'members/') return respond(testMembers);
+      if (boardMatch[2] === 'lists/')
+        return respond({
+          board: {
+            ...testKanban.board,
+            id,
+            name: board.name,
+            current_sprint_number: board.current_sprint_number,
+          },
+          lists: [],
+        });
+      if (boardMatch[2] === 'filters/')
+        return respond({ ...testFilterOptions, board_id: id, board_name: board.name });
       if (boardMatch[2] === 'status/') {
         if (state.statusFailures.includes(id)) return respond({ detail: 'Statistics denied' }, 403);
         return respond({
+          ...testStatus,
           ...status,
           board_id: id,
           board_name: board.name,
+          sprint_number: Number(
+            url.searchParams.get('sprint_number') ?? board.current_sprint_number,
+          ),
           board_progress:
             id === 22
               ? { total_cards: 90, completed_cards: 0, percentage: 0 }
@@ -158,8 +185,8 @@ export async function installCatalogMocks(page: Page) {
           return respond({ detail: 'Activity unavailable' }, 503);
         return respond({
           count: 1,
-          limit: 5,
-          offset: 0,
+          limit: Number(url.searchParams.get('limit') ?? 50),
+          offset: Number(url.searchParams.get('offset') ?? 0),
           results: [{ ...activity, board_id: id, description: `Created a card in ${board.name}` }],
         });
       }
@@ -174,10 +201,17 @@ export async function loginToCatalog(page: Page, destination = '/home') {
   await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${destination.replace(/[?]/g, '\\?')}$`));
+  const isBoard = /^\/boards\/\d+(?:\/(?:retrospective|burndown|logs))?\/?(?:\?|$)/.test(
+    destination,
+  );
+  await expect(page).toHaveURL((actual) => {
+    const expected = new URL(destination, actual.origin);
+    if (isBoard && !expected.searchParams.has('sprint')) actual.searchParams.delete('sprint');
+    return actual.pathname + actual.search === expected.pathname + expected.search;
+  });
 }
 export async function catalogNavigate(page: Page, label: string) {
-  await expect(page.locator('.home-layout')).toBeVisible();
+  await expect(page.getByRole('main')).toBeVisible();
   const mobile = page.getByRole('button', { name: 'Open navigation', exact: true });
   if (await mobile.isVisible()) {
     await mobile.click();

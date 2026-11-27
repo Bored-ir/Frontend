@@ -26,7 +26,7 @@ function formForDate(date: string, efforts: readonly DailyEffortRecord[]): Daily
     : blankForm(date);
 }
 
-export function useBurndownBoard(emptyMode = false) {
+export function useBurndownBoard(emptyMode = false, selectedSprintId?: string) {
   const [sprintId, setSprintId] = useState(initialSprintId);
   const [selectedDate, setSelectedDate] = useState(() => {
     const sprint = burndownSprints.find((item) => item.id === initialSprintId);
@@ -66,6 +66,10 @@ export function useBurndownBoard(emptyMode = false) {
     setSelectedDate(date);
     setMemberFilter('');
     setForm(formForDate(date, activeEffortsBySprint[nextSprint.id] ?? noEfforts));
+  }
+
+  if (selectedSprintId !== undefined && selectedSprintId !== sprintId) {
+    changeSprint(selectedSprintId);
   }
 
   function changeDate(date: string) {

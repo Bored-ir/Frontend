@@ -11,7 +11,7 @@ screen. It does not establish server integration or Figma/rubric certification.
 Run `bun run dev` and open `/sprint-board`. Both original kit headers link to the board.
 `?theme=dark` and `?theme=light` choose Graphite Sunset and Warm Stone on entry; subsequent changes
 use the existing saved theme preference. `?lang=fa` starts Persian/RTL. The header language button
-switches between English and Persian. `?task=kb-101` opens a reference task on entry.
+switches between English and Persian. `?task=101` opens a reference task on entry.
 
 - Use the header navigation button to collapse the initial desktop FloatingSidebar to the sidebar
   gallery's **76 px** icon rail. Its named links, tooltips, workspace and profile menus remain usable.
@@ -34,7 +34,7 @@ switches between English and Persian. `?task=kb-101` opens a reference task on e
   mobile actions preselect their list. Required title/list, non-negative finite points, localized
   digits and non-empty subtask titles are validated without clearing the draft. Title length is a
   documented prototype input limit of 160 characters, not a claimed backend constraint. Empty points
-  remain null. Due dates are local Gregorian date-only values, never inferred UTC instants.
+  remain null. Deadlines use the shared Gregorian calendar with an explicit time. Existing offsets and subminute precision survive unrelated edits; a new deadline uses the displayed browser timezone.
 - Subtasks are optional checklist steps inside the parent card, with a title and completion flag.
   They are not separate board cards and do not have independent assignees or statuses. The creation
   form explains this explicitly; checking all items does not automatically move the parent to Done.
@@ -89,14 +89,15 @@ completion metadata and movement behavior.
 
 The expanded navigation uses the shared glass variant directly: 42% white / 48% graphite fills,
 24 px blur, 150% saturation, frosted workspace/profile controls and a translucent selected link.
-Its full-height shell follows `develop`; desktop width is 264 px (240 px on tablet), collapsing to
-the existing 76 px rail. Board-specific sizing lives in `src/app/styles/sprint-board-navigation.css`.
+Its full-height shell follows `develop`; the current reference density uses 208 px desktop navigation
+(192 px on tablet), collapsing to the existing 76 px rail. Board-specific sizing lives in
+`src/app/styles/sprint-board.css` and `src/app/styles/sprint-board-navigation.css`.
 The obsolete shared `layout="board"` mode and its dense, opaque selection overrides were removed.
 
 List containers use `KanbanColumn surface="glass"` on desktop and mobile. Docked details now honor
 `SidePanel surface="glass"`; the centered dossier uses the existing stronger glass-modal surface.
 Metadata, comments and checklist fields reuse shared glass controls. Status and due-date controls
-span full rows, with status names wrapping instead of truncating or crowding the dropdown arrow.
+share the compact metadata grid; long values wrap while preserving their labels and dropdown affordance.
 
 Board typography uses three scoped sizes: 12 px metadata, 14 px controls/column headings and
 16 px body/card titles, with larger page headings. Task forms and details follow the same readable
@@ -136,7 +137,7 @@ the user's publication instruction. Coupling and visual fixes are kept in a sepa
 Publication targets `feature/sprint-board` only; integration-branch merging and release remain human
 decisions.
 
-- Desktop columns and their cards share available space equally, with a **216 px column minimum**.
+- Desktop columns and their cards share available space equally, with a **160 px column minimum**.
   Adding lists or opening details reduces spare space; columns stop shrinking at that minimum.
   The board viewport owns horizontal/vertical overflow; trackpad, native Shift+wheel, scrollbar and
   touch panning remain available. The plus stays after the ordered columns. Mobile retains one
@@ -281,17 +282,59 @@ src/features/tasks/lib/.gitkeep
 src/features/tasks/types/.gitkeep
 ```
 
-## API integration mode (2026-11-12)
+## Current API integration (2026-11-21)
 
-The local-only scope above now describes the deliberately enabled `?mode=demo` route. Default
-`/sprint-board` uses an owned-board chooser, and `?board=<integer>` loads a specific backend board.
-Approved visual presentation remains the existing prototype; this work adds data/state adaptations,
-not new design approval. Read-only API tasks retain selection/details/dossier and display actual
-priority, single category, assignee summary, integer-derived KB key and ISO timestamps. Task writes
-and My Work are visibly unavailable; list create/name/position/delete use documented endpoints.
-Server status supplies all API progress/capacity/timing, including unlimited/null capacity.
+The local-only scope above describes explicit `?mode=demo`. Authenticated `/boards/:id` and
+`/sprint-board?board=<id>` load API-backed Kanban, with an owned-board chooser at `/sprint-board`.
+Existing authorized presentation is reused; this does not establish approved clickable Figma evidence.
+Task CRUD/movement/duplicate forms, labels, checklists and comments use documented endpoints.
 
-Demo retains creation, duplicate form, editing, checklists, comments and pointer/keyboard ordering.
-It now uses six priorities, integer-derived IDs, one category, integer estimates and explicit ISO
-date-time input. Dates keep offsets and are not rewritten during unrelated edits. Reload resets all
-demo changes. See [contract](../api-contract.md), [gaps](../api-gaps.md) and [all endpoint coverage](../api-coverage.md).
+Completion/reopening is an explicit card action independent of lists, labels and timestamps. Moving
+or renaming lists does not complete/reopen cards. Management is based on real owner identity or
+server dashboard access, never task assignment. The maintainer explicitly approved ordinary-member
+checklist toggling on 2026-11-21 in this session. Members can toggle item completion and comment;
+checklist content/estimates, task completion and task/list writes remain management actions.
+This resolves the affected FS/API permission conflict without editing AGENTS.md.
+
+Full roster reads appear in create/edit/details even when no cards match. The member_id/user-ID
+mapping remains unresolved: adding/replacing assignments is visibly gated, as accepted by the
+maintainer. Existing multiple assignments are preserved; explicit empty assignment arrays clear them.
+Duplicates exclude assignments while the mapping is unresolved, along with checklist/comments and
+completion history. Markdown is escaped plain text. My Work and unselected extras remain follow-ups.
+
+Home navigates to /home; identity/profile/logout reuse the existing app session and profile flow.
+Server denials preserve drafts and saved state. English/Persian, RTL and responsive presentation
+remain part of affected browser verification. See [contract](../api-contract.md),
+[gaps](../api-gaps.md), [coverage](../api-coverage.md) and [testing](../testing.md).
+
+## Reference layout and date controls — 2026-11-21
+
+The user supplied the updated Sprint Board collage in this conversation and requested alignment of
+**the whole board and task dialogs**, explicitly retaining **the glass look and existing themes**.
+The screenshot is the visual reference for this correction; no clickable Figma file/revision or new
+Figma approval is claimed. A private source copy is retained under `.local/references/`.
+
+Desktop navigation is 208 px (192 px on tablet), task details 280 px (272 px on tablet), and columns
+retain a 160 px minimum before local horizontal scrolling. This deliberate density update makes the
+four standard lists fit beside open details at normal desktop widths without shrinking text. Mobile
+keeps its single-list layout and useful touch targets. Existing palette tokens, glass fills, blur,
+sheens, theme persistence, real metrics, permission rules and backend behavior remain in use.
+The four metric rows are retained; no reference-only trend, velocity history or subscription is invented.
+
+Task dialogs use the shared glass surface, compact kit fields, real sprint context, and roster
+popovers rather than expanding the full roster inline. All members remain available on demand even
+on empty/filtered boards; assignment additions remain gated on the unresolved identity mapping.
+Create/edit and task details use the **same UI-kit DatePicker/DatePickerPopover**, with a kit time
+input composed beneath its calendar. No separate calendar or date dependency was introduced.
+Gregorian semantics remain unchanged in Persian; weekday order, labels and direction are localized.
+
+Day selection and time edits stay a draft until Apply. New deadlines require an explicit time.
+Existing source offsets and seconds/fractions are preserved unless the user changes the time;
+opening/applying an unchanged value sends no write. Clear explicitly commits null. An API denial
+retains the date/time draft for retry, while Escape discards it and restores the trigger focus.
+The shared popup also waits for async save before closing and restores focus once its trigger is
+re-enabled. Fields obey the same management capabilities as the rest of the task controls.
+
+API labels, optional estimates, title limits and post-creation checklist behavior follow the current
+contract. Stylized screenshot text such as AI refinement, 60-character limits or required estimates
+is not an additional product requirement. See the current verification in [testing](../testing.md).

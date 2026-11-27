@@ -1,6 +1,7 @@
 import { z } from 'zod/mini';
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { normalizeDigits } from '../../../shared/lib/normalize-digits';
+import { emptyCardFields, syncChecklistFields } from './card-defaults';
 import type { TaskColumnOption, TaskInput } from '../types/task-types';
 
 export type TaskDraft = Omit<TaskInput, 'points'> & { points: string };
@@ -28,11 +29,19 @@ export const taskPriorities = taskPriorityValues.map((value) => ({
 export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft {
   return initial
     ? {
+        ...emptyCardFields(),
         ...initial,
         title: initial.title,
         points: initial.points === null ? '' : String(initial.points),
         category: initial.category,
         checklist: initial.checklist.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        checklists: initial.checklists.map((group) => ({
+          ...group,
+          items: group.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        })),
+        memberIds: [...initial.memberIds],
+        labelIds: [...initial.labelIds],
+        attachments: [...initial.attachments],
       }
     : {
         title: '',
@@ -44,6 +53,7 @@ export function makeTaskDraft(columnId: string, initial?: TaskInput): TaskDraft 
         points: '',
         description: '',
         checklist: [],
+        ...emptyCardFields(),
       };
 }
 
@@ -52,6 +62,7 @@ export function validateTaskDraft(
   columns: readonly TaskColumnOption[],
   locale: 'en' | 'fa',
   example: boolean,
+  apiMode = false,
 ): TaskErrors {
   const fa = locale === 'fa';
   const errors: TaskErrors = {};
@@ -61,17 +72,19 @@ export function validateTaskDraft(
       : example
         ? 'Enter an example task title.'
         : 'Enter a task title.';
-  else if (!example && draft.title.trim().length > 160)
+  else if (!example && draft.title.trim().length > (apiMode ? 255 : 160))
     errors.title = fa
       ? 'عنوان باید حداکثر ۱۶۰ نویسه باشد.'
-      : 'Keep the task title within 160 characters.';
+      : `Keep the task title within ${apiMode ? 255 : 160} characters.`;
   if (!columns.some((column) => column.id === draft.columnId))
     errors.columnId = fa ? 'یک فهرست موجود را انتخاب کنید.' : 'Choose an available list.';
   const value = normalizeDigits(draft.points).trim();
-  if (value && (!Number.isSafeInteger(Number(value)) || Number(value) < 0))
+  if (value && (!Number.isSafeInteger(Number(value)) || Number(value) < (apiMode ? 1 : 0)))
     errors.points = fa
       ? 'امتیاز باید عدد صحیح نامنفی باشد.'
-      : 'Enter a non-negative integer number of points.';
+      : apiMode
+        ? 'Enter a positive integer number of points.'
+        : 'Enter a non-negative integer number of points.';
   if (draft.dueDate && !z.iso.datetime({ offset: true }).safeParse(draft.dueDate).success)
     errors.dueDate = fa
       ? 'تاریخ و زمان را همراه منطقهٔ زمانی وارد کنید.'
@@ -84,12 +97,23 @@ export function validateTaskDraft(
 }
 
 export function taskInputFromDraft(draft: TaskDraft): TaskInput {
+  const checklist = draft.checklist.map((item) => ({ ...item, label: item.label.trim() }));
+  const synced = syncChecklistFields({
+    checklist,
+    checklists: draft.checklists,
+  });
   return {
+    ...emptyCardFields(),
     ...draft,
     title: draft.title.trim(),
     description: draft.description.trim(),
     points: draft.points.trim() ? Number(normalizeDigits(draft.points)) : null,
-    checklist: draft.checklist.map((item) => ({ ...item, label: item.label.trim() })),
+    ...synced,
+    memberIds: draft.memberIds.length
+      ? draft.memberIds
+      : draft.assigneeId
+        ? [draft.assigneeId]
+        : [],
   };
 }
 
