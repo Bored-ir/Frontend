@@ -118,6 +118,14 @@ export function TrashIcon(props: IconProps) {
   );
 }
 
+export function PencilIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m14 5 5 5M4 20l4-1 12-12a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16l-1 4Z" />
+    </svg>
+  );
+}
+
 export function QuestionIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -261,7 +269,6 @@ export function MoonIcon(props: IconProps) {
   );
 }
 
-
 export function BoardIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -327,21 +334,21 @@ export function FilterIcon(props: IconProps) {
     </svg>
   );
 }
-export function SunIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" />
-    </svg>
-  );
-}
-export function MoonIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" />
-    </svg>
-  );
-}
+// export function SunIcon(props: IconProps) {
+//   return (
+//     <svg {...base(props)}>
+//       <circle cx="12" cy="12" r="4" />
+//       <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" />
+//     </svg>
+//   );
+// }
+// export function MoonIcon(props: IconProps) {
+//   return (
+//     <svg {...base(props)}>
+//       <path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" />
+//     </svg>
+//   );
+// }
 export function ExpandIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

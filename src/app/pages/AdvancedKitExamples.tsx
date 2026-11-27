@@ -319,7 +319,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
 
       <ExampleSection
         title="10. Persian and RTL"
-        description="Long-content and mixed-direction examples. Gregorian dates use Persian formatting; a Jalali product calendar remains a separate product decision."
+        description="Long-content and mixed-direction examples. This Gregorian picker uses Persian formatting; the sprint date picker section also demonstrates the Solar Hijri calendar."
         surface={surface}
       >
         <div lang="fa" dir="rtl" className="space-y-4">
@@ -362,6 +362,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
               onCheckedChange={setRtlSwitch}
             />
             <DatePickerPopover
+              surface={surface}
               value={date}
               onChange={setDate}
               locale="fa-IR"

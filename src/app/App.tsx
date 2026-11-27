@@ -5,9 +5,14 @@ import { BurndownPreview } from '../features/burndown/dev/BurndownPreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
-import { navigate, usePathname } from '../shared/hooks/usePathname';
+import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+const CatalogApp = lazy(() =>
+  import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
+);
+import { ProfilePage } from '../features/profile/components/ProfilePage';
+import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
 import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
 
 const SidebarPreviewPage = lazy(() =>
@@ -48,11 +53,8 @@ export function App() {
     return <UiKitDemoPage />;
   }
 
-  if (pathname === '/ui-kit-glass') {
-    return <GlassKitDemoPage />;
-  }
-
-  if (pathname === '/sprint-board') {
+  const sprintWorkspace = parseSprintWorkspacePath(pathname);
+  if (pathname === '/sprint-board' || sprintWorkspace) {
     return (
       <Suspense
         fallback={
@@ -61,9 +63,42 @@ export function App() {
           </main>
         }
       >
-        <SprintBoardPage />
+        <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
       </Suspense>
     );
+  }
+
+  if (
+    pathname === '/home' ||
+    pathname === '/workspaces' ||
+    pathname.startsWith('/workspaces/') ||
+    pathname === '/boards' ||
+    pathname.startsWith('/boards/')
+  ) {
+    return (
+      <Suspense
+        fallback={
+          <main role="status" className="p-6 text-text">
+            Loading…
+          </main>
+        }
+      >
+        <CatalogApp />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/profile') {
+    return <ProfilePage />;
+  }
+
+  const otherUserProfileMatch = pathname.match(/^\/users\/([^/]+)$/);
+  if (otherUserProfileMatch?.[1]) {
+    return <OtherUserProfilePage userId={otherUserProfileMatch[1]} />;
+  }
+
+  if (pathname === '/ui-kit-glass') {
+    return <GlassKitDemoPage />;
   }
 
   if (pathname === '/ui-kit-header') {

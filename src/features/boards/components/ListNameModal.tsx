@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { ApiError } from '../../../shared/api/http';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { TextInput } from '../../../shared/ui/primitives/Input';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -64,11 +65,12 @@ export function ListNameModal({
           try {
             await onSave(name.trim());
             onClose();
-          } catch {
+          } catch (error) {
+            const detail = error instanceof ApiError ? `${error.message} ` : '';
             setError(
               locale === 'fa'
                 ? 'ذخیره انجام نشد. نام حفظ شده؛ دوباره تلاش کنید.'
-                : 'Could not save the list. Your name is preserved; please try again.',
+                : `Could not save the list. ${detail}Your name is preserved; please try again.`,
             );
           } finally {
             submitting.current = false;

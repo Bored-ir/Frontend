@@ -1,3 +1,11 @@
+import { z } from 'zod';
+import {
+  clearSession,
+  establishSession,
+  getRefreshToken,
+  getSession,
+} from '../../../shared/api/session';
+export { getAccessToken, getRefreshToken } from '../../../shared/api/session';
 import { ApiHttpError, apiRequest } from '../../../shared/api/http';
 import { normalizeOtpDigits } from '../lib/validate-signup';
 import { normalizePhoneDigits } from '../lib/validate-login';
@@ -35,11 +43,12 @@ export type LoginRequestDto = {
   password: string;
 };
 
-export type LoginResponseDto = {
-  phone: string;
-  access?: string;
-  refresh?: string;
-};
+const loginResponseSchema = z.object({
+  message: z.string().optional(),
+  access: z.string().min(1),
+  refresh: z.string().min(1),
+});
+export type LoginResponseDto = z.infer<typeof loginResponseSchema>;
 
 /** Observed live GET /api/accounts/captcha/ body (schema response body is incomplete). */
 export type CaptchaResponseDto = {
@@ -98,20 +107,22 @@ export type ResetPasswordResponseDto = {
   phone: string;
 };
 
-let memoryAccessToken: string | null = null;
-let memoryRefreshToken: string | null = null;
-
-export function getAccessToken(): string | null {
-  return memoryAccessToken;
+export function clearAuthTokens() {
+  clearSession();
 }
-
-export function getRefreshToken(): string | null {
-  return memoryRefreshToken;
-}
-
-export function clearAuthTokens(): void {
-  memoryAccessToken = null;
-  memoryRefreshToken = null;
+export async function logout() {
+  const revision = getSession().revision;
+  const refresh = getRefreshToken();
+  try {
+    if (refresh)
+      await apiRequest('/api/accounts/logout/', {
+        method: 'POST',
+        body: { refresh },
+        auth: 'protected',
+      });
+  } finally {
+    if (getSession().revision === revision) clearSession();
+  }
 }
 
 /** Prefer same-origin `/captcha/...` so the Vite proxy can serve the image in local dev. */
@@ -127,8 +138,7 @@ export function toCaptchaImageUrl(imageUrl: string): string {
   return imageUrl.replace(/^http:\/\//i, 'https://');
 }
 
-function toLoginUser(dto: LoginResponseDto, fallbackPhone: string): AuthUser {
-  const phone = dto.phone || fallbackPhone;
+function toLoginUser(phone: string): AuthUser {
   return {
     id: phone,
     displayName: phone,
@@ -187,15 +197,22 @@ export const authApi: AuthApi = {
     };
 
     try {
-      const dto = await apiRequest<LoginResponseDto>('/api/accounts/login/', {
+      const response = await apiRequest('/api/accounts/login/', {
         method: 'POST',
         body,
       });
 
-      memoryAccessToken = typeof dto.access === 'string' ? dto.access : null;
-      memoryRefreshToken = typeof dto.refresh === 'string' ? dto.refresh : null;
-
-      return { ok: true, user: toLoginUser(dto, phone) };
+      const parsed = loginResponseSchema.safeParse(response);
+      if (!parsed.success) {
+        clearSession();
+        return {
+          ok: false,
+          code: 'network',
+          message: 'The login response does not match the API contract.',
+        };
+      }
+      establishSession(parsed.data);
+      return { ok: true, user: toLoginUser(phone) };
     } catch (error) {
       const mapped = mapHttpFailure(error, 'Invalid phone number or password.');
       if (mapped) {

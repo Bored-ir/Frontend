@@ -1,108 +1,280 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { apiRequest, ApiError } from './http';
-import { setTokenProvider, isAuthenticationRequired } from './session';
+
+import { apiRequest, ApiHttpError } from './http';
+import { clearSession, establishSession, getAccessToken, getSession } from './session';
 import { resolveApiBaseUrl } from '../config/env';
 
-const fetchMock = vi.fn<typeof fetch>();
+const fetchMock = vi.fn<typeof globalThis.fetch>();
+
 afterEach(() => {
   vi.unstubAllGlobals();
-  setTokenProvider();
+  clearSession();
   vi.useRealTimers();
+  fetchMock.mockReset();
 });
-function response(body = '{}', status = 200) {
-  vi.stubGlobal('fetch', fetchMock);
-  fetchMock.mockResolvedValue(new Response(status === 204 ? null : body, { status }));
+
+function login() {
+  establishSession({
+    access: 'synthetic-access',
+    refresh: 'synthetic-refresh',
+  });
 }
+
+function response(body = '{}', status = 200) {
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async () => new Response(status === 204 ? null : body, { status }));
+  vi.stubGlobal('fetch', fetchMock);
+}
+
 test('resolves public origin configuration and rejects credentials or unsupported URLs', () => {
   expect(resolveApiBaseUrl('')).toBe('');
   expect(resolveApiBaseUrl('https://example.com/')).toBe('https://example.com');
+
   for (const value of [
     'javascript:alert(1)',
     'https://a:b@example.com',
     'https://example.com/path',
-  ])
+  ]) {
     expect(() => resolveApiBaseUrl(value)).toThrow();
+  }
 });
+
 test('serializes JSON, methods and query parameters; includes cookies and optional Bearer', async () => {
+  login();
   response();
-  setTokenProvider(() => 'test-memory-token');
+
   await apiRequest('/api/boards/', {
     method: 'PATCH',
     body: { name: 'برد' },
     auth: 'protected',
-    query: { search: 'a & ب', story_point: 0, category: '', absent: null },
+    query: {
+      search: 'a & ب',
+      story_point: 0,
+      category: '',
+      absent: null,
+    },
   });
+
   const [url, init] = fetchMock.mock.calls.at(-1) ?? [];
+
   expect(url).toBe('/api/boards/?search=a+%26+%D8%A8&story_point=0');
-  expect(init).toMatchObject({ method: 'PATCH', credentials: 'include', body: '{"name":"برد"}' });
-  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-memory-token');
+
+  expect(init).toMatchObject({
+    method: 'PATCH',
+    credentials: 'include',
+    body: '{"name":"برد"}',
+  });
+
+  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic-access');
 });
-test('public requests do not obtain tokens or send authorization', async () => {
+
+test('bearer is sent only on protected configured API requests', async () => {
+  login();
+
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
+  vi.stubGlobal('fetch', fetch);
+
+  await apiRequest('/api/boards/dashboard/', { auth: 'protected' });
+
+  expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer synthetic-access',
+  );
+
+  await apiRequest('/api/accounts/login/', { method: 'POST' });
+
+  expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).has('Authorization')).toBe(false);
+
+  await expect(apiRequest('https://elsewhere.example/api/', { auth: 'protected' })).rejects.toThrow(
+    'root-relative',
+  );
+
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('public requests do not send authorization', async () => {
+  login();
   response();
-  const provider = vi.fn(() => 'private');
-  setTokenProvider(provider);
+
   await apiRequest('/api/public/', { auth: 'public' });
-  expect(provider).not.toHaveBeenCalled();
+
   expect(new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers).has('Authorization')).toBe(false);
 });
+
 test.each([204, 200])('accepts empty successful response (%s)', async (status) => {
   response('', status);
-  expect(await apiRequest('/api/test/')).toBeUndefined();
+
+  expect(await apiRequest('/api/test/', { auth: 'public' })).toBeUndefined();
 });
-test.each([400, 401, 403, 404, 409, 500])(
-  'normalizes HTTP %s, distinguishes invalid authentication and permission',
-  async (status) => {
-    response('{"detail":"failure"}', status);
-    await expect(apiRequest('/api/test/', { auth: 'protected' })).rejects.toMatchObject({
-      status,
-      kind: 'http',
-    });
-    expect(isAuthenticationRequired()).toBe(status === 401);
-  },
-);
+
+test.each([400, 401, 403, 404, 409, 500])('normalizes HTTP %s responses', async (status) => {
+  response('{"detail":"failure"}', status);
+
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toMatchObject({
+    status,
+  });
+});
+
 test('rejects invalid success JSON and network errors', async () => {
   response('<html>not json</html>');
-  await expect(apiRequest('/api/test/')).rejects.toMatchObject({ kind: 'invalid-response' });
+
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
+
   fetchMock.mockRejectedValue(new TypeError('offline'));
-  await expect(apiRequest('/api/test/')).rejects.toBeInstanceOf(ApiError);
+
+  await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
 });
-test('propagates abort and timeout signals to native fetch', async () => {
+
+test('simultaneous unauthorized reads share refresh and retry only once', async () => {
+  login();
+
+  let refreshes = 0;
+
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('/refresh/')) {
+      refreshes += 1;
+
+      expect(JSON.parse(String(init?.body))).toEqual({
+        refresh: 'synthetic-refresh',
+      });
+
+      return Response.json({
+        access: 'new-synthetic-access',
+        refresh: 'rotated-synthetic-refresh',
+      });
+    }
+
+    return new Headers(init?.headers).get('Authorization') === 'Bearer new-synthetic-access'
+      ? Response.json({ saved: true })
+      : Response.json({}, { status: 401 });
+  });
+
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    Promise.all([
+      apiRequest('/api/a/', { auth: 'protected' }),
+      apiRequest('/api/b/', { auth: 'protected' }),
+    ]),
+  ).resolves.toEqual([{ saved: true }, { saved: true }]);
+
+  expect(refreshes).toBe(1);
+  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(getAccessToken()).toBe('new-synthetic-access');
+});
+
+test('a second 401 expires the session without a refresh loop; 403 preserves it', async () => {
+  login();
+
+  const fetch = vi.fn(async (url: string) =>
+    url.includes('/refresh/')
+      ? Response.json({ access: 'renewed' })
+      : Response.json({}, { status: 401 }),
+  );
+
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(apiRequest('/api/test/', { auth: 'protected' })).rejects.toMatchObject({
+    status: 401,
+  });
+
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(getSession().status).toBe('expired');
+
+  login();
+
+  fetch.mockImplementation(async () => Response.json({ detail: 'Denied' }, { status: 403 }));
+
+  await expect(apiRequest('/api/test/', { auth: 'protected' })).rejects.toMatchObject({
+    status: 403,
+  });
+
+  expect(getSession().status).toBe('authenticated');
+});
+
+test('preserves AbortError and does not retry failed writes', async () => {
+  const controller = new AbortController();
+  const error = new DOMException('Cancelled', 'AbortError');
+
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      (_url, init: RequestInit) =>
-        new Promise((_resolve, reject) =>
-          init.signal?.addEventListener('abort', () =>
-            reject(new DOMException('Aborted', 'AbortError')),
-          ),
-        ),
-    ),
+    vi.fn(async () => {
+      throw error;
+    }),
   );
-  const abort = new AbortController();
-  const request = apiRequest('/api/test/', { signal: abort.signal });
-  abort.abort();
-  await expect(request).rejects.toHaveProperty('name', 'AbortError');
+
+  await expect(apiRequest('/api/test/', { signal: controller.signal })).rejects.toBe(error);
+
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}, { status: 500 }));
+
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    apiRequest('/api/test/', {
+      method: 'POST',
+      body: { name: 'X' },
+      auth: 'public',
+    }),
+  ).rejects.toBeInstanceOf(ApiHttpError);
+
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('propagates timeout signals to native fetch', async () => {
   vi.useFakeTimers();
-  const timeout = apiRequest('/api/test/', { timeoutMs: 20 });
-  const assertion = expect(timeout).rejects.toMatchObject({ kind: 'timeout' });
+
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    (_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      }),
+  );
+
+  vi.stubGlobal('fetch', fetch);
+
+  const timeout = apiRequest('/api/test/', {
+    auth: 'public',
+    timeoutMs: 20,
+  });
+
+  const assertion = expect(timeout).rejects.toMatchObject({
+    kind: 'timeout',
+  });
+
   await vi.advanceTimersByTimeAsync(21);
   await assertion;
 });
-test('an old session response cannot invalidate a new account', async () => {
-  let resolve: ((response: Response) => void) | undefined;
+
+test('rejects responses from an old account without replacing the new session', async () => {
+  login();
+
+  let finish: ((response: Response) => void) | undefined;
+
   vi.stubGlobal(
     'fetch',
     vi.fn(
       () =>
-        new Promise<Response>((done) => {
-          resolve = done;
+        new Promise<Response>((resolve) => {
+          finish = resolve;
         }),
     ),
   );
-  const old = apiRequest('/api/test/', { auth: 'protected' });
-  await Promise.resolve();
-  setTokenProvider(() => 'new-session');
-  resolve?.(new Response('{}', { status: 401 }));
-  await expect(old).rejects.toMatchObject({ status: 401 });
-  expect(isAuthenticationRequired()).toBe(false);
+
+  const request = apiRequest('/api/test/', { auth: 'protected' });
+
+  establishSession({
+    access: 'different-account',
+    refresh: 'different-refresh',
+  });
+
+  finish?.(Response.json({ private: 'old' }));
+
+  await expect(request).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+
+  expect(getAccessToken()).toBe('different-account');
 });

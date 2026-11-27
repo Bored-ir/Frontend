@@ -2,6 +2,8 @@ import type { BurndownLanguage } from '../types/burndown';
 
 export const burndownCopy = {
   en: {
+    sampleNotice: 'Prototype · Sample data and local changes',
+    noSprintSample: 'No burndown sample is available for this sprint.',
     title: 'Sprint Burndown Chart',
     role: 'Preview role',
     sprint: 'Sprint',
@@ -78,6 +80,8 @@ export const burndownCopy = {
     csvFilename: 'burndown-contributions',
   },
   fa: {
+    sampleNotice: 'نسخهٔ آزمایشی · داده‌های نمونه و تغییرات محلی',
+    noSprintSample: 'برای این اسپرینت نمونهٔ نمودار فرسایش وجود ندارد.',
     allDates: 'همه تاریخ‌ها',
     today: 'امروز',
     pointsDone: 'امتیاز تکمیل‌شده',

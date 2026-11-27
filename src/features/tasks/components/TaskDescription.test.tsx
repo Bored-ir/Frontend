@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { TaskDescription } from './TaskDescription';
 import type { SprintTask } from '../types/task-types';
@@ -20,15 +20,23 @@ const first: SprintTask = {
   order: 100,
   priority: 'low',
   assigneeId: '',
-  dueDate: '',
+  memberIds: [],
+  labelIds: [],
+  startDate: null,
+  dueDate: null,
   category: '',
   points: null,
   checklist: [],
+  checklists: [],
+  attachments: [],
+  coverAttachmentId: null,
+  completed: false,
   comments: [],
+  activity: [],
 };
 const second = { ...first, id: 'second', description: 'Second description' };
 
-test('keeps drafts with their task and saves only the selected task, including empty descriptions', () => {
+test('keeps drafts with their task and saves only the selected task, including empty descriptions', async () => {
   const save = vi.fn();
   const props = { locale: 'en' as const, dossier: false, onSave: save };
   const view = render(<DescriptionExample {...props} task={first} />);
@@ -42,11 +50,12 @@ test('keeps drafts with their task and saves only the selected task, including e
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
   expect(save).toHaveBeenLastCalledWith('second', '');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Description saved.'));
   view.rerender(<DescriptionExample {...props} task={first} />);
   expect(screen.getByRole('textbox')).toHaveValue('First draft');
   fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
   expect(save).toHaveBeenLastCalledWith('first', 'First draft');
-  expect(screen.getByRole('status')).toHaveTextContent('saved for this session');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Description saved.'));
 });
 
 test('cancel discards the draft and returns to the unchanged description', () => {
@@ -60,4 +69,23 @@ test('cancel discards the draft and returns to the unchanged description', () =>
   expect(screen.getByRole('status')).toHaveTextContent('discarded');
   fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
   expect(screen.getByRole('textbox')).toHaveValue(first.description);
+});
+
+test('failed remote save preserves the description draft without success feedback', async () => {
+  render(
+    <DescriptionExample
+      task={first}
+      locale="en"
+      dossier={false}
+      onSave={async () => {
+        throw new Error('Permission changed');
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep this draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Permission changed'));
+  expect(screen.getByRole('textbox')).toHaveValue('Keep this draft');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

@@ -50,7 +50,8 @@ export const mockAuthApi: AuthApi = {
       ok: true,
       challenge: {
         captchaKey: MOCK_CAPTCHA_KEY,
-        captchaImageUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><text x="12" y="26" font-size="18">ABCD</text></svg>',
+        captchaImageUrl:
+          'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><text x="12" y="26" font-size="18">ABCD</text></svg>',
       },
     };
   },

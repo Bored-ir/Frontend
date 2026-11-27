@@ -1,57 +1,31 @@
 # Frontend API integration workflow
 
-This workflow was absent on `feature/sprint-board` at the start of the Sprint Board integration.
-The referenced `src/shared/api/http.ts`, `src/shared/config/env.ts`, authentication pages and Vite
-proxy entries were also absent. This change creates the requested shared paths and `apiRequest()`
-entry point; it does not replace an existing client or authentication implementation. The supplied
-AGENTS.md remains unchanged. The README remains unchanged as requested.
+Use the supplied KarBoard API (3).yaml with the current code, [contract](api-contract.md),
+[gaps](api-gaps.md) and [coverage](api-coverage.md). Older integration reports describe historical
+states and cannot establish current endpoint availability or live compatibility.
 
-This describes the implementation baseline. A later fetch found login/shared-transport additions
-on `origin/develop` (`d146c96`); follow the [develop compatibility review](sprint-board-api-report.md#j-develop-compatibility-review-2026-11-13)
-when combining the branches. Login's transport and token state require explicit reconciliation.
+1. Inspect the latest YAML operation prose, requests, response schemas and permissions together.
+   Record ambiguity rather than guessing identities or treating optional data as zero.
+2. Validate unknown responses in feature schemas; tolerate additive fields, reject malformed known
+   fields and use strict write schemas. Map DTOs to typed presentation models once.
+3. Use shared apiRequest and the existing memory-only session. Login establishes tokens; protected
+   401 refreshes once, 403 remains a denial, logout clears this account. Never inject a second token
+   provider or persist credentials. Public calls remain unauthenticated.
+4. Use the single ApiProvider QueryClient. Feature keys include session, board and filters. Forward
+   AbortSignals; clear private queries/mutations on account transitions and key private UI state.
+5. Gate each action through board capabilities and preserve permission checks in controllers as
+   well as forms, menus, pointer/keyboard drag. Resolve product/API permission conflicts explicitly.
+6. Serialize writes without automatic retry, reconcile canonical responses, then refetch affected
+   queries. A failed read after a confirmed save must offer read retry without replaying the write.
+   Preserve drafts on denial/network failure and distinguish saved state from pending UI.
+7. Fetch full roster independently of filtered cards. Do not equate membership/user identities;
+   assignment writes remain gated until the documented mapping exists. Completion uses the explicit
+   boolean independently of lists and timestamps.
+8. Run focused schemas/hooks/components, full appropriate local gates and affected mocked browser
+   flows against the production build. Real integration needs an authorized isolated environment.
+9. Update records and the ignored contributor handoff, inspect the full diff and leave reviewable
+   changes. No commits, pushes, PR submission, merges or deployment without explicit authorization.
 
-1. Inspect the supplied OpenAPI baseline and existing consumed contracts in [api-contract.md](api-contract.md).
-   Compare safe live behavior, then record discrepancies. An unexpected response does not authorize
-   inventing or coercing a different contract. Obtain backend-team agreement for ambiguous changes.
-2. Add focused Zod schemas in the consuming feature. Read schemas validate documented required/null
-   fields and ignore additive unknown keys. Writes use strict schemas to reject unsupported fields.
-   Parse errors name field paths without logging response contents.
-3. Map snake_case DTOs to presentation models in a feature adapter. Keep backend integer IDs;
-   presentation IDs are reversible decimal strings where the existing components need strings.
-4. Use `apiRequest()` for native Fetch, JSON, credentials, cancellation, timeout and normalized errors.
-   Mark protected calls explicitly. Public calls do not consult the optional token provider.
-5. Use application QueryClient and feature key factories/hooks. Include session scope, board ID and
-   every server filter. Do not copy server data into the demo reducer. Mutations are never retried
-   automatically. Reconcile confirmed list fields in matching caches, then invalidate that board's queries; preserve each filtered cache's card subset.
-6. Keep transient selection, dialogs, filters and form drafts local. Preserve failed drafts, show
-   meaningful errors and gate unsupported operations through board capabilities. Never fall back to fixtures.
-7. Test schemas/adapters/transport/hooks with Vitest and browser behavior with Playwright `page.route()`.
-   Label these tests mocked. Login → action → result integration remains a separate authorized test
-   stage; do not claim browser mocks prove backend permissions or authentication.
-8. Update contract, gap, dependency, testing and architecture records, inspect the full diff, and write
-   an ignored contributor handoff. Humans submit/review/merge/release; no automatic publication.
-
-Local setup uses Bun's committed lockfile and the existing Vite pipeline. Empty `VITE_API_BASE_URL`
-uses `/api/...`; Vite proxies `/api` and `/captcha` to `https://api.karboard.fpna.ir`. Existing
-loopback, strict-port, React and Tailwind settings remain. Preview/production do not use this proxy.
-
-The API defaults to cookie-compatible `credentials: 'include'`. Swagger documents JWT Bearer;
-`setTokenProvider()` allows an optional replaceable provider. Login/refresh/logout are deferred.
-The server's cookie/CSRF contract remains unverified; do not infer a CSRF cookie/header name. A host
-integrating cookie writes must supply the agreed header via shared request options and verify it
-with the backend. Do not disable CSRF or store credentials in URLs, Vite variables or localStorage.
-
-## Supplying an already obtained session
-
-The hosting authentication integration can import `setTokenProvider` from
-`src/shared/api/session.ts` and supply a closure returning the current access token (or null).
-The provider may be asynchronous. The token must come from an independently authorized login flow
-and stay in memory. Call `setTokenProvider()` again on login/logout/account changes to advance the
-cache scope and clear private data. Do not write the token into source, public environment, URL,
-console output or persistent storage. Protected cookie-only calls work with the default null provider;
-the server must independently support that session/CSRF arrangement.
-
-For local development only, an authorized developer can load `/src/shared/api/session.ts` through
-Vite's module loader and set the provider in that page's memory. No window-global token setter or
-credential form is shipped. A page reload discards the injection. The production bundle exposes no
-development credential interface. This is an integration seam, not an implemented login system.
+Bun owns the text lockfile; Vite explicitly runs under Bun. Empty VITE_API_BASE_URL uses root-relative
+/api paths; the development proxy forwards /api and /captcha. Preview/production do not use that
+proxy. Cookies/CSRF and deployment configuration require backend/infrastructure agreement.

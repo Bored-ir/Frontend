@@ -1,12 +1,18 @@
 # Bored frontend / KarBoard UI kit
 
-The reference-based, interactive Sprint Board prototype is available at `/sprint-board`, with links
-from both kit headers. Use `?theme=dark`, `?theme=light`, `?lang=fa` or `?task=kb-101` to inspect
-reference states. Lists, tasks, comments and checklist changes are local-only and reset on reload;
-no board/task API is connected. See the [Sprint Board guide](docs/product/sprint-board.md).
+Start at `/login`; successful login opens `/home`. The authenticated app includes workspace and
+board directories, workspace overview, board details and device-local favorites. See the
+[presentation walkthrough](docs/presentation.md) for the suggested route order and API/demo boundaries.
+
+The interactive Sprint Board prototype is available at `/sprint-board?mode=demo`. Add `&theme=dark`,
+`&theme=light`, `&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments
+and checklists reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
+authenticated session for board/task writes, independent completion/reopening, checklists and comments.
+The complete roster loads separately; assignment additions await documented roster user IDs. See the
+[Sprint Board guide](docs/product/sprint-board.md) and [API gaps](docs/api-gaps.md).
 
 React, TypeScript and Tailwind frontend, using the foundation from `main` and the original UI kit
-from `feature/ui-kit` (`b3cdc62`). Product screens and backend integration are pending.
+from `feature/ui-kit` (`b3cdc62`). Remaining integration gaps are documented per feature.
 
 The reusable component galleries are available at `/ui-kit` and `/ui-kit-glass`. They include
 metrics, progress, an accessible burndown chart, feedback/voting, checklist, activity, tables,
@@ -63,7 +69,7 @@ bun run dev
 - Full-height sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
   light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
   in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
-- `/` redirects to `/ui-kit`.
+- `/` redirects to `/login`.
 
 Both demos use the original shared controls, tokens and theme toggle. See the
 [component guide](src/shared/ui/README.md). Import shared components directly and supply content
@@ -121,3 +127,20 @@ Dependencies, toolchains, caches, reports, `dist/` and contributor handoffs rema
 text Bun lockfile as the only dependency lockfile in this repository. See [AGENTS.md](AGENTS.md),
 [architecture](docs/frontend-architecture.md), [testing](docs/testing.md) and
 [local development](docs/local-development.md).
+
+## Workspace and board directories
+
+The authenticated shell supports `/home`, `/workspaces`, `/boards`, `/boards/starred`,
+`/workspaces/:workspaceId` and `/boards/:boardId`. Log in first; JWT tokens stay in memory and a
+hard reload requires login again. All normal product routes use the configured API. `/boards/:id`
+opens that board’s API-backed Kanban view. `/sprint-board?board=<id>` remains available as a legacy
+entry point. No production fixture fallback exists.
+Stars are local device preferences scoped to a numeric account identity (session-only otherwise),
+not server favorites. Theme/language preferences are shared across pages and portaled dialogs.
+
+See [API contracts](docs/api-contract.md), [integration gaps](docs/api-gaps.md),
+[design adaptations](docs/product/catalog.md) and [verification](docs/testing.md).
+Mocked browser tests require no live account and create no real data. If pinned Chromium downloads
+are unavailable, the existing `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` option runs installed Chrome
+(document the actual version); provision FFmpeg for failure videos. This does not verify pinned
+Chromium or replace real backend integration evidence.

@@ -11,7 +11,9 @@ test('local prototype creates ordered lists and tasks with validation and resets
   isMobile,
 }, testInfo) => {
   await openBoard(page);
-  await page.locator('.sprint-add-list').click();
+  const addList = page.locator('.sprint-add-list');
+  await expect(addList).toHaveCSS('cursor', 'pointer');
+  await addList.click();
   const list = page.getByRole('dialog', { name: 'Add list', exact: true });
   await list.getByRole('button', { name: 'Add list', exact: true }).click();
   await expect(list.getByText('Enter a list name.')).toBeVisible();
@@ -22,9 +24,9 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(column).toContainText('A little room for what’s next.');
   await column.getByRole('button', { name: '+ Add task', exact: true }).click();
   const create = page.getByRole('dialog', { name: 'Create Task', exact: true });
-  await expect(create.getByRole('button', { name: 'Column / status' })).toHaveText(
-    'Release preparation',
-  );
+  const status = create.getByRole('button', { name: 'Column / status' });
+  await expect(status).toHaveText('Release preparation');
+  await expect(status).toHaveCSS('cursor', 'pointer');
   await create.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(create.getByRole('alert')).toContainText('Enter a task title.');
   await expect(create.getByLabel('Task summary')).toBeFocused();
@@ -57,8 +59,10 @@ test('local prototype creates ordered lists and tasks with validation and resets
     isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
   ).click();
   await create.getByLabel('Task summary').fill('Task in another list');
-  await create.getByRole('button', { name: 'Column / status' }).click();
-  await create.getByRole('option', { name: 'To Do', exact: true }).click();
+  await status.click();
+  const todo = create.getByRole('option', { name: 'To Do', exact: true });
+  await expect(todo).toHaveCSS('cursor', 'pointer');
+  await todo.click();
   await create.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(create).toBeHidden();
   await expect(
@@ -83,7 +87,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('checkbox', { name: 'Add event handling tests' }).check();
-  await expect(panel.getByRole('status')).toContainText('4/4');
+  await expect(panel.getByRole('status')).toHaveText('100% complete');
   await panel.getByRole('textbox', { name: 'Add a comment' }).fill('Draft belongs to this task');
   await page
     .getByRole('button', { name: 'Refactor authentication middleware', exact: true })
@@ -125,7 +129,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
     await page.getByRole('button', { name: 'Close navigation', exact: true }).first().click();
   if (!isMobile) {
     await expect(navigation.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
-    await expect(navigation.getByRole('link', { name: 'Sprints', exact: true })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Sprint Board', exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Open navigation', exact: true }).first().click();
   if (isMobile) {

@@ -1,5 +1,39 @@
 # Frontend verification
 
+## Consolidated repair verification (2026-11-16)
+
+The existing presentation fixes, stashed list-save repairs and overlapping signup fixes are
+consolidated on `fix/presentation-readiness`. Shared memory authentication, token refresh and
+private-cache clearing are retained. List creation sends only its name. Regression coverage checks
+optional board/list presentation fields, missing category filters, login-to-chooser keyboard and
+history navigation, exact list payloads, failed-save drafts and replacement/clearing of credentials.
+
+The initial full run passed 159 unit/component tests and 149 of 150 browser cases. The remaining
+mobile glass-chart case exceeded its 30-second budget: four evidence screenshots consumed 19.7
+seconds, while its interaction assertions completed. Chart captures now use CSS-pixel resolution,
+and light/dark coverage runs as independent cases with the same assertions and timeout.
+
+Final verification from the single checkout on Linux, Bun 1.4.4, Node 26.13.0 and installed Chrome
+154.0.8037.97:
+
+- `bun install --frozen-lockfile` passed without package or lockfile changes.
+- `bun run check` passed formatting, zero-warning lint, 159 unit/component/tooling tests across
+  40 files in 28.07 seconds, both strict TypeScript projects, production build, all 154 browser
+  cases in 9.0 minutes and repository/dependency/reservation/history hygiene.
+- Command: `HYGIENE_BASE=origin/develop HYGIENE_HEAD=HEAD HYGIENE_REQUIRE_HISTORY=1 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run check`.
+  `PLAYWRIGHT_BROWSERS_PATH` pointed to the existing local cache with FFmpeg; normal setup uses
+  the documented browser installation command. Both desktop and Pixel 7 projects ran with no
+  retries or skips.
+- The four additional browser cases isolate existing light/dark chart coverage. Focused chart
+  verification passed all eight route/theme/project cases in 52.8 seconds before the full rerun.
+- Build warnings remain for the unresolved retrospective font URL and entry chunk size:
+  665.49 kB / 196.55 kB gzip. Full-suite under-30-second evidence remains unmet.
+
+Browser API flows use deterministic intercepted responses; these results do not verify the new
+API contract, pinned Chromium or live backend compatibility. Existing card DTO migration and real
+integrated flows remain pending. Local logs and original timeout evidence are ignored under
+`.local/consolidation/2026-11-16/`; browser reports and screenshots remain ignored.
+
 ## Glass details, lists and readable status labels (2026-11-12)
 
 The follow-up found a solid docked details panel, a separate 64% list fill and a status selector
@@ -356,6 +390,7 @@ The complete frontend suite is not green because of the glass visual timeout, an
 does not meet the under-30-second project target. The aggregate command was not rerun after its
 individual stages; no aggregate success is claimed. Backend/API/authentication/capability enforcement,
 real login flows, remote concurrency and real persistence remain unimplemented integration work.
+
 ## Three-series burndown and consumer reuse (2026-11-13)
 
 On `feature/ui-kit` based on `9c5c979`, the shared chart accepts optional estimated values alongside
@@ -789,6 +824,104 @@ optimistic rollback as those behaviors are implemented. Do not invent backend co
 count these smoke tests as real integration. Full-project under-30-second evidence is still pending;
 the unit timing alone is insufficient. Client reporting/error capture also awaits an agreed service.
 
+## Sprint date pickers and Solar Hijri calendar (2026-11-16)
+
+Branch: `feature/ui-kit`, based on `e52a4e0`. Linux, Bun 1.4.4, Node 26.13.0 and installed
+Chrome through the existing `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` override. These are local UI kit
+gallery checks with fixed synthetic sprint dates, not authenticated product/API integration.
+
+- `bun install --frozen-lockfile` passed without manifest or lockfile changes.
+- `bun run test:unit`: **54/54 passed**, 15 files, 21.56 seconds. Date-picker regressions cover
+  exact inclusive 14-day counts across Gregorian months, disabled dates, all supported keyboard
+  boundaries, changed-sprint drafts, invalid/reversed bounds, one-day ranges, Esfand leap years,
+  Nowruz, 31-to-30-day Persian navigation, Gregorian Persian-language compatibility and popup
+  forwarding/focus restoration.
+- The 13 date-picker cases also passed separately under `TZ=Asia/Tehran` and
+  `TZ=America/New_York`. Persian month calculations include the New York spring DST transition.
+- `bun run lint` and strict app/tooling `bun run typecheck` passed. `bun run build` passed;
+  main JS is 352.07 kB (102.15 kB gzip), main CSS 63.09 kB (11.80 kB gzip), compared with the
+  prior recorded branch assets of 348.07/101.05 kB JS and 62.69/11.73 kB CSS.
+- Final targeted browser run: **12/12 passed in 1.7 minutes**, desktop Chrome and Pixel 7
+  emulation. Eight new cases cover both surfaces and themes; four existing nested-overlay cases
+  retain keyboard entry, Escape, focus return and viewport collision coverage. New assertions
+  cover exact enabled-day counts, Persian RTL arrows across Nowruz, real disabled controls,
+  draft/apply/clear, localized portal language, focus restoration and 320/768/1440px overflow.
+  Glass checks verify 24px blur, saturation, strong surface opacity (76%/80%), sheen/shadow and
+  at least 4.5:1 computed selected-day/action text contrast. Popup bounds/focus are also checked
+  explicitly at 320px. Default timeouts/assertions were retained.
+- Visually reviewed light/dark glass examples, desktop Persian popup and mobile/320px Persian
+  popup screenshots. Routine images remain ignored under `test-results/date-picker-*/`.
+- Changed-file formatting, whitespace and dependency/artifact hygiene passed. Full
+  `bun run format:check` still fails on two unchanged baseline files: `src/app/App.tsx` and
+  `src/shared/ui/navigation/Header.tsx`. Both match HEAD; no unrelated formatting was performed.
+  Aggregate/full-browser-suite success is not claimed. Other engines, physical devices and
+  screen-reader output remain unverified.
+
+Reproduce the targeted browser checks after building:
+
+```sh
+PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/date-picker.spec.ts tests/e2e/ui-kit-extension.spec.ts --grep 'sprint limits|nested overlays'
+```
+
+The existing Persian-format Gregorian popup assertion now expects the explicit `fa-IR` locale
+on its portal. Production consumers supply their sprint bounds and agreed date-only API mapping;
+the UI kit does not infer sprint duration or change backend contracts. See
+[ADR 0004](decisions/0004-date-picker-calendars.md) and the
+[component contract](../src/shared/ui/README.md).
+
+## 2026-11-14 — API-backed home and directories
+
+Scope: the six supplied KarBoard reference panels, shared authenticated shell, home integration,
+create workspace/board persistence and a minimal live board landing route. Normal routes do not
+import fixtures. Tests use synthetic data under `tests/fixtures/catalog.ts`; no live production
+records or credentials were used.
+
+Environment: Linux, Bun 1.4.4, Node 26.13.0, Google Chrome 154.0.8037.97 via the existing
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` option. Pinned Chromium 156 download failed with regional CDN
+403; installed Chrome is a documented fallback, not pinned-Chromium evidence. Existing local FFmpeg
+was reused for failure video capture. Windows/macOS and live backend integration remain unverified.
+
+| Check                                                 | Actual result                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile`                       | Passed; 262 installs / 310 packages, no changes after the intentional two-package update.                                                                                                                                                                                                                                                                        |
+| `bun run typecheck`                                   | Passed through the final production build, covering app and tooling projects.                                                                                                                                                                                                                                                                                    |
+| `bun run test:unit`                                   | 93 tests in 30 files passed. Runs measured 19.91s in isolation and 42.95s alongside browser work. Two subsequently added session identity/rotation tests were typechecked, but their execution was deferred at the user's request.                                                                                                                               |
+| `bun run build`                                       | Passed after final source changes; Vite 1.37s, with the existing >500kB chunk warning still visible.                                                                                                                                                                                                                                                             |
+| `bun run check:hygiene`                               | Passed before final documentation additions; no local paths, credentials or competing lockfile in the candidate files.                                                                                                                                                                                                                                           |
+| `bun run format:check`                                | Failed on baseline files and two then-unformatted edited docs. Edited/new files were subsequently formatted. Unrelated baseline formatting remains (16 files); no mass-format or exclusion was applied.                                                                                                                                                          |
+| `bun run lint`                                        | Failed on eight existing signup/reset ref/effect violations, plus a temporary unused test parameter which was corrected. Baseline violations were left intact.                                                                                                                                                                                                   |
+| `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e` | Initial full run: 38 passed / 16 failed in 5.8m. Twelve new-flow failures came from an ambiguous password selector, corrected afterward; four existing mobile gallery cases timed out at the existing 30s limit.                                                                                                                                                 |
+| Targeted mocked directory/login E2E rerun             | 7 passed / 5 failed in 1.6m. Workspace creation, starring and partial metrics passed; remaining failures were locator ambiguity, early mobile navigation selection and differing existing Persian dialog copy. Those test selectors/readiness checks were corrected, but the final rerun and three new edge-case scenarios were explicitly deferred by the user. |
+| `bun run check`                                       | Not completed: the user requested stopping remaining checks and pushing. Format/lint baseline failures prevent a clean aggregate gate. No check was weakened or skipped inside the scripts.                                                                                                                                                                      |
+| `bun audit --json`                                    | Reported the existing moderate tooling minimatch advisory; see the dependency record. No unrelated upgrade/override.                                                                                                                                                                                                                                             |
+
+Focused regressions cover DTO mapping (workspace versus workspace_id and ID-less dashboard groups),
+malformed statistics, create limits/defaults and unsupported fields, search cancellation/races,
+mutation invalidation, denied writes, local favorite/account isolation, auth response validation,
+coordinated refresh, session expiry versus permission denial and logout clearing. Browser coverage
+is explicitly mocked: login → workspace creation; login → board creation and actual destination;
+My Boards → star/unstar → starred results/empty; history/query filters, keyboard dialogs,
+English/Persian RTL, themes and 390/768/1440px layouts. Added edge cases cover the no-workspace path,
+forbidden/expired states, unavailable saved IDs and 404 resources; final execution remains pending.
+
+Separate visual inspection captured all six target states plus home in dark mode at 1440px,
+workspace light/RTL at 1440px and light/RTL at 390/768px. Actual browser output was inspected for navy
+surfaces, purple accents, grouped rows/cards, summary/activity hierarchy, modal layout and mobile
+stacking; the visual script reported no page errors or document overflow at the inspected widths.
+Routine screenshots remain ignored in `.local/evidence/`; they are synthetic review evidence, not
+live integration proof. A mixed-direction progress fraction found during inspection was isolated
+with `bdi`. The full suite under-30-second objective is not met or redefined as unit-only timing.
+
+Bundle measurement against an archived source-only build of base `043909f`, using the same toolchain:
+base main JS 558.60kB / 164.78kB gzip; current main JS 647.58kB / 190.80kB gzip. The lazy directory
+chunk adds 78.43kB / 23.23kB gzip plus 3.13kB CSS / 0.93kB gzip. Main CSS is 84.25kB / 15.24kB gzip
+versus base 85.35kB / 15.46kB. The main chunk already exceeded Vite's warning threshold before this
+feature; this work adds query/validation runtime and does not claim a performance improvement.
+
+Before merge: rerun final changed tests and the full required gates, address the existing baseline
+lint/format failures through the agreed review process, and obtain authorized live API evidence.
+The user's request to push does not turn failed, deferred or mocked checks into passed integration.
+
 ## Sprint board coupling and visual review — 2026-11-12
 
 The sprint-only card and its stylesheet now belong to the board feature; task-detail styling belongs
@@ -1191,3 +1324,193 @@ GHSA-g3hv-75wg-m249 in lint tooling. No audit suppression or dependency override
 Real authenticated login/board integration, cookie/CSRF and missing API capabilities remain pending.
 The full-suite under-30-second target remains unmet. Logs and merge-preview output are ignored
 under `.local/sprint-board-publication-*` and `.local/sprint-board-develop-merge-preview.txt`.
+
+## Direct board routes (2026-11-17)
+
+`/boards/:id` now opens the existing API Kanban view with an explicit path ID. The obsolete catalog
+summary destination was removed. The path ID overrides legacy query IDs and demo mode; board changes
+reset local state. Signed-out visits retain their destination through login, including trailing slashes.
+
+- `bun run lint`: passed. Targeted Vitest (`App.test.tsx`, `useBoardQueries.test.tsx`,
+  `usePathname.test.ts`): 15/15 passed in 4.07s.
+- `bun run build`: strict app/tooling types and production build passed. Vite still warns about the
+  unresolved Vazirmatn font reference and the large main chunk (669.62 kB / 197.61 kB gzip).
+- Changed-file Prettier, `git diff --check` and `bun run check:hygiene`: passed; history hygiene was
+  not requested. No dependencies changed.
+- Installed Chrome, Desktop Chrome and Pixel 7 projects: all 22 existing catalog/login cases passed.
+  The combined run was 31/32 because the new mobile routing test initially addressed its closed
+  search input. After opening it through the existing Toggle search button, the final routing-only
+  run passed 10/10 in 24.7s, covering direct URL → login → Kanban, directory links, filter reset,
+  back/forward history, path/query precedence and distinct 403/404 states.
+- Commands: `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e --
+tests/e2e/board-routing.spec.ts tests/e2e/catalog.spec.ts tests/e2e/flows/login.spec.ts
+--output .local/evidence/board-routing/verified`, then `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome
+bun run test:e2e -- tests/e2e/board-routing.spec.ts
+--output .local/evidence/board-routing/final-routing`.
+
+These browser flows mock the API and do not establish live backend compatibility or permissions.
+No new visual design or standalone accessibility audit was performed; the existing board view is reused.
+
+## Latest Sprint Board contract correction — 2026-11-21
+
+Source: supplied `KarBoard API (3).yaml`, SHA-256
+`5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
+All browser API behavior in this section uses deterministic mocks. No authorized isolated backend
+was supplied; no live authenticated reads/writes or server permission/persistence claims are made.
+
+Regression coverage now exercises explicit complete/reopen boolean PATCHes and canonical timestamps;
+movement and list rename without completion changes; full roster reads independent of filters/cards;
+preservation of multiple assignees and omitted PATCH fields, explicit [] clearing, and rejection of
+guessed membership IDs. Ordinary-member item toggling is tested separately from content/task/list
+management, with backend denials and preserved checklist/task drafts. Async detail/comment arrivals
+and pending transitions retain one checklist/activity region. Roster/task caches isolate boards/accounts,
+late old-account mutations cannot reconcile new state, and even unobserved mutation-created detail
+entries are cleared on logout. A delayed logout cannot clear a newer account.
+
+The maintainer approved member item toggling and accepted gating assignment additions pending an
+explicit member_id/user-ID mapping in this session. Full roster display is connected; assigning new
+members remains blocked by that mapping. Markdown remains safely escaped plain text.
+
+- `bun install --frozen-lockfile`: passed, 269 installs / 317 packages checked, no changes.
+- `bun run test:unit`: **182/182 in 45 files, 26.27 s**. The complete suite including browser checks still
+  exceeds the 30-second target. Earlier 181-test run was 35.61 s under concurrent checks; an earlier
+  175-test run passed in 26.56 s. No target was redefined as unit tests alone.
+- `bun run lint`: passed with zero warnings.
+- `bun run build`: both strict type projects and Bun/Vite production build passed; bundling 736 ms.
+  Main JS **695.04 kB / 205.00 kB gzip**, versus relocation evidence 692.59 / 204.33 kB.
+  Existing unresolved Vazirmatn reference and >500 kB chunk warnings remain visible.
+- `bun run check:hygiene`: passed, 400 candidate paths; removed two obsolete empty-directory markers
+  after their task API/hooks directories gained implementation. History checking was not requested;
+  the worktree has no local policy-hash baseline. AGENTS.md was independently unchanged in Git.
+
+Browser verification uses installed Chrome desktop and Pixel 7 emulation, the existing two workers,
+zero retries and unchanged deadlines/video/screenshots. The first run could not create pages because
+this linked worktree lacked the pinned FFmpeg cache; `bun scripts/playwright.ts install ffmpeg`
+provisioned it under ignored `.local/browsers` without changing packages or video capture. That run
+was interrupted by a daemon restart. The next run was **60/82**, exposing missing card-label fixtures,
+shared sibling keys duplicating checklist regions, and stale assertions for expired-session UI/copy.
+A correction run was **25/28**: controlled checkboxes require waiting for the canonical async result,
+and mobile profile access uses its visible sidebar menu. Those assertions now use actual controls
+and wait for saved state, with no change to runtime permission checks or test gates.
+
+Delivery browser results and visual inspection are recorded below. Routine evidence
+and logs stay ignored under `.local/evidence/latest-contract/` and `.local/latest-contract-*`.
+
+The final executable source passed the complete **182-test** unit run above, including a regression
+for omitted optional card metadata versus explicit null clears. A subsequent
+cache-isolation assertion was strengthened to check every board under the old account prefix;
+the focused task-cache suite passed **3/3 in 2.59 s**. No coverage gates, timeouts, retries or workers
+were changed. Form/roster screenshots are written at CSS resolution for desktop/mobile review.
+
+The broader shared-demo run reported **106 passed and three stale description-copy failures**
+before the process ended with exit 143, after case 109 of 110 and without a final summary. It is
+not a passed aggregate. The two affected description/dossier assertions were updated to the existing
+neutral “Description saved.” message; a clean rerun covers them in both projects below. Other
+reported demo cases passed pointer/keyboard/menu/touch movement, cancellation/autoscroll, focus,
+RTL responsive widths and themes. This is frontend synthetic behavior, not server integration.
+The roster gate copy was shortened to user-facing temporary-unavailability text; exact identity
+ambiguity stays in the contract/gap records. No additional design, dependency or feature scope added.
+
+Delivery API command:
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/task-api.spec.ts tests/e2e/sprint-api.spec.ts --output=.local/evidence/latest-contract/delivery-api`:
+**46/46 passed in 1.8 minutes** on the final build. Final desktop/mobile roster-create screenshots
+were visually inspected, as was the earlier Persian mobile light board/metrics/details capture.
+These were layout/readability checks, not a full accessibility audit or new Figma approval.
+
+Delivery navigation/auth/catalog plus corrected description/dossier command:
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/board-routing.spec.ts tests/e2e/catalog.spec.ts tests/e2e/flows/login.spec.ts tests/e2e/sprint-refinement.spec.ts --grep 'mocked|Catalog|description save, cancel|task details expand' --output=.local/evidence/latest-contract/delivery-navigation`:
+**40/40 passed in 1.4 minutes**. This includes 36 mocked app cases and four local-demo description
+cases. Together the two clean delivery groups passed **86/86 affected cases**; this is not a claim
+that the interrupted 110-case run or the entire browser suite passed. Login chooser fixtures now
+explicitly mock the profile read too.
+
+Final permission review retained the existing archived-board management gate while removing an
+inferred restriction on comments/item toggles that is absent from the YAML. Participation follows
+the documented member rules and server denials; the focused capability/controller suite passed 5/5.
+Active-board capabilities are identical to those used in both clean browser groups. Real archived-board
+server behavior remains unverified. A fresh full unit/build run after this review is recorded in the
+contributor handoff alongside final format/lint/hygiene results. No test gates were weakened.
+
+## Sprint Board reference alignment and kit date/time — 2026-11-21
+
+Scope: the supplied screenshot collage, whole-board/task-dialog alignment, with the existing glass
+materials and both themes retained. This is a reference-based correction, not evidence of a newly
+approved clickable Figma revision. No packages, manifest/lockfile, policy or sibling worktree changed.
+All API browser flows here are **mocked**; the demo flows use synthetic local data.
+
+New regressions cover the shared calendar/time composition in create and task details, explicit new
+deadline time, source offsets and subminute precision, unchanged/cancelled values without writes,
+null clearing, denial/retry drafts, canonical results and restored focus. Full roster popovers retain
+the identity gate and clear semantics. Column sizing/overflow tests now use the reference's 160 px
+minimum; extra-list drag/autoscroll cases still create real overflow rather than passing without it.
+
+- Full `bun run test:unit`: **189/189 in 46 files, 32.83 s**. After final calendar placement changes,
+  focused deadline suites passed **8/8 in 3.85 s** and shared calendar interactions **6/6 in 2.97 s**.
+  The earlier concurrent full run passed in 43.15 s. The full-suite under-30-second target remains unmet.
+- `bun run lint`, `bun run format:check`, strict typecheck through `bun run build`, and
+  `bun run check:hygiene`: passed. Hygiene checked 403 candidate files; local policy baseline/history
+  checks were unavailable/not requested. `git diff --check` passed. No gates were weakened.
+- Final Bun/Vite build: **1.03 s**, main JS **699.10 kB / 206.24 kB gzip**, versus the previous contract
+  delivery's 695.04 / 205.00 kB. Existing unresolved Vazirmatn reference and >500 kB chunk warnings
+  remain visible. No bundle performance gain is claimed.
+
+Installed Chrome desktop and Pixel 7 projects, existing two workers/zero retries/deadlines:
+
+- `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/task-api.spec.ts
+tests/e2e/sprint-api.spec.ts --output=.local/evidence/board-visual/api`:
+  **52/52 passed in 2.5 minutes**. An earlier focused run passed 10/12 and exposed async save focus
+  restoration before a disabled trigger was re-enabled. The runtime focus correction passed both
+  failing cases in this clean group.
+- The same convention with `sprint-layout.spec.ts sprint-materials.spec.ts sprint-focus.spec.ts`
+  and output `.local/evidence/board-visual/layout`: **26/26 passed in 2.3 minutes**. Glass opacity,
+  blur/saturation, readable labels, responsive geometry and focus assertions remain intact.
+- With `sprint-refinement.spec.ts sprint-board.spec.ts` and output
+  `.local/evidence/board-visual/refinement`: **24/26 passed in 2.7 minutes**. Both projects caught the
+  last metadata polish reducing date-button padding below the existing 8 px requirement. Padding was
+  restored in code; the test was retained. Pointer/keyboard/touch movement, cancellation/autoscroll,
+  task edits, navigation, centered details and preserved drafts passed in this run.
+
+Visual inspection of desktop/mobile task dialogs and Gregorian/RTL calendars exposed unnecessary
+scrolling in the taller popup. DatePickerPopover now permits anchor overlap when neither side has
+room, using the visual viewport before falling back to scrolling. Smaller popups retain their anchor
+placement. New browser assertions require the whole calendar grid and Apply to be in the viewport
+at the tested sizes. Final correction/kit-regression results follow below.
+
+Artifacts/logs are ignored under `.local/evidence/board-visual/` and `.local/board-visual-*`.
+Screenshots supplement interaction assertions; this is not a full accessibility audit. Real backend
+permission/persistence, production font resolution and an explicit member_id/user-ID mapping remain
+external dependencies. Assignment additions remain gated; accepted member checklist toggling and
+independent task completion from the preceding contract correction remain in effect.
+
+Final correction command:
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome bun run test:e2e -- tests/e2e/task-api.spec.ts tests/e2e/ui-kit-extension.spec.ts tests/e2e/sprint-layout.spec.ts tests/e2e/sprint-refinement.spec.ts --grep 'mocked kit calendar|nested overlays|columns and cards fill|both themes retain every sprint metric' --output=.local/evidence/board-visual/delivery`:
+**14/14 passed in 1.1 minutes** on the final build. This includes both corrected RTL metric/padding
+cases, calendar/time creation and denied-save retries, whole-grid/Apply viewport assertions, four
+existing solid/glass UI-kit nested-overlay cases, and the updated column geometry in both projects.
+Final desktop English dark board, Persian light calendar, mobile glass create/calendar, and centered
+edit/details captures were visually inspected for readability/materials/placement. Tested responsive
+widths include 320, 393, 768, 1024, 1440 and 1920 px; kit tests also inspect viewport collisions.
+The earlier 24/26 run is not relabeled as a clean aggregate; its two failures passed in this correction.
+
+## Sprint Board feature branch verification — 2026-11-23
+
+`bun install --frozen-lockfile` reproduced the pinned graph. Format, zero-warning lint, 189 unit
+tests across 46 files, strict TypeScript and the production build passed. The unit run took 47.25 s.
+The existing Vazirmatn reference and large-chunk build warnings remain.
+
+The installed Chrome aggregate reported 181 passes and five failures before exit 143 stopped it with
+four mobile gallery cases outstanding. Traces identified browser deadlines in the combined pointer
+drag, RTL metrics and glass gallery cases. The mobile keyboard trace showed a reordered preview
+after the drop-target highlight cleared.
+
+The board cases now exercise horizontal overflow, pointer card movement, pointer list reordering
+and each RTL theme in independent scenarios. The keyboard test checks the highlighted destination or
+the reordered preview during dragging, then checks exact order after cancellation and drop.
+The revised pointer, scrolling and RTL cases passed 10/10 using the configured two workers.
+The final focused run passed 7/7 using one worker, covering keyboard movement on both desktop and
+Pixel 7 emulation, the desktop gallery timeout and all four outstanding mobile gallery cases.
+
+These runs cover the current browser cases across multiple invocations. A single passing aggregate
+run remains unverified. The API flows use mocks and live backend behavior remains unverified. Logs
+and routine browser artifacts stay under ignored `.local/board-publication-*.log`,
+`.local/evidence/board-publication/` and the standard Playwright artifact directories.

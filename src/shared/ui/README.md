@@ -64,7 +64,7 @@ demonstrates all configurations without API calls or production workflow changes
 The `glass` variant reuses `glassPanelClass` and glass workspace/profile buttons; place it over
 visual content to reveal the same frosted depth as the glass UI kit.
 
-Use `surface="glass"` on buttons, fields, OTP, cards, Modal/SidePanel, chart, StatCard,
+Use `surface="glass"` on buttons, fields, OTP, cards, Modal/SidePanel, date pickers, chart, StatCard,
 FeedbackCard and KanbanColumn. Filled primary/success/danger buttons intentionally remain opaque;
 semantic alert fills and progress colors stay consistent on both surfaces.
 
@@ -140,12 +140,66 @@ Tabs require `items: { id, label, panel }[]`. Horizontal arrows move selection a
 in the document direction; Home/End jump to boundaries. Up/Down preserve page scrolling. Panels
 receive IDs and labels from their tabs. Use another control for filters that do not have panels.
 
-DatePicker uses a **local date-only Gregorian** model. locale changes language/number formatting;
-weekStartsOn changes weekday order; labels supplies previous/next/clear/apply copy. RTL alone
-does not select a Jalali calendar. Arrow/Home/End/PageUp/PageDown navigation uses one day tab stop,
-grid rows/cells and full-date names. Day selection edits a draft; Apply commits, Clear commits null,
-external date changes replace the draft/month, and closing/reopening a popup discards drafts.
-A product calendar system and API timezone/date semantics still require agreement.
+DatePicker and DatePickerPopover default to a **local date-only Gregorian** calendar.
+`calendar="persian"` selects the Solar Hijri (هجری شمسی / Jalali) calendar, including its actual
+month boundaries and leap years. `PersianDatePicker` and `PersianDatePickerPopover` are convenient
+typed versions with that calendar fixed; they default to `fa-IR`, Persian labels/numerals, RTL
+and Saturday-first weeks. `locale`, `dir`, `weekStartsOn` and partial `labels` overrides remain
+available. `locale="fa-IR"` alone still formats a Gregorian calendar in Persian.
+
+All four components accept `surface="solid" | "glass"`. Glass uses the existing strong overlay,
+field and focus tokens in both light and dark mode, with an opaque fallback when blur is unavailable.
+
+`minDate` and `maxDate` restrict selection to an **inclusive** sprint window in either calendar.
+For exactly 14 days, set the end to 13 calendar days after the start. Omit either bound for an
+open-ended range, or both for an unrestricted picker. Boundary times are ignored; reversed or
+invalid bounds enable no dates. Out-of-range values cannot be applied. Opening outside the range
+shows the nearest boundary without silently selecting it. Navigation buttons stop at the boundary
+months, and keyboard movements clamp to selectable dates.
+
+```tsx
+import { PersianDatePickerPopover } from '../../shared/ui/overlays/PersianDatePickerPopover';
+
+// Date objects always identify local days, even when the UI displays Solar Hijri dates.
+const sprintStart = new Date(2026, 10, 23);
+const sprintEnd = new Date(sprintStart);
+sprintEnd.setDate(sprintEnd.getDate() + 13);
+
+<PersianDatePickerPopover
+  surface="glass"
+  value={dueDate}
+  onChange={setDueDate}
+  minDate={sprintStart}
+  maxDate={sprintEnd}
+  trigger={
+    <Button variant="outline" surface="glass">
+      انتخاب تاریخ
+    </Button>
+  }
+/>;
+```
+
+Arrow/Home/End/PageUp/PageDown navigation uses one enabled day tab stop, grid rows/cells and
+full-date names. RTL arrows follow visual direction. Day selection edits a draft; Apply commits,
+Clear commits null, external date/calendar/bound changes replace the draft/month, and reopening a
+popup discards cancelled drafts. Use a board/sprint key when context changes but its dates coincide.
+The gallery's **11. Sprint date pickers** section demonstrates a 14-day Gregorian range and a
+custom Persian sprint across Nowruz, both inline and in popovers.
+
+Optional `children` add related controls below the grid. `applyDisabled` can require those controls,
+and `disabled` gates calendar navigation, selection, and actions. `DatePickerPopover` also accepts
+`onOpenChange` and async `onChange` callbacks. While saving, it disables the picker controls. A
+rejected Apply keeps the draft and shows an error for retry. A successful save closes the popup
+and returns focus when the trigger is enabled. Tall popups can overlap the trigger to fit the viewport.
+
+Input/output dates remain local JavaScript Date objects; no Persian strings, UTC conversion,
+millisecond-based day arithmetic or API serialization are introduced. Consumers must map backend
+date-only fields explicitly and agree on timezone/serialization semantics. Calendar arithmetic
+uses native [Intl calendar formatting](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#calendar),
+with no additional dependency. See [ADR 0004](../../../docs/decisions/0004-date-picker-calendars.md).
+
+The task deadline field adds a time control and maps local dates to offset ISO timestamps,
+preserving existing offsets and precision.
 
 SidePanel takes the same content/footer/surface props as Modal and opens at the logical end.
 Use its shared behavior for detail examples rather than creating another focus trap.
