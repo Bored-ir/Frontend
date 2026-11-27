@@ -12,10 +12,6 @@
   color: var(--kb-text);
 }
 
-[lang='fa'] .burndown-preview-controls {
-  font-family: 'Vazirmatn', var(--kb-font-sans);
-}
-
 .burndown-preview-controls > summary {
   display: flex;
   min-block-size: 2rem;
