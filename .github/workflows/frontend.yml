@@ -97,7 +97,7 @@ jobs:
       - name: Build and export Docker image
         run: |
           set -euo pipefail
-          docker build --pull=false -t "karboard-frontend:${IMAGE_TAG}" .
+          docker build --pull -t "karboard-frontend:${IMAGE_TAG}" .
           docker save "karboard-frontend:${IMAGE_TAG}" | gzip -1 > frontend-image.tar.gz
           sha256sum frontend-image.tar.gz
 
