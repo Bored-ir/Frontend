@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { useSession } from '../../shared/api/session';
 import { navigate, useLocation, type SprintPage } from '../../shared/hooks/usePathname';
+import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { SessionGate } from '../layouts/SessionGate';
 
 const ApiSprintBoardPage = lazy(() =>
@@ -46,7 +47,14 @@ export function SprintBoardPage({
       {!route && params.get('mode') === 'demo' ? (
         <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />
       ) : (
-        <ApiSprintBoardPage route={route} location={location} locale={locale} onLocale={onLocale} />
+        <ToastProvider>
+          <ApiSprintBoardPage
+            route={route}
+            location={location}
+            locale={locale}
+            onLocale={onLocale}
+          />
+        </ToastProvider>
       )}
     </Suspense>
   );

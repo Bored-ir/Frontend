@@ -1,5 +1,5 @@
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
 import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
@@ -47,6 +47,7 @@ type TopbarProps = {
   userName?: string | undefined;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
+  notifications: ReactNode;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef?: Ref<HTMLInputElement> | undefined;
   locale: BoardLocale;
@@ -176,31 +177,27 @@ export function SprintBoardTopbar(props: TopbarProps) {
       >
         {locale === 'fa' ? 'EN' : 'فا'}
       </Button>
-      <DropdownMenu
-        label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
-        trigger={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
-          >
-            <BellIcon />
-          </Button>
-        }
-        items={[
-          {
-            id: 'empty',
-            label: props.apiMode
-              ? locale === 'fa'
-                ? 'اعلان‌ها در این نما متصل نیستند.'
-                : 'Notifications are not connected in this view.'
-              : locale === 'fa'
-                ? 'اعلان جدیدی وجود ندارد.'
-                : 'You’re all caught up.',
-            disabled: true,
-          },
-        ]}
-      />
+      {props.notifications ?? (
+        <DropdownMenu
+          label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
+            >
+              <BellIcon />
+            </Button>
+          }
+          items={[
+            {
+              id: 'empty',
+              label: locale === 'fa' ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
+              disabled: true,
+            },
+          ]}
+        />
+      )}
       {boardControls && (
         <Button
           className="sprint-topbar-create board-gradient-button"

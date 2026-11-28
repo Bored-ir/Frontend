@@ -41,6 +41,7 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
     ['/api/boards/42/members/', testMembers],
     ['/api/boards/42/card-labels/', []],
     ['/api/boards/dashboard/', { total_board_count: 0, workspaces: [] }],
+    ['/api/boards/notifications/', []],
     ['/api/boards/42/lists/', testKanban],
     ['/api/boards/42/filters/', { ...testFilterOptions, categories: undefined, labels: [] }],
     ['/api/boards/42/status/', testStatus],

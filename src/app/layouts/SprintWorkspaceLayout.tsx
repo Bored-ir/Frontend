@@ -14,6 +14,7 @@ import {
 } from '../../features/boards/components/SprintBoardMobileNavigation';
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import type { BoardAccount, BoardLocale } from '../../features/boards/types/board-types';
+import { NotificationPopover } from '../../features/notification';
 import type { Theme } from '../../shared/config/theme';
 import '../styles/sprint-board.css';
 import '../styles/sprint-board-navigation.css';
@@ -130,6 +131,7 @@ export function SprintWorkspaceLayout({
           apiMode={apiMode}
           userName={account?.name}
           boardControls={boardControls}
+          notifications={apiMode ? <NotificationPopover language={locale} surface="solid" /> : null}
           locale={locale}
           theme={theme}
           navigationOpen={open}
