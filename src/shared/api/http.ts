@@ -27,6 +27,7 @@ export type HttpRequestOptions = {
   timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
+  responseType?: 'json' | 'blob';
 };
 export class ApiError extends ApiHttpError {
   constructor(
@@ -54,6 +55,9 @@ function errorBody(value: unknown): ApiErrorBody | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : null;
+}
+function isFormDataBody(value: unknown): value is FormData {
+  return typeof FormData !== 'undefined' && value instanceof FormData;
 }
 async function readBody(response: Response): Promise<unknown> {
   const raw = await response.text();
@@ -133,9 +137,18 @@ export async function apiRequest<T = unknown>(
   const revision = getSession().revision;
   const protectedRequest = options.auth === 'protected';
   const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
+  const isFormData = isFormDataBody(options.body);
+  const formDataBody = isFormDataBody(options.body) ? options.body : undefined;
+  const requestBody =
+    options.body === undefined
+      ? undefined
+      : formDataBody !== undefined
+        ? formDataBody
+        : JSON.stringify(options.body);
+  headers.set('Accept', options.responseType === 'blob' ? '*/*' : 'application/json');
   headers.delete('Authorization');
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (isFormData) headers.delete('Content-Type');
+  else if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   const controller = new AbortController();
   const abort = () => controller.abort(options.signal?.reason);
   options.signal?.addEventListener('abort', abort, { once: true });
@@ -162,7 +175,7 @@ export async function apiRequest<T = unknown>(
       credentials: 'include',
       headers,
       signal: controller.signal,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(requestBody !== undefined ? { body: requestBody } : {}),
     });
   }
   try {
@@ -176,6 +189,12 @@ export async function apiRequest<T = unknown>(
       response = await send();
       if (response.status === 401 && getSession().revision === revision) clearSession('expired');
     }
+    if (response.ok && options.responseType === 'blob') {
+      const blob = await response.blob();
+      checkCancellation();
+      return blob as T;
+    }
+
     const data = await readBody(response);
     if (response.status !== 401) checkCancellation();
     if (!response.ok) {

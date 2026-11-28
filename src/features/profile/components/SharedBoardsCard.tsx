@@ -1,4 +1,5 @@
 import { glassPanelClass } from '../../../shared/ui/glass';
+import { EntityAccentIcon } from '../../../shared/ui/entity-icons/EntityAccentIcon';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import type { SharedBoard } from '../types/profile';
 import { useProfileText } from './profile-language';
@@ -14,10 +15,7 @@ export function SharedBoardsCard({ boards }: SharedBoardsCardProps) {
       {boards.length ? (
         boards.map((board) => (
           <div key={board.id} className="flex min-h-[50px] items-center gap-3 py-2">
-            <span
-              aria-hidden="true"
-              className="size-9 shrink-0 rounded-lg border border-glass-border bg-surface-2"
-            />
+            <EntityAccentIcon iconId={board.iconId} />
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">
               {board.name}
             </span>

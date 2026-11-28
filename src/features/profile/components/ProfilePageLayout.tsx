@@ -13,13 +13,10 @@ import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
 import type { SidebarGroup } from '../../../shared/ui/navigation/sidebar-types';
 import {
   BoardIcon,
-  CalendarIcon,
-  ChartIcon,
   DashboardIcon,
   FolderIcon,
   LockIcon,
   SettingsIcon,
-  UsersIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { UserProfile } from '../types/profile';
 import { ProfileLanguageProvider } from './ProfileLanguageProvider';
@@ -36,15 +33,6 @@ const navigationGroups: readonly SidebarGroup[] = [
       { id: 'overview', label: 'Overview', href: '/overview', icon: <DashboardIcon /> },
       { id: 'boards', label: 'My Boards', href: '/boards', icon: <BoardIcon /> },
       { id: 'workspaces', label: 'Workspaces', href: '/workspaces', icon: <FolderIcon /> },
-    ],
-  },
-  {
-    id: 'insights',
-    label: 'Insights',
-    items: [
-      { id: 'reports', label: 'Reports', href: '/reports', icon: <ChartIcon /> },
-      { id: 'team', label: 'Team', href: '/team', icon: <UsersIcon /> },
-      { id: 'calendar', label: 'Calendar', href: '/calendar', icon: <CalendarIcon /> },
     ],
   },
   {
@@ -87,8 +75,8 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
       >
         <div aria-hidden className="glass-showcase-backdrop pointer-events-none fixed inset-0" />
 
-        <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 gap-4 overflow-hidden p-3 sm:gap-5 sm:p-5 lg:gap-6 lg:p-6">
-          <aside className="hidden h-full min-h-0 shrink-0 lg:block">
+        <div className="relative z-10 flex min-h-0 w-full flex-1 overflow-hidden">
+          <div className="profile-page-sidebar-shell hidden h-full min-h-0 shrink-0 md:block">
             <FloatingSidebar
               className="profile-page-sidebar h-full"
               variant="glass"
@@ -128,24 +116,25 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
                 collapse: t('Collapse sidebar'),
               }}
             />
-          </aside>
+          </div>
 
-          <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1040px] flex-1 flex-col gap-3">
-            <Header
-              variant="glass"
-              surface="glass"
-              theme={theme}
-              language={language}
-              onThemeToggle={() => setTheme((value) => (value === 'light' ? 'dark' : 'light'))}
-              onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-              user={{
-                name: sidebarProfile.fullName,
-                ...(sidebarProfile.avatarUrl ? { avatarUrl: sidebarProfile.avatarUrl } : {}),
-              }}
-            />
-            <main className="profile-main-scroll mx-auto flex min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 sm:py-2 lg:py-3">
-              <div className="mx-auto flex w-[90%] flex-col gap-5 sm:gap-6">{children}</div>
-            </main>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-5 lg:p-6">
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-[1040px] flex-1 flex-col gap-3">
+              <Header
+                variant="glass"
+                surface="glass"
+                theme={theme}
+                language={language}
+                onThemeToggle={() => setTheme((value) => (value === 'light' ? 'dark' : 'light'))}
+                onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
+                user={{
+                  name: sidebarProfile.fullName,
+                }}
+              />
+              <main className="profile-main-scroll mx-auto flex min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 sm:py-2 lg:py-3">
+                <div className="mx-auto flex w-[90%] flex-col gap-5 sm:gap-6">{children}</div>
+              </main>
+            </div>
           </div>
         </div>
       </div>
