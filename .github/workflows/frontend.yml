@@ -1,4 +1,4 @@
-name: Frontend CI
+name: Frontend CI/CD
 
 on:
   pull_request:
@@ -50,6 +50,15 @@ jobs:
       - name: Run required checks
         run: bun run check
 
+      - name: Upload production build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Retain browser failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -60,3 +69,80 @@ jobs:
             test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  package-image:
+    name: Package production image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out deployment files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download checked production build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: frontend-dist
+          path: dist/
+
+      - name: Build and export Docker image
+        run: |
+          set -euo pipefail
+          docker build --pull=false -t "karboard-frontend:${IMAGE_TAG}" .
+          docker save "karboard-frontend:${IMAGE_TAG}" | gzip -1 > frontend-image.tar.gz
+          sha256sum frontend-image.tar.gz
+
+      - name: Upload production image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: frontend-image.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: Deploy production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: package-image
+    runs-on: [self-hosted, linux, x64, karboard-deploy]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out deployment scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download production image
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: frontend-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .
+
+      - name: Load production image
+        run: |
+          set -euo pipefail
+          gzip -t frontend-image.tar.gz
+          docker load -i frontend-image.tar.gz
+          docker image inspect "karboard-frontend:${IMAGE_TAG}" >/dev/null
+
+      - name: Deploy and verify health
+        run: bash deploy/deploy.sh
+
+      - name: Remove downloaded archive
+        if: always()
+        run: rm -f frontend-image.tar.gz
