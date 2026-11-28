@@ -6,6 +6,7 @@ import { Tooltip } from '../overlays/Tooltip';
 import { Button } from '../primitives/Button';
 import { ProgressBar } from '../primitives/Progress';
 import { SidebarIcon } from '../primitives/icons';
+import { AppLink } from './AppLink';
 import { SidebarProfile, SidebarWorkspace } from './SidebarControls';
 import type { FloatingSidebarProps, SidebarLink } from './sidebar-types';
 import './floating-sidebar.css';
@@ -84,6 +85,16 @@ export function FloatingSidebar({
   className,
 }: FloatingSidebarProps) {
   const navigationId = useId();
+  const brandContent = (
+    <>
+      <span className="sidebar-brand__mark">{brand.icon}</span>
+      {!collapsed && (
+        <span className="sidebar-brand__name" dir="ltr">
+          {brand.name}
+        </span>
+      )}
+    </>
+  );
   return (
     <aside
       className={cn('floating-sidebar', variant === 'glass' && glassPanelClass, className)}
@@ -92,14 +103,17 @@ export function FloatingSidebar({
       aria-label={labels.navigation}
     >
       <div className="floating-sidebar__surface">
-        <div className="sidebar-brand">
-          <span className="sidebar-brand__mark">{brand.icon}</span>
-          {!collapsed && (
-            <span className="sidebar-brand__name" dir="ltr">
-              {brand.name}
-            </span>
-          )}
-        </div>
+        {brand.href ? (
+          <AppLink
+            href={brand.href}
+            className="sidebar-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
+            aria-label={brand.name}
+          >
+            {brandContent}
+          </AppLink>
+        ) : (
+          <div className="sidebar-brand">{brandContent}</div>
+        )}
         <SidebarWorkspace
           workspace={workspace}
           collapsed={collapsed}

@@ -5,6 +5,7 @@ import type { BoardLocale } from '../types/board-types';
 
 export function useBoardFilters() {
   const [query, setQuery] = useState('');
+  const [useEmbedding, setUseEmbedding] = useState(false);
   const [priority, setPriority] = useState<TaskPriority | ''>('');
   const [category, setCategory] = useState('');
   const [storyPoint, setStoryPoint] = useState<number | null>(null);
@@ -14,6 +15,8 @@ export function useBoardFilters() {
   return {
     query,
     setQuery,
+    useEmbedding,
+    setUseEmbedding,
     priority,
     setPriority,
     category,
@@ -26,7 +29,13 @@ export function useBoardFilters() {
     setSort,
     myWork,
     setMyWork,
-    request: { search: query.trim(), priority, label, story_point: storyPoint },
+    request: {
+      search: query.trim(),
+      use_embedding: useEmbedding,
+      priority,
+      label,
+      story_point: storyPoint,
+    },
     manualOrder:
       sort === 'manual' &&
       !query &&
@@ -37,6 +46,7 @@ export function useBoardFilters() {
       !myWork,
     clearFilters() {
       setQuery('');
+      setUseEmbedding(false);
       setPriority('');
       setCategory('');
       setLabel('');

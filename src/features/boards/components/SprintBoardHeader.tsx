@@ -20,7 +20,6 @@ import {
   SunIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../tasks/public-api';
-import { navigate } from '../../../shared/hooks/usePathname';
 import type { BoardFilterOptions } from '../api/board-schemas';
 import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
@@ -37,8 +36,10 @@ export type SprintBoardTopbarControls = {
   canCreate: boolean;
   searchOpen: boolean;
   query: string;
+  useEmbedding: boolean;
   myWork: boolean;
   onQuery: (value: string) => void;
+  onEmbeddingToggle: () => void;
   onMyWork: () => void;
   onSearchToggle: () => void;
   onCreate: () => void;
@@ -72,6 +73,15 @@ export function SprintBoardTopbar(props: TopbarProps) {
     onProfile,
   } = props;
   const copy = boardCopy[locale];
+  const fa = locale === 'fa';
+  const semanticSearchLabel = fa ? 'جست‌وجوی معنایی' : 'Semantic search';
+  const searchPlaceholder = boardControls?.useEmbedding
+    ? fa
+      ? 'وظیفه‌ای را که دنبال آن هستید توصیف کنید…'
+      : 'Describe the task you’re looking for…'
+    : fa
+      ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
+      : 'Search task titles and descriptions…';
   const themeLabel =
     locale === 'fa'
       ? theme === 'dark'
@@ -97,40 +107,43 @@ export function SprintBoardTopbar(props: TopbarProps) {
       >
         <SidebarIcon />
       </Button>
-      <a
-        href={props.apiMode ? '/home' : '/sprint-board?mode=demo'}
+      <AppLink
+        href="/home"
         aria-label="KarBoard"
-        onClick={(event) => {
-          if (props.apiMode) {
-            event.preventDefault();
-            navigate('/home');
-          }
-        }}
-        className="sprint-mobile-brand"
+        className="sprint-mobile-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
       >
         <BoardIcon />
         <strong>KarBoard</strong>
         <Badge tone="primary">{locale === 'fa' ? 'اسپرینت' : 'SPRINT'}</Badge>
-      </a>
+      </AppLink>
       {boardControls ? (
         <>
           <div className="sprint-global-search">
-            <SearchInput
-              ref={searchRef ?? null}
-              aria-label={copy.searchLabel}
-              placeholder={
-                props.apiMode
-                  ? locale === 'fa'
-                    ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
-                    : 'Search task titles and descriptions…'
-                  : copy.search
-              }
-              value={boardControls.query}
-              onChange={(event) => boardControls.onQuery(event.target.value)}
-            />
-            <kbd aria-hidden="true">
-              <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
-            </kbd>
+            <div className="sprint-search-field">
+              <SearchInput
+                ref={searchRef ?? null}
+                aria-label={copy.searchLabel}
+                placeholder={props.apiMode ? searchPlaceholder : copy.search}
+                value={boardControls.query}
+                onChange={(event) => boardControls.onQuery(event.target.value)}
+              />
+              <kbd aria-hidden="true">
+                <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
+              </kbd>
+            </div>
+            {props.apiMode && (
+              <Button
+                size="sm"
+                variant={boardControls.useEmbedding ? 'primary' : 'outline'}
+                className="h-field min-w-10 shrink-0"
+                aria-description={semanticSearchLabel}
+                aria-pressed={boardControls.useEmbedding}
+                title={semanticSearchLabel}
+                onClick={boardControls.onEmbeddingToggle}
+              >
+                AI
+              </Button>
+            )}
           </div>
           <div className="sprint-cycle-switch">
             <span>{copy.activeCycle}</span>

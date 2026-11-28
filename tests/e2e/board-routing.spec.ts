@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { boardDetail } from '../fixtures/catalog';
-import { testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
+import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
 import type { Notification } from '../../src/features/notification/types/notification-types';
 
 test('mocked sprint board opens notifications and shares read state with the notification center', async ({
@@ -154,6 +154,66 @@ test('mocked directory links and history open the selected board and reset board
   await page.goBack();
   await page.goForward();
   await expect(page.getByRole('heading', { name: /^Database Systems/ })).toBeVisible();
+});
+
+test('mocked board search toggles AI, recovers from an outage, and links home', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  const requests: URLSearchParams[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/boards/21/lists/',
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.push(params);
+      const search = params.get('search');
+      const semantic = params.get('use_embedding') === 'true';
+      if (semantic && search === 'unavailable') {
+        return route.fulfill({ status: 503, json: { detail: 'Unavailable' } });
+      }
+      const title = semantic ? 'Related card' : search ? 'Keyword result' : 'All cards';
+      return route.fulfill({
+        json: {
+          board: { ...testKanban.board, id: 21, name: boardDetail.name },
+          lists: [{ ...testList, cards: [{ ...testCard, title }] }],
+        },
+      });
+    },
+  );
+  await loginToCatalog(page, '/boards/21');
+  await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  const search = page.getByRole('searchbox');
+  const ai = page.getByRole('button', { name: 'AI', exact: true });
+  await expect(ai).toHaveAttribute('aria-pressed', 'false');
+  await search.fill('performance');
+  await expect(page.getByRole('button', { name: 'Keyword result', exact: true })).toBeVisible();
+  expect(requests.at(-1)?.get('search')).toBe('performance');
+  expect(requests.at(-1)?.has('use_embedding')).toBe(false);
+
+  await ai.click();
+  await expect(ai).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Related card', exact: true })).toBeVisible();
+  expect(requests.at(-1)?.get('use_embedding')).toBe('true');
+
+  await search.fill('   ');
+  await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
+  await expect(ai).toHaveAttribute('aria-pressed', 'true');
+  expect(requests.some((params) => params.has('use_embedding') && !params.get('search'))).toBe(
+    false,
+  );
+
+  await search.fill('unavailable');
+  await expect(page.getByRole('alert')).toContainText('Try again or turn off AI.');
+  await ai.click();
+  await expect(ai).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Keyword result', exact: true })).toBeVisible();
+  expect(requests.at(-1)?.get('search')).toBe('unavailable');
+  expect(requests.at(-1)?.has('use_embedding')).toBe(false);
+
+  await page.getByRole('link', { name: 'KarBoard', exact: true }).click();
+  await expect(page).toHaveURL('/home');
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
