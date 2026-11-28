@@ -56,7 +56,7 @@ export function NotificationRow({
         type="button"
         onClick={open}
         dir={language === 'fa' ? 'rtl' : 'ltr'}
-        className={`flex min-w-0 flex-1 gap-3 focus-visible:outline-none ${language === 'fa' ? 'text-right' : 'text-left'}`}
+        className={`flex min-w-0 flex-1 gap-3 rounded-control focus-visible:outline-none focus-visible:shadow-focus ${language === 'fa' ? 'text-right' : 'text-left'}`}
       >
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary-foreground">
           {icon(item.notification_type)}

@@ -9,8 +9,15 @@ import { navigate } from '../../../shared/hooks/usePathname';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationRow } from './NotificationRow';
 import { useToast } from '../../../shared/ui/feedback/toast-context';
+import type { UiSurface } from '../../../shared/ui/glass';
 
-export function NotificationPopover({ language }: { language: Language }) {
+export function NotificationPopover({
+  language,
+  surface = 'glass',
+}: {
+  language: Language;
+  surface?: UiSurface;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -18,6 +25,7 @@ export function NotificationPopover({ language }: { language: Language }) {
   const popup = usePopup(open, root, panel, setOpen, 'button');
   const data = useNotifications(true);
   const toast = useToast();
+  const unreadLabel = `${data.unread} ${tr(language, 'unread', 'خوانده‌نشده')}`;
   const action = async (
     item: Parameters<typeof NotificationRow>[0]['item'],
     kind: 'accept' | 'reject',
@@ -45,9 +53,11 @@ export function NotificationPopover({ language }: { language: Language }) {
       <Button
         variant="ghost"
         size="icon"
-        surface="glass"
-        className="header-action-button"
+        surface={surface}
+        className="relative"
         aria-label={tr(language, 'Notifications', 'اعلان‌ها')}
+        aria-description={data.unread > 0 ? unreadLabel : undefined}
+        aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen((value) => !value);
@@ -56,7 +66,10 @@ export function NotificationPopover({ language }: { language: Language }) {
       >
         <BellIcon className="size-5" />
         {data.unread > 0 && (
-          <span className="absolute -inset-e-1 -top-1 min-w-4 rounded-full bg-danger px-1 text-[10px] leading-4 text-on-danger">
+          <span
+            aria-hidden="true"
+            className="absolute -inset-e-1 -top-1 min-w-4 rounded-full bg-danger px-1 text-[10px] leading-4 text-on-danger"
+          >
             {data.unread > 99 ? '99+' : data.unread}
           </span>
         )}
@@ -68,17 +81,15 @@ export function NotificationPopover({ language }: { language: Language }) {
             role="dialog"
             aria-label={tr(language, 'Notifications', 'اعلان‌ها')}
             tabIndex={-1}
-            onKeyDown={popup.onKeyDown}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') popup.onKeyDown(event);
+            }}
             style={panelStyle}
             className="w-[min(26rem,calc(100vw-1rem))] overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
           >
             <div className="flex items-center justify-between border-b border-border px-3 py-3">
               <strong>{tr(language, 'Notifications', 'اعلان‌ها')}</strong>
-              {data.unread > 0 && (
-                <span className="text-xs text-text-muted">
-                  {data.unread} {tr(language, 'unread', 'خوانده‌نشده')}
-                </span>
-              )}
+              {data.unread > 0 && <span className="text-xs text-text-muted">{unreadLabel}</span>}
             </div>
             {data.isLoading ? (
               <p className="p-5 text-sm text-text-muted" role="status">
@@ -111,7 +122,18 @@ export function NotificationPopover({ language }: { language: Language }) {
                     language={language}
                     compact
                     onRead={(entry) => {
-                      if (entry.read_at === null) void data.markRead.mutateAsync(entry.id);
+                      if (entry.read_at !== null) return;
+                      data.markRead.mutate(entry.id, {
+                        onError: () =>
+                          toast.push({
+                            title: tr(
+                              language,
+                              'Unable to mark notification as read',
+                              'علامت‌گذاری اعلان به‌عنوان خوانده‌شده ممکن نبود',
+                            ),
+                            tone: 'error',
+                          }),
+                      });
                     }}
                     onInvitation={(entry, kind) => void action(entry, kind)}
                   />

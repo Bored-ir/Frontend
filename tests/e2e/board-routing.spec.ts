@@ -2,6 +2,89 @@ import { expect, test } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { boardDetail } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
+import type { Notification } from '../../src/features/notification/types/notification-types';
+
+test('mocked sprint board opens notifications and shares read state with the notification center', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  const notice: Notification = {
+    id: 41,
+    notification_type: 'general',
+    title: 'Sprint update',
+    message: 'The sprint review is ready.',
+    board_id: null,
+    board_name: null,
+    invitation_id: null,
+    card_id: null,
+    card_title: null,
+    actor_id: null,
+    actor_name: null,
+    created_at: '2026-11-27T12:00:00Z',
+    read_at: null,
+  };
+  const invitation: Notification = {
+    ...notice,
+    id: 42,
+    invitation_id: 7,
+    notification_type: 'board_invitation',
+    message: 'You have been invited to Database Systems.',
+  };
+  await page.route('**/api/boards/notifications/', (route) => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer synthetic\./);
+    return route.fulfill({ json: [notice, invitation] });
+  });
+  for (const item of [notice, invitation]) {
+    await page.route(`**/api/boards/notifications/${item.id}/read/`, (route) => {
+      expect(route.request().method()).toBe('POST');
+      item.read_at = '2026-11-27T12:10:00Z';
+      return route.fulfill({ status: 204 });
+    });
+  }
+  await page.route('**/api/boards/invitations/7/accept/', (route) => {
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({ status: 204 });
+  });
+  await loginToCatalog(page, '/boards/21');
+  if (isMobile) await page.getByRole('button', { name: 'تغییر زبان به فارسی' }).click();
+  const label = isMobile ? 'اعلان‌ها' : 'Notifications';
+  const bell = page.locator('.sprint-topbar').getByRole('button', { name: label, exact: true });
+  await expect(bell).toHaveAccessibleDescription(isMobile ? '2 خوانده‌نشده' : '2 unread');
+  const popup = page.getByRole('dialog', { name: label, exact: true });
+  if (isMobile) {
+    await bell.click();
+    await expect(popup).toHaveCSS('direction', 'rtl');
+  } else {
+    await bell.press('Enter');
+    await expect(popup.getByRole('button', { name: /The sprint review is ready/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(popup.getByRole('button', { name: 'Accept', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(bell).toBeFocused();
+    await bell.click();
+  }
+  await popup.getByRole('button', { name: /The sprint review is ready/ }).click();
+  await expect(bell).toHaveAccessibleDescription(isMobile ? '1 خوانده‌نشده' : '1 unread');
+  await popup.getByRole('button', { name: isMobile ? 'پذیرش' : 'Accept', exact: true }).click();
+  await expect(
+    page.getByText(isMobile ? 'دعوت‌نامه پذیرفته شد' : 'Invitation accepted', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    popup.getByText(isMobile ? 'اعلان جدیدی ندارید.' : "You're all caught up!"),
+  ).toBeVisible();
+  await popup
+    .getByRole('button', { name: isMobile ? 'مشاهده همه اعلان‌ها' : 'View all notifications' })
+    .click();
+  await expect(page).toHaveURL('/notifications');
+  await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
+  await expect(page.getByText(notice.message)).toBeVisible();
+  await expect(
+    page.getByText(isMobile ? '0 خوانده‌نشده' : '0 unread', { exact: true }),
+  ).toBeVisible();
+});
 
 test('mocked workspace board card opens its Sprint Board and lists directly', async ({ page }) => {
   await installCatalogMocks(page);

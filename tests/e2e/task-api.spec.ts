@@ -72,6 +72,7 @@ async function setup(
       : undefined;
     if (method !== 'GET') writes.push({ path, method, body });
     const respond = (json: unknown, status = 200) => route.fulfill({ json, status });
+    if (path === '/api/boards/notifications/') return route.fallback();
     if (path.endsWith('/dashboard/'))
       return respond({
         total_board_count: 1,

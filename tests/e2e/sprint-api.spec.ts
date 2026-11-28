@@ -41,6 +41,10 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
+    if (url.pathname === '/api/boards/notifications/') {
+      await route.fallback();
+      return;
+    }
     requests.push({ method, path: url.pathname + url.search, body: request.postDataJSON() });
     if (options.status) {
       await route.fulfill({ status: options.status, json: { detail: 'Denied' } });

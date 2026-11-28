@@ -9,6 +9,8 @@ from `read_at === null`, performs category/date filtering locally, and polls eve
 visible. Notification preferences and card reminder endpoints remain documented backend follow-ups
 without UI integration in this phase.
 
+Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
+
 The supplied **KarBoard API (3).yaml**, OpenAPI 3.0.3 / API 1.0.0, is authoritative for
 this Sprint Board update (2026-11-21). SHA-256:
 `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
