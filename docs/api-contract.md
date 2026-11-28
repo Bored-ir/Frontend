@@ -48,6 +48,10 @@ cache fields while retaining each filtered card subset, then refetch the board. 
 moves patch only the moved entity. A rejected write leaves saved state alone; a successful write
 followed by failed refresh retains confirmed fields and offers read retry without replaying writes.
 
+The board's AI toggle adds `use_embedding=true` to the lists request for a non-empty card search.
+When semantic search returns `503`, the board keeps the last available results and offers a retry.
+Turning AI off reruns the current text query using regular search.
+
 ## Card, checklist and comment endpoints
 
 | Method         | Path                                           | Request / response used                                                                                                                                                                  |
