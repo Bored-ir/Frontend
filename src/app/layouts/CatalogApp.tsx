@@ -22,6 +22,7 @@ import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
 import { ProfileDialog } from './ProfileDialog';
 import { AppSidebar } from './AppSidebar';
+import { NotificationsPage } from '../../features/notification';
 
 function readLanguage(): Language {
   return localStorage.getItem('tak-ray-language') === 'fa' ? 'fa' : 'en';
@@ -146,6 +147,7 @@ function AuthenticatedShell() {
     );
   else if (pathname === '/workspaces')
     content = <WorkspacesPage language={language} onCreate={() => setWorkspaceOpen(true)} />;
+  else if (pathname === '/notifications') content = <NotificationsPage language={language} />;
   else if (pathname === '/boards' || pathname === '/boards/starred')
     content = (
       <BoardsPage
@@ -206,7 +208,7 @@ function AuthenticatedShell() {
               onLogout={() => {
                 void signOut();
               }}
-              showNotifications={false}
+              showNotifications
               onSearch={(search) =>
                 go(`/boards${search ? `?search=${encodeURIComponent(search)}` : ''}`)
               }

@@ -1,5 +1,14 @@
 # API integration contract
 
+## Notifications contract (2026-11-27)
+
+The notification feature consumes authenticated `GET /api/boards/notifications/`,
+`POST /api/boards/notifications/{notification_id}/read/`, and invitation accept/reject endpoints
+under `/api/boards/invitations/{invitation_id}/`. It reuses `shared/api/http`, derives unread state
+from `read_at === null`, performs category/date filtering locally, and polls every 60 seconds while
+visible. Notification preferences and card reminder endpoints remain documented backend follow-ups
+without UI integration in this phase.
+
 The supplied **KarBoard API (3).yaml**, OpenAPI 3.0.3 / API 1.0.0, is authoritative for
 this Sprint Board update (2026-11-21). SHA-256:
 `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.

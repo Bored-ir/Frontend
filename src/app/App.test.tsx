@@ -1,11 +1,23 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
+import { ApiProvider } from './providers/ApiProvider';
 import { App } from './App';
+import { ToastProvider } from '../shared/ui/feedback/Toast';
+
+function renderApp() {
+  return render(
+    <ApiProvider>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ApiProvider>,
+  );
+}
 
 test('renders the UI kit showcase for peer review', () => {
   window.history.pushState({}, '', '/ui-kit');
-  render(<App />);
+  renderApp();
 
   const main = screen.getByRole('main');
   expect(within(main).getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
@@ -16,7 +28,7 @@ test('renders the UI kit showcase for peer review', () => {
 
 test('renders the other user profile and shared boards route', () => {
   window.history.pushState({}, '', '/users/jordan-lee');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { level: 1, name: 'Jordan Lee' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Shared Boards' })).toBeVisible();
@@ -27,7 +39,7 @@ test('renders the other user profile and shared boards route', () => {
 
 test('renders the current profile through the shared profile layout', () => {
   window.history.pushState({}, '', '/profile');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { level: 1, name: 'Alex Morgan' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
@@ -37,7 +49,7 @@ test('renders the current profile through the shared profile layout', () => {
 
 test('renders the login page at /login', () => {
   window.history.pushState({}, '', '/login');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
@@ -54,7 +66,7 @@ test('renders the login page at /login', () => {
 
 test('renders the signup page at /signup', () => {
   window.history.pushState({}, '', '/signup');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
@@ -67,7 +79,7 @@ test('renders the signup page at /signup', () => {
 
 test('renders the reset password page at /reset-password', () => {
   window.history.pushState({}, '', '/reset-password');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();

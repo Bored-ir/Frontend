@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { relative } from 'node:path';
 
 export function git(root: string, args: string[], input?: string) {
@@ -25,8 +26,9 @@ export function gitContext(root: string) {
     if (result.stderr.includes('not a git repository')) return undefined;
     throw new Error(result.stderr.trim());
   }
-  const repository = result.stdout.trim();
-  const prefix = relative(repository, root).replaceAll('\\', '/');
+  const repository = realpathSync.native(result.stdout.trim());
+  const canonicalRoot = realpathSync.native(root);
+  const prefix = relative(repository, canonicalRoot).replaceAll('\\', '/');
   return { repository, prefix: prefix ? `${prefix}/` : '' };
 }
 
