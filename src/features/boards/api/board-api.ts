@@ -19,6 +19,7 @@ import type { TaskPriority } from '../../../shared/lib/task-priority';
 
 export type BoardFilters = {
   search?: string;
+  use_embedding?: boolean;
   priority?: TaskPriority | '';
   label?: string;
   story_point?: number | null;

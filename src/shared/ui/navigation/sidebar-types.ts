@@ -19,7 +19,7 @@ export type SidebarGroup = { id: string; label: string; items: readonly SidebarL
 export type FloatingSidebarProps = {
   variant: SidebarVariant;
   footer?: ReactNode;
-  brand: { name: string; icon: ReactNode };
+  brand: { name: string; icon: ReactNode; href?: string };
   groups: readonly SidebarGroup[];
   activeId: string;
   onNavigate?: (id: string) => void;

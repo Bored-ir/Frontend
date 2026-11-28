@@ -135,7 +135,7 @@ export function SprintBoardNavigation({
       className="sprint-sidebar"
       variant="glass"
       collapsed={presentation === 'inline' && !open}
-      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      brand={{ name: 'KarBoard', icon: <BoardIcon />, href: '/home' }}
       activeId={navigation.activePage}
       groups={[
         {
