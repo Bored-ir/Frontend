@@ -10,6 +10,7 @@ import {
 import { Header } from '../../../shared/ui/navigation/Header';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
+import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import type { SidebarGroup } from '../../../shared/ui/navigation/sidebar-types';
 import {
   BoardIcon,
@@ -120,17 +121,19 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-5 lg:p-6">
             <div className="mx-auto flex h-full min-h-0 w-full max-w-[1040px] flex-1 flex-col gap-3">
-              <Header
-                variant="glass"
-                surface="glass"
-                theme={theme}
-                language={language}
-                onThemeToggle={() => setTheme((value) => (value === 'light' ? 'dark' : 'light'))}
-                onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-                user={{
-                  name: sidebarProfile.fullName,
-                }}
-              />
+              <ToastProvider>
+                <Header
+                  variant="glass"
+                  surface="glass"
+                  theme={theme}
+                  language={language}
+                  onThemeToggle={() => setTheme((value) => (value === 'light' ? 'dark' : 'light'))}
+                  onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
+                  user={{
+                    name: sidebarProfile.fullName,
+                  }}
+                />
+              </ToastProvider>
               <main className="profile-main-scroll mx-auto flex min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 sm:py-2 lg:py-3">
                 <div className="mx-auto flex w-[90%] flex-col gap-5 sm:gap-6">{children}</div>
               </main>

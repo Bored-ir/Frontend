@@ -1,22 +1,36 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
+afterEach(() => {
+  queryClient.clear();
+});
 
 test('the header profile menu navigates to the profile route', () => {
   window.history.replaceState({}, '', '/home');
   const onProfile = vi.fn();
 
   render(
-    <HeaderActions
-      language="en"
-      theme="light"
-      surface="solid"
-      user={{ name: 'Current user' }}
-      onThemeToggle={vi.fn()}
-      onLanguageToggle={vi.fn()}
-      onProfile={onProfile}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <HeaderActions
+          language="en"
+          theme="light"
+          surface="solid"
+          user={{ name: 'Current user' }}
+          onThemeToggle={vi.fn()}
+          onLanguageToggle={vi.fn()}
+          onProfile={onProfile}
+        />
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Account menu' })[0]!);

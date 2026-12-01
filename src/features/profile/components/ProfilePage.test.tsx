@@ -36,6 +36,7 @@ function renderPage() {
 test('loads authenticated profile data and exposes resume view and download URLs', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const path = String(input);
+    if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
     if (path.endsWith('/avatar/file/')) {
       return new Response(new Blob(['avatar bytes'], { type: 'image/png' }));
     }
@@ -59,6 +60,9 @@ test('loads authenticated profile data and exposes resume view and download URLs
   renderPage();
 
   expect(await screen.findByRole('heading', { name: 'Current user' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+  expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+  expect(await screen.findByText("You're all caught up!")).toBeInTheDocument();
   const accountMenuButtons = screen.getAllByRole('button', { name: 'Account menu' });
   expect(accountMenuButtons.every((button) => !button.querySelector('img'))).toBe(true);
   expect(screen.getByRole('complementary', { name: 'Main navigation' }).parentElement).toHaveClass(
@@ -103,8 +107,10 @@ test('loads authenticated profile data and exposes resume view and download URLs
 });
 
 test('shows a server-provided error message and a retry action when profile is missing', async () => {
-  const fetch = vi.fn(async () =>
-    Response.json({ detail: 'Profile is not available.' }, { status: 404 }),
+  const fetch = vi.fn(async (input) =>
+    String(input).endsWith('/api/boards/notifications/')
+      ? Response.json([])
+      : Response.json({ detail: 'Profile is not available.' }, { status: 404 }),
   );
   vi.stubGlobal('fetch', fetch);
 
@@ -113,7 +119,11 @@ test('shows a server-provided error message and a retry action when profile is m
   expect(await screen.findByRole('alert')).toHaveTextContent('Profile not found');
   expect(screen.getByRole('alert')).toHaveTextContent('Profile is not available.');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([input]) => String(input).endsWith('/api/accounts/profile/')),
+    ).toHaveLength(2),
+  );
 });
 
 test('closes the editor after a successful patch and refreshes the displayed profile', async () => {
@@ -131,6 +141,7 @@ test('closes the editor after a successful patch and refreshes the displayed pro
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const path = String(input);
     const method = init?.method ?? 'GET';
+    if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
     requests.push(`${method} ${path}`);
 
     if (method === 'PATCH') {
@@ -176,6 +187,7 @@ test('uploads selected avatar and resume files, then refreshes their protected U
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const path = String(input);
     const method = init?.method ?? 'GET';
+    if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
     requests.push({ path, method, body: init?.body });
 
     if (path.endsWith('/avatar/file/'))
@@ -248,6 +260,7 @@ test('deletes saved photo and resume then refreshes the displayed profile', asyn
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const path = String(input);
     const method = init?.method ?? 'GET';
+    if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
     requests.push({ path, method, body: init?.body });
 
     if (method === 'DELETE') {

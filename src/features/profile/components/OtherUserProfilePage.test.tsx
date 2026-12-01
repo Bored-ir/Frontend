@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { clearSession, establishSession } from '../../../shared/api/session';
@@ -35,6 +35,7 @@ test('loads member profile, protected files and shared board icons from the API'
   };
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const path = String(input);
+    if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
     if (path.endsWith('/members/42/avatar/'))
       return new Response(new Blob(['avatar'], { type: 'image/png' }));
     if (path.endsWith('/members/42/resume/'))
@@ -51,6 +52,9 @@ test('loads member profile, protected files and shared board icons from the API'
   );
 
   expect(await screen.findByRole('heading', { name: 'Jordan Lee' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+  expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+  expect(await screen.findByText("You're all caught up!")).toBeInTheDocument();
   expect(screen.getByRole('banner')).toBeInTheDocument();
   const sidebar = screen.getByRole('complementary', { name: 'Main navigation' });
   expect(sidebar).toHaveAttribute('data-variant', 'glass');
