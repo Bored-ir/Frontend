@@ -300,7 +300,10 @@ export function SprintBoardView({
         onQuery: setQuery,
         onEmbeddingToggle: () => filters.setUseEmbedding((value) => !value),
         onMyWork: () => setMyWork((value) => !value),
-        onSearchToggle: () => setSearchOpen((value) => !value),
+        onSearchToggle: () => {
+          setSearchOpen(!searchOpen);
+          if (!searchOpen) focusSearch();
+        },
         onCreate: () => openCreate(),
       }}
       boardActions={{

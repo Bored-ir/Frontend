@@ -81,15 +81,7 @@ export function ApiSprintSummary({
           <div className="sprint-metric" key={metric.label}>
             <div>
               <span>{metric.label}</span>
-              <Badge>
-                {status.is_sprint_overdue
-                  ? fa
-                    ? 'عقب‌افتاده'
-                    : 'Overdue'
-                  : fa
-                    ? 'سرور'
-                    : 'Server'}
-              </Badge>
+              {status.is_sprint_overdue && <Badge>{fa ? 'عقب‌افتاده' : 'Overdue'}</Badge>}
               <strong>
                 <bdi dir="ltr">{metric.text}</bdi>
                 <small>{metric.detail}</small>

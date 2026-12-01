@@ -114,7 +114,8 @@ the user's publication instruction. Coupling and visual fixes are kept in a sepa
 Publication targets `feature/sprint-board` only; integration-branch merging and release remain human
 decisions.
 
-- Desktop columns and their cards share available space equally, with a **160 px column minimum**.
+- Desktop columns share available space equally between **10rem and 18rem** (160–288 px at the
+  default font size), and cards fill their columns.
   Adding lists reduces spare space. Opening or closing a card leaves the column widths unchanged.
   The board viewport owns horizontal/vertical overflow; trackpad, native Shift+wheel, scrollbar and
   touch panning remain available. The plus stays after the ordered columns. Mobile retains one

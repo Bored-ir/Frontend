@@ -131,7 +131,7 @@ export function SprintWorkspaceLayout({
           apiMode={apiMode}
           userName={account?.name}
           boardControls={boardControls}
-          notifications={apiMode ? <NotificationPopover language={locale} surface="solid" /> : null}
+          notifications={apiMode ? <NotificationPopover language={locale} /> : null}
           locale={locale}
           theme={theme}
           navigationOpen={open}

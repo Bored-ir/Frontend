@@ -183,10 +183,18 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
   );
   await loginToCatalog(page, '/boards/21');
   await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
-  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  const header = page.locator('.app-header');
+  const headerSize = () => header.evaluate((node) => [node.clientWidth, node.clientHeight]);
+  const boardHeaderSize = await headerSize();
   const search = page.getByRole('searchbox');
-  const ai = page.getByRole('button', { name: 'AI', exact: true });
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Toggle search' }).click();
+    await expect(search).toBeFocused();
+  }
+  const ai = search.locator('..').getByRole('button', { name: 'AI', exact: true });
   await expect(ai).toHaveAttribute('aria-pressed', 'false');
+  await expect(ai).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(ai).toHaveCSS('border-inline-start-width', '0px');
   await search.fill('performance');
   await expect(page.getByRole('button', { name: 'Keyword result', exact: true })).toBeVisible();
   expect(requests.at(-1)?.get('search')).toBe('performance');
@@ -194,6 +202,8 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await ai.click();
   await expect(ai).toHaveAttribute('aria-pressed', 'true');
+  await expect(ai).toHaveCSS('text-decoration-line', 'underline');
+  await expect(ai).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByRole('button', { name: 'Related card', exact: true })).toBeVisible();
   expect(requests.at(-1)?.get('use_embedding')).toBe('true');
 
@@ -214,6 +224,7 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await page.getByRole('link', { name: 'KarBoard', exact: true }).click();
   await expect(page).toHaveURL('/home');
+  await expect.poll(headerSize).toEqual(boardHeaderSize);
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
