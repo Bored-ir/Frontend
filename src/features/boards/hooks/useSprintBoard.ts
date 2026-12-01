@@ -11,6 +11,7 @@ import type { KanbanDto } from '../api/board-schemas';
 import type { BoardFilters } from '../api/board-api';
 import {
   useBoard,
+  useBoardAssignedCards,
   useBoardMembers,
   useBoardWorkspace,
   boardKeys,
@@ -27,7 +28,8 @@ export function useSprintBoard(
   {
     sprintNumber,
     dashboardManageable,
-  }: { sprintNumber?: number | undefined; dashboardManageable?: boolean } = {},
+    myWork = false,
+  }: { sprintNumber?: number | undefined; dashboardManageable?: boolean; myWork?: boolean } = {},
 ) {
   const session = useApiSession();
   const identity = useSession();
@@ -45,6 +47,7 @@ export function useSprintBoard(
     search,
     ...(useEmbedding ? { use_embedding: true } : {}),
   });
+  const assignedCards = useBoardAssignedCards(boardId, myWork);
   const status = useBoardStatus(boardId, sprintNumber);
   const members = useBoardMembers(boardId);
   const options = useBoardFilterOptions(boardId);
@@ -67,6 +70,9 @@ export function useSprintBoard(
     metadata.data && displayLists
       ? mapBoard(metadata.data, displayLists, workspace.data)
       : undefined;
+  const assignedCardIds = myWork
+    ? new Set(assignedCards.isSuccess ? assignedCards.data : [])
+    : null;
   const columns = data?.columns ?? [];
   const manageable =
     !data?.isArchived &&
@@ -169,11 +175,15 @@ export function useSprintBoard(
   const controller: SprintBoardController | undefined = data
     ? {
         data:
-          sprintNumber === undefined
+          sprintNumber === undefined && !assignedCardIds
             ? data
             : {
                 ...data,
-                tasks: data.tasks.filter((task) => task.sprintNumber === sprintNumber),
+                tasks: data.tasks.filter(
+                  (task) =>
+                    (sprintNumber === undefined || task.sprintNumber === sprintNumber) &&
+                    (!assignedCardIds || assignedCardIds.has(task.backendId)),
+                ),
               },
         columns,
         addColumn: async (name) => {
@@ -293,9 +303,17 @@ export function useSprintBoard(
     capabilities,
     status,
     options,
+    assignedCards: myWork ? assignedCards : undefined,
     mutationError,
     pending: mutations.pending || taskMutations.isPending,
     loading: metadata.isPending || lists.isPending,
+    searchResultsReady:
+      Boolean(query) &&
+      search === query &&
+      lists.isSuccess &&
+      !lists.isPlaceholderData &&
+      lists.fetchStatus === 'idle' &&
+      (!myWork || (assignedCards.isSuccess && assignedCards.fetchStatus === 'idle')),
     showingPreviousResults: Boolean(lists.error && displayLists),
     fetching: metadata.isFetching || lists.isFetching || search !== query,
     error: metadata.error ?? lists.error,

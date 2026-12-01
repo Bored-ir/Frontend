@@ -1,5 +1,5 @@
 import { pointerIntersection } from '@dnd-kit/collision';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { useDroppable, useDragOperation } from '@dnd-kit/react';
 import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
@@ -26,9 +26,10 @@ export function BoardStatusTab({
   index,
   count,
   active,
+  revealForSearch,
   locale,
   onSelect,
-}: ColumnProps & { onSelect: () => void }) {
+}: ColumnProps & { revealForSearch: string | undefined; onSelect: () => void }) {
   const mobile = useBoardMedia('(max-width: 767px)');
   const { source } = useDragOperation();
   const { ref, handleRef, isDragSource, isDropTarget } = useSortable({
@@ -55,9 +56,30 @@ export function BoardStatusTab({
   });
   const registeredHandle = useBoardDragHandle(`tab:${column.id}`, handleRef);
   const name = locale === 'fa' ? column.persian : column.name;
+  const tabRef = useRef<HTMLDivElement>(null);
+  const registerTab = useCallback(
+    (element: HTMLDivElement | null) => {
+      tabRef.current = element;
+      ref(element);
+    },
+    [ref],
+  );
+  useEffect(() => {
+    const tab = tabRef.current;
+    const strip = tab?.parentElement;
+    if (!mobile || !revealForSearch || !tab || !strip) return;
+    const tabBounds = tab.getBoundingClientRect();
+    const stripBounds = strip.getBoundingClientRect();
+    const offset =
+      Math.min(0, tabBounds.left - stripBounds.left) ||
+      Math.max(0, tabBounds.right - stripBounds.right);
+    // Scroll the strip without moving the page or taking focus from search.
+    if (offset) strip.scrollBy({ left: offset, behavior: 'instant' });
+  }, [mobile, revealForSearch]);
+
   return (
     <div
-      ref={ref}
+      ref={registerTab}
       className="sprint-status-tab"
       data-status-id={column.id}
       data-drag-source={isDragSource}

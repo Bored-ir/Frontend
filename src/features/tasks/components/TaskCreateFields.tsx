@@ -205,7 +205,7 @@ export function TaskCreateFields({
           onChange={(event) => onChange({ ...draft, points: event.target.value })}
         />
         <div className="task-point-options">
-          {[1, 3, 5, 8].map((points) => (
+          {[1, 2, 3, 5, 8].map((points) => (
             <Button
               key={points}
               size="sm"

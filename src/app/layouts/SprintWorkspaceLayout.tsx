@@ -94,7 +94,7 @@ export function SprintWorkspaceLayout({
       data-theme={theme}
       data-navigation-open={open && !drawer}
       lang={locale}
-      dir="ltr"
+      dir={dir}
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
@@ -151,6 +151,8 @@ export function SprintWorkspaceLayout({
         <SprintBoardMobileNavigation
           locale={locale}
           boardActions={boardActions}
+          navigation={apiMode ? navigation : undefined}
+          navigationOpen={open}
           onNavigation={toggleNavigation}
         />
       </div>

@@ -79,8 +79,9 @@ subset; then only that board is invalidated. Failed requests do not optimistical
 A failed new filter can display an explicitly labelled prior successful result from Query's cache,
 keeping drafts mounted without copying server data into a reducer or claiming filter success.
 
-API/demo capabilities disable unsupported task mutations and My Work in API mode. The isolated demo
-reducer retains local creation, editing, duplicate forms, comments, checklist and movement. Vite keeps
+API/demo capabilities control task mutations. My Work uses the authenticated cards endpoint in API
+mode. The demo reducer retains local creation, editing, duplicate forms, comments, checklist and
+movement. Vite keeps
 its existing settings and gains the requested /api and /captcha development proxies; these do not
 configure production CORS, CSRF or authentication.
 

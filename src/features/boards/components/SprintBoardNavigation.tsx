@@ -21,7 +21,7 @@ import {
   SidebarIcon,
   XIcon,
 } from '../../../shared/ui/primitives/icons';
-import { boardCopy } from '../lib/board-copy';
+import { boardCopy, sprintPageLabels } from '../lib/board-copy';
 import type { BoardLocale, BoardAccount } from '../types/board-types';
 
 export type SprintNavigation = {
@@ -36,20 +36,6 @@ export type SprintSidebarSelection = {
   onChange?: ((number: number) => void) | undefined;
 };
 
-const pageLabels = {
-  en: {
-    board: 'Sprint Board',
-    retrospective: 'Retrospective',
-    burndown: 'Burndown Chart',
-    logs: 'Activity Logs',
-  },
-  fa: {
-    board: 'برد اسپرینت',
-    retrospective: 'بازنگری اسپرینت',
-    burndown: 'نمودار فرسایش',
-    logs: 'گزارش فعالیت‌ها',
-  },
-};
 const pageIcons = {
   board: BoardIcon,
   retrospective: CommentIcon,
@@ -144,7 +130,7 @@ export function SprintBoardNavigation({
           items: sprintPages.flatMap((id) => {
             const href = navigation.links[id];
             const Icon = pageIcons[id];
-            return href ? [{ id, href, label: pageLabels[locale][id], icon: <Icon /> }] : [];
+            return href ? [{ id, href, label: sprintPageLabels[locale][id], icon: <Icon /> }] : [];
           }),
         },
       ]}

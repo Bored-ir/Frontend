@@ -27,6 +27,8 @@ switches between English and Persian. `?task=101` opens a reference task on entr
 - Search task title/key, category or assignee; filter by priority; sort by explicit order, title or
   priority; use My Work to inspect the sample Aria Chen assignment. These are ordinary local filters,
   with no semantic search or real user identity claim. Sprint-wide statistics ignore display filters.
+  On mobile, each completed search keeps the current status tab if it has a match or reveals the first
+  matching list in board order. Tab choices remain available while a search is active.
 - Columns are real ordered entities. The plus after the columns validates a new name and appends
   a stable-ID list. Column menus add tasks, rename lists and move lists earlier/later. Renaming or
   moving the done column does not redefine completion; a new custom column is unfinished.
@@ -277,9 +279,13 @@ This resolves the affected FS/API permission conflict without editing AGENTS.md.
 Create, edit and card details read the board roster even when no cards match. Management can
 apply roster members using the documented account IDs. Existing assignments remain visible and an
 explicit empty assignment array clears them. Duplicates exclude assignments, checklists, comments
-and completion history. My Work and unselected extras remain follow-ups.
+and completion history. My Work uses server assignments alongside the current sprint and board filters.
 
 Home navigates to /home; identity/profile/logout reuse the existing app session and profile flow.
+On mobile, the bottom bar places More and Sprint Board before the center create button, followed by
+Retrospective and Burndown. The links carry the selected sprint, language and theme parameters.
+More opens the workspace drawer with the sprint picker and page links, plus Activity Logs for users
+with board management access.
 Server denials preserve drafts and saved state. English/Persian, RTL and responsive presentation
 remain part of affected browser verification. See [contract](../api-contract.md),
 [gaps](../api-gaps.md), [coverage](../api-coverage.md) and [testing](../testing.md).

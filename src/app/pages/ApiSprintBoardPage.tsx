@@ -31,6 +31,8 @@ import { useBoard, useBoards } from '../../features/boards/hooks/useBoardQueries
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import type { BoardLocale } from '../../features/boards/types/board-types';
+import { SprintBoardLoading } from './SprintBoardLoading';
+
 function ApiBoard({
   boardId,
   page,
@@ -98,6 +100,7 @@ function ApiBoard({
     logoutBusy.current = false;
     setLoggingOut(false);
   }
+  if (metadata.isPending) return <SprintBoardLoading />;
   if (
     !board ||
     (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
@@ -106,7 +109,6 @@ function ApiBoard({
       <main>
         <ApiBoardState
           locale={locale}
-          loading={metadata.isPending}
           error={metadata.error}
           onRetry={() => {
             void metadata.refetch();
@@ -220,7 +222,10 @@ function ApiKanban({
   const api = useSprintBoard(boardId, filters.request, {
     sprintNumber,
     dashboardManageable,
+    myWork: filters.myWork,
   });
+  if (api.loading && !api.controller && !api.authenticationRequired && !api.error)
+    return <SprintBoardLoading />;
   if (
     api.authenticationRequired ||
     !api.controller ||
@@ -230,7 +235,6 @@ function ApiKanban({
       <main>
         <ApiBoardState
           locale={chrome.locale}
-          loading={api.loading && !api.authenticationRequired && !api.error}
           error={api.error}
           authenticationRequired={api.authenticationRequired}
           onRetry={api.retry}

@@ -34,6 +34,8 @@ const protectedRead = (path: string, signal?: AbortSignal, query?: HttpRequestOp
 function ensureIdentity(expected: number, actual: number) {
   if (expected !== actual) throw new Error('The server returned a different resource identity.');
 }
+const cardIdentitySchema = z.object({ id: integerId, board_id: integerId });
+
 export const boardApi = {
   members: async (id: number, signal?: AbortSignal) =>
     parseResponse(
@@ -62,6 +64,16 @@ export const boardApi = {
     );
     ensureIdentity(id, result.board.id);
     return result;
+  },
+  assignedCardIds: async (id: number, signal?: AbortSignal) => {
+    const cards = parseResponse(
+      z.array(cardIdentitySchema),
+      await protectedRead(`${boardPath(id)}cards/`, signal, { assigned_to_me: true }),
+    );
+    return cards.map((card) => {
+      ensureIdentity(id, card.board_id);
+      return card.id;
+    });
   },
   filters: async (id: number, signal?: AbortSignal) => {
     const result = parseResponse(

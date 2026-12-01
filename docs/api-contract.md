@@ -46,6 +46,7 @@ additive response fields are ignored and unsupported write fields rejected.
 | GET    | `/api/boards/`                            | Owned `Board[]` chooser; shared boards use a direct link                                             |
 | GET    | `/api/boards/{board_id}/`                 | `Board`: owner, workspace_id, icon_id, sprint metadata, archive state, timestamps                    |
 | GET    | `/api/boards/{board_id}/lists/`           | `search`, `priority=high/medium/low`, `label`, `story_point` (including zero); `BoardKanbanResponse` |
+| GET    | `/api/boards/{board_id}/cards/`           | Authenticated user's cards via `assigned_to_me=true`. Consumes `id` and `board_id`.                  |
 | GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                             |
 | GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                |
 | GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML            |
@@ -58,6 +59,10 @@ List names/colors/order carry no completion semantics. Canonical list writes upd
 cache fields while retaining each filtered card subset, then refetch the board. Drag/keyboard/menu
 moves patch only the moved entity. A rejected write leaves saved state alone; a successful write
 followed by failed refresh retains confirmed fields and offers read retry without replaying writes.
+
+My Work intersects the card IDs returned by the protected cards endpoint with the Kanban cards for
+the selected sprint and active filters. The assignment read is scoped to the session and board,
+runs when My Work is selected, and is invalidated with other board data after writes.
 
 The board's AI toggle adds `use_embedding=true` to the lists request for a non-empty card search.
 When semantic search returns `503`, the board keeps the last available results and offers a retry.
@@ -122,7 +127,7 @@ operations. Comment authors edit/delete their own comments; managers can moderat
 forms, card/list menus and pointer/keyboard drag use the same capabilities and pending state.
 
 Description/comment Markdown remains escaped plain text. Checklist estimate editing, label CRUD,
-archive/sprint reassignment, reminders, notifications, invitations, settings, My Work, burndown and
+archive/sprint reassignment, reminders, notifications, invitations, settings, burndown and
 retrospective integration are follow-ups, not missing endpoints implied by disabled controls.
 See [gaps](api-gaps.md), [coverage](api-coverage.md) and [testing](testing.md).
 
