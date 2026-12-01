@@ -1,4 +1,5 @@
 import type { SprintTask } from '../../tasks/public-api';
+import { hexToLabelColor } from '../../tasks/lib/label-colors';
 import type { BoardColumn, SprintBoardData } from '../types/board-types';
 import type { BoardDto, BoardListDto, CardDto, KanbanDto, WorkspaceDto } from './board-schemas';
 
@@ -12,7 +13,11 @@ export function mapCard(card: CardDto, listId: number): SprintTask {
     priority: card.priority,
     category: '',
     cardNumber: card.card_number,
-    labels: card.labels.map((label) => ({ id: String(label.id), name: label.name })),
+    labels: card.labels.map((label) => ({
+      id: String(label.id),
+      name: label.name,
+      color: hexToLabelColor(label.color ?? undefined),
+    })),
     labelIds: card.labels.map((label) => String(label.id)),
     assigneeIds: card.assignees.map((person) => String(person.id)),
     assigneeId: card.assignees[0] ? String(card.assignees[0].id) : '',

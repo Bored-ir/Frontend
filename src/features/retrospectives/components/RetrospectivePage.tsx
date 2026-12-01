@@ -36,19 +36,27 @@ export function RetrospectivePage(props: RetrospectivePageProps) {
 function RetrospectivePageScope(props: RetrospectivePageProps) {
   const { pageState, sprintSelection } = props;
   const [previewSprintId, setPreviewSprintId] = useState(() => previewSprints[0]?.id);
+
   const selectedSprint = sprintSelection
     ? previewSprints.find((sprint) => sampleSprintNumber(sprint) === sprintSelection.number)
     : previewSprints.find((sprint) => sprint.id === previewSprintId);
+
   const board = useRetrospectiveBoard(
-    pageState === 'empty' || !selectedSprint,
+    { startEmpty: pageState === 'empty' || !selectedSprint },
     sprintSelection ? (selectedSprint?.id ?? 'unavailable') : 'preview',
   );
+
   function changeSprint(id: string) {
     const sprint = previewSprints.find((entry) => entry.id === id);
     if (!sprint) return;
-    if (sprintSelection) sprintSelection.onChange(sampleSprintNumber(sprint));
-    else setPreviewSprintId(id);
+
+    if (sprintSelection) {
+      sprintSelection.onChange(sampleSprintNumber(sprint));
+    } else {
+      setPreviewSprintId(id);
+    }
   }
+
   return (
     <RetrospectivePageContent
       key={sprintSelection ? selectedSprint?.id : 'preview'}

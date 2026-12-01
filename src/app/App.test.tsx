@@ -4,6 +4,17 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ApiProvider } from './providers/ApiProvider';
 import { clearSession, establishSession } from '../shared/api/session';
 import { App } from './App';
+import { ToastProvider } from '../shared/ui/feedback/Toast';
+
+function renderApp() {
+  return render(
+    <ApiProvider>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ApiProvider>,
+  );
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -28,7 +39,7 @@ function renderAuthenticatedProfileApp(pathname: string, response: unknown) {
 
 test('renders the UI kit showcase for peer review', () => {
   window.history.pushState({}, '', '/ui-kit');
-  render(<App />);
+  renderApp();
 
   const main = screen.getByRole('main');
   expect(within(main).getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
@@ -78,7 +89,7 @@ test('renders the current profile from the API through the shared profile layout
 
 test('renders the login page at /login', () => {
   window.history.pushState({}, '', '/login');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
@@ -95,7 +106,7 @@ test('renders the login page at /login', () => {
 
 test('renders the signup page at /signup', () => {
   window.history.pushState({}, '', '/signup');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
@@ -108,7 +119,7 @@ test('renders the signup page at /signup', () => {
 
 test('renders the reset password page at /reset-password', () => {
   window.history.pushState({}, '', '/reset-password');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();

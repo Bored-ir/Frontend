@@ -13,6 +13,9 @@ import {
   taskCommentSchema,
   commentInputSchema,
   taskLabelSchema,
+  taskAttachmentSchema,
+  createTaskLabelSchema,
+  patchTaskLabelSchema,
   type CreateTaskDto,
   type UpdateTaskDto,
   type ChecklistItemInput,
@@ -79,6 +82,51 @@ export const taskApi = {
         signal,
       ),
     ),
+  createLabel: async (boardId: number, name: string, color?: string) =>
+    parse(
+      taskLabelSchema,
+      await request(
+        `/api/boards/${taskEntityId.parse(boardId)}/card-labels/`,
+        'POST',
+        createTaskLabelSchema.parse({ name, ...(color ? { color } : {}) }),
+      ),
+    ),
+  updateLabel: async (boardId: number, labelId: number, input: { name?: string; color?: string }) =>
+    parse(
+      taskLabelSchema,
+      await request(
+        `/api/boards/${taskEntityId.parse(boardId)}/card-labels/${taskEntityId.parse(labelId)}/`,
+        'PATCH',
+        patchTaskLabelSchema.parse(input),
+      ),
+    ),
+  removeLabel: async (boardId: number, labelId: number) => {
+    await request(
+      `/api/boards/${taskEntityId.parse(boardId)}/card-labels/${taskEntityId.parse(labelId)}/`,
+      'DELETE',
+    );
+  },
+  attachments: async (cardId: number, signal?: AbortSignal) =>
+    parse(
+      z.array(taskAttachmentSchema),
+      await request(`${cardPath(cardId)}attachments/`, 'GET', undefined, signal),
+    ),
+  uploadAttachments: async (cardId: number, files: File[]) => {
+    const body = new FormData();
+    for (const file of files.slice(0, 10)) body.append('files', file);
+    return parse(
+      z.array(taskAttachmentSchema),
+      await apiRequest(`${cardPath(cardId)}attachments/`, {
+        method: 'POST',
+        auth: 'protected',
+        body,
+        timeoutMs: 60000,
+      }),
+    );
+  },
+  removeAttachment: async (attachmentId: number) => {
+    await request(`/api/boards/attachments/${taskEntityId.parse(attachmentId)}/`, 'DELETE');
+  },
   createChecklist: async (cardId: number, title: string) =>
     parse(
       taskChecklistSchema,

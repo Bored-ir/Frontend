@@ -1,5 +1,16 @@
 # API integration contract
 
+## Notifications contract (2026-11-27)
+
+The notification feature consumes authenticated `GET /api/boards/notifications/`,
+`POST /api/boards/notifications/{notification_id}/read/`, and invitation accept/reject endpoints
+under `/api/boards/invitations/{invitation_id}/`. It reuses `shared/api/http`, derives unread state
+from `read_at === null`, performs category/date filtering locally, and polls every 60 seconds while
+visible. Notification preferences and card reminder endpoints remain documented backend follow-ups
+without UI integration in this phase.
+
+Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
+
 The supplied **KarBoard API (3).yaml**, OpenAPI 3.0.3 / API 1.0.0, is authoritative for
 this Sprint Board update (2026-11-21). SHA-256:
 `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
@@ -48,6 +59,10 @@ cache fields while retaining each filtered card subset, then refetch the board. 
 moves patch only the moved entity. A rejected write leaves saved state alone; a successful write
 followed by failed refresh retains confirmed fields and offers read retry without replaying writes.
 
+The board's AI toggle adds `use_embedding=true` to the lists request for a non-empty card search.
+When semantic search returns `503`, the board keeps the last available results and offers a retry.
+Turning AI off reruns the current text query using regular search.
+
 ## Card, checklist and comment endpoints
 
 | Method         | Path                                           | Request / response used                                                                                                                                                                  |
@@ -85,16 +100,13 @@ in the adapter; the existing creation UI starts a new unfinished task.
 ### Membership and assignments
 
 Roster items contain member_id, display_name, nullable avatar URL, bio, skills, role,
-role_display and joined_at. The operation prose mentions user IDs but does not explicitly map
-member_id to a user identity. No names, order, roles, equal numbers or visible-card assignees
-are used to invent that mapping. The full roster is available through compact popovers in create/edit/details, including empty
-boards and filtered views; loading, denial and retry are explicit.
+role_display and joined_at. KarBoard uses `member_id` as the account user ID accepted by card
+assignment writes, as recorded in `boardMemberSchema`. The create, edit and card details pickers
+use the board roster, including on filtered and empty boards, and expose loading, denial and retry.
 
-Adding/replacing assignees is gated pending API clarification, as accepted by the maintainer on
-2026-11-21. Existing multiple assignments stay visible; unrelated form saves omit assignee_ids.
-An explicit clear sends `assignee_ids: []`. The adapter supports multiple documented user IDs
-and preserves PATCH omission; the UI does not submit membership IDs. Duplicate creation omits
-assignments while this mapping is unresolved, and excludes comments/checklists/completion history.
+Existing assignments remain visible when a member is absent from the roster. Unrelated edits omit
+`assignee_ids`, and applying an empty selection sends `assignee_ids: []`. Duplicate creation omits
+assignments, comments, checklists and completion history.
 
 ### Action-specific permissions
 

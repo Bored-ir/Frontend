@@ -4,6 +4,12 @@ export type RetrospectivePageState = 'normal' | 'empty' | 'loading' | 'forbidden
 export type RetrospectiveLanguage = 'en' | 'fa';
 export type CardApproval = 'pending' | 'accepted' | 'rejected';
 export type Reaction = 'like' | 'dislike' | null;
+export type ReactionKind = Exclude<Reaction, null>;
+
+export type RetrospectiveReactionUser = {
+  id: string;
+  name: string;
+};
 
 export type RetrospectiveUser = {
   id: string;
@@ -25,6 +31,7 @@ export type RetrospectiveCard = {
   approval: CardApproval;
   visibleToDevelopers: boolean;
   reactions: Partial<Record<RetrospectiveRole, Reaction>>;
+  reactionUsers: Record<ReactionKind, RetrospectiveReactionUser[]>;
 };
 
 export type RetrospectiveColumn = {

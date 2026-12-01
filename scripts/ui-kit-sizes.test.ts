@@ -23,6 +23,7 @@ test('published geometry agrees with the CSS theme at the 16px design root', () 
     ['max-width-modal-sm', uiKitSizes.modalSmallPx],
     ['max-width-modal', uiKitSizes.modalStandardPx],
     ['max-width-modal-lg', uiKitSizes.modalLargePx],
+    ['max-width-modal-xl', uiKitSizes.modalXlPx],
     ['min-width-toast', uiKitSizes.toastMinPx],
     ['max-width-toast', uiKitSizes.toastMaxPx],
     ['max-width-task-card', uiKitSizes.taskCardWidthPx],

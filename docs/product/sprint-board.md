@@ -38,20 +38,11 @@ switches between English and Persian. `?task=101` opens a reference task on entr
 - Subtasks are optional checklist steps inside the parent card, with a title and completion flag.
   They are not separate board cards and do not have independent assignees or statuses. The creation
   form explains this explicitly; checking all items does not automatically move the parent to Done.
-- Cards open docked task details. Change status to move a task (also keyboard-accessible), choose
-  an assignee/date, toggle/add checklist items, edit the title/description or add a comment. Description
-  editing starts from read-only text, keeps multiline content, and supplies Save/Cancel with local
-  feedback. Empty descriptions are valid. Unsaved description drafts stay with their task when
-  switching or closing/reopening details; Cancel discards only that task's draft. Saving updates the
-  selected entity in the board reducer. Comment drafts are
-  partitioned by task ID. Escape dismisses nested popups before details, then navigation.
-- The diagonal-arrow expand action in the right task-details sidebar opens the selected task dossier
-  in a centered modal, using the existing Modal infrastructure. Escape, backdrop dismissal and its
-  close controls return to the docked sidebar and focus the expand button. Description/comment drafts
-  and title edits survive expansion/collapse; changes still update the same local task. Task actions also open a narrower New Task
-  Dossier creation presentation, using the same form/validation/submission implementation; duplicate
-  task opens a populated standard form. No AI generation, technical-code execution or remote sharing
-  is inferred from the stylized dossier reference.
+- Cards open the Card details dialog directly. Change status to move a task, select board members,
+  edit the deadline, toggle checklist items, edit the title or description, or add a comment.
+  Empty descriptions are valid. Description and comment drafts stay with the task when details
+  close. Escape dismisses nested popups before the card dialog. Closing returns focus to the card
+  opener without changing the board scroll position. Copy opens a populated creation form.
 
 ## Local-only boundary
 
@@ -70,11 +61,9 @@ server ordering/concurrency/capability contract; no remote ordering or persisten
 ## Presentation and reuse
 
 The screen reuses FloatingSidebar, Button, Input controls, Badge/PriorityChip, Avatar/AvatarGroup,
-ProgressBar/ProgressRing, DropdownMenu, AssignPopover, DatePickerPopover, Modal, SidePanel, Checklist
-and ActivityItem. Navigation, list containers and docked task details use the kit's shared glass
-fill/blur/sheens above the gallery's gradient and two decorative circles. Creation forms keep their
-existing surface. Cards remain much denser than the glass navigation/list planes to preserve reading
-contrast and the reference's distinction between materials. The original galleries retain their default card,
+ProgressBar/ProgressRing, DropdownMenu, DatePicker and Modal. Navigation and list containers use
+the kit's shared glass treatment. Card details uses the solid theme surface in a native dialog.
+Cards remain denser than the glass navigation and list surfaces. The original galleries retain their default card,
 column and modal behavior. Their title/status demonstration uses the extracted task form in example
 presentation, with its original labels and validation copy.
 
@@ -82,10 +71,8 @@ Sprint card markup/styles are owned by `features/boards/components/SprintTaskCar
 TaskCard no longer contains a sprint-only mode. Task detail styles are owned by the task feature.
 Columns, panels and selectors expose named styling slots, and native refs identify task/search/
 navigation focus targets. The document search shortcut works from initial body focus as well as
-from board controls. On tablet, overview headings and metrics wrap to the actual space left by the
-sidebar and details. Assignee initials stay on one line, narrow dossier priority values wrap, and
-numeric ratios retain their reading order in Persian. These changes preserve the same local data,
-completion metadata and movement behavior.
+from board controls. On tablet, overview headings and metrics wrap within the space beside the
+sidebar. Numeric ratios retain their reading order in Persian.
 
 The expanded navigation uses the shared glass variant directly: 42% white / 48% graphite fills,
 24 px blur, 150% saturation, frosted workspace/profile controls and a translucent selected link.
@@ -94,24 +81,14 @@ Its full-height shell follows `develop`; the current reference density uses 208 
 `src/app/styles/sprint-board.css` and `src/app/styles/sprint-board-navigation.css`.
 The obsolete shared `layout="board"` mode and its dense, opaque selection overrides were removed.
 
-List containers use `KanbanColumn surface="glass"` on desktop and mobile. Docked details now honor
-`SidePanel surface="glass"`; the centered dossier uses the existing stronger glass-modal surface.
-Metadata, comments and checklist fields reuse shared glass controls. Status and due-date controls
-share the compact metadata grid; long values wrap while preserving their labels and dropdown affordance.
+List containers use `KanbanColumn surface="glass"` on desktop and mobile. Card details opens at
+its final position, centered on larger screens and full-screen on narrow viewports. Long status
+values wrap within the selector. Navigation remains on the physical left and the modal follows
+the selected language direction.
 
-Board typography uses three scoped sizes: 12 px metadata, 14 px controls/column headings and
-16 px body/card titles, with larger page headings. Task forms and details follow the same readable
-scale, including body-portaled presentations. Done-card titles use the same semantic text token as
-unfinished tasks; completion flags, counts, task ordering and status colors are unchanged.
-
-SidePanel's default stays modal. Its new docked presentation has no backdrop or focus trap, leaves
-the board interactive, supports Escape and focus return, and becomes inert while closing. Desktop
-uses animated grid width plus slide/opacity; mobile places the same content below cards in the
-reference's rounded sheet treatment. It is an in-flow detail sheet, without an invented swipe gesture.
-The optional centered presentation reuses Modal with the same task header/actions and a bounded,
-scrollable body; it stays centered at narrow widths and respects reduced motion.
-Navigation remains on the physical left and desktop task details on the physical right in either
-language; content, controls and portaled popups follow the selected language direction.
+Board typography uses three scoped sizes: 12 px metadata, 14 px controls and column headings,
+and 16 px body and card titles, with larger page headings. Done-card titles use the same semantic
+text token as unfinished tasks.
 
 Cards have a stretched title action, independent menu action, persistent selection, keyboard focus,
 fine-pointer hover elevation/glow and no surrounding layout movement. All transitions respect reduced
@@ -138,7 +115,7 @@ Publication targets `feature/sprint-board` only; integration-branch merging and 
 decisions.
 
 - Desktop columns and their cards share available space equally, with a **160 px column minimum**.
-  Adding lists or opening details reduces spare space; columns stop shrinking at that minimum.
+  Adding lists reduces spare space. Opening or closing a card leaves the column widths unchanged.
   The board viewport owns horizontal/vertical overflow; trackpad, native Shift+wheel, scrollbar and
   touch panning remain available. The plus stays after the ordered columns. Mobile retains one
   full-width active list and its horizontal status strip.
@@ -253,7 +230,7 @@ src/features/tasks/components/TaskDescription.test.tsx
 src/features/tasks/components/TaskDescription.tsx
 src/features/tasks/components/TaskDetailsPanel.tsx
 src/features/tasks/components/task-form.css
-src/features/tasks/components/task-details.css
+src/features/tasks/components/card-details/card-details.css
 src/features/tasks/lib/task-form.ts
 src/features/tasks/public-api.ts
 src/features/tasks/types/task-types.ts
@@ -296,11 +273,10 @@ checklist toggling on 2026-11-21 in this session. Members can toggle item comple
 checklist content/estimates, task completion and task/list writes remain management actions.
 This resolves the affected FS/API permission conflict without editing AGENTS.md.
 
-Full roster reads appear in create/edit/details even when no cards match. The member_id/user-ID
-mapping remains unresolved: adding/replacing assignments is visibly gated, as accepted by the
-maintainer. Existing multiple assignments are preserved; explicit empty assignment arrays clear them.
-Duplicates exclude assignments while the mapping is unresolved, along with checklist/comments and
-completion history. Markdown is escaped plain text. My Work and unselected extras remain follow-ups.
+Create, edit and card details read the board roster even when no cards match. Management can
+apply roster members using the documented account IDs. Existing assignments remain visible and an
+explicit empty assignment array clears them. Duplicates exclude assignments, checklists, comments
+and completion history. My Work and unselected extras remain follow-ups.
 
 Home navigates to /home; identity/profile/logout reuse the existing app session and profile flow.
 Server denials preserve drafts and saved state. English/Persian, RTL and responsive presentation
@@ -314,26 +290,14 @@ The user supplied the updated Sprint Board collage in this conversation and requ
 The screenshot is the visual reference for this correction; no clickable Figma file/revision or new
 Figma approval is claimed. A private source copy is retained under `.local/references/`.
 
-Desktop navigation is 208 px (192 px on tablet), task details 280 px (272 px on tablet), and columns
-retain a 160 px minimum before local horizontal scrolling. This deliberate density update makes the
-four standard lists fit beside open details at normal desktop widths without shrinking text. Mobile
-keeps its single-list layout and useful touch targets. Existing palette tokens, glass fills, blur,
-sheens, theme persistence, real metrics, permission rules and backend behavior remain in use.
-The four metric rows are retained; no reference-only trend, velocity history or subscription is invented.
+Desktop navigation is 208 px (192 px on tablet), and columns retain a 160 px minimum before
+local horizontal scrolling. Mobile keeps its single-list layout and touch targets. The four
+metric rows retain their data sources and theme styles.
 
-Task dialogs use the shared glass surface, compact kit fields, real sprint context, and roster
-popovers rather than expanding the full roster inline. All members remain available on demand even
-on empty/filtered boards; assignment additions remain gated on the unresolved identity mapping.
-Create/edit and task details use the **same UI-kit DatePicker/DatePickerPopover**, with a kit time
-input composed beneath its calendar. No separate calendar or date dependency was introduced.
-Gregorian semantics remain unchanged in Persian; weekday order, labels and direction are localized.
-
-Day selection and time edits stay a draft until Apply. New deadlines require an explicit time.
-Existing source offsets and seconds/fractions are preserved unless the user changes the time;
-opening/applying an unchanged value sends no write. Clear explicitly commits null. An API denial
-retains the date/time draft for retry, while Escape discards it and restores the trigger focus.
-The shared popup also waits for async save before closing and restores focus once its trigger is
-re-enabled. Fields obey the same management capabilities as the rest of the task controls.
+Create and edit use the shared glass form, compact fields and roster popovers. The card modal
+uses the same board roster and the shared date grid. The card date picker uses the Persian calendar
+in Persian, and accepts a time in the displayed offset. A rejected save keeps the date and time
+draft with an error. A confirmed save closes the picker and updates the deadline alone.
 
 API labels, optional estimates, title limits and post-creation checklist behavior follow the current
 contract. Stylized screenshot text such as AI refinement, 60-character limits or required estimates

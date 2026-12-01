@@ -73,7 +73,8 @@ export function App() {
     pathname === '/workspaces' ||
     pathname.startsWith('/workspaces/') ||
     pathname === '/boards' ||
-    pathname.startsWith('/boards/')
+    pathname.startsWith('/boards/') ||
+    pathname === '/notifications'
   ) {
     return (
       <Suspense

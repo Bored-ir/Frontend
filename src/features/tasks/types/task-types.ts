@@ -15,7 +15,7 @@ export type TaskComment = {
   createdAt: string;
   authorId?: string;
 };
-export type TaskLabel = { id: string; name: string };
+export type TaskLabel = { id: string; name: string; color?: string };
 
 export type TaskInput = {
   title: string;
@@ -64,7 +64,7 @@ export type TaskChecklistAction =
   | { type: 'remove-item'; id: number };
 
 export type TaskAssignmentRoster = {
-  members: Array<{ id: string; name: string; role: string }>;
+  members: Array<Pick<TaskPerson, 'id' | 'name' | 'src'> & { role: string }>;
   status: 'loading' | 'error' | 'ready';
   onRetry: () => void;
 };

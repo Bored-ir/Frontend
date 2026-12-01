@@ -134,17 +134,22 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('columns and cards fill spare space and preserve their minimum when details reduce room', async ({
-  page,
-}) => {
+test('columns and cards fill spare space with or without the card modal', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const locale of ['en', 'fa']) {
     await page.setViewportSize({ width: 1920, height: 1000 });
     await page.goto(`/sprint-board?mode=demo&lang=${locale}&theme=dark`);
     for (const width of [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
+      const details = page.getByRole('dialog', {
+        name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
+        exact: true,
+      });
       for (const detailsOpen of [false, true]) {
-        if (detailsOpen) await page.locator('[data-task-id="101"] .sprint-task-card__open').click();
+        if (detailsOpen) {
+          await page.locator('[data-task-id="101"] .sprint-task-card__open').click();
+          await expect(details).toBeVisible();
+        }
         const geometry = await page.locator('.sprint-columns').evaluate((node) => {
           const style = getComputedStyle(node);
           const slots = [...node.querySelectorAll<HTMLElement>('.sprint-column-slot')];
@@ -195,7 +200,7 @@ test('columns and cards fill spare space and preserve their minimum when details
         );
       }
       await page.keyboard.press('Escape');
-      await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+      await expect(details).toBeHidden();
     }
   }
 });
@@ -231,17 +236,15 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('tablet overview text stays inside its surfaces while navigation and details share the workspace', async ({
-  page,
-}) => {
+test('tablet overview text stays inside its surfaces behind the card modal', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 768, height: 1000 });
   for (const theme of ['light', 'dark']) {
     for (const locale of ['en', 'fa']) {
       await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}&task=101`);
       await expect(
-        page.getByRole('complementary', {
-          name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',
+        page.getByRole('dialog', {
+          name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
           exact: true,
         }),
       ).toBeVisible();
@@ -275,3 +278,71 @@ test('tablet overview text stays inside its surfaces while navigation and detail
     }
   }
 });
+
+for (const locale of ['en', 'fa']) {
+  test(`opening and closing card details holds the board and scroll in place (${locale})`, async ({
+    page,
+    isMobile,
+  }) => {
+    if (!isMobile) await page.setViewportSize({ width: 900, height: 650 });
+    await page.goto(`/sprint-board?mode=demo&lang=${locale}`);
+    const opener = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
+    if (isMobile) await opener.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    else await opener.scrollIntoViewIfNeeded();
+    await page.evaluate(
+      ({ isMobile, locale }) => {
+        if (isMobile) return;
+        document.querySelector('.sprint-columns')?.scrollBy(locale === 'fa' ? -48 : 48, 0);
+      },
+      { isMobile, locale },
+    );
+    await expect(opener).toBeInViewport();
+    const snapshot = () =>
+      page.evaluate(() => ({
+        pageScroll: [window.scrollX, window.scrollY],
+        board: [
+          ...document.querySelectorAll(
+            '.sprint-board-workspace, .sprint-navigation-slot, .sprint-columns, .sprint-column-slot, .sprint-column',
+          ),
+        ].map((node) => ({
+          box: node.getBoundingClientRect().toJSON(),
+          scroll: [node.scrollLeft, node.scrollTop],
+          size: [node.scrollWidth, node.scrollHeight],
+        })),
+      }));
+    const before = await snapshot();
+    if (isMobile) expect(before.pageScroll[1]).toBeGreaterThan(0);
+    else expect(before.board.some(({ scroll }) => scroll[0] !== 0)).toBe(true);
+
+    if (isMobile) await opener.tap();
+    else await opener.press('Enter');
+    const details = page.getByRole('dialog', {
+      name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
+      exact: true,
+    });
+    await expect(details).toBeVisible();
+    await expect(details).toHaveAttribute('dir', locale === 'fa' ? 'rtl' : 'ltr');
+    const panel = details.locator('.card-details-panel');
+    const bounds = await panel.boundingBox();
+    const viewport = page.viewportSize();
+    if (!bounds || !viewport) throw new Error('The card modal must have viewport geometry.');
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(bounds.y + bounds.height / 2).toBeCloseTo(viewport.height / 2, 0);
+    expect(await panel.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(await snapshot()).toEqual(before);
+
+    if (isMobile) {
+      await details
+        .getByRole('button', {
+          name: locale === 'fa' ? 'بستن جزئیات کارت' : 'Close card details',
+          exact: true,
+        })
+        .tap();
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await expect(details).toBeHidden();
+    await expect(opener).toBeFocused();
+    expect(await snapshot()).toEqual(before);
+  });
+}

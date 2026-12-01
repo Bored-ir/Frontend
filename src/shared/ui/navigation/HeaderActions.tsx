@@ -5,6 +5,7 @@ import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
 import type { HeaderLanguage } from './header-types';
 import { BellIcon, LanguageIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from './HeaderIcons';
+import { NotificationPopover } from '../../../features/notification';
 
 type HeaderActionsProps = {
   language: HeaderLanguage;
@@ -29,6 +30,7 @@ export function HeaderActions({
   showNotifications = true,
 }: HeaderActionsProps) {
   const fa = language === 'fa';
+  const legacyNotificationMenu = false;
   const profileItems = useMemo<DropdownItem[]>(
     () => [
       {
@@ -103,7 +105,9 @@ export function HeaderActions({
       >
         <LanguageIcon className="size-5" />
       </Button>
-      {showNotifications && (
+      {showNotifications && <NotificationPopover language={language} />}
+      {/* notification menu replaced by feature popover */}
+      {legacyNotificationMenu && (
         <DropdownMenu
           label={fa ? 'اعلان‌ها' : 'Notifications'}
           items={notificationItems}

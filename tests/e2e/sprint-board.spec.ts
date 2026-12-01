@@ -51,10 +51,10 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(task).toBeVisible();
   await expect(column.locator('.sprint-task-card')).toHaveCount(1);
   await task.click();
-  const details = page.getByRole('complementary', { name: 'Task details' });
+  const details = page.getByRole('dialog', { name: 'Card details' });
   await expect(details).toContainText('A complete frontend-only creation flow.');
   await expect(details.getByRole('checkbox', { name: 'Review keyboard behavior' })).toBeVisible();
-  await details.getByRole('button', { name: 'Close task details' }).click();
+  await details.getByRole('button', { name: 'Close card details' }).click();
   await (
     isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
   ).click();
@@ -75,44 +75,43 @@ test('local prototype creates ordered lists and tasks with validation and resets
   );
 });
 
-test('docked details, checklist, comments, task movement and sidebar dismissal', async ({
+test('card details, checklist, comments, task movement and sidebar dismissal', async ({
   page,
   isMobile,
 }, testInfo) => {
   await openBoard(page);
-  const first = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
+  const first = page
+    .getByRole('main')
+    .getByRole('button', { name: 'Implement real-time updates', exact: true });
   await first.click();
-  const panel = page.getByRole('complementary', { name: 'Task details' });
+  const panel = page.getByRole('dialog', { name: 'Card details' });
   await expect(panel).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('checkbox', { name: 'Add event handling tests' }).check();
-  await expect(panel.getByRole('status')).toHaveText('100% complete');
-  await panel.getByRole('textbox', { name: 'Add a comment' }).fill('Draft belongs to this task');
+  await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '100% complete');
+  const activity = panel.getByRole('region', { name: 'Comments and activity' });
+  const comment = activity.getByRole('textbox', { name: 'New comment' });
+  await comment.fill('Draft belongs to this task');
+  await panel.getByRole('button', { name: 'Close card details' }).click();
   await page
     .getByRole('button', { name: 'Refactor authentication middleware', exact: true })
     .click();
   await expect(
-    panel.getByRole('heading', { name: 'Refactor authentication middleware', exact: true }),
+    panel.getByRole('button', { name: 'Refactor authentication middleware', exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole('textbox', { name: 'Add a comment' })).toHaveValue('');
-  await first.click();
-  await expect(panel.getByRole('textbox', { name: 'Add a comment' })).toHaveValue(
-    'Draft belongs to this task',
-  );
-  await panel.getByRole('button', { name: 'Send comment' }).click();
-  await expect(panel.getByRole('article').last()).toContainText('Draft belongs to this task');
-  await panel.getByRole('button', { name: 'Open task dossier' }).click();
-  const dossier = page.getByRole('dialog', { name: 'Task details', exact: true });
-  await expect(dossier).toContainText('Technical brief');
-  await dossier.screenshot({ path: testInfo.outputPath('task-dossier.png'), scale: 'css' });
+  await expect(comment).toBeEmpty();
   await page.keyboard.press('Escape');
-  await expect(dossier).toBeHidden();
-  await expect(panel.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
+  await first.click();
+  await expect(comment).toHaveText('Draft belongs to this task');
+  await activity.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(activity.getByText('Draft belongs to this task', { exact: true })).toBeVisible();
+  await panel
+    .locator('.card-details-panel')
+    .screenshot({ path: testInfo.outputPath('card-details.png'), scale: 'css' });
   await panel.getByRole('button', { name: 'Status', exact: true }).click();
-  await page.getByRole('option', { name: 'Review', exact: true }).click();
+  await panel.getByRole('option', { name: 'Review', exact: true }).click();
   await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: 'Close task details' }).click();
+  await panel.getByRole('button', { name: 'Close card details' }).click();
   await expect(panel).toHaveCount(0);
   if (isMobile)
     await page
@@ -162,6 +161,9 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     if (theme === 'dark')
       await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const cardToHover = page.locator('[data-task-id="101"] .sprint-task-card');
+    await cardToHover.hover();
+    await expect(cardToHover).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await page.screenshot({
       path: testInfo.outputPath(`${theme}-closed.png`),
@@ -171,7 +173,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
     const card = page.locator('.sprint-task-card[data-selected="true"]');
     await expect(card).toHaveCount(1);
-    await card.hover();
+    await expect(page.getByRole('dialog', { name: 'Card details' })).toBeVisible();
     await expect(card).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await expect(card).toHaveAttribute('data-selected', 'true');
@@ -181,7 +183,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
       scale: 'css',
     });
     await page.keyboard.press('Escape');
-    await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+    await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
   }
   for (const width of [320, 393, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

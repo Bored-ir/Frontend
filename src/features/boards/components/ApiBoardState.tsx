@@ -4,12 +4,14 @@ import type { BoardLocale } from '../types/board-types';
 
 export function ApiBoardState({
   error,
+  message,
   loading,
   authenticationRequired,
   onRetry,
   locale,
 }: {
   error?: unknown;
+  message?: string | undefined;
   loading?: boolean | undefined;
   authenticationRequired?: boolean;
   onRetry?: () => void;
@@ -45,7 +47,7 @@ export function ApiBoardState({
       lang={locale}
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
     >
-      <p>{locale === 'fa' ? fa : en}</p>
+      <p>{message ?? (locale === 'fa' ? fa : en)}</p>
       {(authenticationRequired || status === 401) && (
         <a className="inline-block py-2 text-primary underline" href="/login">
           {locale === 'fa' ? 'ورود به حساب' : 'Log in'}
