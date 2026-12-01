@@ -5,11 +5,11 @@ services:
     image: karboard-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
     pull_policy: never
     ports:
-      - "${FRONTEND_BIND_IP:-192.168.6.212}:3000:80"
+      - '${FRONTEND_BIND_IP:-192.168.6.212}:3000:80'
     restart: unless-stopped
 
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/healthz']
       interval: 10s
       timeout: 5s
       retries: 6
