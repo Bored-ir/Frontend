@@ -291,6 +291,7 @@ type HeaderProps = {
   filters: BoardFilterState;
   locale: BoardLocale;
   people: Array<Pick<TaskPerson, 'name' | 'src'>>;
+  membership?: ReactNode;
 };
 
 function SprintFacetMenu({
@@ -335,6 +336,7 @@ function SprintFacetMenu({
 export function SprintBoardHeader({
   locale,
   people,
+  membership,
   filters,
   apiMode = false,
   boardName,
@@ -441,9 +443,10 @@ export function SprintBoardHeader({
       )}
       <div className="sprint-board-tools">
         <SprintCycleSwitch locale={locale} myWork={myWork} onChange={setMyWork} />
-        {people.length > 0 && (
-          <AvatarGroup className="sprint-heading-people" people={people} max={3} />
-        )}
+        {membership ??
+          (people.length > 0 && (
+            <AvatarGroup className="sprint-heading-people" people={people} max={3} />
+          ))}
         <div className="sprint-tool-actions">
           <DropdownMenu
             label={copy.filter}

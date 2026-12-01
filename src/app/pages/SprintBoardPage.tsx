@@ -1,5 +1,6 @@
 import { boardCapabilities } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
+import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
 import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/primitives/Button';
@@ -373,13 +374,17 @@ export function SprintBoardView({
           timing={api?.status.data}
           options={api?.options.data}
           filters={filters}
-          people={
-            apiMode
-              ? (api?.members.data?.map((member) => ({
-                  name: member.display_name,
-                  ...(member.avatar ? { src: member.avatar } : {}),
-                })) ?? [])
-              : board.data.people
+          people={apiMode ? [] : board.data.people}
+          membership={
+            api && (
+              <BoardHeaderMembers
+                key={board.data.boardId}
+                boardId={board.data.boardId}
+                roster={api.members}
+                canInvite={capabilities.inviteMembers}
+                language={locale}
+              />
+            )
           }
         />
         {!apiMode && (

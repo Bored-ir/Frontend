@@ -26,3 +26,6 @@ export type Notification = {
   created_at: string;
   read_at: string | null;
 };
+
+export type InvitationAction = 'accept' | 'reject';
+export type InvitationOutcome = 'accepted' | 'rejected' | 'expired' | 'unavailable';
