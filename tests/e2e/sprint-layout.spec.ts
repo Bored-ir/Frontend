@@ -134,7 +134,9 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('columns and cards fill spare space with or without the card modal', async ({ page }) => {
+test('columns share space up to their maximum width with or without the card modal', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const locale of ['en', 'fa']) {
     await page.setViewportSize({ width: 1920, height: 1000 });
@@ -159,15 +161,13 @@ test('columns and cards fill spare space with or without the card modal', async 
             node.clientWidth -
             parseFloat(style.paddingInlineStart) -
             parseFloat(style.paddingInlineEnd);
-          const expected = Math.max(
-            160,
+          const widthPerColumn =
             (available -
               add.getBoundingClientRect().width -
               parseFloat(style.columnGap) * slots.length) /
-              slots.length,
-          );
+            slots.length;
           return {
-            expected,
+            widthPerColumn,
             widths: slots.map((slot) => slot.getBoundingClientRect().width),
             cardWidths: slots.map((slot) => {
               const column = slot.querySelector('.sprint-column');
@@ -185,11 +185,11 @@ test('columns and cards fill spare space with or without the card modal', async 
             overflows: node.scrollWidth > node.clientWidth,
           };
         });
-        for (const actual of geometry.widths)
-          expect(Math.abs(actual - geometry.expected)).toBeLessThan(1);
+        const expected = Math.min(288, Math.max(160, geometry.widthPerColumn));
+        for (const actual of geometry.widths) expect(Math.abs(actual - expected)).toBeLessThan(1);
         for (const card of geometry.cardWidths)
           expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
-        expect(geometry.overflows).toBe(geometry.expected === 160);
+        expect(geometry.overflows).toBe(geometry.widthPerColumn < 160);
         if (width === 1440 && detailsOpen)
           await page.screenshot({
             path: test.info().outputPath(`reference-board-${locale}.png`),

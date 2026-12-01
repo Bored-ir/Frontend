@@ -209,6 +209,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.locator('.sprint-task-card')).toContainText('High');
   const summary = page.getByRole('region', { name: 'Sprint statistics' });
   await expect(summary).toContainText('20%');
+  await expect(summary.getByText('Server', { exact: true })).toHaveCount(0);
   const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
   const timelineGradient = await timelineFill
     .locator('div')

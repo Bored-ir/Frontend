@@ -186,7 +186,7 @@ function AuthenticatedShell() {
       <div className="catalog-shell-layout">
         <div className="catalog-shell-sidebar">{sidebar}</div>
         <div className="catalog-shell-column">
-          <div className="catalog-shell-topbar">
+          <div className="app-header-slot">
             <Button
               className="catalog-shell-mobile-navigation"
               variant="ghost"
