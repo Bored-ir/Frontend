@@ -3,6 +3,8 @@ import { apiRequest, type HttpRequestOptions } from '../../../shared/api/http';
 import {
   boardSchema,
   boardMemberSchema,
+  invitationPhoneSchema,
+  invitationCreatedSchema,
   workspaceSchema,
   boardListSchema,
   kanbanSchema,
@@ -41,6 +43,15 @@ export const boardApi = {
     parseResponse(
       z.array(boardMemberSchema),
       await protectedRead(`${boardPath(id)}members/`, signal),
+    ),
+  invite: async (id: number, phone: string) =>
+    parseResponse(
+      invitationCreatedSchema,
+      await apiRequest(`${boardPath(id)}invitations/`, {
+        method: 'POST',
+        auth: 'protected',
+        body: { phone_number: invitationPhoneSchema.parse(phone) },
+      }),
     ),
   workspace: async (id: number, signal?: AbortSignal) => {
     const workspace = parseResponse(

@@ -22,8 +22,8 @@ import {
 } from '../../src/features/boards/api/board-test-fixtures';
 
 // Synthetic JWT-shaped value for deterministic browser tests. No live credentials are used.
-const syntheticAccess = `synthetic.${btoa(JSON.stringify({ user_id: 1 }))}.synthetic`;
-export async function installCatalogMocks(page: Page) {
+export async function installCatalogMocks(page: Page, accountId = 1) {
+  const syntheticAccess = `synthetic.${btoa(JSON.stringify({ user_id: accountId }))}.synthetic`;
   const state = {
     workspaces: [workspaceList],
     boards: [boardDetail, { ...boardDetail, id: 22, name: secondBoard.name, icon_id: 3 }],
@@ -197,9 +197,9 @@ export async function installCatalogMocks(page: Page) {
   });
   return state;
 }
-export async function loginToCatalog(page: Page, destination = '/home') {
+export async function loginToCatalog(page: Page, destination = '/home', phone = '09120000000') {
   await page.goto(`/login?returnTo=${encodeURIComponent(destination)}`);
-  await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
+  await page.getByLabel('PHONE NUMBER', { exact: true }).fill(phone);
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   const isBoard = /^\/boards\/\d+(?:\/(?:retrospective|burndown|logs))?\/?(?:\?|$)/.test(

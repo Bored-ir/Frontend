@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { tr, type Language } from '../../../shared/config/locale';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { useToast } from '../../../shared/ui/feedback/toast-context';
 import { useNotifications } from '../hooks/useNotifications';
 import {
   filterNotifications,
@@ -15,8 +14,7 @@ import { NotificationRow } from '../components/NotificationRow';
 const filters: NotificationCategory[] = ['all', 'unread', 'invitations', 'cards', 'board-updates'];
 export function NotificationsPage({ language }: { language: Language }) {
   const [filter, setFilter] = useState<NotificationCategory>('all');
-  const data = useNotifications();
-  const toast = useToast();
+  const data = useNotifications(language);
   const items = useMemo(
     () => filterNotifications(sortNotifications(data.notifications), filter),
     [data.notifications, filter],
@@ -29,24 +27,6 @@ export function NotificationsPage({ language }: { language: Language }) {
     }
     return result;
   }, [items, language]);
-  const invitation = async (
-    item: Parameters<typeof NotificationRow>[0]['item'],
-    kind: 'accept' | 'reject',
-  ) => {
-    if (item.invitation_id === null) return;
-    try {
-      await data.invitation.mutateAsync({ id: item.invitation_id, action: kind });
-      toast.push({
-        title: tr(language, 'Invitation updated', 'دعوت‌نامه به‌روز شد'),
-        tone: 'success',
-      });
-    } catch {
-      toast.push({
-        title: tr(language, 'Invitation is no longer available', 'دعوت‌نامه دیگر در دسترس نیست'),
-        tone: 'error',
-      });
-    }
-  };
   return (
     <section className="mx-auto w-full max-w-5xl px-1 py-2 sm:px-2">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -134,10 +114,9 @@ export function NotificationsPage({ language }: { language: Language }) {
                   key={item.id}
                   item={item}
                   language={language}
-                  onRead={(entry) => {
-                    if (entry.read_at === null) void data.markRead.mutateAsync(entry.id);
-                  }}
-                  onInvitation={(entry, kind) => void invitation(entry, kind)}
+                  onRead={data.markRead}
+                  onInvitation={data.updateInvitation}
+                  {...data.invitationState(item)}
                 />
               ))}
             </div>

@@ -11,6 +11,27 @@ without UI integration in this phase.
 
 Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
 
+## Phone invitations and board members
+
+This integration uses **KarBoard API (4).yaml**, SHA-256
+`d5827220dd84cc9b070413be449f4e170573fa3f531e4f6a5b49e51f2d9cb7af`.
+
+- `GET /api/boards/{board_id}/members/` supplies the owner and members for the header and task
+  assignee picker through the same query. The header counts each `member_id` once.
+- `POST /api/boards/{board_id}/invitations/` takes only `{ phone_number }`, with 11 digits
+  beginning with `09`. A 201 returns `{ invitation_id, status: "pending" }` and the server
+  notifies an existing account. A 400 means invalid phone, 403 means permission denied, 404 can
+  mean a missing board or recipient account, and 409 covers membership or an earlier invitation.
+- Invitation actions apply to `board_invitation` rows with an `invitation_id`. Accept and reject
+  send bodyless POSTs with that ID, while the read POST uses the notification's `id`. Acceptance
+  grants the server-defined observer role and refreshes board membership and board catalogs.
+- Notifications have no documented invitation status or expiry field. When the API still returns
+  an actionable-looking row, the session cache retains a resolved outcome after success, 404,
+  or 410. A fresh session depends on what the API returns. The 404 and 410 responses distinguish
+  unavailable and expired invitations after an action.
+
+## Prior Sprint Board contract
+
 The supplied **KarBoard API (3).yaml**, OpenAPI 3.0.3 / API 1.0.0, is authoritative for
 this Sprint Board update (2026-11-21). SHA-256:
 `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.

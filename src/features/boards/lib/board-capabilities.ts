@@ -2,6 +2,7 @@
 export function boardCapabilities(mode: 'api' | 'demo', manageable = false, archived = false) {
   const management = mode === 'demo' || (manageable && !archived);
   return {
+    inviteMembers: mode === 'api' && management,
     taskWrites: management,
     taskCompletion: management,
     listWrites: management,
