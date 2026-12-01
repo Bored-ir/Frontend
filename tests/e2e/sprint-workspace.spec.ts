@@ -3,12 +3,12 @@ import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { activity, boardDetail, dashboard } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
 
-async function workspaceSidebar(page: Page, isMobile: boolean) {
+async function workspaceSidebar(page: Page, isMobile: boolean, button = 'More') {
   const sidebar = page.locator('.sprint-sidebar');
   if (isMobile && !(await sidebar.isVisible()))
     await page
       .getByRole('navigation', { name: 'Mobile navigation', exact: true })
-      .getByRole('button', { name: 'Open navigation', exact: true })
+      .getByRole('button', { name: button, exact: true })
       .click();
   await expect(sidebar).toBeVisible();
   return sidebar.getByRole('navigation', { name: 'Workspace', exact: true });
@@ -83,6 +83,9 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   ).toHaveAttribute('aria-current', 'page');
   await retroSidebar.getByRole('link', { name: 'Burndown Chart', exact: true }).click();
   await expect(page).toHaveURL('/boards/21/burndown' + search + '8');
+  if (isMobile) {
+    await expect(page.getByRole('dialog', { name: 'Workspace', exact: true })).toBeHidden();
+  }
   await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 8');
   await selectSprint(page, 'Sprint 10');
   await expect(page).toHaveURL('/boards/21/burndown' + search + '10');
@@ -130,6 +133,132 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   expect(
     state.requests.filter((request) => /burndown|retrospective|activities/.test(request)),
   ).toEqual([]);
+});
+
+test('mocked mobile workspace links preserve sprint context, history and narrow localized labels', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(!isMobile, 'The bottom bar is only shown on mobile.');
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/boards/21?lang=en&theme=dark&sprint=3');
+  const bar = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+  const destinations = [
+    ['Sprint Board', '/boards/21'],
+    ['Retrospective', '/boards/21/retrospective'],
+    ['Burndown', '/boards/21/burndown'],
+  ] as const;
+  const board = bar.getByRole('link', { name: 'Sprint Board', exact: true });
+  const retrospective = bar.getByRole('link', { name: 'Retrospective', exact: true });
+  const burndown = bar.getByRole('link', { name: 'Burndown', exact: true });
+  const create = bar.getByRole('button', { name: 'Create Task', exact: true });
+  const more = bar.getByRole('button', { name: 'More', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
+
+  async function expectLinks(active: string, sprint: number) {
+    await expect(bar.getByRole('link')).toHaveText(destinations.map(([label]) => label));
+    for (const [label, path] of destinations) {
+      await expect(bar.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+        'href',
+        `${path}?lang=en&theme=dark&sprint=${sprint}`,
+      );
+    }
+    await expect(bar.locator('[aria-current="page"]')).toHaveText(active);
+  }
+
+  await expectLinks('Sprint Board', 3);
+  await expect(create).toBeEnabled();
+  await expect(bar.locator(':scope > *')).toHaveText([
+    'More',
+    'Sprint Board',
+    '',
+    'Retrospective',
+    'Burndown',
+  ]);
+  await retrospective.click();
+  await expect(page).toHaveURL('/boards/21/retrospective?lang=en&theme=dark&sprint=3');
+  await expectLinks('Retrospective', 3);
+  await expect(create).toHaveCount(0);
+
+  await more.click();
+  await expect(drawer).toBeVisible();
+  const drawerLinks = drawer.getByRole('navigation', { name: 'Workspace', exact: true });
+  await expect(drawerLinks.getByRole('link')).toHaveText([
+    'Sprint Board',
+    'Retrospective',
+    'Burndown Chart',
+    'Activity Logs',
+  ]);
+  await drawer.getByRole('button', { name: /Select sprint.*Sprint 3/ }).click();
+  await drawer.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await expect(page).toHaveURL('/boards/21/retrospective?lang=en&theme=dark&sprint=2');
+  await expect(drawer).toBeHidden();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+
+  await burndown.click();
+  await expect(page).toHaveURL('/boards/21/burndown?lang=en&theme=dark&sprint=2');
+  await expectLinks('Burndown', 2);
+  await expect(create).toHaveCount(0);
+  await board.click();
+  await expect(page).toHaveURL('/boards/21?lang=en&theme=dark&sprint=2');
+  await expectLinks('Sprint Board', 2);
+  await page.goBack();
+  await expect(page).toHaveURL('/boards/21/burndown?lang=en&theme=dark&sprint=2');
+  await expectLinks('Burndown', 2);
+  await page.goForward();
+  await expect(page).toHaveURL('/boards/21?lang=en&theme=dark&sprint=2');
+  await expectLinks('Sprint Board', 2);
+
+  const bottomBar = page.locator('.sprint-bottom-navigation');
+  for (const language of ['en', 'fa']) {
+    if (language === 'fa') {
+      await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+      await expect(bottomBar).toHaveAttribute('dir', 'rtl');
+      await expect(bottomBar.locator(':scope > *')).toHaveText([
+        'بیشتر',
+        'برد اسپرینت',
+        '',
+        'بازنگری اسپرینت',
+        'فرسایش',
+      ]);
+      await expect(
+        bottomBar.getByRole('link', { name: 'برد اسپرینت', exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+    }
+    for (const width of [320, 360, 430]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expect
+        .poll(() =>
+          bottomBar.evaluate((element) => {
+            const barBounds = element.getBoundingClientRect();
+            return (
+              barBounds.left >= 0 &&
+              barBounds.right <= window.innerWidth &&
+              Array.from(element.querySelectorAll('a > span, button > span')).every((label) => {
+                const control = label.closest('a,button')?.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                return (
+                  control &&
+                  control.width >= 44 &&
+                  control.height >= 44 &&
+                  Array.from(range.getClientRects()).every(
+                    (line) => line.left >= control.left && line.right <= control.right,
+                  )
+                );
+              })
+            );
+          }),
+        )
+        .toBe(true);
+      if (width === 320) {
+        await page.screenshot({
+          path: testInfo.outputPath(`bottom-bar-${language}.png`),
+          scale: 'css',
+        });
+      }
+    }
+  }
 });
 
 test('mocked integrated Retrospective preserves anonymous comments and moderation', async ({
@@ -309,6 +438,9 @@ test('mocked view-only access hides Logs and denies the direct route', async ({
   isMobile,
 }) => {
   const state = await installCatalogMocks(page);
+  for (const board of state.boards) {
+    if (board.id === 22) board.owner = 2;
+  }
   await loginToCatalog(page, '/boards/22/logs?sprint=3');
   await expect(page.getByRole('alert')).toContainText('require board owner or admin access');
   const sidebar = await workspaceSidebar(page, isMobile);
@@ -317,6 +449,22 @@ test('mocked view-only access hides Logs and denies the direct route', async ({
     'Retrospective',
     'Burndown Chart',
   ]);
+  if (isMobile) {
+    await sidebar.getByRole('link', { name: 'Sprint Board', exact: true }).click();
+    await expect(page).toHaveURL('/boards/22?sprint=3');
+    const bar = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+    await expect(bar.getByRole('button', { name: 'Create Task', exact: true })).toBeDisabled();
+    const viewOnlySidebar = await workspaceSidebar(page, isMobile);
+    await expect(viewOnlySidebar.getByRole('link', { name: 'Activity Logs' })).toHaveCount(0);
+    const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
+    await drawer.getByRole('button', { name: /Select sprint.*Sprint 3/ }).click();
+    await drawer.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+    await expect(page).toHaveURL('/boards/22?sprint=2');
+    const changedSprintSidebar = await workspaceSidebar(page, isMobile);
+    await changedSprintSidebar.getByRole('link', { name: 'Retrospective', exact: true }).click();
+    await expect(page).toHaveURL('/boards/22/retrospective?sprint=2');
+    await expect(drawer).toBeHidden();
+  }
   expect(state.requests.filter((request) => request.includes('activities'))).toEqual([]);
 });
 
@@ -342,7 +490,12 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
     if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url());
   });
   await page.goto('/sprint-board?mode=demo&theme=light&lang=en');
-  const sidebar = await workspaceSidebar(page, isMobile);
+  if (isMobile) {
+    const bar = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+    await expect(bar.getByRole('link')).toHaveCount(0);
+    await expect(bar.getByRole('button')).toHaveText(['Sprints', 'Board', '', 'Progress', 'More']);
+  }
+  const sidebar = await workspaceSidebar(page, isMobile, 'Open navigation');
   await sidebar.getByRole('link', { name: 'Activity Logs' }).click();
   await expect(page).toHaveURL('/sprint-board?mode=demo&theme=light&lang=en&view=logs');
   await expect(page.getByText('Demo · Sample data')).toBeVisible();

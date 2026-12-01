@@ -350,10 +350,10 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
     await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   }
   const originalTasks = await taskIds(page, '2');
-  await touchDrag(
-    page.getByRole('button', { name: 'Drag task: KB-101', exact: true }),
-    page.locator('[data-task-id="105"]'),
-  );
+  const nextTask = page.locator('[data-task-id="105"]');
+  // Start the gesture with both cards in the viewport on shorter phone layouts.
+  await nextTask.scrollIntoViewIfNeeded();
+  await touchDrag(page.getByRole('button', { name: 'Drag task: KB-101', exact: true }), nextTask);
   await expect.poll(async () => (await taskIds(page, '2'))[0]).not.toBe(originalTasks[0]);
   expect((await taskIds(page, '2')).sort()).toEqual([...originalTasks].sort());
   await page.locator('.sprint-status-navigation').scrollIntoViewIfNeeded();

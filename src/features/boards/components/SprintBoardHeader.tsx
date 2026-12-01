@@ -41,7 +41,7 @@ export type SprintBoardTopbarControls = {
   myWork: boolean;
   onQuery: (value: string) => void;
   onEmbeddingToggle: () => void;
-  onMyWork: () => void;
+  onMyWorkChange: (enabled: boolean) => void;
   onSearchToggle: () => void;
   onCreate: () => void;
 };
@@ -60,6 +60,36 @@ type TopbarProps = {
   onLocale: () => void;
   onProfile: () => void;
 };
+
+function SprintCycleSwitch({
+  locale,
+  myWork,
+  onChange,
+}: {
+  locale: BoardLocale;
+  myWork: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const name = useId();
+  const copy = boardCopy[locale];
+  return (
+    <div className="sprint-cycle-switch" role="radiogroup" aria-label={copy.taskScope}>
+      {[false, true].map((showMyWork) => (
+        <label key={String(showMyWork)}>
+          <input
+            type="radio"
+            name={name}
+            value={showMyWork ? 'my-work' : 'active-cycle'}
+            checked={myWork === showMyWork}
+            onChange={() => onChange(showMyWork)}
+          />
+          {showMyWork ? copy.myWork : copy.activeCycle}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function SprintBoardTopbar(props: TopbarProps) {
   const {
     apiMode,
@@ -157,17 +187,11 @@ export function SprintBoardTopbar(props: TopbarProps) {
         <div className="header-actions">
           {boardControls && (
             <>
-              <div className="sprint-cycle-switch">
-                <span>{copy.activeCycle}</span>
-                <button
-                  type="button"
-                  disabled={apiMode}
-                  aria-pressed={boardControls.myWork}
-                  onClick={boardControls.onMyWork}
-                >
-                  {copy.myWork}
-                </button>
-              </div>
+              <SprintCycleSwitch
+                locale={locale}
+                myWork={boardControls.myWork}
+                onChange={boardControls.onMyWorkChange}
+              />
               <Button
                 className="sprint-mobile-search-toggle"
                 variant="ghost"
@@ -416,22 +440,11 @@ export function SprintBoardHeader({
         </p>
       )}
       <div className="sprint-board-tools">
+        <SprintCycleSwitch locale={locale} myWork={myWork} onChange={setMyWork} />
         {people.length > 0 && (
           <AvatarGroup className="sprint-heading-people" people={people} max={3} />
         )}
         <div className="sprint-tool-actions">
-          <Tooltip content={copy.myWork}>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={copy.myWork}
-              aria-pressed={myWork}
-              onClick={() => setMyWork((value) => !value)}
-              disabled={apiMode}
-            >
-              <BoardIcon />
-            </Button>
-          </Tooltip>
           <DropdownMenu
             label={copy.filter}
             trigger={

@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
-import type { BoardLocale } from '../../features/boards/types/board-types';
 import { useSession } from '../../shared/api/session';
+import { readPreferredLanguage } from '../../shared/config/locale';
 import { navigate, useLocation, type SprintPage } from '../../shared/hooks/usePathname';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { SessionGate } from '../layouts/SessionGate';
+import { SprintBoardLoading } from './SprintBoardLoading';
 
 const ApiSprintBoardPage = lazy(() =>
   import('./ApiSprintBoardPage').then((module) => ({ default: module.ApiSprintBoardPage })),
@@ -21,8 +22,7 @@ export function SprintBoardPage({
   const location = useLocation();
   const params = new URL(location, window.location.origin).searchParams;
   const session = useSession();
-  const locale: BoardLocale =
-    (params.get('lang') ?? localStorage.getItem('tak-ray-language')) === 'fa' ? 'fa' : 'en';
+  const locale = readPreferredLanguage(params.get('lang'));
   const onLocale = () => {
     const next = locale === 'en' ? 'fa' : 'en';
     try {
@@ -37,13 +37,7 @@ export function SprintBoardPage({
   if ((route || params.get('mode') !== 'demo') && session.status !== 'authenticated')
     return <SessionGate language={locale} expired={session.status === 'expired'} />;
   return (
-    <Suspense
-      fallback={
-        <main role="status" lang={locale} dir={locale === 'fa' ? 'rtl' : 'ltr'}>
-          {locale === 'fa' ? 'در حال بارگذاری برد…' : 'Loading board…'}
-        </main>
-      }
-    >
+    <Suspense fallback={<SprintBoardLoading />}>
       {!route && params.get('mode') === 'demo' ? (
         <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />
       ) : (

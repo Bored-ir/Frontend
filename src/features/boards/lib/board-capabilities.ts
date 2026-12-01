@@ -10,7 +10,6 @@ export function boardCapabilities(mode: 'api' | 'demo', manageable = false, arch
     checklistToggle: true,
     comments: true,
     commentModeration: management,
-    myWork: mode === 'demo',
   };
 }
 export type BoardCapabilities = ReturnType<typeof boardCapabilities>;

@@ -305,6 +305,22 @@ test('mocked board locale survives navigation and failed logout reports local si
 }) => {
   await installCatalogMocks(page);
   await loginToCatalog(page, '/boards/21');
+  const sidebar = page.locator(isMobile ? '.sprint-navigation-drawer' : '.sprint-navigation-slot');
+  const edgeOffset = (edge: 'left' | 'right') =>
+    sidebar.evaluate((element, edge) => {
+      const rect = element.getBoundingClientRect();
+      return Math.abs(edge === 'left' ? rect.left : window.innerWidth - rect.right);
+    }, edge);
+  if (isMobile)
+    await page
+      .locator('.sprint-bottom-navigation')
+      .getByRole('button', { name: 'More', exact: true })
+      .click();
+  await expect.poll(() => edgeOffset('left')).toBeLessThan(1);
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(sidebar).toHaveCount(0);
+  }
   await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
   await expect(page).toHaveURL('/boards/21?sprint=3&lang=fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -316,6 +332,7 @@ test('mocked board locale survives navigation and failed logout reports local si
       .locator('.sprint-topbar')
       .getByRole('button', { name: 'باز کردن ناوبری', exact: true })
       .click();
+  await expect.poll(() => edgeOffset('right')).toBeLessThan(1);
   await page
     .locator('.sprint-sidebar')
     .getByRole('button', { name: 'منوی حساب کاربری', exact: true })

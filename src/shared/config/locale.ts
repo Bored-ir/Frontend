@@ -1,4 +1,7 @@
 export type Language = 'en' | 'fa';
+export function readPreferredLanguage(override: string | null): Language {
+  return (override ?? localStorage.getItem('tak-ray-language')) === 'fa' ? 'fa' : 'en';
+}
 export const tr = (language: Language, english: string, persian: string) =>
   language === 'fa' ? persian : english;
 export function formatTimestamp(value: string, language: Language) {

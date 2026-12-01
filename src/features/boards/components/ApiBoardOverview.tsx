@@ -44,6 +44,18 @@ export function ApiBoardOverview({
           onRetry={api.retry}
         />
       )}
+      {api.assignedCards?.isError && (
+        <ApiBoardState
+          locale={locale}
+          error={api.assignedCards.error}
+          message={
+            fa ? 'بارگذاری کارهای شما انجام نشد.' : 'Your assigned tasks could not be loaded.'
+          }
+          onRetry={() => {
+            void api.assignedCards?.refetch();
+          }}
+        />
+      )}
       {Boolean(api.mutationError) && <ApiBoardState locale={locale} error={api.mutationError} />}
       {api.status.data ? (
         <ApiSprintSummary status={api.status.data} locale={locale} mobileRef={summaryRef} />

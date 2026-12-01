@@ -8,6 +8,7 @@ import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
 import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
 import { UiKitDemoPage } from './pages/UiKitDemoPage';
+import { SprintBoardLoading } from './pages/SprintBoardLoading';
 const CatalogApp = lazy(() =>
   import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
 );
@@ -56,13 +57,7 @@ export function App() {
   const sprintWorkspace = parseSprintWorkspacePath(pathname);
   if (pathname === '/sprint-board' || sprintWorkspace) {
     return (
-      <Suspense
-        fallback={
-          <main className="p-6 text-text" role="status">
-            Loading sprint board…
-          </main>
-        }
-      >
+      <Suspense fallback={<SprintBoardLoading />}>
         <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
       </Suspense>
     );
