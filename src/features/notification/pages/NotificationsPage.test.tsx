@@ -50,7 +50,7 @@ function BoardRoster() {
 }
 
 function setup(options: { popover?: boolean; boardRoster?: boolean } = {}) {
-  establishSession({ access: 'test-access', refresh: 'test-refresh' });
+  establishSession('test-access');
   let resolveResponse: (response: Response) => void = () => {};
   const pending = new Promise<Response>((resolve) => {
     resolveResponse = resolve;

@@ -35,7 +35,7 @@ export function SprintBoardPage({
     navigate(url.pathname + url.search + url.hash, { replace: true });
   };
   if ((route || params.get('mode') !== 'demo') && session.status !== 'authenticated')
-    return <SessionGate language={locale} expired={session.status === 'expired'} />;
+    return <SessionGate language={locale} />;
   return (
     <Suspense fallback={<SprintBoardLoading />}>
       {!route && params.get('mode') === 'demo' ? (

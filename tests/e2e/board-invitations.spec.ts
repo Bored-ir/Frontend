@@ -34,8 +34,7 @@ const notification: Notification = {
 };
 const detail = { detail: 'Updated' };
 
-function expectAccount(route: Route, accountId: number) {
-  const token = `synthetic.${btoa(JSON.stringify({ user_id: accountId }))}.synthetic`;
+function expectAccount(route: Route, token: string) {
   expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
 }
 
@@ -80,12 +79,12 @@ async function setupInvitation(
     role_display: 'Admin',
   };
   const roster = [owner, ...testMembers, ...extraMembers];
-  for (const [page, accountId] of [
-    [sender, 1],
-    [recipient, invitee.member_id],
+  for (const [page, accountId, session] of [
+    [sender, 1, senderState],
+    [recipient, invitee.member_id, recipientState],
   ] as const) {
     await page.route(`**/api/boards/${boardId}/members/`, (route) => {
-      expectAccount(route, accountId);
+      expectAccount(route, session.access);
       expect(route.request().method()).toBe('GET');
       requests.push(`members:${accountId}`);
       // A duplicate owner entry must not inflate the visible count.
@@ -95,7 +94,7 @@ async function setupInvitation(
     });
   }
   await sender.route(`**/api/boards/${boardId}/invitations/`, (route) => {
-    expectAccount(route, 1);
+    expectAccount(route, senderState.access);
     expect(route.request().method()).toBe('POST');
     expect(route.request().postDataJSON()).toEqual({ phone_number: phone });
     requests.push('invite');
@@ -103,7 +102,7 @@ async function setupInvitation(
     return route.fulfill({ status: 201, json: { invitation_id: 89, status: 'pending' } });
   });
   await recipient.route('**/api/boards/notifications/', (route) => {
-    expectAccount(route, invitee.member_id);
+    expectAccount(route, recipientState.access);
     requests.push('notifications');
     return route.fulfill({
       json: created ? [{ ...notification, read_at: read ? instant : null }] : [],
@@ -111,7 +110,7 @@ async function setupInvitation(
   });
   const action = outcome === 'reject' ? 'reject' : 'accept';
   await recipient.route(`**/api/boards/invitations/89/${action}/`, (route) => {
-    expectAccount(route, invitee.member_id);
+    expectAccount(route, recipientState.access);
     expect(route.request().method()).toBe('POST');
     expect(route.request().postData()).toBeNull();
     expect(created).toBe(true);
@@ -124,7 +123,7 @@ async function setupInvitation(
     return route.fulfill({ json: detail });
   });
   await recipient.route('**/api/boards/notifications/54/read/', (route) => {
-    expectAccount(route, invitee.member_id);
+    expectAccount(route, recipientState.access);
     expect(route.request().method()).toBe('POST');
     requests.push('read');
     read = true;

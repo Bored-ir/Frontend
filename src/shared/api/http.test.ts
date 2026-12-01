@@ -14,10 +14,7 @@ afterEach(() => {
 });
 
 function login() {
-  establishSession({
-    access: 'synthetic-access',
-    refresh: 'synthetic-refresh',
-  });
+  establishSession('synthetic-access');
 }
 
 function response(body = '{}', status = 200) {
@@ -25,6 +22,34 @@ function response(body = '{}', status = 200) {
   fetchMock.mockImplementation(async () => new Response(status === 204 ? null : body, { status }));
   vi.stubGlobal('fetch', fetchMock);
 }
+
+test('startup shares one refresh and blocks protected requests until it restores the session', async () => {
+  vi.resetModules();
+  const { apiRequest, restoreSession } = await import('./http');
+  const { getSession } = await import('./session');
+  let finishRefresh: (response: Response) => void = () => {};
+  const pendingRefresh = new Promise<Response>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockReturnValueOnce(pendingRefresh);
+  fetch.mockImplementation(async () => Response.json({ boards: [] }));
+  vi.stubGlobal('fetch', fetch);
+
+  const startup = restoreSession();
+  const protectedRequest = apiRequest('/api/boards/', { auth: 'protected' });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0]?.[0]).toBe('/api/accounts/refresh/');
+  expect(getSession().status).toBe('restoring');
+
+  finishRefresh(Response.json({ access: 'restored-access' }));
+  await expect(protectedRequest).resolves.toEqual({ boards: [] });
+  await startup;
+  await restoreSession();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer restored-access',
+  );
+});
 
 test('resolves public origin configuration and rejects credentials or unsupported URLs', () => {
   expect(resolveApiBaseUrl('')).toBe('');
@@ -133,14 +158,12 @@ test('simultaneous unauthorized reads share refresh and retry only once', async 
     if (url.includes('/refresh/')) {
       refreshes += 1;
 
-      expect(JSON.parse(String(init?.body))).toEqual({
-        refresh: 'synthetic-refresh',
-      });
+      expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+      expect(init?.body).toBeUndefined();
+      expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+      expect(new Headers(init?.headers).has('Content-Type')).toBe(false);
 
-      return Response.json({
-        access: 'new-synthetic-access',
-        refresh: 'rotated-synthetic-refresh',
-      });
+      return Response.json({ access: 'new-synthetic-access' });
     }
 
     return new Headers(init?.headers).get('Authorization') === 'Bearer new-synthetic-access'
@@ -265,10 +288,7 @@ test('rejects responses from an old account without replacing the new session', 
 
   const request = apiRequest('/api/test/', { auth: 'protected' });
 
-  establishSession({
-    access: 'different-account',
-    refresh: 'different-refresh',
-  });
+  establishSession('different-account');
 
   finish?.(Response.json({ private: 'old' }));
 

@@ -14,9 +14,8 @@ Open <http://127.0.0.1:5174/login>. The development proxy forwards API requests 
 KarBoard backend. Use a prepared account and presentation workspace. No credentials or environment
 file are committed. Port 5174 lets an existing development server keep using port 5173.
 
-Login tokens stay in memory. Use the application's navigation after signing in; a hard reload or
-another tab requires login again. Browser regression tests use deterministic mocked APIs and do
-not prove that the current backend accepts every request.
+The access token stays in memory. A reload or new tab restores the session when the browser has a
+valid HttpOnly refresh cookie. Browser regression tests exercise this flow with mocked APIs.
 
 ## Suggested five-to-seven-minute sequence
 
