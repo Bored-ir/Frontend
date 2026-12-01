@@ -46,8 +46,14 @@ test('all five sidebar designs preserve navigation and provide working keyboard 
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const refreshPath = '/api/accounts/refresh/';
+  await page.route(`**${refreshPath}`, (route) =>
+    route.fulfill({ json: { detail: 'Refresh cookie is missing.' }, status: 401 }),
+  );
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    const expectedMissingCookie =
+      message.location().url.endsWith(refreshPath) && message.text().includes('status of 401');
+    if (message.type() === 'error' && !expectedMissingCookie) errors.push(message.text());
   });
   await page.goto('/ui-kit-sidebars');
   await expect(

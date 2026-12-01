@@ -1,4 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type ConsoleMessage } from '@playwright/test';
+
+const refreshPath = '/api/accounts/refresh/';
+test.beforeEach(({ page }) =>
+  page.route(`**${refreshPath}`, (route) =>
+    route.fulfill({ json: { detail: 'Refresh cookie is missing.' }, status: 401 }),
+  ),
+);
+
+function isUnexpectedConsoleError(message: ConsoleMessage) {
+  const expectedMissingCookie =
+    message.location().url.endsWith(refreshPath) && message.text().includes('status of 401');
+  return message.type() === 'error' && !expectedMissingCookie;
+}
 
 for (const demo of [
   { path: '/ui-kit', heading: 'UI kit showcase' },
@@ -10,7 +23,7 @@ for (const demo of [
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (isUnexpectedConsoleError(message)) errors.push(message.text());
     });
 
     const response = await page.goto(demo.path);
@@ -68,7 +81,7 @@ test('render failures show safe focused recovery and can be retried', async ({ p
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (isUnexpectedConsoleError(message)) errors.push(message.text());
   });
   await page.addInitScript(() => {
     const original = Object.getOwnPropertyDescriptor(window, 'localStorage');

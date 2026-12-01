@@ -392,8 +392,8 @@ test('mocked activity timeline requests only permission-gated board pages and re
   });
   try {
     await page.goto('/boards/21/logs?sprint=8&lang=en');
-    await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
-    expect(state.requests).toEqual([]);
+    await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%2Flogs%3Fsprint%3D8%26lang%3Den');
+    expect(state.requests).toEqual(['/api/accounts/refresh/']);
     await loginToCatalog(page, '/boards/21/logs?sprint=8&lang=en');
     await expect(page.getByText('Checking board access…')).toBeVisible();
     expect(requested).toEqual([]);
@@ -425,8 +425,10 @@ test('mocked activity timeline requests only permission-gated board pages and re
       ['50', '50'],
     ]);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
-    expect(requested).toHaveLength(3);
+    await expect(page.getByText('All board activity')).toBeVisible();
+    await expect(page).toHaveURL('/boards/21/logs?sprint=8&lang=en');
+    expect(requested.at(-1)).toEqual(['50', '0']);
+    expect(requested).toHaveLength(4);
   } finally {
     releaseAccess();
     releaseInitialPage();
@@ -487,8 +489,12 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
 }) => {
   const apiRequests: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url());
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/api/')) apiRequests.push(path);
   });
+  await page.route('**/api/accounts/refresh/', (route) =>
+    route.fulfill({ json: { detail: 'Refresh cookie is missing.' }, status: 401 }),
+  );
   await page.goto('/sprint-board?mode=demo&theme=light&lang=en');
   if (isMobile) {
     const bar = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
@@ -549,5 +555,5 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   const timestamp = await move.locator('time').boundingBox();
   expect(previous?.x).toBeGreaterThan(next?.x ?? Number.POSITIVE_INFINITY);
   expect(avatar?.x).toBeGreaterThan(timestamp?.x ?? Number.POSITIVE_INFINITY);
-  expect(apiRequests).toEqual([]);
+  expect(apiRequests).toEqual(['/api/accounts/refresh/']);
 });

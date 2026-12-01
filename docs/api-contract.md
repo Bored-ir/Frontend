@@ -40,21 +40,20 @@ No authorized live environment was supplied and no live requests or writes were 
 
 ## Sprint Board transport and identity
 
-Login, catalog, profile and board use the same in-memory JWT access/refresh session and
-shared `apiRequest`. Protected requests explicitly opt into bearer auth and configured-origin
-`/api/` paths. Public requests have no implicit bearer header. Credentials are never persisted.
+Login, catalog, profile and board use the same in-memory access JWT and shared `apiRequest`.
+Protected requests explicitly opt into bearer auth and configured-origin `/api/` paths. Public
+requests omit the bearer. The browser manages the HttpOnly refresh cookie.
 A protected 401 coordinates one refresh and retry; rejected refresh/second 401 expires the
 session. A 403 is an action-specific denial and preserves the session. Errors distinguish
 validation, missing resources, conflicts, rate limiting, network/server failure and malformed data.
-GET retries are bounded; mutations never automatically retry. Cookie-compatible credentials
-remain enabled, but cookie/CSRF and production CORS behavior require server-team agreement.
+GET retries are bounded. Mutations may retry once after a protected 401 and successful refresh.
 
 Query keys include session revision, board ID, resource, and server filters. Account changes
 and logout cancel/remove private queries and mutations. Board composition is keyed by account
 and board to reset private drafts, dialogs and selection. Late old-account responses cannot
 populate new caches. Profile uses the existing `useProfile` query and `ProfileDialog`.
-Home navigates to `/home` without reloading the memory session; logout uses the existing
-refresh-token revocation flow, clears this session even on failure, and retains board `returnTo`.
+Home navigates to `/home` through the client router. Logout revokes the refresh cookie, clears
+local session state even on failure, and retains board `returnTo`.
 A late logout cannot clear a newer account. Locale is retained in the board URL and preference.
 
 ## Consumed board endpoints
@@ -178,17 +177,19 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 
 ### 4.2 Login
 
-| Item                            | Contract                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Operation                       | `accounts_login_create`                                                                                       |
-| Method / path                   | `POST /api/accounts/login/`                                                                                   |
-| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                          |
-| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                     |
-| Success `200` (`LoginResponse`) | `{ "access": string, "refresh": string, "message"?: string }`; nonempty tokens required and runtime validated |
-| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                               |
+The login, refresh and logout contract follows the supplied KarBoard API (6).yaml and the
+[backend handlers at 1f2e513](https://github.com/Bored-ir/Backend/commit/1f2e513c98ccb2bfcf527465d781edfafe601ee4).
 
-The older phone-only schema is historical and is not accepted as an authenticated session.
-A token-only response without the optional display message is accepted; both forms have regression tests.
+| Item                            | Contract                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Operation                       | `accounts_login_create`                                                                                              |
+| Method / path                   | `POST /api/accounts/login/`                                                                                          |
+| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                                 |
+| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                            |
+| Success `200` (`LoginResponse`) | `{ "message": string, "access": string }` with a nonempty access token. The server sets the HttpOnly refresh cookie. |
+| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                                      |
+
+The client sends JSON with `credentials: 'include'` and validates the response at runtime.
 
 ### 4.3 Send OTP
 
@@ -272,10 +273,16 @@ Frontend adapter: `src/features/auth/api/auth-api.ts`.
 Transport helper: `src/shared/api/http.ts`.
 Local development: empty `VITE_API_BASE_URL` + Vite proxy `/api` and `/captcha` → `https://api.karboard.fpna.ir`.
 
-JWT access/refresh tokens live only in `shared/api/session.ts` memory. `Remember me` does not persist credentials.
-Reloading requires login. Protected calls opt in to bearer auth and only accept configured-origin
-root-relative `/api/` paths; signup/reset/captcha stay public. No tokens enter storage or query strings.
-A validated internal `returnTo` route is honored after login, defaulting to `/home`.
+The access JWT lives in memory in `shared/api/session.ts`. The browser manages the refresh JWT as an
+HttpOnly cookie scoped to `/api/accounts/`. The backend sets `SameSite=Lax` and enables `Secure`
+outside debug mode. Login, refresh, and logout include credentials. Refresh and logout use bodyless
+POSTs without an access bearer. Keep the existing same-origin `/api` proxy for cookie delivery.
+Direct API origins depend on backend CORS and browser cookie policy.
+
+On startup, protected routes wait for one cookie refresh. Success keeps the current route and query
+parameters. On failure, protected routes redirect to login with `returnTo`, validated on use with
+`/home` as the fallback. Signup, reset and login stay accessible. Protected calls use the access
+bearer and only accept configured-origin root-relative `/api/` paths.
 
 | Item                  | Contract                                                              |
 | --------------------- | --------------------------------------------------------------------- |
@@ -304,9 +311,8 @@ Local development uses:
 
 ### Token handling
 
-The historical phone-only `Login` schema is superseded by the token contract in section 4.2.
-
-If the live response includes `access` / `refresh`, they are kept in memory only, not in `localStorage`.
+The shared session keeps the access token in memory. The browser sends the HttpOnly refresh cookie
+with credentialed requests and applies rotations from the backend's `Set-Cookie` response header.
 
 ### Mock authentication
 
@@ -338,8 +344,8 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived     |
 | Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage      |
 | Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
-| Refresh               | `POST /api/accounts/refresh/`              | `{ refresh }`                                                                      | required access; optional rotated refresh                                                                                                           |
-| Logout                | `POST /api/accounts/logout/`               | `{ refresh }`                                                                      | success body unused; session and private cache clear even if revocation cannot be confirmed                                                         |
+| Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                |
+| Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.              |
 
 Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
 access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays
@@ -385,12 +391,12 @@ local timezone, en-US or fa-IR locale/calendar; home recents use elapsed relativ
 Workspace sort “recent” means recently created, never recently visited. No date-only fields or
 burndown calculations are introduced.
 
-401 coordinates one shared refresh and at most one retry per original unauthorized request;
-refresh never recursively refreshes. Rotated tokens keep the same cache scope. A second 401 or
-invalid/expired refresh clears the session. 403 remains an action-specific permission denial.
+Protected 401s coordinate one shared cookie refresh and at most one retry per original unauthorized
+request. Rotation keeps the same cache scope. A second 401 or a 401 from refresh clears the session.
+403 remains an action-specific permission denial.
 Network refresh failures remain errors and do not report successful authentication. Concurrent
-account changes reject old responses as cancellation and clear private queries/mutations. Normal
-mutations have no automatic retry. Success invalidates account-scoped lists, counts, details,
+account changes reject old responses as cancellation and clear private queries/mutations.
+TanStack Query disables mutation retries. Success invalidates account-scoped lists, counts, details,
 overview data and home queries. GET board success specifically invalidates recents.
 
 Errors distinguish validation, 401 expiry, 403 denial, 404 missing resources and network/server

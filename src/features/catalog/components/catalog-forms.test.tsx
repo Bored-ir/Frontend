@@ -9,7 +9,7 @@ import { establishSession, clearSession } from '../../../shared/api/session';
 import { workspaceList } from '../../../../tests/fixtures/catalog';
 let client: QueryClient;
 beforeEach(() => {
-  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  establishSession('synthetic-access');
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 });
 afterEach(() => {

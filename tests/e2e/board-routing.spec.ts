@@ -115,9 +115,8 @@ test('mocked direct board URL keeps its ID through login and opens Kanban', asyn
   const state = await installCatalogMocks(page);
   state.boards[0] = { ...boardDetail, id: 4 };
   await page.goto('/boards/4');
-  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
-  expect(state.requests).toEqual([]);
-  await page.getByRole('link', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F4');
+  expect(state.requests).toEqual(['/api/accounts/refresh/']);
   await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
@@ -295,7 +294,7 @@ test('mocked board workspace navigation, profile and logout reuse the app sessio
   await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den%26sprint%3D3');
   expect(state.requests).toContain('/api/accounts/logout/');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await expect(page.locator('.sprint-board')).toHaveCount(0);
 });
 

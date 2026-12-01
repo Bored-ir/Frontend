@@ -9,7 +9,7 @@ import { taskKeys, useTaskDetails, useTaskOperations } from './useTaskApi';
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
 const stops: Array<() => void> = [];
-beforeEach(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+beforeEach(() => establishSession('synthetic-access'));
 afterEach(() => {
   stops.forEach((stop) => stop());
   clients.forEach((client) => client.clear());
@@ -52,7 +52,7 @@ test('task detail and comment caches are partitioned by board and cleared on acc
   expect(result.current.detail.data).toBeUndefined();
   expect(result.current.comments.data).toBeUndefined();
   const oldScope = getSessionSnapshot();
-  act(() => establishSession({ access: 'next-account', refresh: '' }));
+  act(() => establishSession('next-account'));
   rerender({ boardId: 42, id: 10001 });
   await act(async () => {
     finish(Response.json({ ...detail, id: 20002, board_id: 43, title: 'Old account' }));
@@ -82,7 +82,7 @@ test('a completion response from a previous account cannot repopulate details or
     });
   });
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  act(() => establishSession({ access: 'next-account', refresh: '' }));
+  act(() => establishSession('next-account'));
   await act(async () => {
     finish(Response.json({ ...detail, is_completed: true }));
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });

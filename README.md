@@ -131,10 +131,10 @@ text Bun lockfile as the only dependency lockfile in this repository. See [AGENT
 ## Workspace and board directories
 
 The authenticated shell supports `/home`, `/workspaces`, `/boards`, `/boards/starred`,
-`/workspaces/:workspaceId` and `/boards/:boardId`. Log in first; JWT tokens stay in memory and a
-hard reload requires login again. All normal product routes use the configured API. `/boards/:id`
-opens that board’s API-backed Kanban view. `/sprint-board?board=<id>` remains available as a legacy
-entry point. No production fixture fallback exists.
+`/workspaces/:workspaceId` and `/boards/:boardId`. Access tokens stay in memory. A valid HttpOnly
+refresh cookie restores the session on reload and keeps the current route. Normal product routes
+use the configured API. `/boards/:id` opens that board’s API-backed Kanban view.
+`/sprint-board?board=<id>` remains available as a legacy entry point. No production fixture fallback exists.
 Stars are local device preferences scoped to a numeric account identity (session-only otherwise),
 not server favorites. Theme/language preferences are shared across pages and portaled dialogs.
 

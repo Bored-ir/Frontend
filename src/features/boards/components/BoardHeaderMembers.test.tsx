@@ -24,7 +24,7 @@ const owner = {
 };
 
 function renderHeader(canInvite = true) {
-  establishSession({ access: 'test-access', refresh: 'test-refresh' });
+  establishSession('test-access');
   const data = [
     owner,
     owner,

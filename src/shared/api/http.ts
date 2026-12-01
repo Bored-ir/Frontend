@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { getApiBaseUrl } from '../config/env';
 import {
   clearSession,
+  completeSessionRestore,
   getAccessToken,
-  getRefreshToken,
   getSession,
-  updateSessionTokens,
+  updateAccessToken,
 } from './session';
 
 export type ApiErrorBody = { detail?: unknown; non_field_errors?: unknown; [key: string]: unknown };
@@ -66,48 +66,63 @@ async function readBody(response: Response): Promise<unknown> {
     return null;
   }
 }
-const refreshSchema = z.object({
-  access: z.string().min(1),
-  refresh: z.string().min(1).optional(),
-});
-let refreshing: { revision: number; promise: Promise<void> } | null = null;
-async function refreshAccess(revision: number): Promise<void> {
-  if (refreshing?.revision === revision) return refreshing.promise;
-  const refresh = getRefreshToken();
-  const promise = (async () => {
-    if (!refresh) throw new ApiError('Your session has expired. Please log in again.', 401);
-    const response = await fetch(`${getApiBaseUrl()}/api/accounts/refresh/`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(15000),
-      credentials: 'include',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    });
-    if (!response.ok) throw new ApiError('Unable to refresh your session.', response.status);
-    const result = refreshSchema.safeParse(await readBody(response));
-    if (!result.success)
-      throw new ApiError(
-        'The session response does not match the API contract.',
-        502,
-        'invalid-response',
-      );
-    if (!updateSessionTokens(result.data, revision))
-      throw new DOMException('Session changed', 'AbortError');
-  })();
-  refreshing = { revision, promise };
+// Order responses that can write the same browser cookie, including rotation and revocation.
+let pendingCookieRequest: Promise<unknown> | undefined;
+export async function runCookieRequest<T>(run: () => Promise<T>): Promise<T> {
+  const request = pendingCookieRequest ? pendingCookieRequest.then(run, run) : run();
+  pendingCookieRequest = request;
   try {
-    await promise;
-  } catch (error) {
-    if (
-      getSession().revision === revision &&
-      error instanceof ApiHttpError &&
-      [400, 401].includes(error.status)
-    ) {
-      clearSession('expired');
-    }
-    throw error;
+    return await request;
   } finally {
+    if (pendingCookieRequest === request) pendingCookieRequest = undefined;
+  }
+}
+
+const refreshSchema = z.object({ access: z.string().min(1) });
+let refreshing: { revision: number; promise: Promise<void> } | null = null;
+function refreshAccess(revision: number): Promise<void> {
+  if (refreshing?.revision === revision) return refreshing.promise;
+  const restoring = getSession().status === 'restoring';
+  const promise = runCookieRequest(async () => {
+    try {
+      if (getSession().revision !== revision)
+        throw new DOMException('Session changed', 'AbortError');
+      const response = await apiRequest('/api/accounts/refresh/', { method: 'POST' });
+      const result = refreshSchema.safeParse(response);
+      if (!result.success)
+        throw new ApiError(
+          'The session response does not match the API contract.',
+          502,
+          'invalid-response',
+        );
+      if (restoring) completeSessionRestore(result.data.access, revision);
+      else if (!updateAccessToken(result.data.access, revision))
+        throw new DOMException('Session changed', 'AbortError');
+    } catch (error) {
+      if (restoring) completeSessionRestore(null, revision);
+      else if (
+        getSession().revision === revision &&
+        error instanceof ApiHttpError &&
+        error.status === 401
+      ) {
+        clearSession('expired');
+      }
+      throw error;
+    }
+  }).finally(() => {
     if (refreshing?.promise === promise) refreshing = null;
+  });
+  refreshing = { revision, promise };
+  return promise;
+}
+
+export async function restoreSession(): Promise<void> {
+  const { status, revision } = getSession();
+  if (status !== 'restoring') return;
+  try {
+    await refreshAccess(revision);
+  } catch {
+    // The session has already settled; protected routes will send the user to login.
   }
 }
 
@@ -170,6 +185,7 @@ export async function apiRequest<T = unknown>(
     });
   }
   try {
+    if (protectedRequest && getSession().status === 'restoring') await restoreSession();
     let response = await send();
     checkCancellation();
     if (protectedRequest && response.status === 401) {
@@ -178,10 +194,16 @@ export async function apiRequest<T = unknown>(
         await refreshAccess(revision);
       checkCancellation();
       response = await send();
-      if (response.status === 401 && getSession().revision === revision) clearSession('expired');
     }
     const data = await readBody(response);
-    if (response.status !== 401) checkCancellation();
+    checkCancellation();
+    if (
+      protectedRequest &&
+      response.status === 401 &&
+      headers.get('Authorization') === `Bearer ${getAccessToken()}`
+    ) {
+      clearSession('expired');
+    }
     if (!response.ok) {
       const body = errorBody(data);
       throw new ApiError(
