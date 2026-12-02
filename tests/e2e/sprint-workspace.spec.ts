@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installBurndownMocks } from './burndown-mocks';
+import { installRetroMocks, retroFixture } from './retrospective-mocks';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { activity, boardDetail, dashboard } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
@@ -16,7 +18,15 @@ async function workspaceSidebar(page: Page, isMobile: boolean, button = 'More') 
 
 async function selectSprint(page: Page, label: string) {
   await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  await page.getByRole('option', { name: label, exact: true }).click();
+  const recent = page.getByRole('menuitemradio', { name: label, exact: true });
+  if (await recent.count()) {
+    await recent.click();
+    return;
+  }
+  await page.getByRole('menuitem', { name: 'Other sprint…' }).click();
+  const picker = page.getByRole('dialog', { name: 'Select sprint', exact: true });
+  await picker.getByRole('textbox', { name: 'Sprint number' }).fill(label.replace('Sprint ', ''));
+  await picker.getByRole('button', { name: 'View sprint' }).click();
 }
 
 test('mocked workspace shares sprint selection, navigation and browser history', async ({
@@ -24,6 +34,8 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   isMobile,
 }) => {
   const state = await installCatalogMocks(page);
+  const retrospective = await installRetroMocks(page, state, [retroFixture()]);
+  const burndown = await installBurndownMocks(page, state);
   const statusSprints: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -71,10 +83,8 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   );
   await sidebar.getByRole('link', { name: 'Retrospective', exact: true }).click();
   await expect(page).toHaveURL('/boards/21/retrospective' + search + '3');
-  await expect(
-    page.getByText('No retrospective sample is available for this sprint.'),
-  ).toBeVisible();
-  await selectSprint(page, 'Sprint 08');
+  await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
+  await selectSprint(page, 'Sprint 8');
   await expect(page).toHaveURL('/boards/21/retrospective' + search + '8');
   await expect(page.getByRole('heading', { name: 'What went well' })).toBeVisible();
   const retroSidebar = await workspaceSidebar(page, isMobile);
@@ -83,12 +93,14 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   ).toHaveAttribute('aria-current', 'page');
   await retroSidebar.getByRole('link', { name: 'Burndown Chart', exact: true }).click();
   await expect(page).toHaveURL('/boards/21/burndown' + search + '8');
+  await expect(page.getByText('No reports match the active filters.').first()).toBeVisible();
   if (isMobile) {
     await expect(page.getByRole('dialog', { name: 'Workspace', exact: true })).toBeHidden();
   }
   await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 8');
   await selectSprint(page, 'Sprint 10');
   await expect(page).toHaveURL('/boards/21/burndown' + search + '10');
+  await expect(page.getByText('No reports match the active filters.').first()).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 8');
   await page.goForward();
@@ -130,9 +142,12 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   await page.getByRole('menuitemradio', { name: 'Sprint 3', exact: true }).click();
   await expect(page).toHaveURL('/boards/21' + search + '3');
   await expect.poll(() => statusSprints).toEqual(['3', '8']);
-  expect(
-    state.requests.filter((request) => /burndown|retrospective|activities/.test(request)),
-  ).toEqual([]);
+  expect(retrospective.requests).toEqual(['GET boards/21/', 'GET 108/']);
+  expect(burndown.requests.map(({ query }) => query)).toEqual([
+    { sprint_number: '8' },
+    { sprint_number: '10' },
+  ]);
+  expect(state.requests.filter((request) => request.includes('activities'))).toEqual([]);
 });
 
 test('mocked mobile workspace links preserve sprint context, history and narrow localized labels', async ({
@@ -140,7 +155,9 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
   isMobile,
 }, testInfo) => {
   test.skip(!isMobile, 'The bottom bar is only shown on mobile.');
-  await installCatalogMocks(page);
+  const catalog = await installCatalogMocks(page);
+  await installRetroMocks(page, catalog, []);
+  await installBurndownMocks(page, catalog);
   await loginToCatalog(page, '/boards/21?lang=en&theme=dark&sprint=3');
   const bar = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
   const destinations = [
@@ -261,72 +278,25 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
   }
 });
 
-test('mocked integrated Retrospective preserves anonymous comments and moderation', async ({
+test('boards without a valid current sprint do not request reports until one is selected', async ({
   page,
 }) => {
-  const state = await installCatalogMocks(page);
-  await loginToCatalog(page, '/boards/21/retrospective?sprint=9');
-  await expect(page.getByText('Prototype · Sample data and local changes')).toBeVisible();
-  const firstColumn = page.getByRole('region', { name: 'What went well', exact: true });
-  const like = firstColumn.getByRole('button', { name: /^Like:/ }).first();
-  await like.click();
-  await expect(like).toHaveAttribute('aria-pressed', 'true');
-  await firstColumn.getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect(firstColumn.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
-  await firstColumn.getByRole('button', { name: 'Add your comment' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox', { name: 'Feedback content' }).fill('A local anonymous note.');
-  await dialog.getByRole('checkbox', { name: 'Submit anonymously' }).check();
-  await dialog.getByRole('button', { name: 'Publish' }).click();
-  await expect(firstColumn.getByText('A local anonymous note.')).toBeVisible();
-  await expect(firstColumn.getByRole('paragraph').filter({ hasText: /^Anonymous$/ })).toBeVisible();
-  await selectSprint(page, 'Sprint 08');
-  await expect(firstColumn.getByText('A local anonymous note.')).toHaveCount(0);
-  await page.goBack();
-  await expect(firstColumn.getByText('A local anonymous note.')).toBeVisible();
-  expect(state.requests.filter((request) => request.includes('retrospective'))).toEqual([]);
-});
-
-test('mocked integrated Burndown preserves chart, member filter, daily effort and CSV', async ({
-  page,
-}) => {
-  const state = await installCatalogMocks(page);
-  await loginToCatalog(page, '/boards/21/burndown?sprint=10');
-  await expect(
-    page.getByRole('heading', { name: 'Sprint Burndown Chart', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Burndown Chart', exact: true })).toBeVisible();
-  const heading = page.locator('.burndown-page-heading');
-  await heading.getByRole('button', { name: 'Filter Member' }).click();
-  await page.getByRole('option', { name: 'Sarah Chen' }).click();
-  await expect(heading.getByRole('button', { name: 'Filter Member' })).toHaveText('Sarah Chen');
-
-  const effort = page.locator('.burndown-daily-effort');
-  await effort.getByRole('spinbutton', { name: 'Done', exact: true }).fill('2');
-  await effort.getByRole('spinbutton', { name: 'Estimated', exact: true }).fill('3');
-  await effort
-    .getByRole('textbox', { name: 'Description' })
-    .fill('Local contribution for sprint 10');
-  await effort.getByRole('button', { name: 'Record Daily Log' }).click();
-  await expect(effort.getByRole('button', { name: 'Update Daily Log' })).toBeVisible();
-  await expect(
-    page
-      .locator('.burndown-contribution-log')
-      .getByText('Local contribution for sprint 10')
-      .filter({ visible: true }),
-  ).toBeVisible();
-  const download = page.waitForEvent('download');
-  await heading.getByRole('button', { name: 'Export CSV' }).click();
-  expect((await download).suggestedFilename()).toMatch(/sprint-10\.csv$/);
-  await selectSprint(page, 'Sprint 8');
-  await page.goBack();
-  await expect(
-    page
-      .locator('.burndown-contribution-log')
-      .getByText('Local contribution for sprint 10')
-      .filter({ visible: true }),
-  ).toBeVisible();
-  expect(state.requests.filter((request) => request.includes('burndown'))).toEqual([]);
+  const catalog = await installCatalogMocks(page);
+  const board = catalog.boards.find((item) => item.id === 21);
+  if (!board) throw new Error('Expected board fixture');
+  catalog.boards[0] = { ...board, current_sprint_number: 0 };
+  const retro = await installRetroMocks(page, catalog, []);
+  const burndown = await installBurndownMocks(page, catalog);
+  await loginToCatalog(page, '/boards/21/retrospective?sprint=0');
+  await expect(page.getByText('Select a sprint to view its retrospective.')).toBeVisible();
+  expect(retro.requests).toEqual([]);
+  await page.goto('/boards/21/burndown?sprint=0');
+  await expect(page.getByText('Select a sprint to view its reports.')).toBeVisible();
+  expect(burndown.requests).toEqual([]);
+  await selectSprint(page, 'Sprint 23');
+  await expect(page).toHaveURL('/boards/21/burndown?sprint=23');
+  await expect(page.getByRole('heading', { name: 'Reported daily effort' })).toBeVisible();
+  expect(burndown.requests.map(({ query }) => query)).toEqual([{ sprint_number: '23' }]);
 });
 
 test('mocked activity timeline requests only permission-gated board pages and retries without duplicating rows', async ({
@@ -440,9 +410,9 @@ test('mocked view-only access hides Logs and denies the direct route', async ({
   isMobile,
 }) => {
   const state = await installCatalogMocks(page);
-  for (const board of state.boards) {
-    if (board.id === 22) board.owner = 2;
-  }
+  state.boards[1] = { ...boardDetail, id: 22, owner: 2 };
+
+  await installRetroMocks(page, state, [], 700);
   await loginToCatalog(page, '/boards/22/logs?sprint=3');
   await expect(page.getByRole('alert')).toContainText('require board owner or admin access');
   const sidebar = await workspaceSidebar(page, isMobile);

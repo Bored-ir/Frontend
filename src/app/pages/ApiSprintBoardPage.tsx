@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useProfile } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
@@ -13,8 +13,6 @@ import { useTheme } from '../../shared/hooks/useTheme';
 import { isTheme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
 import { useDashboard } from '../../features/catalog/catalog';
-import { RetrospectivePage } from '../../features/retrospectives/components/RetrospectivePage';
-import { BurndownPage } from '../../features/burndown/components/BurndownPage';
 import { ActivityAccessState } from '../../features/activity-logs/ActivityAccessState';
 import {
   SprintWorkspaceLayout,
@@ -23,15 +21,27 @@ import {
 import { ActivityLogsRoute } from './ActivityLogsRoute';
 import { ProfileDialog } from '../layouts/ProfileDialog';
 import { ApiError } from '../../shared/api/http';
-import { useApiSession } from '../../shared/api/session';
+import { useApiSession, useSession } from '../../shared/api/session';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { SprintBoardView } from './SprintBoardPage';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
-import { useBoard, useBoards } from '../../features/boards/hooks/useBoardQueries';
+import { useBoard, useBoardMembers, useBoards } from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { SprintBoardLoading } from './SprintBoardLoading';
+import type { SprintSelection } from '../../shared/ui/navigation/SprintPicker';
+
+const ApiRetrospectivePage = lazy(() =>
+  import('../../features/retrospectives/components/ApiRetrospectivePage').then((module) => ({
+    default: module.ApiRetrospectivePage,
+  })),
+);
+const ApiBurndownPage = lazy(() =>
+  import('../../features/burndown/components/ApiBurndownPage').then((module) => ({
+    default: module.ApiBurndownPage,
+  })),
+);
 
 function ApiBoard({
   boardId,
@@ -48,7 +58,7 @@ function ApiBoard({
 }) {
   const url = new URL(location, window.location.origin);
   const queryTheme = url.searchParams.get('theme');
-  const { theme, toggleTheme } = useTheme(isTheme(queryTheme) ? queryTheme : undefined);
+  const { theme, toggleTheme } = useTheme(undefined, isTheme(queryTheme) ? queryTheme : undefined);
   const metadata = useBoard(boardId);
   const board = metadata.data;
   const dashboard = useDashboard();
@@ -152,9 +162,20 @@ function ApiBoard({
     },
     onLocale,
     onProfile: () => setProfileOpen(true),
-    onTheme: toggleTheme,
+    onTheme: () => {
+      toggleTheme();
+      if (isTheme(queryTheme)) {
+        const current = new URL(window.location.href);
+        current.searchParams.set('theme', theme === 'light' ? 'dark' : 'light');
+        navigate(current.pathname + current.search + current.hash, { replace: true });
+      }
+    },
   };
-  const sprintSelection = { number: sprintNumber, onChange: onSprintChange };
+  const sprintSelection = {
+    number: sprintNumber,
+    current: currentSprint ?? undefined,
+    onChange: onSprintChange,
+  };
 
   return (
     <>
@@ -167,24 +188,20 @@ function ApiBoard({
         />
       ) : (
         <SprintWorkspaceLayout {...chrome}>
-          {page === 'retrospective' && (
-            <RetrospectivePage
-              language={locale}
+          {(page === 'retrospective' || page === 'burndown') && (
+            <SprintReports
+              key={sprintNumber ?? 'no-sprint'}
+              page={page}
+              boardId={boardId}
+              ownerId={board.owner}
+              ownerName={
+                profile.data?.display_name ||
+                profile.data?.user_display_name ||
+                tr(locale, 'Board owner', 'مالک برد')
+              }
+              selection={sprintSelection}
               theme={theme}
-              role={canViewLogs ? 'owner' : 'developer'}
-              pageState="normal"
-              sprintSelection={sprintSelection}
-            />
-          )}
-          {page === 'burndown' && (
-            <BurndownPage
-              configuration={{
-                theme,
-                role: canViewLogs ? 'admin' : 'member',
-                pageState: 'normal',
-                language: locale,
-              }}
-              sprintSelection={sprintSelection}
+              locale={locale}
             />
           )}
           {page === 'logs' &&
@@ -204,6 +221,69 @@ function ApiBoard({
       )}
       <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={locale} />
     </>
+  );
+}
+
+function SprintReports({
+  page,
+  boardId,
+  ownerId,
+  ownerName,
+  selection,
+  theme,
+  locale,
+}: {
+  page: 'retrospective' | 'burndown';
+  boardId: number;
+  ownerId: number;
+  ownerName: string;
+  selection: SprintSelection;
+  theme: 'light' | 'dark';
+  locale: BoardLocale;
+}) {
+  const session = useSession();
+  const accountId = parseEntityId(session.accountId ?? undefined);
+  const roster = useBoardMembers(boardId, selection.number !== undefined);
+  const isAdmin =
+    accountId === ownerId ||
+    Boolean(
+      !roster.isError &&
+      roster.data?.some((member) => member.member_id === accountId && member.role === 'admin'),
+    );
+  const people = (roster.data ?? []).map(({ member_id, display_name }) => ({
+    id: member_id,
+    name: display_name,
+  }));
+  if (!people.some((member) => member.id === ownerId)) {
+    people.unshift({
+      id: ownerId,
+      name: accountId === ownerId ? ownerName : tr(locale, 'Board owner', 'مالک برد'),
+    });
+  }
+  const refreshPermissions = () => {
+    void roster.refetch();
+  };
+  const scope = { board: boardId, accountId, isAdmin, selection, language: locale };
+  return (
+    <Suspense
+      fallback={
+        <p className="p-6 text-text" role="status">
+          {tr(locale, 'Loading…', 'در حال بارگیری…')}
+        </p>
+      }
+    >
+      {page === 'retrospective' ? (
+        <ApiRetrospectivePage
+          {...scope}
+          people={people}
+          rosterError={roster.error}
+          retryRoster={refreshPermissions}
+          theme={theme}
+        />
+      ) : (
+        <ApiBurndownPage {...scope} refreshPermissions={refreshPermissions} />
+      )}
+    </Suspense>
   );
 }
 

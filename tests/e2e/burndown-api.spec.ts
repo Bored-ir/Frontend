@@ -1,0 +1,303 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { burndownReport, csvBytes, installBurndownMocks, months } from './burndown-mocks';
+import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
+
+async function chooseDate(page: Page, picker: RegExp, dateName: string) {
+  const button = page.getByRole('button', { name: picker });
+  await button.click();
+  const popup = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
+  await popup.getByRole('button', { name: dateName, exact: true }).click();
+  await popup.getByRole('button', { name: 'Apply', exact: true }).click();
+}
+
+function editor(page: Page) {
+  const effort = page.locator('.burndown-daily-effort');
+  return {
+    effort,
+    done: effort.getByRole('textbox', { name: 'Done', exact: true }),
+    estimated: effort.getByRole('textbox', { name: 'Estimated', exact: true }),
+    description: effort.getByRole('textbox', { name: 'Description' }),
+    add: effort.getByRole('button', { name: 'Record Daily Log' }),
+    update: effort.getByRole('button', { name: 'Update Daily Log' }),
+  };
+}
+
+test('burndown shows authoritative totals, filters reported effort, edits own report and preserves CSV bytes', async ({
+  page,
+}) => {
+  const catalog = await installCatalogMocks(page);
+  const fixture = await installBurndownMocks(page, catalog);
+  fixture.entries.set(3, [
+    burndownReport(20, {
+      report_date: '2026-11-24',
+      member_id: 700,
+      member_name: 'Unassigned member',
+      done: 0,
+      description: 'صفر',
+    }),
+    burndownReport(21, {
+      report_date: '2026-11-26',
+      member_id: 700,
+      member_name: 'Unassigned member',
+      estimated: 4,
+    }),
+  ]);
+  await loginToCatalog(page, '/boards/21/burndown?lang=en&theme=dark');
+  await expect(page).toHaveURL('/boards/21/burndown?lang=en&theme=dark&sprint=3');
+  const chart = page.getByRole('figure', { name: 'Reported daily effort' });
+  const summary = page.getByRole('region', { name: 'Committed Points' });
+  await expect(summary).toContainText('37.5%');
+  await expect(summary).toContainText('38.1%');
+  await expect(summary).toContainText('5 tasks left');
+  await page.getByText('Active sprint cards', { exact: true }).click();
+  await expect(page.getByText('Server snapshot card')).toBeVisible();
+  await chart.getByText('View chart data').click();
+  await expect(chart.getByRole('row', { name: 'Nov 24, 2026 Not observed 0' })).toBeVisible();
+  await expect(
+    chart.getByRole('row', { name: 'Nov 25, 2026 Not observed Not observed' }),
+  ).toBeVisible();
+  await expect(chart.locator('[data-series="ideal"]')).toHaveCount(0);
+  const dateButton = chart.getByRole('button', { name: 'Nov 24, 2026' });
+  await dateButton.click();
+  await expect(chart.getByRole('status')).toContainText('Done 0');
+  await dateButton.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(chart.getByRole('status')).toContainText('Done Not observed');
+
+  const log = page.locator('.burndown-contribution-log');
+  await log.getByRole('button', { name: 'Filter Member' }).click();
+  await page.getByRole('option', { name: 'Unassigned member' }).click();
+  await log.getByRole('button', { name: 'Apply filters' }).click();
+  await expect
+    .poll(() => fixture.requests.at(-1)?.query)
+    .toEqual({ sprint_number: '3', member_id: '700' });
+  await expect(log.getByText('صفر').filter({ visible: true })).toBeVisible();
+  await expect(summary).toContainText('38.1%');
+  const { effort, done, estimated, description, add, update } = editor(page);
+  await done.fill('-1');
+  await add.click();
+  await expect(effort.getByRole('alert')).toContainText('whole nonnegative numbers');
+  expect(fixture.writes).toEqual([]);
+  await done.fill('0');
+  await estimated.fill('6');
+  await description.fill('Owner report · گزارش');
+  fixture.failNextWrite = true;
+  await add.click();
+  await expect(effort.getByRole('alert')).toContainText('Check the submitted values');
+  await expect(description).toHaveValue('Owner report · گزارش');
+  await add.click();
+  await expect(update).toBeVisible();
+  expect(fixture.writes[0]).toEqual({
+    status: 201,
+    body: { report_date: months.today, estimated: 6, done: 0, description: 'Owner report · گزارش' },
+  });
+  await expect(log.getByText('Owner report · گزارش')).toHaveCount(0);
+  await chooseDate(page, /^Date ·/, 'Tuesday, November 24, 2026');
+  await expect(add).toBeVisible();
+  await chooseDate(page, /^Date ·/, 'Wednesday, November 25, 2026');
+  await expect(estimated).toHaveValue('6');
+  await expect(done).toHaveValue('0');
+  await expect(description).toHaveValue('Owner report · گزارش');
+  await estimated.fill('');
+  await description.fill('');
+  await update.click();
+  await expect(page.getByText('Report saved.', { exact: true })).toBeVisible();
+  expect(fixture.writes.at(-1)).toEqual({
+    status: 200,
+    body: { report_date: months.today, estimated: null, description: '' },
+  });
+
+  // Inclusive equal dates retain the report at the boundary. Reversed dates stay local.
+  await chooseDate(page, /^From date ·/, 'Thursday, November 26, 2026');
+  await chooseDate(page, /^To date ·/, 'Tuesday, November 24, 2026');
+  await log.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(log.getByRole('alert')).toContainText(
+    'The start date must be on or before the end date.',
+  );
+  await chooseDate(page, /^From date ·/, 'Tuesday, November 24, 2026');
+  await log.getByRole('button', { name: 'Apply filters' }).click();
+  await expect
+    .poll(() => fixture.requests.at(-1)?.query)
+    .toEqual({
+      sprint_number: '3',
+      member_id: '700',
+      date_from: '2026-11-24',
+      date_to: '2026-11-24',
+    });
+  await expect(log.getByText('صفر').filter({ visible: true })).toBeVisible();
+  fixture.deniedExport = true;
+  await log.getByRole('button', { name: 'Export CSV' }).click();
+  await expect(log.getByRole('alert')).toContainText('CSV download failed.');
+  fixture.deniedExport = false;
+  fixture.expireNext = true;
+  const previousToken = catalog.access;
+  const downloaded = page.waitForEvent('download');
+  await log.getByRole('button', { name: 'Export CSV' }).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe('burndown-21-sprint-3.csv');
+  expect(await readFile(await file.path())).toEqual(csvBytes);
+  expect(catalog.access).not.toBe(previousToken);
+  expect(fixture.requests.at(-1)).toMatchObject({
+    method: 'GET',
+    path: '/api/burndown/boards/21/export.csv',
+    query: { sprint_number: '3', member_id: '700', date_from: '2026-11-24', date_to: '2026-11-24' },
+  });
+});
+
+test('admin retains authoring while disabled and can retry reads after a confirmed write', async ({
+  page,
+}) => {
+  const catalog = await installCatalogMocks(page, 701);
+  const fixture = await installBurndownMocks(page, catalog, 701);
+  await loginToCatalog(page, '/boards/21/burndown?sprint=3');
+  const access = page.getByRole('button', { name: 'Sprint access' });
+  await access.click();
+  await page.getByRole('option', { name: 'Disabled', exact: true }).click();
+  await expect(access).toHaveText('Disabled');
+  expect(fixture.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({
+    sprint_number: 3,
+    access_state: 'disabled',
+  });
+  expect(fixture.access.get(2)).toBeUndefined();
+  const { done, add, update } = editor(page);
+  await done.fill('4');
+  fixture.failReadAfterWrite = true;
+  await add.click();
+  await expect(
+    page.getByText('The change was saved. The latest data could not be loaded.'),
+  ).toBeVisible();
+  await expect(done).toHaveValue('4');
+  await expect(update).toBeDisabled();
+  expect(fixture.writes).toHaveLength(1);
+  fixture.failReadAfterWrite = false;
+  fixture.readFailures.delete(3);
+  await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
+  await expect(update).toBeEnabled();
+  expect(fixture.writes).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await expect(access).toHaveText('Editable');
+  await page.goBack();
+  await expect(access).toHaveText('Disabled');
+  await page.reload();
+  await expect(access).toHaveText('Disabled');
+});
+
+test('member reads view-only, sees denial when disabled, and can recover from malformed data', async ({
+  page,
+}) => {
+  const catalog = await installCatalogMocks(page, 700);
+  const fixture = await installBurndownMocks(page, catalog, 700);
+  fixture.access.set(2, 'disabled');
+  fixture.access.set(3, 'view_only');
+  fixture.serverToday = '2026-11-20';
+  await loginToCatalog(page, '/boards/21/burndown?sprint=3');
+  await expect(page.locator('.burndown-page-heading').getByText('View only')).toBeVisible();
+  await expect(page.getByText('Day 0 of 8', { exact: true })).toBeVisible();
+  await expect(editor(page).done).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Sprint access' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('You don’t have permission');
+  await expect(page.getByRole('figure')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
+
+  fixture.access.set(2, 'editable');
+  fixture.badResponse = true;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('alert')).toContainText('The server returned unexpected data.');
+  fixture.badResponse = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(editor(page).add).toBeEnabled();
+});
+
+test('sprint changes abandon delayed reads and isolate a late report write', async ({ page }) => {
+  const catalog = await installCatalogMocks(page);
+  const fixture = await installBurndownMocks(page, catalog);
+  fixture.entries.set(2, [burndownReport(2, { description: 'Historical report' })]);
+  let releaseRead = () => {};
+  fixture.delays.set(
+    2,
+    new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    }),
+  );
+  await loginToCatalog(page, '/boards/21/burndown?sprint=2');
+  await expect(page.getByText('Loading...', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Sprint 3', exact: true }).click();
+  const { description, add } = editor(page);
+  await expect(add).toBeVisible();
+  releaseRead();
+  await expect(description).toHaveValue('');
+  await description.fill('Sprint 3 saved while navigating');
+  let releaseWrite = () => {};
+  fixture.delayWrite = new Promise<void>((resolve) => {
+    releaseWrite = resolve;
+  });
+  await add.click();
+  await expect
+    .poll(() => fixture.requests.filter(({ method }) => method === 'POST').length)
+    .toBe(1);
+  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await expect(description).toHaveValue('Historical report');
+  await description.fill('Sprint 2 unsaved');
+  releaseWrite();
+  await expect.poll(() => fixture.writes.length).toBe(1);
+  await expect(description).toHaveValue('Sprint 2 unsaved');
+  await page.goBack();
+  await expect(description).toHaveValue('Sprint 3 saved while navigating');
+});
+
+test('logout and another login discard a pending report write and the former draft', async ({
+  page,
+  isMobile,
+}) => {
+  const catalog = await installCatalogMocks(page);
+  const old = await installBurndownMocks(page, catalog);
+  await loginToCatalog(page, '/boards/21/burndown?sprint=3');
+  const { description, add } = editor(page);
+  await expect(add).toBeEnabled();
+  let finish = () => {};
+  old.delayWrite = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await description.fill('Previous account pending write');
+  await add.click();
+  await expect.poll(() => old.requests.filter(({ method }) => method === 'POST').length).toBe(1);
+  try {
+    if (isMobile)
+      await page
+        .getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'More' })
+        .click();
+    await page
+      .locator('.sprint-sidebar')
+      .getByRole('button', { name: 'Account menu', exact: true })
+      .click();
+    await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+    await expect(page).toHaveURL(/\/login\?returnTo=/);
+    await expect.poll(() => catalog.requests.includes('/api/accounts/logout/')).toBe(true);
+    const nextAccount = await installCatalogMocks(page, 700);
+    const next = await installBurndownMocks(page, nextAccount, 700);
+    next.entries.set(3, [
+      burndownReport(703, {
+        member_id: 700,
+        member_name: 'Unassigned member',
+        description: 'Current account saved report',
+      }),
+    ]);
+    await loginToCatalog(page, '/boards/21/burndown?sprint=3');
+    await expect(description).toHaveValue('Current account saved report');
+    finish();
+    await expect.poll(() => old.writes.length).toBe(1);
+    await expect(description).toHaveValue('Current account saved report');
+    await expect(page.getByText('Previous account pending write')).toHaveCount(0);
+    expect(next.writes).toEqual([]);
+  } finally {
+    finish();
+  }
+});

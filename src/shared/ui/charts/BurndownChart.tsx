@@ -28,6 +28,7 @@ export type BurndownChartProps = {
   surface?: UiSurface;
   className?: string;
   compactInteraction?: boolean;
+  series?: readonly BurndownSeries[];
   todayId?: string;
   locale?: string;
   labels?: Partial<{
@@ -100,6 +101,7 @@ export function BurndownChart({
   surface = 'solid',
   className,
   compactInteraction = false,
+  series: configuredSeries,
   todayId,
   locale = 'en',
   labels: labelOverrides,
@@ -110,12 +112,18 @@ export function BurndownChart({
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const labels = { ...defaultLabels, ...labelOverrides };
   const observations = data.state === 'ready' ? data.observations : [];
-  const series: BurndownSeries[] = ['ideal', 'actual'];
-  if (observations.some((point) => point.estimated !== undefined)) series.push('estimated');
+  const defaultSeries: BurndownSeries[] = observations.some(
+    (point) => point.estimated !== undefined,
+  )
+    ? ['ideal', 'actual', 'estimated']
+    : ['ideal', 'actual'];
+  const series = configuredSeries ?? defaultSeries;
   const columns: ('observation' | BurndownSeries)[] = ['observation', ...series];
+  const observationValues = (point: BurndownObservation | undefined) =>
+    series.map((key) => labels[key] + ' ' + format(point?.[key])).join(' · ');
   const active =
     observations.find((point) => point.id === selected) ??
-    (compactInteraction ? undefined : observations[0]);
+    (compactInteraction && !configuredSeries ? undefined : observations[0]);
   const tooltipPoint = observations.find((point) => point.id === selected);
   const format = (value: number | null | undefined) =>
     valid(value) ? number.format(value) : labels.missing;
@@ -140,7 +148,13 @@ export function BurndownChart({
         : valid(point.ideal)
           ? point.ideal
           : 0;
-  const tooltipY = tooltipPoint ? y(inspectionValue(tooltipPoint)) : 50;
+  const tooltipValue =
+    tooltipPoint && configuredSeries
+      ? series.map((key) => tooltipPoint[key]).find(valid)
+      : tooltipPoint
+        ? inspectionValue(tooltipPoint)
+        : undefined;
+  const tooltipY = tooltipValue === undefined ? 50 : y(tooltipValue);
   const tooltipBelow = tooltipY < 35;
   const tooltipTop = Math.max(5, Math.min(95, tooltipY + (tooltipBelow ? 4 : -4)));
   function segments(series: BurndownSeries) {
@@ -216,7 +230,9 @@ export function BurndownChart({
                       y2="4"
                       strokeWidth="2"
                       strokeDasharray={seriesStyles[key].dash}
-                      stroke={seriesStyles[key].color ?? 'currentColor'}
+                      stroke={
+                        (configuredSeries ? undefined : seriesStyles[key].color) ?? 'currentColor'
+                      }
                     />
                   </svg>
                   {labels[key]}
@@ -289,7 +305,9 @@ export function BurndownChart({
                       data-series={key}
                       className={seriesStyles[key].className}
                       style={
-                        seriesStyles[key].color ? { color: seriesStyles[key].color } : undefined
+                        !configuredSeries && seriesStyles[key].color
+                          ? { color: seriesStyles[key].color }
+                          : undefined
                       }
                     >
                       {segments(key).map((segment, index) => (
@@ -349,7 +367,11 @@ export function BurndownChart({
                             pointerEvents="all"
                             role="button"
                             className="focus-visible:stroke-primary"
-                            aria-label={`${point.label}. ${labels.actual}: ${format(point.actualCompleted)} ${labels.pointsDone}; ${format(point.actualRemaining)} ${labels.pointsLeft}`}
+                            aria-label={
+                              configuredSeries
+                                ? `${point.label}. ${observationValues(point)}`
+                                : `${point.label}. ${labels.actual}: ${format(point.actualCompleted)} ${labels.pointsDone}; ${format(point.actualRemaining)} ${labels.pointsLeft}`
+                            }
                             tabIndex={active?.id === point.id ? 0 : -1}
                             onPointerEnter={() => setSelected(point.id)}
                             onFocus={() => setSelected(point.id)}
@@ -376,12 +398,20 @@ export function BurndownChart({
                       {tooltipPoint.label}
                       {tooltipPoint.id === todayId ? ` (${labels.today})` : ''}
                     </p>
-                    <p className="mt-1 text-xs text-text-muted">
-                      {format(tooltipPoint.actualCompleted)} {labels.pointsDone}
-                    </p>
-                    <p className="text-xs text-text-muted">
-                      {format(tooltipPoint.actualRemaining)} {labels.pointsLeft}
-                    </p>
+                    {configuredSeries ? (
+                      <p className="mt-1 text-xs text-text-muted">
+                        {observationValues(tooltipPoint)}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-xs text-text-muted">
+                          {format(tooltipPoint.actualCompleted)} {labels.pointsDone}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {format(tooltipPoint.actualRemaining)} {labels.pointsLeft}
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : null}
                 <div
@@ -432,7 +462,7 @@ export function BurndownChart({
                     tabIndex={active?.id === point.id ? 0 : -1}
                     onClick={() => setSelected(point.id)}
                     className={cn(
-                      'min-h-8 rounded-control border px-2 text-xs',
+                      'min-h-8 rounded-control border px-2 text-xs focus-visible:shadow-focus',
                       active?.id === point.id
                         ? 'border-primary bg-primary-soft text-primary-foreground'
                         : 'border-border text-text-muted',
@@ -443,9 +473,7 @@ export function BurndownChart({
                 ))}
               </div>
               <p role="status" aria-live="polite" className="text-sm text-text">
-                {active?.label}:{' '}
-                {series.map((key) => labels[key] + ' ' + format(active?.[key])).join(' · ')} ({unit}
-                )
+                {active?.label}: {observationValues(active)} ({unit})
               </p>
               <details className="text-sm text-text-muted">
                 <summary className="cursor-pointer text-primary-foreground">{labels.table}</summary>

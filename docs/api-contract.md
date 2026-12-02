@@ -362,7 +362,8 @@ point. The board path takes precedence over legacy query IDs and cannot enable d
 
 The Sprint Workspace uses `?sprint=N` for the board, retrospective and burndown routes. The Kanban
 filters the lists response by each card's `sprint_number`. The board status request passes the
-selected sprint explicitly. Retrospective and burndown use local sample data.
+selected sprint explicitly. The Retrospective and Burndown routes use the selected positive sprint
+and the authenticated board. The standalone development previews use local fixtures.
 
 The Activity Logs route loads all activity for its board in pages of 50. The workspace overview
 keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
@@ -388,8 +389,7 @@ each board are sampled and fifteen displayed. This is recent activity, not a com
 
 API date-times must include a timezone offset. Absolute times render with Intl in the browser's
 local timezone, en-US or fa-IR locale/calendar; home recents use elapsed relative time from visited_at.
-Workspace sort “recent” means recently created, never recently visited. No date-only fields or
-burndown calculations are introduced.
+Workspace sort “recent” means recently created, never recently visited.
 
 Protected 401s coordinate one shared cookie refresh and at most one retry per original unauthorized
 request. Rotation keeps the same cache scope. A second 401 or a 401 from refresh clears the session.
@@ -420,7 +420,91 @@ It is intended for unit tests only.
 
 ## Current verification boundary
 
-All current task/board browser flows use deterministic mocks; they do not prove server permissions,
-JWT revocation, ordering/concurrency, cookie/CSRF, or live completion/assignment behavior. Historical
-observations above are not verification of this latest YAML. An isolated authorized environment is
-required for real login → action → result acceptance. Production serving and release remain human work.
+The task and Kanban browser suites use deterministic mocks. Live completion, assignment, and
+concurrency verification remain pending. The report pages have separate owner-role evidence in
+[Sprint Retrospective and Burndown](#sprint-retrospective-and-burndown).
+
+## Sprint Retrospective and Burndown
+
+These routes use `KarBoard API (6).yaml` (SHA-256
+`250d606fd5c1c895af8ba6d3aa464bbbb0ffd802c813a351a18a29cf28e96413`),
+`retrospectives-api.md`, and pages 2–9 of the Burndown API guide. Browser fixtures derived from
+the guides cover the frontend contract. On 2026-12-02, the production frontend build exercised
+owner workflows on the authorized test backend with a disposable workspace, board and sprint.
+Other roles retain mocked browser coverage.
+
+Board feature capabilities use the authenticated JWT account ID, `Board.owner`, and the roster
+`member_id` and `role`. The owner is available in the manager picker even when absent from the
+roster response. Burndown `members[].id` and `entries[].member_id` refer to the account ID accepted
+by the member filter. The editor verifies the account in the sprint members array before allowing
+a write. Activity Logs retain their existing dashboard policy.
+
+### Retrospective
+
+| Method | Path under `/api/retrospectives/`     | Contract                                                                                                                                                   |
+| ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `boards/{board_id}/`                  | Board collection. Select by `sprint_number`.                                                                                                               |
+| POST   | `boards/{board_id}/`                  | Selected sprint, optional title, summary, date, publication, editability and managers. Omitted date is server-derived. Returns a retrospective with `201`. |
+| GET    | `{retrospective_id}/`                 | Board/sprint-scoped detail with nested lists, entries and viewer capabilities. A detail `404` replaces cached detail with an unavailable state.            |
+| PATCH  | `{retrospective_id}/`                 | Changed settings, including date and sprint number. An empty manager array clears all assignments. Returns canonical detail.                               |
+| DELETE | `{retrospective_id}/`                 | Cascading deletion, empty `204`.                                                                                                                           |
+| POST   | `{retrospective_id}/lists/`           | Name, required initial comment, optional description/position. Returns the list with the initial entry.                                                    |
+| PATCH  | `{retrospective_id}/lists/{list_id}/` | Rename with `{name}`. Returns the updated list.                                                                                                            |
+| DELETE | `{retrospective_id}/lists/{list_id}/` | Cascading list deletion, empty `204`.                                                                                                                      |
+| POST   | `lists/{list_id}/entries/`            | Required content, optional anonymity/position. Returns the entry with server status and author capabilities.                                               |
+| POST   | `entries/{entry_id}/review/`          | Accept/reject or set accepted-entry visibility. Returns the updated entry.                                                                                 |
+| DELETE | `entries/{entry_id}/`                 | Author deletion from `can_delete`, including anonymous authors, empty `204`.                                                                               |
+| POST   | `lists/{list_id}/entries/reorder/`    | Unique `entry_ids` equal to the viewer's permitted set. Returns entries in canonical order.                                                                |
+| POST   | `entries/{entry_id}/reaction/`        | Add/replace `like` or `dislike`. Returns `{entry_id, reaction}`; reload detail for counts and admin identities.                                            |
+| DELETE | `entries/{entry_id}/reaction/`        | Remove viewer reaction, empty `204`.                                                                                                                       |
+
+The focused guide allows admins to manage lists on locked or hidden retrospectives. Generated
+rename prose requires editability. The live board-owner check returned `200` for list rename on a
+published retrospective with `is_editable: false`. A subsequent detail read confirmed the renamed
+list and the unchanged lock. Live verification of a non-owner admin and rename on a hidden
+retrospective remains pending. Member and list-manager contributions respect
+publication and editability, and stale `403` or `404` permissions trigger reads. Review uses
+`POST` and accepts visibility changes for accepted entries. Reaction responses acknowledge the
+selection and canonical detail supplies the new counts. Reorder requires a published, editable
+retrospective. Admin payloads include every returned list entry, and manager payloads include
+accepted visible entries. The detail response controls which entries the viewer can see.
+
+The live owner smoke also confirmed creation and the accepted initial comment (`201`), publication
+and lock changes (`200`), an accepted anonymous owner comment with `can_delete` (`201`), reorder
+(`200`), hiding an accepted comment and reacting to it as the owner (`200`), and retrospective
+deletion (`204`).
+
+### Burndown
+
+| Method | Path under `/api/burndown/`    | Contract                                                                                                                                                         |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `boards/{board_id}/`           | Positive `sprint_number`, optional `member_id`, `date_from` and `date_to`. Inclusive filters apply to `entries`. The remaining fields describe the whole sprint. |
+| POST   | `boards/{board_id}/`           | Sprint query only. Body includes `report_date`, changed `estimated`, `done` and/or `description`. Returns a report, `201` on create and `200` on update.         |
+| PATCH  | `boards/{board_id}/access/`    | Admin sends `sprint_number` and `access_state`. Response identifies the board and sprint.                                                                        |
+| GET    | `boards/{board_id}/export.csv` | Same active filters as the log. Protected `text/csv; charset=utf-8` response, downloaded byte for byte with BOM and empty cells.                                 |
+
+The Burndown guide supplies the upsert body and `201` behavior absent from the generated POST
+operation. The editor uses the unfiltered sprint response independently of the filtered log.
+A numeric `null` clears the estimate or done count, an empty string clears the description,
+and omission preserves the saved field. Server date-only fields retain their calendar day,
+including inclusive sprint bounds, and `day_number` can be zero. Access changes affect only the
+selected sprint. Report authoring follows `can_edit`, which may remain true for admins when access
+is `disabled` or `view_only`.
+
+The live owner smoke confirmed the sprint read (`200`), report creation (`201`), same-day update
+(`200`), numeric and description clearing, and owner reads and writes after setting access to
+`disabled`. The member-filtered CSV returned `text/csv` with a UTF-8 BOM, an empty estimate
+cell and a reported zero. The browser download matched the raw response byte for byte. The protected
+session restored on browser reload. Both disposable fixtures were removed and returned `404`
+on readback.
+
+The chart presents **Reported daily effort** as direct values for a selected member and sums of
+available reports for all members. Zero is an observation. Missing dates and all-null values remain
+gaps. Current card and story-point totals, percentages and active cards come from `summary` and
+`cards`. **An authoritative historical remaining-story-point series or documented reconstruction
+rules are still needed for a true burndown.** The `/dev/burndown` route retains the fixture
+ideal/actual calculations.
+
+Both pages use the protected transport and session-scoped private queries. Writes reconcile their
+canonical response before refresh. A failed read after a successful write can be retried without
+replaying the mutation. CSV handling shares authentication, abort, timeout, and JSON error handling.

@@ -7,6 +7,7 @@ import {
   type FocusEvent,
   type MouseEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import type {
   RetrospectiveCard as CardModel,
@@ -180,6 +181,15 @@ type Props = {
   onReaction: (reaction: 'like' | 'dislike') => void;
   onVisibilityChange: (visible: boolean) => void;
   onDelete: () => void;
+  server?: {
+    canDelete: boolean;
+    dateLabel: string;
+    statusLabel: string;
+    published?: ReactNode;
+    reactionsLabel: string;
+    ordering?: ReactNode;
+    busy: boolean;
+  };
 };
 
 export function RetrospectiveCard({
@@ -194,12 +204,16 @@ export function RetrospectiveCard({
   onReaction,
   onVisibilityChange,
   onDelete,
+  server,
 }: Props) {
-  if (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')) return null;
+  if (!server && (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')))
+    return null;
   const myReaction = card.reactions[role] ?? null;
   const authorName = card.anonymous ? copy.anonymousFeedback : card.author.name;
-  const canDelete = card.author.id === currentUserId && !card.isListCreatorComment;
-  const canChangeVisibility = isOwner && !card.isListCreatorComment && card.approval === 'accepted';
+  const canDelete =
+    server?.canDelete ?? (card.author.id === currentUserId && !card.isListCreatorComment);
+  const canChangeVisibility =
+    isOwner && (server || !card.isListCreatorComment) && card.approval === 'accepted';
   return (
     <article
       className={`retro-thought-card${card.isListCreatorComment ? ' retro-thought-card--pinned' : canDelete ? ' retro-thought-card--has-delete-action' : ''} space-y-1.5 rounded-card border border-border bg-surface p-2.5 shadow-sm`}
@@ -212,13 +226,15 @@ export function RetrospectiveCard({
         >
           <PinIcon />
         </span>
-      ) : canDelete ? (
+      ) : null}
+      {canDelete ? (
         <button
           type="button"
           className="retro-thought-card__delete"
           aria-label={copy.deleteComment}
           title={copy.deleteComment}
           onClick={onDelete}
+          disabled={server?.busy}
         >
           <TrashIcon />
         </button>
@@ -226,7 +242,9 @@ export function RetrospectiveCard({
       <header className="flex min-w-0 items-center gap-2">
         <Avatar name={authorName} size="sm" className="retro-thought-card__avatar" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-text">{authorName}</p>
+          <p className="text-xs font-semibold text-text wrap-anywhere">
+            <bdi>{authorName}</bdi>
+          </p>
           <p className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
             <span className="min-w-0 truncate">
               {card.anonymous ? (
@@ -235,16 +253,18 @@ export function RetrospectiveCard({
                 <bdi dir={language === 'fa' ? 'ltr' : undefined}>{card.author.jobTitle}</bdi>
               )}
             </span>
-            <span className="shrink-0">· {copy[card.createdLabel]}</span>
+            <span className="shrink-0">{server?.dateLabel ?? copy[card.createdLabel]}</span>
           </p>
         </div>
       </header>
-      <p className="whitespace-pre-wrap text-xs leading-[1.55] text-text wrap-anywhere">
+      <p dir="auto" className="whitespace-pre-wrap text-xs leading-[1.55] text-text wrap-anywhere">
         {card.content}
       </p>
-      <footer className="flex items-center justify-between gap-2 border-t border-border pt-1.5">
+      {server && <p className="text-xs text-text-muted">{server.statusLabel}</p>}
+      {server?.published}
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
         <div className="flex gap-1.5">
-          {isOwner ? (
+          {isOwner && !server ? (
             <ReactionUserPopover
               users={card.reactionUsers.like}
               label={copy.likedBy}
@@ -269,7 +289,7 @@ export function RetrospectiveCard({
               size="sm"
               className="retro-footer-action retro-reaction-button"
               variant={myReaction === 'like' ? 'secondary' : 'soft'}
-              disabled={!canReact}
+              disabled={!canReact || server?.busy}
               aria-label={`${copy.like}: ${card.likes}`}
               aria-pressed={myReaction === 'like'}
               onClick={() => onReaction('like')}
@@ -279,7 +299,7 @@ export function RetrospectiveCard({
               <span className="sr-only">{copy.like}</span>
             </Button>
           )}
-          {isOwner ? (
+          {isOwner && !server ? (
             <ReactionUserPopover
               users={card.reactionUsers.dislike}
               label={copy.dislikedBy}
@@ -304,7 +324,7 @@ export function RetrospectiveCard({
               size="sm"
               className="retro-footer-action retro-reaction-button"
               variant={myReaction === 'dislike' ? 'secondary' : 'soft'}
-              disabled={!canReact}
+              disabled={!canReact || server?.busy}
               aria-label={`${copy.dislike}: ${card.dislikes}`}
               aria-pressed={myReaction === 'dislike'}
               onClick={() => onReaction('dislike')}
@@ -316,9 +336,11 @@ export function RetrospectiveCard({
           )}
         </div>
         {isOwner &&
-        !card.isListCreatorComment &&
-        card.author.role === 'developer' &&
-        card.approval === 'pending' ? (
+        (server
+          ? card.approval !== 'accepted'
+          : !card.isListCreatorComment &&
+            card.author.role === 'developer' &&
+            card.approval === 'pending') ? (
           <div className="retro-review-actions">
             <Button
               size="sm"
@@ -327,6 +349,7 @@ export function RetrospectiveCard({
               title={copy.accept}
               className="retro-footer-action retro-review-action"
               onClick={() => onApproval('accepted')}
+              disabled={server?.busy}
             >
               <CheckIcon
                 className="size-3.5"
@@ -341,6 +364,7 @@ export function RetrospectiveCard({
               title={copy.reject}
               className="retro-footer-action retro-review-action"
               onClick={() => onApproval('rejected')}
+              disabled={server?.busy || Boolean(server && card.approval === 'rejected')}
             >
               <XIcon className="size-3.5" />
             </Button>
@@ -357,12 +381,32 @@ export function RetrospectiveCard({
               aria-pressed={card.visibleToDevelopers === true}
               title={card.visibleToDevelopers ? copy.hideFromDevelopers : copy.showToDevelopers}
               onClick={() => onVisibilityChange(card.visibleToDevelopers !== true)}
+              disabled={server?.busy}
             >
               {card.visibleToDevelopers ? <EyeIcon /> : <EyeHiddenIcon />}
             </Button>
           </div>
         ) : null}
+        {server?.ordering}
       </footer>
+      {server && isOwner && Object.values(card.reactionUsers).some((users) => users.length) && (
+        <details className="text-xs text-text-muted">
+          <summary className="min-h-10 cursor-pointer py-2">{server.reactionsLabel}</summary>
+          {(['like', 'dislike'] as const).map(
+            (kind) =>
+              card.reactionUsers[kind].length > 0 && (
+                <p key={kind} className="wrap-anywhere">
+                  {kind === 'like' ? copy.likedBy : copy.dislikedBy}{' '}
+                  {card.reactionUsers[kind].map((user) => (
+                    <bdi className="me-2" key={user.id}>
+                      {user.name}
+                    </bdi>
+                  ))}
+                </p>
+              ),
+          )}
+        </details>
+      )}
     </article>
   );
 }

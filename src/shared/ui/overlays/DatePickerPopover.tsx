@@ -121,6 +121,8 @@ export function DatePickerPopover({
             ref={panelRef}
             id={panelId}
             role="dialog"
+            dir={dir}
+            lang={locale}
             tabIndex={-1}
             aria-label={label}
             style={panelStyle}

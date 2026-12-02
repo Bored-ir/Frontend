@@ -1,0 +1,228 @@
+import { useMemo, useState } from 'react';
+import { ApiError } from '../../../shared/api/http';
+import { formatDateOnly, type Language } from '../../../shared/config/locale';
+import { BurndownChart } from '../../../shared/ui/charts/BurndownChart';
+import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
+import { glassPanelClass } from '../../../shared/ui/glass';
+import { SprintPicker, type SprintSelection } from '../../../shared/ui/navigation/SprintPicker';
+import { SelectField } from '../../../shared/ui/primitives/Input';
+import type { BurndownFilters } from '../api/burndown-schemas';
+import { useBurndownQueries } from '../hooks/useBurndownQueries';
+import { reportedEffort } from '../lib/reported-effort';
+import { burndownApiCopy, burndownCopy } from '../lib/translations';
+import { ContributionRows } from './BurndownContributionLog';
+import { BurndownCsvButton } from './BurndownCsvButton';
+import { BurndownReportEditor, type ReportDrafts } from './BurndownReportEditor';
+import { BurndownReportFilters } from './BurndownReportFilters';
+import { BurndownSprintCards, BurndownSprintSummary } from './BurndownSprintSnapshot';
+import './burndown.css';
+
+const states = ['editable', 'view_only', 'disabled'] as const;
+
+export function ApiBurndownPage({
+  board,
+  accountId,
+  isAdmin,
+  selection,
+  language,
+  refreshPermissions,
+}: {
+  board: number;
+  accountId: number | null;
+  isAdmin: boolean;
+  selection: SprintSelection;
+  language: Language;
+  refreshPermissions: () => void;
+}) {
+  const sprint = selection.number;
+  const [drafts, setDrafts] = useState<ReportDrafts>({ values: {} });
+  const [filters, setFilters] = useState<BurndownFilters>({});
+  const [action, setAction] = useState<'report' | 'access'>();
+  const controller = useBurndownQueries(
+    board,
+    sprint,
+    accountId,
+    isAdmin,
+    filters,
+    refreshPermissions,
+  );
+  const { base, log, writer, access, refresh } = controller;
+  const copy = burndownCopy[language];
+  const apiCopy = burndownApiCopy[language];
+  const number = new Intl.NumberFormat(language);
+  const data = base.data;
+  const logData = log.data;
+  const denied = base.error instanceof ApiError && [401, 403, 404].includes(base.error.status);
+  const deniedLog = log.error instanceof ApiError && [401, 403, 404].includes(log.error.status);
+  const readError = base.error ?? log.error;
+  const observations = useMemo(
+    () =>
+      data && logData?.entries.length && !deniedLog
+        ? reportedEffort(data.sprint, logData.entries, filters, language)
+        : [],
+    [data, logData, deniedLog, filters, language],
+  );
+  const rows = !deniedLog
+    ? [...(logData?.entries ?? [])].sort((a, b) => b.report_date.localeCompare(a.report_date))
+    : [];
+  const filterKey = JSON.stringify(filters);
+
+  return (
+    <section className="burndown-page burndown-api mx-auto w-full max-w-[90rem] min-w-0 px-3 pt-4 pb-8 sm:px-5 sm:pt-6 lg:px-7">
+      <header className="burndown-page-heading mb-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
+        <h1
+          aria-label={copy.title}
+          className={`burndown-title${language === 'fa' ? ' burndown-title--fa' : ''}`}
+        >
+          {copy.title.split(/\s+/).map((word) => (
+            <span key={word} aria-hidden="true">
+              {word}
+            </span>
+          ))}
+        </h1>
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
+          <SprintPicker selection={selection} language={language} />
+          {data &&
+            !denied &&
+            (isAdmin ? (
+              <SelectField
+                label={apiCopy.currentAccess}
+                containerClassName="w-auto max-w-full"
+                surface="glass"
+                value={data.access_state}
+                disabled={writer.busy || base.isError}
+                options={states.map((state) => ({ value: state, label: apiCopy[state] }))}
+                onValueChange={(value) => {
+                  const state = states.find((option) => option === value);
+                  if (state) {
+                    setAction('access');
+                    void access(state);
+                  }
+                }}
+              />
+            ) : (
+              <p className="pb-2 text-sm text-text-muted">{apiCopy[data.access_state]}</p>
+            ))}
+        </div>
+      </header>
+      <SprintRequestError
+        language={language}
+        error={readError}
+        {...(writer.saved && readError ? { message: apiCopy.refreshFailed } : {})}
+        onRetry={() => {
+          void refresh();
+        }}
+      />
+      {action === 'access' && <SprintRequestError language={language} error={writer.error} />}
+      <p
+        role="status"
+        className={writer.saved && !readError ? 'mb-3 text-sm text-text-muted' : 'sr-only'}
+      >
+        {writer.saved ? (action === 'access' ? apiCopy.accessSaved : apiCopy.saved) : ''}
+      </p>
+      {sprint === undefined ? (
+        <p role="status">{apiCopy.selectSprint}</p>
+      ) : base.isPending ? (
+        <p role="status">{copy.loading}</p>
+      ) : data && !denied ? (
+        <>
+          <p className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-text-muted">
+            <bdi>
+              {formatDateOnly(data.sprint.start_date, language)} –{' '}
+              {formatDateOnly(data.sprint.end_date, language)}
+            </bdi>
+            <span>
+              {copy.day} {number.format(data.day_number)} {copy.of}{' '}
+              {number.format(data.sprint.duration_days)}
+            </span>
+            <span>
+              {apiCopy.today}{' '}
+              <time dateTime={data.today}>{formatDateOnly(data.today, language)}</time>
+            </span>
+          </p>
+          <BurndownSprintSummary summary={data.summary} language={language} />
+          <BurndownChart
+            key={filterKey}
+            title={apiCopy.chart}
+            unit={apiCopy.reported}
+            {...(filters.member_id === undefined ? { description: apiCopy.totals } : {})}
+            data={
+              log.isPending
+                ? { state: 'loading' }
+                : log.isError && rows.length === 0
+                  ? { state: 'error', message: apiCopy.chartError }
+                  : observations.length
+                    ? { state: 'ready', observations }
+                    : { state: 'empty', message: apiCopy.noFiltered }
+            }
+            series={['estimated', 'actual']}
+            surface="glass"
+            todayId={data.today}
+            locale={language}
+            labels={{
+              actual: copy.actualColumn,
+              estimated: copy.estimatedColumn,
+              missing: copy.missing,
+              table: copy.chartTable,
+              observation: copy.date,
+              loading: copy.loading,
+              today: copy.today,
+            }}
+          />
+          <div className="burndown-effort-layout burndown-effort-layout--with-form mt-3 grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(14rem,0.8fr)_minmax(0,1.7fr)] lg:gap-4">
+            <BurndownReportEditor
+              data={data}
+              drafts={drafts}
+              setDrafts={setDrafts}
+              controller={controller}
+              language={language}
+              writeError={action === 'access' ? null : writer.error}
+              onSaveStart={() => setAction('report')}
+            />
+            <section
+              className={`${glassPanelClass} burndown-contribution-log min-w-0 rounded-card p-4 sm:p-5`}
+            >
+              <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{copy.contributionLog}</h2>
+                <BurndownCsvButton
+                  key={filterKey}
+                  board={board}
+                  sprint={sprint}
+                  language={language}
+                  filters={filters}
+                  disabled={log.isPending || log.isError}
+                />
+              </header>
+              <BurndownReportFilters
+                members={data.members}
+                language={language}
+                referenceDate={data.sprint.start_date}
+                onApply={setFilters}
+              />
+              <ContributionRows
+                copy={copy}
+                language={language}
+                empty={
+                  log.isPending ? (
+                    <span role="status">{copy.loading}</span>
+                  ) : log.isError ? null : (
+                    apiCopy.noFiltered
+                  )
+                }
+                records={rows.map((entry) => ({
+                  id: entry.id,
+                  date: entry.report_date,
+                  name: entry.member_name,
+                  estimated: entry.estimated,
+                  done: entry.done,
+                  description: entry.description,
+                }))}
+              />
+            </section>
+          </div>
+          <BurndownSprintCards cards={data.cards} language={language} />
+        </>
+      ) : null}
+    </section>
+  );
+}
