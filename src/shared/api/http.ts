@@ -27,6 +27,7 @@ export type HttpRequestOptions = {
   timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
+  response?: 'csv';
 };
 export class ApiError extends ApiHttpError {
   constructor(
@@ -66,6 +67,16 @@ async function readBody(response: Response): Promise<unknown> {
     return null;
   }
 }
+async function readCsv(response: Response) {
+  if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'text/csv')
+    throw new ApiError(
+      'The server returned an invalid CSV response.',
+      response.status,
+      'invalid-response',
+    );
+  return new Blob([await response.arrayBuffer()], { type: 'text/csv;charset=utf-8' });
+}
+
 // Order responses that can write the same browser cookie, including rotation and revocation.
 let pendingCookieRequest: Promise<unknown> | undefined;
 export async function runCookieRequest<T>(run: () => Promise<T>): Promise<T> {
@@ -148,7 +159,10 @@ export async function apiRequest<T = unknown>(
   const revision = getSession().revision;
   const protectedRequest = options.auth === 'protected';
   const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
+  headers.set(
+    'Accept',
+    options.response === 'csv' ? 'text/csv, application/json' : 'application/json',
+  );
   headers.delete('Authorization');
   const formDataBody =
     typeof FormData !== 'undefined' && options.body instanceof FormData ? options.body : null;
@@ -195,7 +209,10 @@ export async function apiRequest<T = unknown>(
       checkCancellation();
       response = await send();
     }
-    const data = await readBody(response);
+    const data =
+      response.ok && options.response === 'csv'
+        ? await readCsv(response)
+        : await readBody(response);
     checkCancellation();
     if (
       protectedRequest &&

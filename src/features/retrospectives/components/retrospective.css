@@ -652,3 +652,69 @@
 
 @media (max-width: 27.5rem) {
 }
+
+.retro-api .retro-category-tab,
+.retro-api .retro-thought-card {
+  --retro-footer-control-height: 2.75rem;
+}
+
+.retro-api .retro-category-tab {
+  min-block-size: 2.75rem;
+  max-inline-size: 85%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.retro-api .retro-category-tab svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.retro-api .retro-column__actions > button {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.retro-api .retro-thought-card__delete {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  inset-block-start: 0.125rem;
+  inset-inline-end: 0.125rem;
+  padding: 0.75rem;
+}
+
+.retro-api .retro-thought-card__pin:has(+ .retro-thought-card__delete) {
+  inset-inline-end: 3rem;
+}
+
+.retro-api .retro-thought-card:has(.retro-thought-card__delete) header {
+  padding-inline-end: 2.5rem;
+}
+
+.retro-api .retro-thought-card--pinned:has(.retro-thought-card__delete) header {
+  padding-inline-end: 3.5rem;
+}
+
+.retro-entry-drag-handle {
+  display: none;
+}
+
+.retro-api [aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+@media (pointer: fine) {
+  .retro-entry-drag-handle {
+    display: grid;
+    inline-size: 2rem;
+    place-items: center;
+    color: var(--kb-text-muted);
+    cursor: grab;
+  }
+
+  .retro-entry-drag-handle svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+}

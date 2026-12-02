@@ -11,3 +11,10 @@ export function formatTimestamp(value: string, language: Language) {
     timeStyle: 'short',
   }).format(new Date(value));
 }
+
+export function formatDateOnly(value: string, language: Language) {
+  return new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian' : 'en', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T12:00:00Z`));
+}
