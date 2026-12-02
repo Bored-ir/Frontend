@@ -30,7 +30,6 @@ import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { SprintBoardLoading } from './SprintBoardLoading';
-import type { SprintSelection } from '../../shared/ui/navigation/SprintPicker';
 
 const ApiRetrospectivePage = lazy(() =>
   import('../../features/retrospectives/components/ApiRetrospectivePage').then((module) => ({
@@ -82,6 +81,7 @@ function ApiBoard({
   function onSprintChange(number: number) {
     if (!Number.isSafeInteger(number) || number < 1) return;
     const current = new URL(window.location.href);
+    if (parseEntityId(current.searchParams.get('sprint') ?? undefined) === number) return;
     current.searchParams.set('sprint', String(number));
     navigate(current.pathname + current.search + current.hash);
   }
@@ -171,11 +171,6 @@ function ApiBoard({
       }
     },
   };
-  const sprintSelection = {
-    number: sprintNumber,
-    current: currentSprint ?? undefined,
-    onChange: onSprintChange,
-  };
 
   return (
     <>
@@ -199,7 +194,8 @@ function ApiBoard({
                 profile.data?.user_display_name ||
                 tr(locale, 'Board owner', 'مالک برد')
               }
-              selection={sprintSelection}
+              sprint={sprintNumber}
+              onSprintChange={onSprintChange}
               theme={theme}
               locale={locale}
             />
@@ -229,7 +225,8 @@ function SprintReports({
   boardId,
   ownerId,
   ownerName,
-  selection,
+  sprint,
+  onSprintChange,
   theme,
   locale,
 }: {
@@ -237,13 +234,14 @@ function SprintReports({
   boardId: number;
   ownerId: number;
   ownerName: string;
-  selection: SprintSelection;
+  sprint: number | undefined;
+  onSprintChange: (number: number) => void;
   theme: 'light' | 'dark';
   locale: BoardLocale;
 }) {
   const session = useSession();
   const accountId = parseEntityId(session.accountId ?? undefined);
-  const roster = useBoardMembers(boardId, selection.number !== undefined);
+  const roster = useBoardMembers(boardId, sprint !== undefined);
   const isAdmin =
     accountId === ownerId ||
     Boolean(
@@ -263,7 +261,7 @@ function SprintReports({
   const refreshPermissions = () => {
     void roster.refetch();
   };
-  const scope = { board: boardId, accountId, isAdmin, selection, language: locale };
+  const scope = { board: boardId, accountId, isAdmin, sprint, language: locale };
   return (
     <Suspense
       fallback={
@@ -275,6 +273,7 @@ function SprintReports({
       {page === 'retrospective' ? (
         <ApiRetrospectivePage
           {...scope}
+          onSprintChange={onSprintChange}
           people={people}
           rosterError={roster.error}
           retryRoster={refreshPermissions}

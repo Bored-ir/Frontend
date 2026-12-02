@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { entryFixture, installRetroMocks, retroFixture } from './retrospective-mocks';
 
@@ -7,6 +7,9 @@ function card(page: Page, content: string) {
 }
 function lane(page: Page, name: string) {
   return page.getByRole('region', { name, exact: true });
+}
+async function openDetails(entry: Locator) {
+  await entry.getByLabel('Comment details', { exact: true }).click();
 }
 async function addList(page: Page, name: string, initial: string) {
   await page.getByRole('button', { name: 'Add New List' }).click();
@@ -22,6 +25,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   page,
   isMobile,
 }) => {
+  test.setTimeout(60_000);
   const catalog = await installCatalogMocks(page);
   const retros: ReturnType<typeof retroFixture>[] = [];
   const fixture = await installRetroMocks(page, catalog, retros);
@@ -38,7 +42,16 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(dialog.getByRole('checkbox', { name: 'Test Member', exact: true })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Unassigned member' }).check();
   await dialog.getByRole('button', { name: 'Create retrospective' }).click();
-  await expect(page.getByRole('heading', { name: 'Sprint 24 feedback' })).toBeVisible();
+  const title = page.getByRole('heading', { name: /Sprint 24 feedback/ });
+  await expect(title).toBeVisible();
+  const description = title.getByRole('button');
+  if (isMobile) await description.tap();
+  else await description.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Summary · خلاصه');
+  await page.keyboard.press('Escape');
+  await description.focus();
+  if (!isMobile) await expect(page.getByRole('tooltip')).toHaveText('Summary · خلاصه');
+  await page.keyboard.press('Escape');
   expect(fixture.writes[0]).toEqual({
     request: 'POST boards/21/',
     body: {
@@ -92,25 +105,42 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL('/boards/21/retrospective?sprint=25&lang=en&theme=light');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Sprint 25 feedback' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Sprint 25 feedback/ })).toBeVisible();
   await expect(page.locator('time[datetime="2026-11-26"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Delete retrospective' }).click();
+  await page.getByRole('button', { name: 'Retrospective settings' }).click();
+  await dialog.getByRole('button', { name: 'Delete retrospective' }).click();
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
   expect(fixture.writes.at(-1)).toEqual({ request: 'DELETE 9000/', body: undefined });
 });
 
-test('admin moderation uses canonical status and reorders every entry', async ({ page }) => {
+test('admin moderation uses canonical status and reorders every entry', async ({
+  page,
+  isMobile,
+}) => {
   const catalog = await installCatalogMocks(page, 701);
   const retro = retroFixture();
+  const initial = retro.lists[0]?.entries[0];
+  if (!initial) throw new Error('Expected the first comment fixture');
+  initial.votes[702] = 'dislike';
   const fixture = await installRetroMocks(page, catalog, [retro], 701);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
   const pending = card(page, 'Private pending comment');
+  await openDetails(pending);
   await expect(pending.getByText('Pending review')).toBeVisible();
   await pending.getByRole('button', { name: 'Reject' }).click();
   await expect(pending.getByText('Rejected')).toBeVisible();
   const first = card(page, 'Server comment');
   await expect(first.getByRole('button', { name: 'Delete comment' })).toHaveCount(0);
+  if (!isMobile) {
+    await first.getByRole('button', { name: 'Like: 1', exact: true }).hover();
+    await expect(page.getByRole('tooltip')).toContainText('Unassigned member');
+    await first.getByRole('button', { name: 'Dislike: 1', exact: true }).hover();
+    await expect(page.getByRole('tooltip')).toContainText('Taylor');
+    await expect(page.getByRole('tooltip')).not.toContainText('Unassigned member');
+    await page.keyboard.press('Escape');
+  }
+  await openDetails(first);
   await first.getByRole('button', { name: 'Move comment later' }).focus();
   await page.keyboard.press('Enter');
   await expect
@@ -131,8 +161,22 @@ test('admin moderation uses canonical status and reorders every entry', async ({
     'aria-pressed',
     'true',
   );
-  await pending.getByText('Reaction details').click();
-  await expect(pending.getByText('Liked by', { exact: false })).toBeVisible();
+  const reaction = pending.getByRole('button', { name: 'Like: 1', exact: true });
+  if (!isMobile) {
+    await reaction.blur();
+    await page.mouse.move(0, 0);
+    await reaction.hover();
+    await expect(page.getByRole('tooltip')).toContainText('Liked by');
+    await page.keyboard.press('Escape');
+    await reaction.focus();
+    await expect(page.getByRole('tooltip')).toContainText('Liked by');
+  }
+  const details = pending.getByLabel('Comment details', { exact: true });
+  await details.click();
+  await expect(pending.getByText('Liked by', { exact: true })).toBeHidden();
+  if (isMobile) await details.tap();
+  else await details.click();
+  await expect(pending.getByText('Liked by', { exact: true })).toBeVisible();
   expect(fixture.writes).toEqual([
     { request: 'POST entries/1082/review/', body: { status: 'rejected' } },
     { request: 'POST lists/1080/entries/reorder/', body: { entry_ids: [1082, 1081, 1083] } },
@@ -162,7 +206,10 @@ test('member sees published work and their anonymous draft, replaces reactions, 
     'true',
   );
   await expect(card(page, 'Private pending comment')).toHaveCount(0);
-  await expect(first.getByText('Reaction details')).toHaveCount(0);
+  await openDetails(first);
+  await expect(first.getByRole('region', { name: 'Reaction details' })).toHaveCount(0);
+  await first.getByRole('button', { name: 'Like: 1', exact: true }).focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await first.getByRole('button', { name: 'Dislike: 0', exact: true }).click();
   await expect(first.getByRole('button', { name: 'Dislike: 1', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -253,6 +300,7 @@ test('assigned list manager reorders accepted visible IDs and loses list control
   const fixture = await installRetroMocks(page, catalog, [retro], 700);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
   await expect(card(page, 'Manager pending')).toBeVisible();
+  await openDetails(card(page, 'Second accepted comment'));
   await card(page, 'Second accepted comment')
     .getByRole('button', { name: 'Move comment earlier' })
     .click();
@@ -289,6 +337,7 @@ test('desktop pointer drag submits the same permitted reorder payload', async ({
   const catalog = await installCatalogMocks(page);
   const fixture = await installRetroMocks(page, catalog, [retroFixture()]);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
+  await openDetails(card(page, 'Second accepted comment'));
   const source = card(page, 'Second accepted comment').locator('.retro-entry-drag-handle');
   await source.dragTo(card(page, 'Server comment'));
   await expect

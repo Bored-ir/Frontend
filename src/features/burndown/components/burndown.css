@@ -524,3 +524,35 @@
     max-width: none;
   }
 }
+
+.burndown-access-control,
+.burndown-report-filters__member {
+  inline-size: auto;
+}
+
+.burndown-access-control label,
+.burndown-report-filters__member label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.burndown-api .burndown-log-scroll-area {
+  flex: 1 1 auto;
+  max-block-size: 17rem;
+}
+
+@media (pointer: fine) {
+  .burndown-report-filters button {
+    min-block-size: 2.375rem;
+  }
+}
+
+@media (max-width: 650px) {
+  .burndown-api .burndown-title {
+    font-size: clamp(1.25rem, 5vw, 1.5rem);
+  }
+}

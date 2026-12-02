@@ -661,8 +661,13 @@
 .retro-api .retro-category-tab {
   min-block-size: 2.75rem;
   max-inline-size: 85%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.retro-api .retro-category-tab bdi {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .retro-api .retro-category-tab svg {
@@ -716,5 +721,82 @@
   .retro-entry-drag-handle svg {
     inline-size: 1rem;
     block-size: 1rem;
+  }
+}
+
+.retro-api .retro-thought-card__avatar {
+  flex-shrink: 0;
+}
+
+.retro-api .retro-thought-card header p:last-child {
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+}
+
+.retro-api .retro-thought-card header p:last-child > span:last-child {
+  min-inline-size: 0;
+  flex-shrink: 1;
+}
+
+.retro-card-details[open] {
+  flex-basis: 100%;
+}
+
+.retro-card-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (min-width: 651px) {
+  .retro-api .retro-column {
+    flex-basis: 14.75rem;
+  }
+}
+
+@media (pointer: fine) {
+  .retro-api .retro-column__actions > button {
+    inline-size: 1.875rem;
+    block-size: 1.875rem;
+  }
+
+  .retro-api .retro-thought-card {
+    --retro-footer-control-height: 1.875rem;
+  }
+
+  .retro-api .retro-reaction-button {
+    min-inline-size: 2.75rem;
+  }
+
+  .retro-api .retro-review-action {
+    inline-size: 1.625rem;
+    padding-inline: 0;
+  }
+
+  .retro-api .retro-thought-card__delete {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0.375rem;
+  }
+
+  .retro-api .retro-thought-card__pin:has(+ .retro-thought-card__delete) {
+    inset-inline-end: 1.75rem;
+  }
+
+  .retro-api .retro-thought-card:has(.retro-thought-card__delete) header {
+    padding-inline-end: 1.25rem;
+  }
+
+  .retro-api .retro-thought-card--pinned:has(.retro-thought-card__delete) header {
+    padding-inline-end: 2.25rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .retro-api .retro-add-comment,
+  .retro-card-details > summary {
+    min-block-size: 2.75rem;
+  }
+
+  .retro-card-details > summary {
+    min-inline-size: 2.75rem;
   }
 }

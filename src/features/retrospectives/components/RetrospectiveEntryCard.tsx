@@ -110,6 +110,7 @@ export function RetrospectiveEntryCard({
           canDelete: entry.can_delete,
           dateLabel: formatTimestamp(entry.created_at, language),
           statusLabel: status,
+          detailsLabel: apiCopy.entryDetails,
           reactionsLabel: apiCopy.reactions,
           busy: writer.busy,
           published: isAdmin && entry.published_by && (

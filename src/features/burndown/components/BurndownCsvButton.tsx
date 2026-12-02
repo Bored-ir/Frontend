@@ -56,9 +56,9 @@ export function BurndownCsvButton({
   return (
     <div aria-busy={busy}>
       <Button
-        variant="soft"
-        surface="glass"
-        leadingIcon={<CsvIcon />}
+        variant="outline"
+        className="w-full bg-surface-2 text-xs"
+        leadingIcon={<CsvIcon className="size-4 shrink-0 text-primary-foreground" />}
         disabled={disabled || busy}
         onClick={() => {
           void exportCsv();

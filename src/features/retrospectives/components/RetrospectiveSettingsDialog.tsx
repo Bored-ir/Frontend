@@ -25,6 +25,7 @@ export function RetrospectiveSettingsDialog({
   error,
   onClose,
   onSave,
+  onDelete,
   canSave,
 }: {
   retro: Retro | undefined;
@@ -36,6 +37,7 @@ export function RetrospectiveSettingsDialog({
   busy: boolean;
   error: unknown;
   onClose: () => void;
+  onDelete?: (() => void) | undefined;
   onSave: (patch: RetroSettings) => void;
   canSave: boolean;
 }) {
@@ -168,9 +170,16 @@ export function RetrospectiveSettingsDialog({
               ? { message: copy.duplicateRetro }
               : {})}
         />
-        <Button type="submit" disabled={busy || !canSave}>
-          {retro ? common.save : copy.create}
-        </Button>
+        <div className="flex flex-wrap justify-between gap-2">
+          {onDelete && (
+            <Button variant="danger" disabled={busy} onClick={onDelete}>
+              {copy.deleteRetro}
+            </Button>
+          )}
+          <Button type="submit" disabled={busy || !canSave}>
+            {retro ? common.save : copy.create}
+          </Button>
+        </div>
       </form>
     </RetrospectiveModal>
   );

@@ -24,6 +24,7 @@ export function DateOnlyPicker({
   max,
   referenceDate,
   disabled,
+  fullWidth = false,
 }: {
   value: string;
   label: string;
@@ -33,6 +34,7 @@ export function DateOnlyPicker({
   max?: string;
   referenceDate?: string;
   disabled?: boolean;
+  fullWidth?: boolean;
 }) {
   const shown = value ? formatDateOnly(value, language) : '—';
   return (
@@ -46,7 +48,7 @@ export function DateOnlyPicker({
       {...(min ? { minDate: localDate(min) } : {})}
       {...(max ? { maxDate: localDate(max) } : {})}
       onChange={(date) => onChange(date ? dateValue(date) : '')}
-      className="min-w-0"
+      className={fullWidth ? 'w-full min-w-0' : 'min-w-0'}
       trigger={
         <Button
           variant="outline"
@@ -54,7 +56,9 @@ export function DateOnlyPicker({
           disabled={disabled ?? false}
           aria-label={`${label} · ${shown}`}
           leadingIcon={<CalendarIcon />}
-          className="min-h-11 min-w-0 flex-wrap"
+          className={
+            fullWidth ? 'min-h-11 w-full min-w-0 justify-start' : 'min-h-11 min-w-0 flex-wrap'
+          }
         >
           <span>{label}</span>
           <bdi>{shown}</bdi>
