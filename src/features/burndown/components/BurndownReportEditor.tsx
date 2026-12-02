@@ -95,6 +95,7 @@ export function BurndownReportEditor({
         readOnly: !data.can_edit,
         dateControl: (
           <DateOnlyPicker
+            fullWidth
             value={date}
             label={copy.cycleDay}
             language={language}

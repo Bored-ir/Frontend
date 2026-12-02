@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
 import { formatDateOnly, type Language } from '../../../shared/config/locale';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
-import { SprintPicker, type SprintSelection } from '../../../shared/ui/navigation/SprintPicker';
+import { SprintCalendarChip } from '../../../shared/ui/navigation/SprintCalendarChip';
+import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { PlusIcon, TrashIcon } from '../../../shared/ui/primitives/icons';
@@ -20,7 +21,8 @@ export function ApiRetrospectivePage({
   board,
   accountId,
   isAdmin,
-  selection,
+  sprint,
+  onSprintChange,
   people,
   rosterError,
   retryRoster,
@@ -30,14 +32,14 @@ export function ApiRetrospectivePage({
   board: number;
   accountId: number | null;
   isAdmin: boolean;
-  selection: SprintSelection;
+  sprint: number | undefined;
+  onSprintChange: (number: number) => void;
   people: RetroPerson[];
   rosterError: unknown;
   retryRoster: () => void;
   language: Language;
   theme: 'light' | 'dark';
 }) {
-  const sprint = selection.number;
   const controller = useRetrospectiveQueries({
     board,
     sprint,
@@ -98,16 +100,32 @@ export function ApiRetrospectivePage({
               <span aria-hidden="true">{copy.titleLine3}</span>
             </h1>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <SprintPicker selection={selection} language={language} />
-              {isAdmin && retro && !denied && (
-                <Button
-                  variant="outline"
-                  surface="glass"
-                  onClick={() => open({ kind: 'settings', retro })}
-                  disabled={writer.busy}
-                >
-                  {apiCopy.settings}
-                </Button>
+              {retro && !denied && (
+                <>
+                  {retro.sprint_date && (
+                    <SprintCalendarChip>
+                      <time dateTime={retro.sprint_date}>
+                        {formatDateOnly(retro.sprint_date, language)}
+                      </time>
+                    </SprintCalendarChip>
+                  )}
+                  <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
+                    {retro.is_visible ? apiCopy.published : apiCopy.hidden}
+                  </span>
+                  <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
+                    {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
+                  </span>
+                  {isAdmin && (
+                    <Button
+                      variant="outline"
+                      surface="glass"
+                      onClick={() => open({ kind: 'settings', retro })}
+                      disabled={writer.busy}
+                    >
+                      {apiCopy.settings}
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </header>
@@ -153,37 +171,22 @@ export function ApiRetrospectivePage({
             </div>
           ) : retro && !denied ? (
             <section ref={lanesRef} aria-label={copy.title}>
-              <div className="mb-4 grid min-w-0 gap-2">
-                {retro.title && (
-                  <h2 className="text-xl font-semibold wrap-anywhere" dir="auto">
-                    {retro.title}
-                  </h2>
-                )}
-                {retro.summary && (
-                  <p className="whitespace-pre-wrap wrap-anywhere" dir="auto">
-                    {retro.summary}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-                  {retro.sprint_date && (
-                    <time dateTime={retro.sprint_date}>
-                      {formatDateOnly(retro.sprint_date, language)}
-                    </time>
+              {(retro.title || retro.summary) && (
+                <h2 className="mb-2 text-lg font-semibold wrap-anywhere">
+                  {retro.summary ? (
+                    <Tooltip content={retro.summary} touch>
+                      <button
+                        type="button"
+                        className="min-h-8 max-w-full cursor-pointer rounded-control text-start underline decoration-dotted underline-offset-4 focus-visible:shadow-focus"
+                      >
+                        <bdi>{retro.title || apiCopy.summary}</bdi>
+                      </button>
+                    </Tooltip>
+                  ) : (
+                    <bdi>{retro.title}</bdi>
                   )}
-                  {!retro.is_visible && <span>{apiCopy.hidden}</span>}
-                  {!retro.is_editable && <span>{apiCopy.locked}</span>}
-                  {isAdmin && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => open({ kind: 'deleteRetro' })}
-                      disabled={writer.busy}
-                    >
-                      {apiCopy.deleteRetro}
-                    </Button>
-                  )}
-                </div>
-              </div>
+                </h2>
+              )}
               {lanes.length === 0 && <p className="mb-3 text-text-muted">{copy.noColumns}</p>}
               <div className="retro-mobile-categories" role="group" aria-label={copy.selectColumn}>
                 {lanes.map((list) => (
@@ -287,7 +290,7 @@ export function ApiRetrospectivePage({
                           variant="ghost"
                           size="sm"
                           leadingIcon={<PlusIcon />}
-                          className="retro-add-comment mt-3 min-h-11 w-full"
+                          className="retro-add-comment mt-3 w-full"
                           disabled={writer.busy}
                           onClick={() => open({ kind: 'comment', list })}
                         >
@@ -322,9 +325,14 @@ export function ApiRetrospectivePage({
               onClose={() => {
                 if (!writer.busy) setDialog(null);
               }}
+              onDelete={
+                isAdmin && retro && !denied && dialog.retro
+                  ? () => open({ kind: 'deleteRetro' })
+                  : undefined
+              }
               onSave={(patch) => {
                 const write = dialog.retro
-                  ? actions.update(patch, selection.onChange)
+                  ? actions.update(patch, onSprintChange)
                   : actions.create(patch);
                 void write.then((ok) => {
                   if (ok) saved();

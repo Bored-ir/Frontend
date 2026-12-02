@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installBurndownMocks } from './burndown-mocks';
 import { installRetroMocks, retroFixture } from './retrospective-mocks';
+import { selectWorkspaceSprint, workspaceSprintPicker } from './sprint-selector';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { activity, boardDetail, dashboard } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
@@ -14,19 +15,6 @@ async function workspaceSidebar(page: Page, isMobile: boolean, button = 'More') 
       .click();
   await expect(sidebar).toBeVisible();
   return sidebar.getByRole('navigation', { name: 'Workspace', exact: true });
-}
-
-async function selectSprint(page: Page, label: string) {
-  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  const recent = page.getByRole('menuitemradio', { name: label, exact: true });
-  if (await recent.count()) {
-    await recent.click();
-    return;
-  }
-  await page.getByRole('menuitem', { name: 'Other sprint…' }).click();
-  const picker = page.getByRole('dialog', { name: 'Select sprint', exact: true });
-  await picker.getByRole('textbox', { name: 'Sprint number' }).fill(label.replace('Sprint ', ''));
-  await picker.getByRole('button', { name: 'View sprint' }).click();
 }
 
 test('mocked workspace shares sprint selection, navigation and browser history', async ({
@@ -84,7 +72,10 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   await sidebar.getByRole('link', { name: 'Retrospective', exact: true }).click();
   await expect(page).toHaveURL('/boards/21/retrospective' + search + '3');
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
-  await selectSprint(page, 'Sprint 8');
+  await expect(
+    page.locator('.retro-api header').getByRole('button', { name: 'Sprint', exact: true }),
+  ).toHaveCount(0);
+  await selectWorkspaceSprint(page, 8);
   await expect(page).toHaveURL('/boards/21/retrospective' + search + '8');
   await expect(page.getByRole('heading', { name: 'What went well' })).toBeVisible();
   const retroSidebar = await workspaceSidebar(page, isMobile);
@@ -97,15 +88,18 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   if (isMobile) {
     await expect(page.getByRole('dialog', { name: 'Workspace', exact: true })).toBeHidden();
   }
-  await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 8');
-  await selectSprint(page, 'Sprint 10');
+  await workspaceSidebar(page, isMobile);
+  await expect(workspaceSprintPicker(page)).toContainText('Sprint 8');
+  await selectWorkspaceSprint(page, 10);
   await expect(page).toHaveURL('/boards/21/burndown' + search + '10');
   await expect(page.getByText('No reports match the active filters.').first()).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 8');
+  await workspaceSidebar(page, isMobile);
+  await expect(workspaceSprintPicker(page)).toContainText('Sprint 8');
   await page.goForward();
-  await expect(page.getByRole('button', { name: 'Sprint', exact: true })).toHaveText('Sprint 10');
-  await selectSprint(page, 'Sprint 8');
+  await workspaceSidebar(page, isMobile);
+  await expect(workspaceSprintPicker(page)).toContainText('Sprint 10');
+  await selectWorkspaceSprint(page, 8);
 
   await (
     await workspaceSidebar(page, isMobile)
@@ -293,7 +287,7 @@ test('boards without a valid current sprint do not request reports until one is 
   await page.goto('/boards/21/burndown?sprint=0');
   await expect(page.getByText('Select a sprint to view its reports.')).toBeVisible();
   expect(burndown.requests).toEqual([]);
-  await selectSprint(page, 'Sprint 23');
+  await selectWorkspaceSprint(page, 23);
   await expect(page).toHaveURL('/boards/21/burndown?sprint=23');
   await expect(page.getByRole('heading', { name: 'Reported daily effort' })).toBeVisible();
   expect(burndown.requests.map(({ query }) => query)).toEqual([{ sprint_number: '23' }]);

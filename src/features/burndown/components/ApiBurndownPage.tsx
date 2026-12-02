@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
-import { formatDateOnly, type Language } from '../../../shared/config/locale';
+import { formatDateOnlyRange, type Language } from '../../../shared/config/locale';
 import { BurndownChart } from '../../../shared/ui/charts/BurndownChart';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
 import { glassPanelClass } from '../../../shared/ui/glass';
-import { SprintPicker, type SprintSelection } from '../../../shared/ui/navigation/SprintPicker';
+import { SprintCalendarChip } from '../../../shared/ui/navigation/SprintCalendarChip';
 import { SelectField } from '../../../shared/ui/primitives/Input';
 import type { BurndownFilters } from '../api/burndown-schemas';
 import { useBurndownQueries } from '../hooks/useBurndownQueries';
@@ -23,18 +23,17 @@ export function ApiBurndownPage({
   board,
   accountId,
   isAdmin,
-  selection,
+  sprint,
   language,
   refreshPermissions,
 }: {
   board: number;
   accountId: number | null;
   isAdmin: boolean;
-  selection: SprintSelection;
+  sprint: number | undefined;
   language: Language;
   refreshPermissions: () => void;
 }) {
-  const sprint = selection.number;
   const [drafts, setDrafts] = useState<ReportDrafts>({ values: {} });
   const [filters, setFilters] = useState<BurndownFilters>({});
   const [action, setAction] = useState<'report' | 'access'>();
@@ -69,7 +68,7 @@ export function ApiBurndownPage({
 
   return (
     <section className="burndown-page burndown-api mx-auto w-full max-w-[90rem] min-w-0 px-3 pt-4 pb-8 sm:px-5 sm:pt-6 lg:px-7">
-      <header className="burndown-page-heading mb-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
+      <header className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1
           aria-label={copy.title}
           className={`burndown-title${language === 'fa' ? ' burndown-title--fa' : ''}`}
@@ -80,14 +79,25 @@ export function ApiBurndownPage({
             </span>
           ))}
         </h1>
-        <div className="flex min-w-0 flex-wrap items-end gap-2">
-          <SprintPicker selection={selection} language={language} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {data && !denied && (
+            <SprintCalendarChip>
+              <bdi>
+                {formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
+              </bdi>
+              <span aria-hidden="true">·</span>
+              <span>
+                {copy.day} {number.format(data.day_number)} {copy.of}{' '}
+                {number.format(data.sprint.duration_days)}
+              </span>
+            </SprintCalendarChip>
+          )}
           {data &&
             !denied &&
             (isAdmin ? (
               <SelectField
                 label={apiCopy.currentAccess}
-                containerClassName="w-auto max-w-full"
+                containerClassName="burndown-access-control max-w-full"
                 surface="glass"
                 value={data.access_state}
                 disabled={writer.busy || base.isError}
@@ -101,8 +111,18 @@ export function ApiBurndownPage({
                 }}
               />
             ) : (
-              <p className="pb-2 text-sm text-text-muted">{apiCopy[data.access_state]}</p>
+              <span className="text-xs text-text-muted">{apiCopy[data.access_state]}</span>
             ))}
+          {data && !denied && sprint !== undefined && (
+            <BurndownCsvButton
+              key={filterKey}
+              board={board}
+              sprint={sprint}
+              language={language}
+              filters={filters}
+              disabled={log.isPending || log.isError}
+            />
+          )}
         </div>
       </header>
       <SprintRequestError
@@ -126,26 +146,11 @@ export function ApiBurndownPage({
         <p role="status">{copy.loading}</p>
       ) : data && !denied ? (
         <>
-          <p className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-text-muted">
-            <bdi>
-              {formatDateOnly(data.sprint.start_date, language)} –{' '}
-              {formatDateOnly(data.sprint.end_date, language)}
-            </bdi>
-            <span>
-              {copy.day} {number.format(data.day_number)} {copy.of}{' '}
-              {number.format(data.sprint.duration_days)}
-            </span>
-            <span>
-              {apiCopy.today}{' '}
-              <time dateTime={data.today}>{formatDateOnly(data.today, language)}</time>
-            </span>
-          </p>
           <BurndownSprintSummary summary={data.summary} language={language} />
           <BurndownChart
             key={filterKey}
             title={apiCopy.chart}
             unit={apiCopy.reported}
-            {...(filters.member_id === undefined ? { description: apiCopy.totals } : {})}
             data={
               log.isPending
                 ? { state: 'loading' }
@@ -157,6 +162,7 @@ export function ApiBurndownPage({
             }
             series={['estimated', 'actual']}
             surface="glass"
+            compactInteraction
             todayId={data.today}
             locale={language}
             labels={{
@@ -182,23 +188,15 @@ export function ApiBurndownPage({
             <section
               className={`${glassPanelClass} burndown-contribution-log min-w-0 rounded-card p-4 sm:p-5`}
             >
-              <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2 className="text-sm font-semibold">{copy.contributionLog}</h2>
-                <BurndownCsvButton
-                  key={filterKey}
-                  board={board}
-                  sprint={sprint}
+                <BurndownReportFilters
+                  members={data.members}
                   language={language}
-                  filters={filters}
-                  disabled={log.isPending || log.isError}
+                  referenceDate={data.sprint.start_date}
+                  onApply={setFilters}
                 />
               </header>
-              <BurndownReportFilters
-                members={data.members}
-                language={language}
-                referenceDate={data.sprint.start_date}
-                onApply={setFilters}
-              />
               <ContributionRows
                 copy={copy}
                 language={language}

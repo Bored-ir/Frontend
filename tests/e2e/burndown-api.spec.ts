@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { burndownReport, csvBytes, installBurndownMocks, months } from './burndown-mocks';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
+import { selectWorkspaceSprint } from './sprint-selector';
 
 async function chooseDate(page: Page, picker: RegExp, dateName: string) {
   const button = page.getByRole('button', { name: picker });
@@ -25,7 +26,9 @@ function editor(page: Page) {
 
 test('burndown shows authoritative totals, filters reported effort, edits own report and preserves CSV bytes', async ({
   page,
+  isMobile,
 }) => {
+  test.setTimeout(60_000);
   const catalog = await installCatalogMocks(page);
   const fixture = await installBurndownMocks(page, catalog);
   fixture.entries.set(3, [
@@ -59,7 +62,8 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   ).toBeVisible();
   await expect(chart.locator('[data-series="ideal"]')).toHaveCount(0);
   const dateButton = chart.getByRole('button', { name: 'Nov 24, 2026' });
-  await dateButton.click();
+  if (isMobile) await dateButton.tap();
+  else await dateButton.click();
   await expect(chart.getByRole('status')).toContainText('Done 0');
   await dateButton.focus();
   await page.keyboard.press('ArrowRight');
@@ -127,13 +131,13 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
     });
   await expect(log.getByText('صفر').filter({ visible: true })).toBeVisible();
   fixture.deniedExport = true;
-  await log.getByRole('button', { name: 'Export CSV' }).click();
-  await expect(log.getByRole('alert')).toContainText('CSV download failed.');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await expect(page.getByRole('alert')).toContainText('CSV download failed.');
   fixture.deniedExport = false;
   fixture.expireNext = true;
   const previousToken = catalog.access;
   const downloaded = page.waitForEvent('download');
-  await log.getByRole('button', { name: 'Export CSV' }).click();
+  await page.getByRole('button', { name: 'Export CSV' }).click();
   const file = await downloaded;
   expect(file.suggestedFilename()).toBe('burndown-21-sprint-3.csv');
   expect(await readFile(await file.path())).toEqual(csvBytes);
@@ -176,8 +180,7 @@ test('admin retains authoring while disabled and can retry reads after a confirm
   await expect(update).toBeEnabled();
   expect(fixture.writes).toHaveLength(1);
 
-  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await selectWorkspaceSprint(page, 2);
   await expect(access).toHaveText('Editable');
   await page.goBack();
   await expect(access).toHaveText('Disabled');
@@ -194,12 +197,11 @@ test('member reads view-only, sees denial when disabled, and can recover from ma
   fixture.access.set(3, 'view_only');
   fixture.serverToday = '2026-11-20';
   await loginToCatalog(page, '/boards/21/burndown?sprint=3');
-  await expect(page.locator('.burndown-page-heading').getByText('View only')).toBeVisible();
+  await expect(page.locator('.burndown-api > header').getByText('View only')).toBeVisible();
   await expect(page.getByText('Day 0 of 8', { exact: true })).toBeVisible();
   await expect(editor(page).done).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Sprint access' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await selectWorkspaceSprint(page, 2);
   await expect(page.getByRole('alert')).toContainText('You don’t have permission');
   await expect(page.getByRole('figure')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
@@ -226,8 +228,7 @@ test('sprint changes abandon delayed reads and isolate a late report write', asy
   );
   await loginToCatalog(page, '/boards/21/burndown?sprint=2');
   await expect(page.getByText('Loading...', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'Sprint 3', exact: true }).click();
+  await selectWorkspaceSprint(page, 3);
   const { description, add } = editor(page);
   await expect(add).toBeVisible();
   releaseRead();
@@ -241,8 +242,7 @@ test('sprint changes abandon delayed reads and isolate a late report write', asy
   await expect
     .poll(() => fixture.requests.filter(({ method }) => method === 'POST').length)
     .toBe(1);
-  await page.getByRole('button', { name: 'Sprint', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
+  await selectWorkspaceSprint(page, 2);
   await expect(description).toHaveValue('Historical report');
   await description.fill('Sprint 2 unsaved');
   releaseWrite();

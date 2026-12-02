@@ -27,7 +27,7 @@ export function BurndownReportFilters({
 
   return (
     <form
-      className="mb-3 flex min-w-0 flex-wrap items-end gap-2"
+      className="burndown-report-filters flex min-w-0 flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         const result = burndownFilters.safeParse({
@@ -48,7 +48,7 @@ export function BurndownReportFilters({
         surface="glass"
         value={member}
         onValueChange={setMember}
-        containerClassName="min-w-0 max-w-full"
+        containerClassName="burndown-report-filters__member min-w-36 max-w-full"
         options={[
           { value: '', label: copy.allMembers },
           ...members.map(({ id, display_name }) => ({

@@ -125,6 +125,7 @@ export function BurndownChart({
     observations.find((point) => point.id === selected) ??
     (compactInteraction && !configuredSeries ? undefined : observations[0]);
   const tooltipPoint = observations.find((point) => point.id === selected);
+  const highlighted = compactInteraction ? tooltipPoint : active;
   const format = (value: number | null | undefined) =>
     valid(value) ? number.format(value) : labels.missing;
   const dataMaximum = Math.max(
@@ -175,7 +176,7 @@ export function BurndownChart({
     <figure
       aria-labelledby={titleId}
       className={cn(
-        'min-w-0 space-y-4 rounded-card p-4 sm:p-5',
+        'min-w-0 space-y-3 rounded-card p-4 sm:p-5',
         surface === 'glass' ? glassPanelClass : 'border border-border bg-surface shadow-sm',
         className,
       )}
@@ -264,6 +265,10 @@ export function BurndownChart({
                   }}
                   onKeyDown={(event) => {
                     if (!compactInteraction) return;
+                    if (event.key === 'Escape') {
+                      setSelected(null);
+                      return;
+                    }
                     const targets = [
                       ...event.currentTarget.querySelectorAll<SVGRectElement>(
                         'rect[data-inspection-region]',
@@ -339,10 +344,10 @@ export function BurndownChart({
                       )}
                     </g>
                   ))}
-                  {active ? (
+                  {highlighted ? (
                     <line
-                      x1={x(observations.indexOf(active))}
-                      x2={x(observations.indexOf(active))}
+                      x1={x(observations.indexOf(highlighted))}
+                      x2={x(observations.indexOf(highlighted))}
                       y1="0"
                       y2="100"
                       className="stroke-primary-foreground"
@@ -375,6 +380,13 @@ export function BurndownChart({
                             tabIndex={active?.id === point.id ? 0 : -1}
                             onPointerEnter={() => setSelected(point.id)}
                             onFocus={() => setSelected(point.id)}
+                            onBlur={() => setSelected(null)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                setSelected(point.id);
+                              }
+                            }}
                             onClick={() => setSelected(point.id)}
                           />
                         );
@@ -385,7 +397,8 @@ export function BurndownChart({
                   <div
                     role="status"
                     aria-live="polite"
-                    className="pointer-events-none absolute z-10 w-52 max-w-[calc(100%-1rem)] rounded-control border border-border bg-surface-2 px-4 py-3 text-center shadow-lg"
+                    className="pointer-events-none absolute z-10 w-52 max-w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-center shadow-md"
+                    dir={locale === 'fa' ? 'rtl' : 'ltr'}
                     style={{
                       left: `clamp(6.5rem, ${x(observations.indexOf(tooltipPoint))}%, calc(100% - 6.5rem))`,
                       top: `${tooltipTop}%`,
@@ -418,11 +431,11 @@ export function BurndownChart({
                   aria-hidden="true"
                   className="mt-2 flex justify-between gap-2 text-xs text-text-muted"
                 >
-                  <span>{observations[0]?.label}</span>
+                  <bdi>{observations[0]?.label}</bdi>
                   {observations.length > 2 ? (
-                    <span>{observations[Math.floor((observations.length - 1) / 2)]?.label}</span>
+                    <bdi>{observations[Math.floor((observations.length - 1) / 2)]?.label}</bdi>
                   ) : null}
-                  <span>{observations.length > 1 ? observations.at(-1)?.label : ''}</span>
+                  <bdi>{observations.length > 1 ? observations.at(-1)?.label : ''}</bdi>
                 </div>
               </div>
             </div>
@@ -475,48 +488,52 @@ export function BurndownChart({
               <p role="status" aria-live="polite" className="text-sm text-text">
                 {active?.label}: {observationValues(active)} ({unit})
               </p>
-              <details className="text-sm text-text-muted">
-                <summary className="cursor-pointer text-primary-foreground">{labels.table}</summary>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-start text-xs">
-                    <caption className="sr-only">
-                      {title} ({unit})
-                    </caption>
-                    <thead>
-                      <tr>
-                        {columns.map((key) => (
-                          <th
-                            key={key}
-                            scope="col"
-                            className="border-b border-border px-2 py-2 text-start font-medium"
-                          >
-                            {labels[key]}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {observations.map((point) => (
-                        <tr key={point.id}>
-                          <th
-                            scope="row"
-                            className="border-b border-border px-2 py-2 text-start font-medium"
-                          >
-                            {point.label}
-                          </th>
-                          {series.map((key) => (
-                            <td key={key} className="border-b border-border px-2 py-2">
-                              {format(point[key])}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
             </>
           ) : null}
+          {(!compactInteraction || configuredSeries) && (
+            <details className="text-sm text-text-muted">
+              <summary className="w-fit cursor-pointer rounded-control py-1 text-primary-foreground focus-visible:shadow-focus">
+                {labels.table}
+              </summary>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-start text-xs">
+                  <caption className="sr-only">
+                    {title} ({unit})
+                  </caption>
+                  <thead>
+                    <tr>
+                      {columns.map((key) => (
+                        <th
+                          key={key}
+                          scope="col"
+                          className="border-b border-border px-2 py-2 text-start font-medium"
+                        >
+                          {labels[key]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {observations.map((point) => (
+                      <tr key={point.id}>
+                        <th
+                          scope="row"
+                          className="border-b border-border px-2 py-2 text-start font-medium"
+                        >
+                          {point.label}
+                        </th>
+                        {series.map((key) => (
+                          <td key={key} className="border-b border-border px-2 py-2">
+                            {format(point[key])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
         </>
       )}
     </figure>

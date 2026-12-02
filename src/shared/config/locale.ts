@@ -12,9 +12,21 @@ export function formatTimestamp(value: string, language: Language) {
   }).format(new Date(value));
 }
 
-export function formatDateOnly(value: string, language: Language) {
+function dateOnlyFormatter(language: Language) {
   return new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian' : 'en', {
     dateStyle: 'medium',
     timeZone: 'UTC',
-  }).format(new Date(`${value}T12:00:00Z`));
+  });
+}
+
+function utcDateOnly(value: string) {
+  return new Date(`${value}T12:00:00Z`);
+}
+
+export function formatDateOnly(value: string, language: Language) {
+  return dateOnlyFormatter(language).format(utcDateOnly(value));
+}
+
+export function formatDateOnlyRange(start: string, end: string, language: Language) {
+  return dateOnlyFormatter(language).formatRange(utcDateOnly(start), utcDateOnly(end));
 }
