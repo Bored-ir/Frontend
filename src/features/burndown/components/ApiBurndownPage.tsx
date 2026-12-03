@@ -3,9 +3,10 @@ import { ApiError } from '../../../shared/api/http';
 import { formatDateOnlyRange, type Language } from '../../../shared/config/locale';
 import { BurndownChart } from '../../../shared/ui/charts/BurndownChart';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
-import { glassPanelClass } from '../../../shared/ui/glass';
+import { glassFieldClass, glassPanelClass } from '../../../shared/ui/glass';
 import { SprintCalendarChip } from '../../../shared/ui/navigation/SprintCalendarChip';
 import { SelectField } from '../../../shared/ui/primitives/Input';
+import { EyeIcon, LockIcon, PencilIcon } from '../../../shared/ui/primitives/icons';
 import type { BurndownFilters } from '../api/burndown-schemas';
 import { useBurndownQueries } from '../hooks/useBurndownQueries';
 import { reportedEffort } from '../lib/reported-effort';
@@ -18,6 +19,7 @@ import { BurndownSprintCards, BurndownSprintSummary } from './BurndownSprintSnap
 import './burndown.css';
 
 const states = ['editable', 'view_only', 'disabled'] as const;
+const accessIcons = { editable: PencilIcon, view_only: EyeIcon, disabled: LockIcon };
 
 export function ApiBurndownPage({
   board,
@@ -51,6 +53,7 @@ export function ApiBurndownPage({
   const number = new Intl.NumberFormat(language);
   const data = base.data;
   const logData = log.data;
+  const AccessIcon = data ? accessIcons[data.access_state] : PencilIcon;
   const denied = base.error instanceof ApiError && [401, 403, 404].includes(base.error.status);
   const deniedLog = log.error instanceof ApiError && [401, 403, 404].includes(log.error.status);
   const readError = base.error ?? log.error;
@@ -68,7 +71,7 @@ export function ApiBurndownPage({
 
   return (
     <section className="burndown-page burndown-api mx-auto w-full max-w-[90rem] min-w-0 px-3 pt-4 pb-8 sm:px-5 sm:pt-6 lg:px-7">
-      <header className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <header className="burndown-page-heading mb-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
         <h1
           aria-label={copy.title}
           className={`burndown-title${language === 'fa' ? ' burndown-title--fa' : ''}`}
@@ -79,41 +82,44 @@ export function ApiBurndownPage({
             </span>
           ))}
         </h1>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {data && !denied && (
-            <SprintCalendarChip>
-              <bdi>
-                {formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
-              </bdi>
-              <span aria-hidden="true">·</span>
+        {data && !denied && sprint !== undefined && (
+          <div className="burndown-header-controls burndown-api-header-controls">
+            {isAdmin ? (
+              <div className="burndown-sprint-select">
+                <SelectField
+                  label={apiCopy.currentAccess}
+                  containerClassName="burndown-sprint-select__field"
+                  surface="glass"
+                  value={data.access_state}
+                  disabled={writer.busy || base.isError}
+                  options={states.map((state) => ({ value: state, label: apiCopy[state] }))}
+                  onValueChange={(value) => {
+                    const state = states.find((option) => option === value);
+                    if (state) {
+                      setAction('access');
+                      void access(state);
+                    }
+                  }}
+                />
+                <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
+              </div>
+            ) : (
+              <div className={`${glassFieldClass} burndown-date-field`}>
+                <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
+                <span>{apiCopy[data.access_state]}</span>
+              </div>
+            )}
+            <SprintCalendarChip
+              className={`${glassFieldClass} burndown-date-field`}
+              iconClassName="burndown-date-icon"
+            >
+              {formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
+              <span aria-hidden="true"> · </span>
               <span>
                 {copy.day} {number.format(data.day_number)} {copy.of}{' '}
                 {number.format(data.sprint.duration_days)}
               </span>
             </SprintCalendarChip>
-          )}
-          {data &&
-            !denied &&
-            (isAdmin ? (
-              <SelectField
-                label={apiCopy.currentAccess}
-                containerClassName="burndown-access-control max-w-full"
-                surface="glass"
-                value={data.access_state}
-                disabled={writer.busy || base.isError}
-                options={states.map((state) => ({ value: state, label: apiCopy[state] }))}
-                onValueChange={(value) => {
-                  const state = states.find((option) => option === value);
-                  if (state) {
-                    setAction('access');
-                    void access(state);
-                  }
-                }}
-              />
-            ) : (
-              <span className="text-xs text-text-muted">{apiCopy[data.access_state]}</span>
-            ))}
-          {data && !denied && sprint !== undefined && (
             <BurndownCsvButton
               key={filterKey}
               board={board}
@@ -122,8 +128,8 @@ export function ApiBurndownPage({
               filters={filters}
               disabled={log.isPending || log.isError}
             />
-          )}
-        </div>
+          </div>
+        )}
       </header>
       <SprintRequestError
         language={language}
@@ -188,12 +194,13 @@ export function ApiBurndownPage({
             <section
               className={`${glassPanelClass} burndown-contribution-log min-w-0 rounded-card p-4 sm:p-5`}
             >
-              <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <header className="burndown-contribution-log__header mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold">{copy.contributionLog}</h2>
                 <BurndownReportFilters
                   members={data.members}
                   language={language}
                   referenceDate={data.sprint.start_date}
+                  filters={filters}
                   onApply={setFilters}
                 />
               </header>

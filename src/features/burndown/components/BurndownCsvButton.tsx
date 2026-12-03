@@ -54,11 +54,13 @@ export function BurndownCsvButton({
   }
 
   return (
-    <div aria-busy={busy}>
+    <div className="burndown-api-export" aria-busy={busy}>
       <Button
-        variant="outline"
-        className="w-full bg-surface-2 text-xs"
-        leadingIcon={<CsvIcon className="size-4 shrink-0 text-primary-foreground" />}
+        variant="soft"
+        size="sm"
+        surface="glass"
+        className="burndown-export-button"
+        leadingIcon={<CsvIcon />}
         disabled={disabled || busy}
         onClick={() => {
           void exportCsv();

@@ -525,12 +525,33 @@
   }
 }
 
-.burndown-access-control,
-.burndown-report-filters__member {
-  inline-size: auto;
+.burndown-api {
+  --kb-chart-estimate: color-mix(in srgb, var(--kb-danger) 72%, var(--kb-surface));
 }
 
-.burndown-access-control label,
+.burndown-api-header-controls {
+  inline-size: 100%;
+}
+
+.burndown-api-header-controls .burndown-date-field {
+  block-size: auto;
+  padding-inline: 2rem;
+}
+
+.burndown-api-header-controls .sprint-calendar-chip-label {
+  text-align: center;
+}
+
+.burndown-api-export {
+  min-inline-size: 0;
+}
+
+@media (min-width: 1041px) {
+  .burndown-api-export {
+    grid-column: 2;
+  }
+}
+
 .burndown-report-filters__member label {
   position: absolute;
   inline-size: 1px;
@@ -543,12 +564,6 @@
 .burndown-api .burndown-log-scroll-area {
   flex: 1 1 auto;
   max-block-size: 17rem;
-}
-
-@media (pointer: fine) {
-  .burndown-report-filters button {
-    min-block-size: 2.375rem;
-  }
 }
 
 @media (max-width: 650px) {

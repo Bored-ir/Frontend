@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { BurndownChart, type BurndownObservation } from './BurndownChart';
 
@@ -191,6 +191,7 @@ test('reported effort renders only configured series in the plot, inspection and
     <BurndownChart
       title="Reported daily effort"
       unit="reported story points"
+      compactInteraction
       series={['estimated', 'actual']}
       labels={{ actual: 'Done' }}
       data={{
@@ -203,14 +204,14 @@ test('reported effort renders only configured series in the plot, inspection and
     />,
   );
   expect(container.querySelector('[data-series="ideal"]')).toBeNull();
-  const first = screen.getByRole('button', { name: 'Day 1' });
-  first.focus();
+  const first = screen.getByRole('button', { name: /^Day 1\./ });
+  act(() => first.focus());
   expect(screen.getByRole('status')).toHaveTextContent('Estimated 5 · Done 0');
   fireEvent.keyDown(first, { key: 'ArrowRight' });
   expect(screen.getByRole('status')).toHaveTextContent(
     'Estimated Not observed · Done Not observed',
   );
-  fireEvent.click(screen.getByText('View source data', { selector: 'summary' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View source data' }));
   expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
     'Observation',
     'Estimated',
