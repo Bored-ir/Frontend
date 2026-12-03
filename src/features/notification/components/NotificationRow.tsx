@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { Button } from '../../../shared/ui/primitives/Button';
+import { CheckIcon, XIcon } from '../../../shared/ui/primitives/icons';
 import {
   BellIcon,
   BoardIcon,
@@ -16,6 +17,7 @@ import type {
   InvitationOutcome,
   Notification,
 } from '../types/notification-types';
+import './notification-row.css';
 
 function icon(type: Notification['notification_type']): ReactNode {
   if (type === 'board_invitation') return <UsersIcon className="size-5" />;
@@ -121,7 +123,7 @@ export function NotificationRow({
         </span>
       </button>
       {hasInvitationId && (
-        <div className="flex flex-wrap items-end gap-1 ps-11 sm:shrink-0 sm:ps-0">
+        <div className="notification-invitation-actions ps-11 sm:shrink-0 sm:ps-0">
           {invitationOutcome ? (
             <span role="status" className="text-xs text-text-muted">
               {tr(language, ...outcomeLabels[invitationOutcome])}
@@ -131,20 +133,24 @@ export function NotificationRow({
               <Button
                 size="sm"
                 variant="success"
-                className="max-sm:min-h-10"
+                className="notification-invitation-action"
+                aria-label={tr(language, 'Accept invitation', 'پذیرش دعوت')}
+                title={tr(language, 'Accept invitation', 'پذیرش دعوت')}
                 disabled={invitationPending}
                 onClick={() => onInvitation(item, 'accept')}
               >
-                {tr(language, 'Accept', 'پذیرش')}
+                <CheckIcon className="notification-invitation-action__icon size-3.5" />
               </Button>
               <Button
                 size="sm"
                 variant="danger"
-                className="max-sm:min-h-10"
+                className="notification-invitation-action"
+                aria-label={tr(language, 'Reject invitation', 'رد دعوت')}
+                title={tr(language, 'Reject invitation', 'رد دعوت')}
                 disabled={invitationPending}
                 onClick={() => onInvitation(item, 'reject')}
               >
-                {tr(language, 'Reject', 'رد')}
+                <XIcon className="notification-invitation-action__icon size-3.5" />
               </Button>
             </>
           )}
