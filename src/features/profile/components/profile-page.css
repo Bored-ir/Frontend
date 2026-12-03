@@ -10,6 +10,45 @@
   flex: 0 0 17.5rem;
 }
 
+.profile-page-header-slot {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.profile-page-mobile-navigation {
+  display: none;
+}
+
+.profile-page-mobile-sidebar {
+  inline-size: min(20rem, calc(100vw - 2rem));
+}
+
+.profile-page-mobile-sidebar .floating-sidebar {
+  inline-size: 100%;
+  min-block-size: min(65dvh, 38rem);
+  border: 1px solid var(--kb-glass-border);
+  border-radius: var(--radius-card);
+}
+
+.profile-page-header-slot > .app-header {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+@media (max-width: 767px) {
+  .profile-page-mobile-navigation {
+    display: inline-flex;
+  }
+
+  .profile-page-header-slot {
+    padding: 0.5rem;
+  }
+}
+
 .profile-page-sidebar {
   overflow: hidden;
   border: 1px solid var(--kb-glass-border);

@@ -10,6 +10,9 @@ import {
 import { Header } from '../../../shared/ui/navigation/Header';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
+import { Modal } from '../../../shared/ui/overlays/Modal';
+import { Button } from '../../../shared/ui/primitives/Button';
+import { SidebarIcon } from '../../../shared/ui/primitives/icons';
 import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import type { SidebarGroup } from '../../../shared/ui/navigation/sidebar-types';
 import {
@@ -31,7 +34,7 @@ const navigationGroups: readonly SidebarGroup[] = [
     id: 'workspace',
     label: 'Workspace',
     items: [
-      { id: 'overview', label: 'Overview', href: '/overview', icon: <DashboardIcon /> },
+      { id: 'home', label: 'Home', href: '/home', icon: <DashboardIcon /> },
       { id: 'boards', label: 'My Boards', href: '/boards', icon: <BoardIcon /> },
       { id: 'workspaces', label: 'Workspaces', href: '/workspaces', icon: <FolderIcon /> },
     ],
@@ -50,12 +53,54 @@ type ProfilePageLayoutProps = {
 
 export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayoutProps) {
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [language, setLanguage] = useState<ProfileLanguage>(() =>
     typeof window !== 'undefined' && window.localStorage.getItem('tak-ray-language') === 'fa'
       ? 'fa'
       : 'en',
   );
   const t = (text: string) => translateProfileText(language, text);
+  const sidebar = (
+    <FloatingSidebar
+      className="profile-page-sidebar h-full"
+      variant="glass"
+      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      groups={navigationGroups.map((group) => ({
+        ...group,
+        label: t(group.label),
+        items: group.items.map((item) => ({ ...item, label: t(item.label) })),
+      }))}
+      activeId="profile"
+      onNavigate={(id) => {
+        setMobileNavigationOpen(false);
+        navigate(`/${id}`);
+      }}
+      workspace={{
+        name: 'Engineering Team',
+        label: t('Current Workspace'),
+        icon: <FolderIcon />,
+        items: [
+          { id: 'engineering', label: 'Engineering Team' },
+          { id: 'product', label: 'Product Team' },
+        ],
+      }}
+      profile={{
+        name: sidebarProfile.fullName,
+        description: t('Personal account'),
+        menuLabel: t('Account menu'),
+        items: [
+          { id: 'profile', label: t('View Profile') },
+          { id: 'settings', label: t('Settings'), icon: <SettingsIcon /> },
+          { id: 'security', label: t('Security'), icon: <LockIcon /> },
+        ],
+      }}
+      labels={{
+        navigation: t('Main navigation'),
+        expand: t('Expand sidebar'),
+        collapse: t('Collapse sidebar'),
+      }}
+    />
+  );
 
   useEffect(() => {
     applyTheme(theme);
@@ -78,68 +123,54 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
 
         <div className="relative z-10 flex min-h-0 w-full flex-1 overflow-hidden">
           <div className="profile-page-sidebar-shell hidden h-full min-h-0 shrink-0 md:block">
-            <FloatingSidebar
-              className="profile-page-sidebar h-full"
-              variant="glass"
-              brand={{
-                name: 'KarBoard',
-                icon: <BoardIcon />,
-              }}
-              groups={navigationGroups.map((group) => ({
-                ...group,
-                label: t(group.label),
-                items: group.items.map((item) => ({ ...item, label: t(item.label) })),
-              }))}
-              activeId="profile"
-              onNavigate={(id) => navigate(`/${id}`)}
-              workspace={{
-                name: 'Engineering Team',
-                label: t('Current Workspace'),
-                icon: <FolderIcon />,
-                items: [
-                  { id: 'engineering', label: 'Engineering Team' },
-                  { id: 'product', label: 'Product Team' },
-                ],
-              }}
-              profile={{
-                name: sidebarProfile.fullName,
-                description: t('Personal account'),
-                menuLabel: t('Account menu'),
-                items: [
-                  { id: 'profile', label: t('View Profile') },
-                  { id: 'settings', label: t('Settings'), icon: <SettingsIcon /> },
-                  { id: 'security', label: t('Security'), icon: <LockIcon /> },
-                ],
-              }}
-              labels={{
-                navigation: t('Main navigation'),
-                expand: t('Expand sidebar'),
-                collapse: t('Collapse sidebar'),
-              }}
-            />
+            {sidebar}
           </div>
 
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-5 lg:p-6">
-            <div className="mx-auto flex h-full min-h-0 w-full max-w-[1040px] flex-1 flex-col gap-3">
+          <div className="profile-page-main flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex h-full min-h-0 w-full flex-1 flex-col">
               <ToastProvider>
-                <Header
-                  variant="glass"
-                  surface="glass"
-                  theme={theme}
-                  language={language}
-                  onThemeToggle={() => setTheme((value) => (value === 'light' ? 'dark' : 'light'))}
-                  onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-                  user={{
-                    name: sidebarProfile.fullName,
-                  }}
-                />
+                <div className="profile-page-header-slot">
+                  <Button
+                    className="profile-page-mobile-navigation"
+                    variant="ghost"
+                    surface="glass"
+                    size="icon"
+                    aria-label={t('Open navigation')}
+                    onClick={() => setMobileNavigationOpen(true)}
+                  >
+                    <SidebarIcon className="size-5" />
+                  </Button>
+                  <Header
+                    variant="glass"
+                    surface="glass"
+                    theme={theme}
+                    language={language}
+                    onThemeToggle={() =>
+                      setTheme((value) => (value === 'light' ? 'dark' : 'light'))
+                    }
+                    onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
+                    user={{
+                      name: sidebarProfile.fullName,
+                    }}
+                  />
+                </div>
               </ToastProvider>
               <main className="profile-main-scroll mx-auto flex min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 sm:py-2 lg:py-3">
-                <div className="mx-auto flex w-[90%] flex-col gap-5 sm:gap-6">{children}</div>
+                <div className="mx-auto flex w-[90%] flex-col gap-5 pb-20 sm:gap-6">{children}</div>
               </main>
             </div>
           </div>
         </div>
+        <Modal
+          open={mobileNavigationOpen}
+          onClose={() => setMobileNavigationOpen(false)}
+          title={t('Navigation')}
+          closeLabel={t('Close navigation')}
+          surface="glass"
+          className="profile-page-mobile-sidebar"
+        >
+          {sidebar}
+        </Modal>
       </div>
     </ProfileLanguageProvider>
   );

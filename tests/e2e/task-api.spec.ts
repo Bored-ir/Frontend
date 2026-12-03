@@ -263,8 +263,11 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
   let form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Persistent task');
+  await form.getByRole('button', { name: '2', exact: true }).click();
+  await expect(form.getByLabel('Estimate / points')).toHaveValue('2');
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(form).toBeHidden();
+  expect(state.writes.at(-1)?.body).toMatchObject({ story_point: 2 });
   await page.getByRole('button', { name: 'Persistent task', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Card details', exact: true });
   await details.getByRole('button', { name: 'Card actions', exact: true }).click();

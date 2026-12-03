@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function renderAuthenticatedProfileApp(pathname: string, response: unknown) {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   window.history.pushState({}, '', pathname);
   vi.stubGlobal(
     'fetch',

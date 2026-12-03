@@ -3,8 +3,9 @@ import { ProfileLanguageContext, type ProfileLanguage } from './profile-language
 
 const translations: Record<string, string> = {
   Workspace: 'فضای کاری',
+  Home: 'خانه',
   Overview: 'نمای کلی',
-  'My Boards': 'تابلوهای من',
+  'My Boards': 'بردهای من',
   Workspaces: 'فضاهای کاری',
   Insights: 'بینش‌ها',
   Reports: 'گزارش‌ها',
@@ -40,9 +41,12 @@ const translations: Record<string, string> = {
   'This action will be implemented in a later development step.':
     'این قابلیت در مرحله‌ای بعدی پیاده‌سازی می‌شود.',
   'The form is not available yet.': 'فرم هنوز در دسترس نیست.',
-  'Shared Boards': 'تابلوهای مشترک',
+  'Shared Boards': 'بردهای مشترک',
+  'Public Boards': 'بردهای عمومی',
+  'Public boards by {name}': 'بردهای عمومی {name}',
+  'No public boards yet.': 'هنوز برد عمومی‌ای وجود ندارد.',
   'Boards you and {name} collaborate on together':
-    'تابلوهایی که شما و {name} در آن‌ها همکاری می‌کنید',
+    'بردهایی که شما و {name} در آن‌ها همکاری می‌کنید',
   'User identity': 'مشخصات کاربر',
   Bio: 'درباره من',
   Skills: 'مهارت‌ها',
@@ -75,7 +79,7 @@ const translations: Record<string, string> = {
   'Choose a PDF, DOC or DOCX file.': 'یک فایل PDF، DOC یا DOCX انتخاب کنید.',
   'Maximum resume size is 10 MB.': 'حداکثر حجم رزومه ۱۰ مگابایت است.',
   'Full name is required.': 'وارد کردن نام کامل الزامی است.',
-  'No shared boards yet.': 'هنوز تابلوی مشترکی وجود ندارد.',
+  'No shared boards yet.': 'هنوز برد مشترکی وجود ندارد.',
   Sprint: 'اسپرینت',
   Ready: 'آماده',
   'PDF / Word document': 'سند PDF / Word',

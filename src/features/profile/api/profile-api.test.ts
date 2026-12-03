@@ -71,6 +71,7 @@ test('requests and validates a shared member profile and maps its boards and ico
       }),
     }),
     sharedBoards: [{ id: '8', name: 'Research Board', iconId: 2, sprintNumber: 4 }],
+    publicBoards: [],
   });
 });
 
@@ -143,7 +144,7 @@ test('patches profile details using the supported endpoint fields', async () => 
 });
 
 test('uploads avatar and resume as authenticated multipart requests', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   const fetch = vi.fn<typeof globalThis.fetch>(async () =>
     Response.json({ detail: 'Uploaded', filename: 'file.bin' }),
   );
@@ -173,7 +174,7 @@ test('uploads avatar and resume as authenticated multipart requests', async () =
 });
 
 test('deletes saved avatar and resume with authenticated bodyless DELETE requests', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', fetch);
 
@@ -192,7 +193,7 @@ test('deletes saved avatar and resume with authenticated bodyless DELETE request
 });
 
 test('surfaces server errors when deleting saved profile files fails', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof globalThis.fetch>(async () =>
@@ -207,7 +208,7 @@ test('surfaces server errors when deleting saved profile files fails', async () 
 });
 
 test('preserves upload validation errors from the server', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof globalThis.fetch>(async () =>
@@ -224,7 +225,7 @@ test('preserves upload validation errors from the server', async () => {
 });
 
 test('downloads protected profile files through the authenticated binary API path', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   const fetch = vi.fn<typeof globalThis.fetch>(
     async () =>
       new Response(new Uint8Array([1, 2, 3]), {
@@ -246,7 +247,7 @@ test('downloads protected profile files through the authenticated binary API pat
 });
 
 test('downloads shared member files through their authenticated binary endpoints', async () => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
   const fetch = vi.fn<typeof globalThis.fetch>(
     async () =>
       new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } }),

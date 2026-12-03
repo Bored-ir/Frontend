@@ -127,6 +127,12 @@ export const workspaceSchema = z.object({
 export type WorkspaceDto = z.infer<typeof workspaceSchema>;
 
 // KarBoard uses member_id as the account user ID accepted by card assignment writes.
+export const invitationPhoneSchema = z.string().check(z.length(11), z.regex(/^09[0-9]{9}$/));
+export const invitationCreatedSchema = z.object({
+  invitation_id: integerId.check(z.positive()),
+  status: z.literal('pending'),
+});
+
 export const boardMemberSchema = z.object({
   member_id: integerId.check(z.positive()),
   display_name: z.string(),

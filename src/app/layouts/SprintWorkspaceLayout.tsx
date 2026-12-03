@@ -94,7 +94,7 @@ export function SprintWorkspaceLayout({
       data-theme={theme}
       data-navigation-open={open && !drawer}
       lang={locale}
-      dir="ltr"
+      dir={dir}
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
@@ -131,7 +131,7 @@ export function SprintWorkspaceLayout({
           apiMode={apiMode}
           userName={account?.name}
           boardControls={boardControls}
-          notifications={apiMode ? <NotificationPopover language={locale} surface="solid" /> : null}
+          notifications={apiMode ? <NotificationPopover language={locale} /> : null}
           locale={locale}
           theme={theme}
           navigationOpen={open}
@@ -151,6 +151,8 @@ export function SprintWorkspaceLayout({
         <SprintBoardMobileNavigation
           locale={locale}
           boardActions={boardActions}
+          navigation={apiMode ? navigation : undefined}
+          navigationOpen={open}
           onNavigation={toggleNavigation}
         />
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useProfile } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
@@ -13,8 +13,6 @@ import { useTheme } from '../../shared/hooks/useTheme';
 import { isTheme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
 import { useDashboard } from '../../features/catalog/catalog';
-import { RetrospectivePage } from '../../features/retrospectives/components/RetrospectivePage';
-import { BurndownPage } from '../../features/burndown/components/BurndownPage';
 import { ActivityAccessState } from '../../features/activity-logs/ActivityAccessState';
 import {
   SprintWorkspaceLayout,
@@ -23,14 +21,27 @@ import {
 import { ActivityLogsRoute } from './ActivityLogsRoute';
 import { ProfileDialog } from '../layouts/ProfileDialog';
 import { ApiError } from '../../shared/api/http';
-import { useApiSession } from '../../shared/api/session';
+import { useApiSession, useSession } from '../../shared/api/session';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { SprintBoardView } from './SprintBoardPage';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
-import { useBoard, useBoards } from '../../features/boards/hooks/useBoardQueries';
+import { useBoard, useBoardMembers, useBoards } from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import type { BoardLocale } from '../../features/boards/types/board-types';
+import { SprintBoardLoading } from './SprintBoardLoading';
+
+const ApiRetrospectivePage = lazy(() =>
+  import('../../features/retrospectives/components/ApiRetrospectivePage').then((module) => ({
+    default: module.ApiRetrospectivePage,
+  })),
+);
+const ApiBurndownPage = lazy(() =>
+  import('../../features/burndown/components/ApiBurndownPage').then((module) => ({
+    default: module.ApiBurndownPage,
+  })),
+);
+
 function ApiBoard({
   boardId,
   page,
@@ -46,7 +57,7 @@ function ApiBoard({
 }) {
   const url = new URL(location, window.location.origin);
   const queryTheme = url.searchParams.get('theme');
-  const { theme, toggleTheme } = useTheme(isTheme(queryTheme) ? queryTheme : undefined);
+  const { theme, toggleTheme } = useTheme(undefined, isTheme(queryTheme) ? queryTheme : undefined);
   const metadata = useBoard(boardId);
   const board = metadata.data;
   const dashboard = useDashboard();
@@ -70,6 +81,7 @@ function ApiBoard({
   function onSprintChange(number: number) {
     if (!Number.isSafeInteger(number) || number < 1) return;
     const current = new URL(window.location.href);
+    if (parseEntityId(current.searchParams.get('sprint') ?? undefined) === number) return;
     current.searchParams.set('sprint', String(number));
     navigate(current.pathname + current.search + current.hash);
   }
@@ -98,6 +110,7 @@ function ApiBoard({
     logoutBusy.current = false;
     setLoggingOut(false);
   }
+  if (metadata.isPending) return <SprintBoardLoading />;
   if (
     !board ||
     (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
@@ -106,7 +119,6 @@ function ApiBoard({
       <main>
         <ApiBoardState
           locale={locale}
-          loading={metadata.isPending}
           error={metadata.error}
           onRetry={() => {
             void metadata.refetch();
@@ -150,9 +162,15 @@ function ApiBoard({
     },
     onLocale,
     onProfile: () => setProfileOpen(true),
-    onTheme: toggleTheme,
+    onTheme: () => {
+      toggleTheme();
+      if (isTheme(queryTheme)) {
+        const current = new URL(window.location.href);
+        current.searchParams.set('theme', theme === 'light' ? 'dark' : 'light');
+        navigate(current.pathname + current.search + current.hash, { replace: true });
+      }
+    },
   };
-  const sprintSelection = { number: sprintNumber, onChange: onSprintChange };
 
   return (
     <>
@@ -165,24 +183,21 @@ function ApiBoard({
         />
       ) : (
         <SprintWorkspaceLayout {...chrome}>
-          {page === 'retrospective' && (
-            <RetrospectivePage
-              language={locale}
+          {(page === 'retrospective' || page === 'burndown') && (
+            <SprintReports
+              key={sprintNumber ?? 'no-sprint'}
+              page={page}
+              boardId={boardId}
+              ownerId={board.owner}
+              ownerName={
+                profile.data?.display_name ||
+                profile.data?.user_display_name ||
+                tr(locale, 'Board owner', 'مالک برد')
+              }
+              sprint={sprintNumber}
+              onSprintChange={onSprintChange}
               theme={theme}
-              role={canViewLogs ? 'owner' : 'developer'}
-              pageState="normal"
-              sprintSelection={sprintSelection}
-            />
-          )}
-          {page === 'burndown' && (
-            <BurndownPage
-              configuration={{
-                theme,
-                role: canViewLogs ? 'admin' : 'member',
-                pageState: 'normal',
-                language: locale,
-              }}
-              sprintSelection={sprintSelection}
+              locale={locale}
             />
           )}
           {page === 'logs' &&
@@ -205,6 +220,72 @@ function ApiBoard({
   );
 }
 
+function SprintReports({
+  page,
+  boardId,
+  ownerId,
+  ownerName,
+  sprint,
+  onSprintChange,
+  theme,
+  locale,
+}: {
+  page: 'retrospective' | 'burndown';
+  boardId: number;
+  ownerId: number;
+  ownerName: string;
+  sprint: number | undefined;
+  onSprintChange: (number: number) => void;
+  theme: 'light' | 'dark';
+  locale: BoardLocale;
+}) {
+  const session = useSession();
+  const accountId = parseEntityId(session.accountId ?? undefined);
+  const roster = useBoardMembers(boardId, sprint !== undefined);
+  const isAdmin =
+    accountId === ownerId ||
+    Boolean(
+      !roster.isError &&
+      roster.data?.some((member) => member.member_id === accountId && member.role === 'admin'),
+    );
+  const people = (roster.data ?? []).map(({ member_id, display_name }) => ({
+    id: member_id,
+    name: display_name,
+  }));
+  if (!people.some((member) => member.id === ownerId)) {
+    people.unshift({
+      id: ownerId,
+      name: accountId === ownerId ? ownerName : tr(locale, 'Board owner', 'مالک برد'),
+    });
+  }
+  const refreshPermissions = () => {
+    void roster.refetch();
+  };
+  const scope = { board: boardId, accountId, isAdmin, sprint, language: locale };
+  return (
+    <Suspense
+      fallback={
+        <p className="p-6 text-text" role="status">
+          {tr(locale, 'Loading…', 'در حال بارگیری…')}
+        </p>
+      }
+    >
+      {page === 'retrospective' ? (
+        <ApiRetrospectivePage
+          {...scope}
+          onSprintChange={onSprintChange}
+          people={people}
+          rosterError={roster.error}
+          retryRoster={refreshPermissions}
+          theme={theme}
+        />
+      ) : (
+        <ApiBurndownPage {...scope} refreshPermissions={refreshPermissions} />
+      )}
+    </Suspense>
+  );
+}
+
 function ApiKanban({
   boardId,
   chrome,
@@ -220,7 +301,10 @@ function ApiKanban({
   const api = useSprintBoard(boardId, filters.request, {
     sprintNumber,
     dashboardManageable,
+    myWork: filters.myWork,
   });
+  if (api.loading && !api.controller && !api.authenticationRequired && !api.error)
+    return <SprintBoardLoading />;
   if (
     api.authenticationRequired ||
     !api.controller ||
@@ -230,7 +314,6 @@ function ApiKanban({
       <main>
         <ApiBoardState
           locale={chrome.locale}
-          loading={api.loading && !api.authenticationRequired && !api.error}
           error={api.error}
           authenticationRequired={api.authenticationRequired}
           onRetry={api.retry}

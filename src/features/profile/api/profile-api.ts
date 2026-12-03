@@ -2,8 +2,13 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { getApiBaseUrl } from '../../../shared/config/env';
-import { apiRequest } from '../../../shared/api/http';
-import { getSession, privateKey, useSession } from '../../../shared/api/session';
+import {
+  ApiError,
+  apiRequest,
+  messageFromApiBody,
+  type ApiErrorBody,
+} from '../../../shared/api/http';
+import { getAccessToken, getSession, privateKey, useSession } from '../../../shared/api/session';
 import type { ProfileEditValues, SharedBoard, UserProfile } from '../types/profile';
 
 const profileSchema = z.object({
@@ -19,16 +24,16 @@ const profileSchema = z.object({
 const memberProfileSchema = profileSchema.extend({
   user_phone_number: z.string().optional().default(''),
 });
+const memberBoardSchema = z.object({
+  id: z.number().int().nonnegative().safe(),
+  name: z.string(),
+  icon_id: z.number().int(),
+  current_sprint_number: z.number().int().nonnegative(),
+});
 const memberProfileResponseSchema = z.object({
   profile: memberProfileSchema,
-  shared_boards: z.array(
-    z.object({
-      id: z.number().int().nonnegative().safe(),
-      name: z.string(),
-      icon_id: z.number().int(),
-      current_sprint_number: z.number().int().nonnegative(),
-    }),
-  ),
+  shared_boards: z.array(memberBoardSchema),
+  public_boards: z.array(memberBoardSchema).optional().default([]),
 });
 const memberIdSchema = z
   .string()
@@ -173,15 +178,19 @@ export function mapProfile(dto: ProfileDto): UserProfile {
 export function mapSharedMemberProfile(dto: MemberProfileDto): {
   profile: UserProfile;
   sharedBoards: SharedBoard[];
+  publicBoards: SharedBoard[];
 } {
+  const mapBoard = (board: MemberProfileDto['shared_boards'][number]): SharedBoard => ({
+    id: String(board.id),
+    name: board.name,
+    iconId: board.icon_id,
+    sprintNumber: board.current_sprint_number,
+  });
+
   return {
     profile: mapProfile({ ...dto.profile, user_phone_number: '' }),
-    sharedBoards: dto.shared_boards.map((board) => ({
-      id: String(board.id),
-      name: board.name,
-      iconId: board.icon_id,
-      sprintNumber: board.current_sprint_number,
-    })),
+    sharedBoards: dto.shared_boards.map(mapBoard),
+    publicBoards: dto.public_boards.map(mapBoard),
   };
 }
 
@@ -257,11 +266,45 @@ export const profileApi = {
     });
   },
   async file(url: string, signal?: AbortSignal): Promise<Blob> {
-    return apiRequest<Blob>(profileFilePath(url), {
-      auth: 'protected',
-      responseType: 'blob',
+    const path = profileFilePath(url);
+    const token = getAccessToken();
+    if (!token) throw new ApiError('Please log in to continue.', 401);
+
+    const revision = getSession().revision;
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      credentials: 'include',
+      headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
       ...(signal ? { signal } : {}),
     });
+    if (getSession().revision !== revision) throw new DOMException('Session changed', 'AbortError');
+
+    if (!response.ok) {
+      const raw = await response.text();
+      let body: ApiErrorBody | null = null;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+          body = parsed as ApiErrorBody;
+      } catch {
+        // Keep the status-based message when the API returns a non-JSON error body.
+      }
+      throw new ApiError(
+        messageFromApiBody(body, `Request failed (${response.status}).`),
+        response.status,
+        'http',
+        body,
+      );
+    }
+
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    if (!contentType || contentType === 'application/json' || contentType.endsWith('+json'))
+      throw new ApiError(
+        'The server returned an invalid file response.',
+        response.status,
+        'invalid-response',
+      );
+
+    return response.blob();
   },
 };
 

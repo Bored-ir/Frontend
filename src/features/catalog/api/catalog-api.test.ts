@@ -27,7 +27,7 @@ afterEach(() => {
   clearSession();
 });
 function mockResponse(value: unknown, status = 200) {
-  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  establishSession('synthetic-access');
   return vi.stubGlobal(
     'fetch',
     vi.fn(async () => Response.json(value, { status })),
@@ -153,7 +153,7 @@ test('reads a validated activity page and keeps the existing workspace preview c
     .mockResolvedValueOnce(
       Response.json({ count: 1, limit: 50, offset: 0, results: [{ ...event, board_id: 22 }] }),
     );
-  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  establishSession('synthetic-access');
   vi.stubGlobal('fetch', fetch);
 
   await expect(catalogApi.activityPage(21, { limit: 50, offset: 50 }, signal)).resolves.toEqual({

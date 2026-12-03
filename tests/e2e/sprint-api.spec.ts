@@ -19,6 +19,14 @@ async function navigateToBoard(page: Page, path: string) {
   }, path);
 }
 
+function holdResponse() {
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { pending, release };
+}
+
 type MockOptions = {
   failCreate?: boolean;
   status?: number;
@@ -26,12 +34,16 @@ type MockOptions = {
   empty?: boolean;
   description?: string;
   sprintStatus?: Partial<typeof testStatus>;
+  cards?: typeof testList.cards;
 };
 async function mockBoard(page: Page, options: MockOptions = {}) {
   const board = { ...testBoard, description: options.description ?? testBoard.description };
   let lists = options.empty
     ? []
-    : [structuredClone(testList), { ...testList, id: 7, name: 'Done', position: 2, cards: [] }];
+    : [
+        { ...testList, cards: structuredClone(options.cards ?? testList.cards) },
+        { ...testList, id: 7, name: 'Done', position: 2, cards: [] },
+      ];
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
   await installCatalogMocks(page);
@@ -177,10 +189,43 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
   return requests;
 }
 
+test('mocked navigation centers the localized loading page until the board lists arrive', async ({
+  page,
+}) => {
+  await mockBoard(page);
+  const lists = holdResponse();
+  await page.route('**/api/boards/42/lists/', async (route) => {
+    await lists.pending;
+    await route.fallback();
+  });
+  const requestedLists = page.waitForRequest('**/api/boards/42/lists/');
+  await navigateToBoard(page, '/boards/42?lang=fa&theme=dark');
+  await requestedLists;
+  const status = page.getByRole('status').filter({ hasText: 'در حال بارگذاری برد…' });
+  await expect(status).toBeVisible();
+  await expect(status).toHaveCSS('font-size', '20px');
+  const loadingPage = page.getByRole('main');
+  await expect(loadingPage).toHaveAttribute('dir', 'rtl');
+  await expect(loadingPage).toHaveAttribute('data-theme', 'dark');
+  await expect(loadingPage.locator('.glass-showcase-backdrop')).toHaveCSS(
+    'background-image',
+    /gradient/,
+  );
+  const centerOffset = await status.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return Math.abs(rect.y + rect.height / 2 - window.innerHeight / 2);
+  });
+  expect(centerOffset).toBeLessThan(2);
+  lists.release();
+  await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
+  await expect(status).toHaveCount(0);
+});
+
 test('mocked API reads show server metadata, priorities, summaries, assignee and honest unavailable controls', async ({
   page,
   isMobile,
 }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 780 });
   const requests = await mockBoard(page, {
     viewOnly: true,
     sprintStatus: {
@@ -209,6 +254,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.locator('.sprint-task-card')).toContainText('High');
   const summary = page.getByRole('region', { name: 'Sprint statistics' });
   await expect(summary).toContainText('20%');
+  await expect(summary.getByText('Server', { exact: true })).toHaveCount(0);
   const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
   const timelineGradient = await timelineFill
     .locator('div')
@@ -232,7 +278,18 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
-  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const taskCard = page.locator('.sprint-task-card');
+  const cardMenu = taskCard.getByRole('button', { name: 'Actions for KB-101', exact: true });
+  await cardMenu.focus();
+  const menuBounds = await cardMenu.boundingBox();
+  if (!menuBounds) throw new Error('Expected the card actions button to have a visible position.');
+  for (const name of ['Server assignee', 'Second assignee']) {
+    const avatarBounds = await taskCard.getByTitle(name).boundingBox();
+    if (!avatarBounds) throw new Error(`Expected the card avatar for ${name} to be visible.`);
+    expect(menuBounds.x + menuBounds.width).toBeLessThan(avatarBounds.x);
+  }
+  await cardMenu.click();
+  await page.getByRole('menuitem', { name: 'Task details', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Card details' });
   await expect(details).toContainText('Server assignee');
   await expect(details).toContainText('Second assignee');
@@ -284,6 +341,87 @@ test('mocked API search, filters and clearing refetch the board and retain card 
     )
     .toBe(true);
   expect(requests.some((r) => r.path.includes('search=missing'))).toBe(true);
+});
+
+test('mocked My Work uses the assigned-card API and combines with sprint and priority', async ({
+  page,
+  isMobile,
+}) => {
+  const assignees = [...testCard.assignees, { id: 1, display_name: 'Current account' }];
+  const mine = { ...testCard, title: 'My high priority task', assignees };
+  const mineLow = {
+    ...mine,
+    id: 10002,
+    card_number: 102,
+    title: 'My low priority task',
+    priority: 'low' as const,
+  };
+  const other = { ...testCard, id: 10003, card_number: 103, title: 'Someone else’s task' };
+  const older = { ...mine, id: 10004, card_number: 104, title: 'My older task', sprint_number: 2 };
+  await mockBoard(page, { viewOnly: true, cards: [mine, mineLow, other, older] });
+
+  const assignedResponse = holdResponse();
+  let assignmentRequests = 0;
+  await page.route('**/api/boards/42/cards/?*', async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('assigned_to_me')).toBe('true');
+    expect(route.request().method()).toBe('GET');
+    assignmentRequests++;
+    if (assignmentRequests === 1) {
+      await assignedResponse.pending;
+      await route.fulfill({ status: 403, json: { detail: 'Denied' } });
+      return;
+    }
+    await route.fulfill({
+      json: [mine, mineLow, older].map((card) => ({ ...card, board_id: 42 })),
+    });
+  });
+
+  await navigateToBoard(page, '/boards/42?sprint=3');
+  const heading = page.locator('.sprint-board-heading');
+  const taskScope = page.getByRole('radiogroup', { name: 'Task scope' });
+  const activeCycle = taskScope.getByRole('radio', { name: 'Active Cycle', exact: true });
+  const myWork = taskScope.getByRole('radio', { name: 'My Work', exact: true });
+  const mineHighButton = page.getByRole('button', { name: mine.title, exact: true });
+  const mineLowButton = page.getByRole('button', { name: mineLow.title, exact: true });
+  const otherButton = page.getByRole('button', { name: other.title, exact: true });
+  await expect(otherButton).toBeVisible();
+  expect(assignmentRequests).toBe(0);
+  await expect(activeCycle).toBeChecked();
+  if (isMobile) await myWork.tap();
+  else await activeCycle.press('ArrowRight');
+  await expect(myWork).toBeChecked();
+  await expect(activeCycle).not.toBeChecked();
+  await expect(page.getByText('Loading your tasks…', { exact: true })).toBeVisible();
+  await expect(otherButton).toHaveCount(0);
+  assignedResponse.release();
+  const error = page
+    .getByRole('alert')
+    .filter({ hasText: 'Your assigned tasks could not be loaded.' });
+  await expect(error).toBeVisible();
+  await error.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(mineHighButton).toBeVisible();
+  await expect(mineLowButton).toBeVisible();
+  await expect(otherButton).toHaveCount(0);
+  await expect(page.getByRole('button', { name: older.title, exact: true })).toHaveCount(0);
+
+  await heading.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'High', exact: true }).click();
+  await expect(mineHighButton).toBeVisible();
+  await expect(mineLowButton).toHaveCount(0);
+  await expect(otherButton).toHaveCount(0);
+  expect(assignmentRequests).toBe(2);
+
+  await activeCycle.click();
+  await expect(activeCycle).toBeChecked();
+  await expect(otherButton).toBeVisible();
+  await expect(mineLowButton).toHaveCount(0);
+  await myWork.click();
+  await expect(myWork).toBeChecked();
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await expect(activeCycle).toBeChecked();
+  await expect(otherButton).toBeVisible();
+  await expect(mineLowButton).toBeVisible();
 });
 
 for (const [sprintStatus, remaining] of [
@@ -422,50 +560,81 @@ test('mocked failed search retains a list draft and labels cached rows as previo
 
 test('mocked delayed search retains useful rows while loading and never applies an obsolete response', async ({
   page,
+  isMobile,
 }) => {
   await mockBoard(page);
-  let releaseOld: () => void = () => {};
-  let finishOld: () => void = () => {};
-  const oldGate = new Promise<void>((resolve) => {
-    releaseOld = resolve;
-  });
-  const oldFinished = new Promise<void>((resolve) => {
-    finishOld = resolve;
-  });
-  let oldRequested = false;
+  const oldResponse = holdResponse();
+  const oldFinished = holdResponse();
+  const newResponse = holdResponse();
+  const doneList = { ...testList, id: 7, name: 'Done', position: 2, cards: [] };
   await page.route('**/api/boards/42/lists/?search=*', async (route) => {
-    if (new URL(route.request().url()).searchParams.get('search') === 'old') {
-      oldRequested = true;
-      await oldGate;
+    const search = new URL(route.request().url()).searchParams.get('search');
+    if (search === 'old') {
+      await oldResponse.pending;
       await route.fulfill({
         json: {
           ...testKanban,
-          lists: [{ ...testList, cards: [{ ...testCard, title: 'Obsolete response' }] }],
+          lists: [
+            { ...testList, cards: [] },
+            { ...doneList, cards: [{ ...testCard, title: 'Obsolete response' }] },
+          ],
         },
       });
-      finishOld();
+      oldFinished.release();
+    } else if (search === 'new') {
+      await newResponse.pending;
+      await route.fulfill({
+        json: {
+          ...testKanban,
+          lists: [{ ...testList, cards: [{ ...testCard, title: 'Newest response' }] }, doneList],
+        },
+      });
+    } else if (search === 'broken') {
+      await route.fulfill({ status: 400, json: { detail: 'Invalid search' } });
     } else {
-      await route.fulfill({
-        json: {
-          ...testKanban,
-          lists: [{ ...testList, cards: [{ ...testCard, title: 'Newest response' }] }],
-        },
-      });
+      await route.fallback();
     }
   });
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
+  const strip = page.getByRole('navigation', { name: 'Task statuses', exact: true });
+  const inProgress = strip.getByRole('button', { name: /^In progress/ });
+  const done = strip.getByRole('button', { name: /^Done/ });
+  if (isMobile) await done.click();
   await page.keyboard.press('Control+k');
-  await page.getByRole('searchbox').fill('old');
-  await expect.poll(() => oldRequested).toBe(true);
-  await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
+  const search = page.getByRole('searchbox');
+  const oldRequested = page.waitForRequest('**/api/boards/42/lists/?search=old');
+  await search.fill('old');
+  await oldRequested;
+  if (isMobile) await expect(done).toHaveAttribute('aria-pressed', 'true');
+  else await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible();
-  await page.getByRole('searchbox').fill('new');
+  const newRequested = page.waitForRequest('**/api/boards/42/lists/?search=new');
+  await search.fill('new');
+  await newRequested;
+  if (isMobile) await expect(done).toHaveAttribute('aria-pressed', 'true');
+  newResponse.release();
   await expect(page.getByRole('button', { name: 'Newest response', exact: true })).toBeVisible();
-  releaseOld();
-  await oldFinished;
+  if (isMobile) await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+  oldResponse.release();
+  await oldFinished.pending;
   await expect(page.getByRole('button', { name: 'Obsolete response', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Newest response', exact: true })).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
+  if (isMobile) {
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await done.click();
+    await search.fill('broken');
+    await expect(page.getByText('Previous results', { exact: true })).toBeVisible();
+    await expect(done).toHaveAttribute('aria-pressed', 'true');
+    await search.fill('missing');
+    await expect(page.getByText(/0 matching tasks/)).toBeVisible();
+    await expect(done).toHaveAttribute('aria-pressed', 'true');
+    await search.clear();
+    await expect(inProgress).toContainText('1');
+    await expect(done).toHaveAttribute('aria-pressed', 'true');
+  }
 });
 
 async function refetchStaleBoard(page: Page) {

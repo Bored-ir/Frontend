@@ -9,7 +9,7 @@ import { ProfilePage } from './ProfilePage';
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
 });
 
 afterEach(() => {
@@ -68,7 +68,7 @@ test('loads authenticated profile data and exposes resume view and download URLs
   expect(screen.getByRole('complementary', { name: 'Main navigation' }).parentElement).toHaveClass(
     'profile-page-sidebar-shell',
   );
-  expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/overview');
+  expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/home');
   expect(screen.getByRole('link', { name: 'My Boards' })).toHaveAttribute('href', '/boards');
   expect(screen.getByRole('link', { name: 'Workspaces' })).toHaveAttribute('href', '/workspaces');
   expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');

@@ -110,7 +110,7 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     await expect(page).toHaveURL(/\/boards$/);
     expect(await page.evaluate(() => localStorage.getItem('karboard:favorites:v1:1'))).toBe('[]');
   });
-  test('theme, Persian RTL, keyboard dialogs, responsive overflow and reload session gate', async ({
+  test('theme, Persian RTL, keyboard dialogs, responsive overflow and reload session restoration', async ({
     page,
   }) => {
     await installCatalogMocks(page);
@@ -143,7 +143,10 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
       );
     }
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'ورود به کاربورد', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'فضاهای کاری', exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page).toHaveURL('/workspaces');
   });
   test('overview exposes partial statistics, bounded activity and archived boards honestly', async ({
     page,

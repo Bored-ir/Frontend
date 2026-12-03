@@ -29,11 +29,7 @@ function readLanguage(): Language {
 }
 export function CatalogApp() {
   const session = useSession();
-  if (session.status !== 'authenticated') {
-    const language = readLanguage();
-    const expired = session.status === 'expired';
-    return <SessionGate language={language} expired={expired} />;
-  }
+  if (session.status !== 'authenticated') return <SessionGate language={readLanguage()} />;
   return (
     <FavoritesProvider key={session.revision} accountId={session.accountId}>
       <ToastProvider>
@@ -96,12 +92,14 @@ function AuthenticatedShell() {
   async function signOut() {
     if (loggingOut) return;
     setLoggingOut(true);
+    const { revision } = getSession();
+    let destination = '/login';
     try {
       await logout();
-      navigate('/login');
     } catch {
-      navigate('/login?logout=unconfirmed');
+      destination = '/login?logout=unconfirmed';
     }
+    if (getSession().revision === revision + 1) navigate(destination);
   }
   function openBoard(workspace?: number) {
     setBoardWorkspace(workspace);
@@ -186,7 +184,7 @@ function AuthenticatedShell() {
       <div className="catalog-shell-layout">
         <div className="catalog-shell-sidebar">{sidebar}</div>
         <div className="catalog-shell-column">
-          <div className="catalog-shell-topbar">
+          <div className="app-header-slot">
             <Button
               className="catalog-shell-mobile-navigation"
               variant="ghost"

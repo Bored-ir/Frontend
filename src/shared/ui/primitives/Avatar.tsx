@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import { useState, type HTMLAttributes } from 'react';
 
 import { cn } from '../../lib/cn';
 import { PlusIcon } from './icons';
@@ -24,6 +24,7 @@ function initials(name: string): string {
 }
 
 export function Avatar({ name, src, size = 'md', className, ...props }: AvatarProps) {
+  const [failedSrc, setFailedSrc] = useState<string>();
   return (
     <span
       title={name}
@@ -34,8 +35,13 @@ export function Avatar({ name, src, size = 'md', className, ...props }: AvatarPr
       )}
       {...props}
     >
-      {src ? (
-        <img src={src} alt="" className="size-full object-cover" />
+      {src && src !== failedSrc ? (
+        <img
+          src={src}
+          alt=""
+          className="size-full object-cover"
+          onError={() => setFailedSrc(src)}
+        />
       ) : (
         <span aria-hidden>{initials(name)}</span>
       )}

@@ -115,9 +115,8 @@ test('mocked direct board URL keeps its ID through login and opens Kanban', asyn
   const state = await installCatalogMocks(page);
   state.boards[0] = { ...boardDetail, id: 4 };
   await page.goto('/boards/4');
-  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
-  expect(state.requests).toEqual([]);
-  await page.getByRole('link', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F4');
+  expect(state.requests).toEqual(['/api/accounts/refresh/']);
   await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
@@ -183,10 +182,18 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
   );
   await loginToCatalog(page, '/boards/21');
   await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
-  if (isMobile) await page.getByRole('button', { name: 'Toggle search' }).click();
+  const header = page.locator('.app-header');
+  const headerSize = () => header.evaluate((node) => [node.clientWidth, node.clientHeight]);
+  const boardHeaderSize = await headerSize();
   const search = page.getByRole('searchbox');
-  const ai = page.getByRole('button', { name: 'AI', exact: true });
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Toggle search' }).click();
+    await expect(search).toBeFocused();
+  }
+  const ai = search.locator('..').getByRole('button', { name: 'AI', exact: true });
   await expect(ai).toHaveAttribute('aria-pressed', 'false');
+  await expect(ai).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(ai).toHaveCSS('border-inline-start-width', '0px');
   await search.fill('performance');
   await expect(page.getByRole('button', { name: 'Keyword result', exact: true })).toBeVisible();
   expect(requests.at(-1)?.get('search')).toBe('performance');
@@ -194,6 +201,8 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await ai.click();
   await expect(ai).toHaveAttribute('aria-pressed', 'true');
+  await expect(ai).toHaveCSS('text-decoration-line', 'underline');
+  await expect(ai).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByRole('button', { name: 'Related card', exact: true })).toBeVisible();
   expect(requests.at(-1)?.get('use_embedding')).toBe('true');
 
@@ -214,6 +223,7 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await page.getByRole('link', { name: 'KarBoard', exact: true }).click();
   await expect(page).toHaveURL('/home');
+  await expect.poll(headerSize).toEqual(boardHeaderSize);
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
@@ -284,7 +294,7 @@ test('mocked board workspace navigation, profile and logout reuse the app sessio
   await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den%26sprint%3D3');
   expect(state.requests).toContain('/api/accounts/logout/');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Log in to KarBoard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await expect(page.locator('.sprint-board')).toHaveCount(0);
 });
 
@@ -294,6 +304,22 @@ test('mocked board locale survives navigation and failed logout reports local si
 }) => {
   await installCatalogMocks(page);
   await loginToCatalog(page, '/boards/21');
+  const sidebar = page.locator(isMobile ? '.sprint-navigation-drawer' : '.sprint-navigation-slot');
+  const edgeOffset = (edge: 'left' | 'right') =>
+    sidebar.evaluate((element, edge) => {
+      const rect = element.getBoundingClientRect();
+      return Math.abs(edge === 'left' ? rect.left : window.innerWidth - rect.right);
+    }, edge);
+  if (isMobile)
+    await page
+      .locator('.sprint-bottom-navigation')
+      .getByRole('button', { name: 'More', exact: true })
+      .click();
+  await expect.poll(() => edgeOffset('left')).toBeLessThan(1);
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(sidebar).toHaveCount(0);
+  }
   await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
   await expect(page).toHaveURL('/boards/21?sprint=3&lang=fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -305,6 +331,7 @@ test('mocked board locale survives navigation and failed logout reports local si
       .locator('.sprint-topbar')
       .getByRole('button', { name: 'باز کردن ناوبری', exact: true })
       .click();
+  await expect.poll(() => edgeOffset('right')).toBeLessThan(1);
   await page
     .locator('.sprint-sidebar')
     .getByRole('button', { name: 'منوی حساب کاربری', exact: true })

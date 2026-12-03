@@ -3,9 +3,10 @@
 The implemented path is `index.html` → `src/main.tsx` → `ApiProvider` → `App`. The lightweight
 history router retains all auth/UI-kit routes and adds `/home`, `/workspaces`, `/boards`,
 `/boards/starred`, `/workspaces/:id` and `/boards/:id`. Static routes precede validated numeric IDs.
-Navigation within the authenticated app uses pushState/popstate, including query-only filters, to
-preserve the memory-only JWT session. Reloading a private route presents a login gate with a validated
-internal return destination. Normal product routes use the API and never fall back to fixtures.
+Navigation within the authenticated app uses pushState/popstate, including query-only filters.
+At startup the shared HTTP client attempts to restore the memory-only access token using the
+HttpOnly refresh cookie. Private routes wait, then either load in place or redirect to login with a
+validated internal return destination. Normal product routes use the API and never fall back to fixtures.
 
 `app/layouts/CatalogApp` owns the shared shell, navigation, responsive sidebar dialog, profile dialog,
 creation flows, theme/language and route composition. Home retains its existing glass identity;
@@ -185,9 +186,10 @@ the board's existing sidebar/topbar. Home uses in-app /home navigation, logout r
 and locale persists across navigation. There is one session/cache/HTTP implementation. Demo retains
 its sample profile and local state. See [API gaps](api-gaps.md).
 
-The shared session boundary owns memory-only access/refresh tokens. Login, catalog and Sprint Board
-observe the same session revision; explicit login/logout/account changes cancel/remove private
-queries and reset mutation cache. Both `meta.private` board queries and `private`-prefixed catalog
+The shared session boundary owns the access token in memory. The browser manages the refresh cookie.
+Login, catalog and Sprint Board observe the same session revision. Login, logout and account changes
+cancel and remove private queries and reset the mutation cache. Both `meta.private` board queries
+and `private`-prefixed catalog
 queries are cleared. Public cached data is retained. Protected 401 responses coordinate one refresh
 and one retry; rejected refresh or a second 401 expires the session. A 403 retains authentication.
 The transport preserves board `ApiError` classification and auth/catalog `ApiHttpError` compatibility,

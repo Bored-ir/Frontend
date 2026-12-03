@@ -8,7 +8,6 @@ import { tr, type Language } from '../../../shared/config/locale';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { useNotifications } from '../hooks/useNotifications';
 import { NotificationRow } from './NotificationRow';
-import { useToast } from '../../../shared/ui/feedback/toast-context';
 import type { UiSurface } from '../../../shared/ui/glass';
 
 export function NotificationPopover({
@@ -23,31 +22,8 @@ export function NotificationPopover({
   const panel = useRef<HTMLDivElement>(null);
   const panelStyle = useAnchoredPanel(open, root, panel, 'end');
   const popup = usePopup(open, root, panel, setOpen, 'button');
-  const data = useNotifications(true);
-  const toast = useToast();
+  const data = useNotifications(language, true);
   const unreadLabel = `${data.unread} ${tr(language, 'unread', 'خوانده‌نشده')}`;
-  const action = async (
-    item: Parameters<typeof NotificationRow>[0]['item'],
-    kind: 'accept' | 'reject',
-  ) => {
-    if (item.invitation_id === null) return;
-    try {
-      await data.invitation.mutateAsync({ id: item.invitation_id, action: kind });
-      toast.push({
-        title: tr(
-          language,
-          kind === 'accept' ? 'Invitation accepted' : 'Invitation rejected',
-          kind === 'accept' ? 'دعوت‌نامه پذیرفته شد' : 'دعوت‌نامه رد شد',
-        ),
-        tone: 'success',
-      });
-    } catch {
-      toast.push({
-        title: tr(language, 'Unable to update invitation', 'به‌روزرسانی دعوت‌نامه ممکن نبود'),
-        tone: 'error',
-      });
-    }
-  };
   return (
     <div ref={root} className="relative inline-flex">
       <Button
@@ -121,21 +97,9 @@ export function NotificationPopover({
                     item={item}
                     language={language}
                     compact
-                    onRead={(entry) => {
-                      if (entry.read_at !== null) return;
-                      data.markRead.mutate(entry.id, {
-                        onError: () =>
-                          toast.push({
-                            title: tr(
-                              language,
-                              'Unable to mark notification as read',
-                              'علامت‌گذاری اعلان به‌عنوان خوانده‌شده ممکن نبود',
-                            ),
-                            tone: 'error',
-                          }),
-                      });
-                    }}
-                    onInvitation={(entry, kind) => void action(entry, kind)}
+                    onRead={data.markRead}
+                    onInvitation={data.updateInvitation}
+                    {...data.invitationState(item)}
                   />
                 ))}
               </div>

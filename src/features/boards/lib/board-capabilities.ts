@@ -2,6 +2,7 @@
 export function boardCapabilities(mode: 'api' | 'demo', manageable = false, archived = false) {
   const management = mode === 'demo' || (manageable && !archived);
   return {
+    inviteMembers: mode === 'api' && management,
     taskWrites: management,
     taskCompletion: management,
     listWrites: management,
@@ -10,7 +11,6 @@ export function boardCapabilities(mode: 'api' | 'demo', manageable = false, arch
     checklistToggle: true,
     comments: true,
     commentModeration: management,
-    myWork: mode === 'demo',
   };
 }
 export type BoardCapabilities = ReturnType<typeof boardCapabilities>;

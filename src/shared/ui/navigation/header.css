@@ -1,3 +1,20 @@
+.app-header-slot {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+.app-header-slot > .app-header {
+  flex: 1;
+  min-inline-size: 0;
+}
+@media (max-width: 767px) {
+  .app-header-slot {
+    padding: 0.5rem;
+  }
+}
 .app-header {
   display: flex;
   align-items: center;
@@ -106,6 +123,9 @@
   background: color-mix(in srgb, var(--kb-primary-soft) 18%, var(--kb-surface));
 }
 @media (max-width: 640px) {
+  .app-header-slot > .app-header {
+    min-block-size: 3.625rem;
+  }
   .app-header {
     min-block-size: auto;
     flex-wrap: wrap;

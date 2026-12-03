@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -18,6 +18,13 @@ type Props = {
   onDateChange: (date: string) => void;
   onFormChange: <K extends keyof DailyEffortForm>(key: K, value: DailyEffortForm[K]) => void;
   onSave: () => 'saved' | 'values' | 'description';
+  server?: {
+    dateControl: ReactNode;
+    feedback: ReactNode;
+    unavailable: boolean;
+    busy: boolean;
+    readOnly: boolean;
+  };
 };
 
 export function BurndownDailyEffort({
@@ -32,11 +39,13 @@ export function BurndownDailyEffort({
   onDateChange,
   onFormChange,
   onSave,
+  server,
 }: Props) {
   const [error, setError] = useState<'values' | 'description' | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canEdit || !canSubmit || server?.busy) return;
     const result = onSave();
     setError(result === 'saved' ? null : result);
   }
@@ -45,28 +54,32 @@ export function BurndownDailyEffort({
     <section className={`${glassPanelClass} burndown-daily-effort min-w-0 rounded-card p-4 sm:p-5`}>
       <h2 className="mb-3 text-sm font-semibold text-text">{copy.dailyEffort}</h2>
       <form className="burndown-daily-effort__form" onSubmit={submit}>
-        <TextInput
-          label={copy.cycleDay}
-          type="date"
-          value={form.date}
-          min={minDate}
-          max={maxDate}
-          surface="glass"
-          containerClassName="max-w-none"
-          onChange={(event) => onDateChange(event.target.value)}
-        />
+        {server ? (
+          server.dateControl
+        ) : (
+          <TextInput
+            label={copy.cycleDay}
+            type="date"
+            value={form.date}
+            min={minDate}
+            max={maxDate}
+            surface="glass"
+            containerClassName="max-w-none"
+            onChange={(event) => onDateChange(event.target.value)}
+          />
+        )}
         <div className="grid min-w-0 grid-cols-2 gap-2">
           <div className="burndown-point-field" dir={language === 'fa' ? 'rtl' : 'ltr'}>
             <TextInput
               label={copy.actualPoints}
               id="burndown-done-points"
               aria-describedby="burndown-done-unit"
-              type="number"
+              type={server ? 'text' : 'number'}
               min="0"
               step="0.01"
-              inputMode="decimal"
+              inputMode={server ? 'numeric' : 'decimal'}
               value={form.actualPoints}
-              disabled={!canEdit}
+              disabled={!canEdit || server?.busy || server?.unavailable}
               surface="glass"
               containerClassName="max-w-none"
               className="burndown-point-input"
@@ -81,12 +94,12 @@ export function BurndownDailyEffort({
               label={copy.estimatedPoints}
               id="burndown-estimated-points"
               aria-describedby="burndown-estimated-unit"
-              type="number"
+              type={server ? 'text' : 'number'}
               min="0"
               step="0.01"
-              inputMode="decimal"
+              inputMode={server ? 'numeric' : 'decimal'}
               value={form.estimatedPoints}
-              disabled={!canEdit}
+              disabled={!canEdit || server?.busy || server?.unavailable}
               surface="glass"
               containerClassName="max-w-none"
               className="burndown-point-input"
@@ -102,7 +115,9 @@ export function BurndownDailyEffort({
           placeholder={copy.descriptionPlaceholder}
           rows={3}
           value={form.description}
-          disabled={!canEdit}
+          dir="auto"
+          maxLength={server ? 10000 : undefined}
+          disabled={!canEdit || server?.busy || server?.unavailable}
           surface="glass"
           containerClassName="max-w-none"
           className="burndown-daily-effort__description"
@@ -113,12 +128,18 @@ export function BurndownDailyEffort({
             {error === 'values' ? copy.validation : copy.requiredDescription}
           </p>
         ) : null}
-        <Button type="submit" size="sm" className="w-full" disabled={!canEdit || !canSubmit}>
+        {server?.feedback}
+        <Button
+          type="submit"
+          size="sm"
+          className="w-full"
+          disabled={!canEdit || !canSubmit || server?.busy || server?.unavailable}
+        >
           {hasExistingRecord ? copy.updateDailyLog : copy.recordDailyLog}
         </Button>
-        {!canEdit ? (
+        {(server ? server.readOnly : !canEdit) ? (
           <p className="text-xs text-text-muted" role="note">
-            {copy.view}
+            {server ? copy.readOnly : copy.view}
           </p>
         ) : null}
       </form>

@@ -224,3 +224,29 @@ test('passes the selected sprint to status only and validates the response sprin
     query: { search: 'task' },
   });
 });
+
+test.each([
+  '',
+  '0912345678',
+  '091234567890',
+  '08123456789',
+  '+989123456789',
+  '09 123456789',
+  '۰۹۱۲۳۴۵۶۷۸۹',
+  '09123456789\n',
+])('rejects an unsupported invitation phone %j before any request', async (phone) => {
+  const request = vi.spyOn(http, 'apiRequest');
+  await expect(boardApi.invite(42, phone)).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+});
+
+test('sends only the validated phone and parses a pending invitation', async () => {
+  const result = { invitation_id: 12, status: 'pending' };
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(result);
+  await expect(boardApi.invite(42, '09123456789')).resolves.toEqual(result);
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/boards/42/invitations/', {
+    auth: 'protected',
+    method: 'POST',
+    body: { phone_number: '09123456789' },
+  });
+});

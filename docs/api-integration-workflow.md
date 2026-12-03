@@ -8,9 +8,9 @@ states and cannot establish current endpoint availability or live compatibility.
    Record ambiguity rather than guessing identities or treating optional data as zero.
 2. Validate unknown responses in feature schemas; tolerate additive fields, reject malformed known
    fields and use strict write schemas. Map DTOs to typed presentation models once.
-3. Use shared apiRequest and the existing memory-only session. Login establishes tokens; protected
-   401 refreshes once, 403 remains a denial, logout clears this account. Never inject a second token
-   provider or persist credentials. Public calls remain unauthenticated.
+3. Use shared `apiRequest` and the memory-only access token. Startup and protected 401s use the
+   HttpOnly refresh cookie. A 403 remains a permission denial, and logout clears the local account
+   state and asks the backend to revoke the cookie. Public calls omit the bearer token.
 4. Use the single ApiProvider QueryClient. Feature keys include session, board and filters. Forward
    AbortSignals; clear private queries/mutations on account transitions and key private UI state.
 5. Gate each action through board capabilities and preserve permission checks in controllers as

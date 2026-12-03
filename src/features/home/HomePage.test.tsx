@@ -9,7 +9,7 @@ import { dashboard, recents, profile, workspaceList } from '../../../tests/fixtu
 let client: QueryClient;
 beforeEach(() => {
   localStorage.clear();
-  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  establishSession('synthetic-access');
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   vi.stubGlobal(
     'fetch',

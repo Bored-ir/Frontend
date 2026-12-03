@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  establishSession({ access: 'synthetic-access', refresh: '' });
+  establishSession('synthetic-access');
 });
 
 test('loads member profile, protected files and shared board icons from the API', async () => {
@@ -60,7 +60,7 @@ test('loads member profile, protected files and shared board icons from the API'
   expect(sidebar).toHaveAttribute('data-variant', 'glass');
   expect(sidebar).toHaveClass('profile-page-sidebar');
   expect(sidebar.parentElement).toHaveClass('profile-page-sidebar-shell');
-  for (const label of ['Overview', 'My Boards', 'Workspaces', 'Profile']) {
+  for (const label of ['Home', 'My Boards', 'Workspaces', 'Profile']) {
     expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
   }
   for (const label of ['Reports', 'Team', 'Calendar']) {

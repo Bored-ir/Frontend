@@ -58,6 +58,7 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await (
     isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
   ).click();
+  await expect(status).toHaveText(isMobile ? 'Release preparation' : 'To Do');
   await create.getByLabel('Task summary').fill('Task in another list');
   await status.click();
   const todo = create.getByRole('option', { name: 'To Do', exact: true });
@@ -73,6 +74,58 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(page.getByRole('button', { name: 'Task in another list', exact: true })).toHaveCount(
     0,
   );
+});
+
+test('search reveals the matching mobile status without taking focus or overriding later tab choices', async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 780 });
+  await openBoard(page);
+  const strip = page.getByRole('navigation', { name: 'Task statuses', exact: true });
+  const inProgress = strip.getByRole('button', { name: /^In Progress/ });
+  const task = page.getByRole('button', { name: 'Design onboarding flow', exact: true });
+  if (isMobile) {
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toHaveCount(0);
+    await strip.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+  }
+
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('searchbox', { name: 'Search board tasks', exact: true });
+  await search.fill('Design onboarding flow');
+  await expect(task).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
+
+  if (isMobile) {
+    const todo = strip.getByRole('button', { name: /^To Do/ });
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBe(0);
+    await inProgress.click();
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toHaveCount(0);
+    await search.fill('middleware');
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.fill('Database');
+    await expect(strip.getByRole('button', { name: /^Review/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await inProgress.click();
+    await search.fill('No matching task');
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.clear();
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.fill('Design onboarding flow');
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toBeVisible();
+  } else {
+    await expect(strip).toBeHidden();
+    await expect(page.getByRole('region', { name: 'In Progress', exact: true })).toBeVisible();
+  }
 });
 
 test('card details, checklist, comments, task movement and sidebar dismissal', async ({

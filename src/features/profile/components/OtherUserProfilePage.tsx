@@ -2,8 +2,8 @@ import { ApiHttpError } from '../../../shared/api/http';
 import { useSession } from '../../../shared/api/session';
 import { InlineAlert } from '../../../shared/ui/feedback/InlineAlert';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { mockProfile } from '../api/mock-profile';
-import { mapSharedMemberProfile, useSharedMemberProfile } from '../profile';
+import { mapProfile, mapSharedMemberProfile, useProfile, useSharedMemberProfile } from '../profile';
+import type { UserProfile } from '../types/profile';
 
 import { ProfileDetailsCard } from './ProfileDetailsCard';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
@@ -15,12 +15,25 @@ type OtherUserProfilePageProps = {
   userId: string;
 };
 
+const emptyCurrentProfile: UserProfile = {
+  fullName: 'Account',
+  bio: '',
+  skills: [],
+  memberSince: '',
+  phoneNumber: '',
+  resume: null,
+};
+
 export function OtherUserProfilePage({ userId }: OtherUserProfilePageProps) {
   const session = useSession();
+  const currentProfileQuery = useProfile();
   const memberQuery = useSharedMemberProfile(userId);
   const member = memberQuery.data ? mapSharedMemberProfile(memberQuery.data) : null;
+  const currentProfile = currentProfileQuery.data
+    ? mapProfile(currentProfileQuery.data)
+    : emptyCurrentProfile;
   return (
-    <ProfilePageLayout sidebarProfile={mockProfile}>
+    <ProfilePageLayout sidebarProfile={currentProfile}>
       <OtherProfileContent
         sessionStatus={session.status}
         isPending={memberQuery.isPending}
@@ -105,7 +118,7 @@ function OtherProfileContent({
       </InlineAlert>
     );
 
-  const { profile, sharedBoards } = member;
+  const { profile, publicBoards, sharedBoards } = member;
   return (
     <>
       <ProfileIdentityCard profile={profile} authenticatedAvatar />
@@ -117,6 +130,20 @@ function OtherProfileContent({
           {t('Profile')}
         </h2>
         <ProfileDetailsCard profile={profile} authenticatedFiles />
+      </section>
+      <section aria-labelledby="public-boards-heading" className="space-y-2.5">
+        <div>
+          <h2
+            id="public-boards-heading"
+            className="text-lg font-semibold tracking-tight text-text sm:text-xl"
+          >
+            {t('Public Boards')}
+          </h2>
+          <p className="mt-0.5 text-xs text-text-muted sm:text-sm">
+            {t('Public boards by {name}', { name: profile.fullName })}
+          </p>
+        </div>
+        <SharedBoardsCard boards={publicBoards} emptyMessage={t('No public boards yet.')} />
       </section>
       <section aria-labelledby="shared-boards-heading" className="space-y-2.5">
         <div>
