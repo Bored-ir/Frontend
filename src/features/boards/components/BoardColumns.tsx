@@ -31,6 +31,7 @@ type Props = {
   people: TaskPerson[];
   selectedId: string | null;
   activeColumnId: string;
+  searchReveal: { columnId: string; query: string } | undefined;
   locale: BoardLocale;
   onActiveColumnChange: (id: string) => void;
   onSelect: (task: SprintTask) => void;
@@ -57,6 +58,7 @@ export function BoardColumns({
   people,
   selectedId,
   activeColumnId,
+  searchReveal,
   locale,
   onActiveColumnChange,
   onSelect,
@@ -88,6 +90,9 @@ export function BoardColumns({
               index={index}
               count={tasks.filter((task) => task.columnId === column.id).length}
               active={column.id === activeColumnId}
+              revealForSearch={
+                column.id === searchReveal?.columnId ? searchReveal.query : undefined
+              }
               locale={locale}
               disabled={mutationPending || !canManageLists}
               taskDropDisabled={mutationPending || !canManageTasks}

@@ -35,7 +35,14 @@ export function CardMembers({
     const byId = new Map<string, TaskPerson>();
     for (const person of people) byId.set(person.id, person);
     for (const member of roster?.members ?? []) {
-      byId.set(member.id, { id: member.id, backendId: Number(member.id), name: member.name });
+      const existing = byId.get(member.id);
+      const src = member.src ?? existing?.src;
+      byId.set(member.id, {
+        id: member.id,
+        backendId: existing?.backendId ?? Number(member.id),
+        name: member.name,
+        ...(src ? { src } : {}),
+      });
     }
     return [...byId.values()];
   })();

@@ -13,13 +13,13 @@ export function SprintAccessIcon({ mode }: SprintAccessIconProps) {
   return <BurndownEditAccessIcon className="size-4" />;
 }
 
-export function CsvIcon() {
+export function CsvIcon({ className = 'burndown-export-icon' }: { className?: string } = {}) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
-      className="burndown-export-icon"
+      className={className}
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"

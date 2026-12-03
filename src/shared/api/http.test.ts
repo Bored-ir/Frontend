@@ -14,10 +14,7 @@ afterEach(() => {
 });
 
 function login() {
-  establishSession({
-    access: 'synthetic-access',
-    refresh: 'synthetic-refresh',
-  });
+  establishSession('synthetic-access');
 }
 
 function response(body = '{}', status = 200) {
@@ -25,6 +22,34 @@ function response(body = '{}', status = 200) {
   fetchMock.mockImplementation(async () => new Response(status === 204 ? null : body, { status }));
   vi.stubGlobal('fetch', fetchMock);
 }
+
+test('startup shares one refresh and blocks protected requests until it restores the session', async () => {
+  vi.resetModules();
+  const { apiRequest, restoreSession } = await import('./http');
+  const { getSession } = await import('./session');
+  let finishRefresh: (response: Response) => void = () => {};
+  const pendingRefresh = new Promise<Response>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockReturnValueOnce(pendingRefresh);
+  fetch.mockImplementation(async () => Response.json({ boards: [] }));
+  vi.stubGlobal('fetch', fetch);
+
+  const startup = restoreSession();
+  const protectedRequest = apiRequest('/api/boards/', { auth: 'protected' });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0]?.[0]).toBe('/api/accounts/refresh/');
+  expect(getSession().status).toBe('restoring');
+
+  finishRefresh(Response.json({ access: 'restored-access' }));
+  await expect(protectedRequest).resolves.toEqual({ boards: [] });
+  await startup;
+  await restoreSession();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer restored-access',
+  );
+});
 
 test('resolves public origin configuration and rejects credentials or unsupported URLs', () => {
   expect(resolveApiBaseUrl('')).toBe('');
@@ -124,7 +149,7 @@ test('rejects invalid success JSON and network errors', async () => {
   await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
 });
 
-test('simultaneous unauthorized reads share cookie refresh and retry only once', async () => {
+test('simultaneous unauthorized reads share refresh and retry only once', async () => {
   login();
 
   let refreshes = 0;
@@ -132,11 +157,13 @@ test('simultaneous unauthorized reads share cookie refresh and retry only once',
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes('/refresh/')) {
       refreshes += 1;
+
+      expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
       expect(init?.body).toBeUndefined();
-      expect(init).toMatchObject({ credentials: 'include', method: 'POST' });
-      return Response.json({
-        access: 'new-synthetic-access',
-      });
+      expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+      expect(new Headers(init?.headers).has('Content-Type')).toBe(false);
+
+      return Response.json({ access: 'new-synthetic-access' });
     }
 
     return new Headers(init?.headers).get('Authorization') === 'Bearer new-synthetic-access'
@@ -261,10 +288,7 @@ test('rejects responses from an old account without replacing the new session', 
 
   const request = apiRequest('/api/test/', { auth: 'protected' });
 
-  establishSession({
-    access: 'different-account',
-    refresh: 'different-refresh',
-  });
+  establishSession('different-account');
 
   finish?.(Response.json({ private: 'old' }));
 
@@ -273,4 +297,65 @@ test('rejects responses from an old account without replacing the new session', 
   });
 
   expect(getAccessToken()).toBe('different-account');
+});
+
+test('downloads authenticated CSV after refresh with original bytes and keeps JSON and empty responses', async () => {
+  login();
+  const bytes = new TextEncoder().encode(
+    '\ufeffDate,Member,Estimated,Done,Description\r\n2026-11-25,Sara,,0,\r\n',
+  );
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  fetch.mockResolvedValueOnce(Response.json({ detail: 'Expired' }, { status: 401 }));
+  fetch.mockResolvedValueOnce(Response.json({ access: 'renewed' }));
+  fetch.mockResolvedValueOnce(
+    new Response(bytes, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } }),
+  );
+  fetch.mockResolvedValueOnce(Response.json({ ok: true }));
+  fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  const path = '/api/burndown/boards/3/export.csv';
+  const result = await apiRequest(path, {
+    auth: 'protected',
+    response: 'csv',
+    query: { sprint_number: 2, member_id: 5 },
+  });
+  if (!(result instanceof Blob)) throw new Error('Expected a CSV blob');
+  expect(result.type).toBe('text/csv;charset=utf-8');
+  const downloaded = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(reader.error);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(result);
+  });
+  expect(Array.from(new Uint8Array(downloaded))).toEqual(Array.from(bytes));
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    path + '?sprint_number=2&member_id=5',
+    '/api/accounts/refresh/',
+    path + '?sprint_number=2&member_id=5',
+  ]);
+  expect(new Headers(fetch.mock.calls[2]?.[1]?.headers).get('Accept')).toBe(
+    'text/csv, application/json',
+  );
+  await expect(apiRequest('/api/test/', { auth: 'protected' })).resolves.toEqual({ ok: true });
+  await expect(
+    apiRequest('/api/test/', { auth: 'protected', method: 'DELETE' }),
+  ).resolves.toBeUndefined();
+});
+
+test('preserves JSON denial, aborts stale CSV downloads and rejects an unexpected success MIME type', async () => {
+  login();
+  const path = '/api/burndown/boards/3/export.csv';
+  const options = { auth: 'protected', response: 'csv' } as const;
+  response('{"detail":"Burndown is disabled"}', 403);
+  await expect(apiRequest(path, options)).rejects.toMatchObject({
+    status: 403,
+    body: { detail: 'Burndown is disabled' },
+  });
+  response('{"detail":"Not CSV"}');
+  await expect(apiRequest(path, options)).rejects.toMatchObject({ kind: 'invalid-response' });
+  const controller = new AbortController();
+  const request = apiRequest(path, { ...options, signal: controller.signal });
+  controller.abort();
+  await expect(request).rejects.toMatchObject({ name: 'AbortError' });
 });

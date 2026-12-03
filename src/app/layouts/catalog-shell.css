@@ -5,20 +5,6 @@
   background: var(--kb-bg);
 }
 
-.catalog-shell-topbar {
-  position: relative;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-}
-
-.catalog-shell-topbar .app-header {
-  min-inline-size: 0;
-  flex: 1;
-}
-
 .catalog-shell-layout {
   position: relative;
   z-index: 1;
@@ -31,7 +17,8 @@
   position: sticky;
   inset-block-start: 0;
   block-size: 100dvh;
-  flex: 0 0 16.5rem;
+  flex: none;
+  inline-size: var(--kb-app-sidebar-width);
   padding-inline-start: 1rem;
   padding-block: 0.75rem;
 }
@@ -77,10 +64,6 @@
 }
 
 @media (max-width: 767px) {
-  .catalog-shell-topbar {
-    padding: 0.5rem;
-  }
-
   .catalog-shell-mobile-navigation {
     display: inline-flex;
   }

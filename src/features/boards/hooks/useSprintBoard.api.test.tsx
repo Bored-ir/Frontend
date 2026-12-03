@@ -21,7 +21,7 @@ import {
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
 const cleanups: Array<() => void> = [];
-beforeEach(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+beforeEach(() => establishSession('synthetic-access'));
 afterEach(() => {
   cleanups.forEach((stop) => stop());
   clients.forEach((client) => client.clear());
@@ -246,7 +246,7 @@ test('roster observers never reuse a previous board or account and ignore a late
   observer.rerender({ id: 43 });
   expect(observer.result.current.data).toBeUndefined();
   const oldScope = getSessionSnapshot();
-  act(() => establishSession({ access: 'next-account', refresh: '' }));
+  act(() => establishSession('next-account'));
   expect(observer.result.current.data).toBeUndefined();
   observer.rerender({ id: 42 });
   await act(async () => {

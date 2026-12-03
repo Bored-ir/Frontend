@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!deploy/
+deploy/*
+!deploy/nginx.conf
+!dist/
+!dist/**

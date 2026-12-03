@@ -20,6 +20,7 @@ export const boardCopy = {
     filter: 'Filter',
     sort: 'Sort by: Manual',
     allPriorities: 'All priorities',
+    taskScope: 'Task scope',
     myWork: 'My Work',
     progress: 'Sprint progress',
     capacity: 'Story points & capacity',
@@ -63,6 +64,7 @@ export const boardCopy = {
     filter: 'فیلتر',
     sort: 'ترتیب: دستی',
     allPriorities: 'همهٔ اولویت‌ها',
+    taskScope: 'محدودهٔ وظایف',
     myWork: 'کارهای من',
     progress: 'پیشرفت اسپرینت',
     capacity: 'امتیاز و ظرفیت',
@@ -86,6 +88,22 @@ export const boardCopy = {
     listRequired: 'نام فهرست را وارد کنید.',
   },
 };
+
+export const sprintPageLabels = {
+  en: {
+    board: 'Sprint Board',
+    retrospective: 'Retrospective',
+    burndown: 'Burndown Chart',
+    logs: 'Activity Logs',
+  },
+  fa: {
+    board: 'برد اسپرینت',
+    retrospective: 'بازنگری اسپرینت',
+    burndown: 'نمودار فرسایش',
+    logs: 'گزارش فعالیت‌ها',
+  },
+};
+
 export function categoryClass(category: string): string {
   if (['Frontend', 'Backend', 'Core'].includes(category)) return 'sprint-tag-purple';
   if (['Security', 'QA'].includes(category)) return 'sprint-tag-rose';

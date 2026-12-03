@@ -66,6 +66,7 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await (
     isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
   ).click();
+  await expect(status).toHaveText(isMobile ? 'Release preparation' : 'To Do');
   await create.getByLabel('Task summary').fill('Task in another list');
   await status.click();
   const todo = create.getByRole('option', { name: 'To Do', exact: true });
@@ -83,7 +84,59 @@ test('local prototype creates ordered lists and tasks with validation and resets
   );
 });
 
-test('docked details, checklist, comments, task movement and sidebar dismissal', async ({
+test('search reveals the matching mobile status without taking focus or overriding later tab choices', async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 780 });
+  await openBoard(page);
+  const strip = page.getByRole('navigation', { name: 'Task statuses', exact: true });
+  const inProgress = strip.getByRole('button', { name: /^In Progress/ });
+  const task = page.getByRole('button', { name: 'Design onboarding flow', exact: true });
+  if (isMobile) {
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toHaveCount(0);
+    await strip.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+  }
+
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('searchbox', { name: 'Search board tasks', exact: true });
+  await search.fill('Design onboarding flow');
+  await expect(task).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
+
+  if (isMobile) {
+    const todo = strip.getByRole('button', { name: /^To Do/ });
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBe(0);
+    await inProgress.click();
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toHaveCount(0);
+    await search.fill('middleware');
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.fill('Database');
+    await expect(strip.getByRole('button', { name: /^Review/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await inProgress.click();
+    await search.fill('No matching task');
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.clear();
+    await expect(inProgress).toHaveAttribute('aria-pressed', 'true');
+    await search.fill('Design onboarding flow');
+    await expect(todo).toHaveAttribute('aria-pressed', 'true');
+    await expect(task).toBeVisible();
+  } else {
+    await expect(strip).toBeHidden();
+    await expect(page.getByRole('region', { name: 'In Progress', exact: true })).toBeVisible();
+  }
+});
+
+test('card details, checklist, comments, task movement and sidebar dismissal', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -114,7 +167,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   );
   await panel.screenshot({ path: testInfo.outputPath('task-dossier.png'), scale: 'css' });
   await panel.getByRole('button', { name: 'Status', exact: true }).click();
-  await page.getByRole('option', { name: 'Review', exact: true }).click();
+  await panel.getByRole('option', { name: 'Review', exact: true }).click();
   await expect(panel).toBeVisible();
   await closeCardDetails(panel);
   await expect(panel).toHaveCount(0);
@@ -166,6 +219,9 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     if (theme === 'dark')
       await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const cardToHover = page.locator('[data-task-id="101"] .sprint-task-card');
+    await cardToHover.hover();
+    await expect(cardToHover).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await page.screenshot({
       path: testInfo.outputPath(`${theme}-closed.png`),
@@ -175,6 +231,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     await openBoardTask(page, 'Implement real-time updates');
     const card = page.locator('.sprint-task-card[data-selected="true"]');
     await expect(card).toHaveCount(1);
+    await expect(cardDetails(page)).toBeVisible();
     await card.hover({ force: true });
     await expect(card).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
@@ -186,7 +243,6 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
     });
     await page.keyboard.press('Escape');
     await expect(cardDetails(page)).toHaveCount(0);
-    await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
   }
   for (const width of [320, 393, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

@@ -1,13 +1,185 @@
+import {
+  cloneElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import type {
   RetrospectiveCard as CardModel,
   RetrospectiveLanguage,
+  RetrospectiveReactionUser,
   RetrospectiveRole,
 } from '../types/retrospective';
 import type { RetrospectiveCopy } from '../lib/translations';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
-import { Button } from '../../../shared/ui/primitives/Button';
-import { CheckIcon, EyeIcon, TrashIcon, XIcon } from '../../../shared/ui/primitives/icons';
+import { Button, type ButtonProps } from '../../../shared/ui/primitives/Button';
+import {
+  CheckIcon,
+  EyeIcon,
+  MoreIcon,
+  TrashIcon,
+  XIcon,
+} from '../../../shared/ui/primitives/icons';
+import { OverlayPortal } from '../../../shared/ui/overlays/OverlayPortal';
+import { useAnchoredPanel } from '../../../shared/ui/overlays/useAnchoredPanel';
 import { EyeHiddenIcon, PinIcon, ThumbsDownIcon, ThumbsUpIcon } from './RetrospectiveIcons';
+
+type ReactionUserPopoverProps = {
+  trigger: ReactElement<ButtonProps>;
+  users: RetrospectiveReactionUser[];
+  label: string;
+  delay?: number;
+};
+
+function ReactionUserPopover({ trigger, users, label, delay }: ReactionUserPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverWithin = useRef(false);
+  const focusWithin = useRef(false);
+  const popoverId = useId();
+  const style = useAnchoredPanel(open, rootRef, panelRef, 'start');
+
+  function clearShowTimer() {
+    if (showTimer.current) clearTimeout(showTimer.current);
+    showTimer.current = null;
+  }
+
+  function clearCloseTimer() {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }
+
+  function scheduleOpen() {
+    clearCloseTimer();
+    if (!users.length || open || showTimer.current) return;
+    showTimer.current = setTimeout(() => {
+      showTimer.current = null;
+      setOpen(true);
+    }, delay ?? 3000);
+  }
+
+  function scheduleClose() {
+    if (hoverWithin.current || focusWithin.current) return;
+    clearShowTimer();
+    if (!open) return;
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setOpen(false);
+    }, 180);
+  }
+
+  function schedulePointerClose() {
+    if (!focusWithin.current) clearShowTimer();
+    if (hoverWithin.current || !open) return;
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setOpen(false);
+    }, 180);
+  }
+
+  function onTriggerLeave(event: MouseEvent<HTMLSpanElement>) {
+    if (event.relatedTarget instanceof Node && panelRef.current?.contains(event.relatedTarget)) {
+      return;
+    }
+    hoverWithin.current = false;
+    schedulePointerClose();
+  }
+
+  function onTriggerBlur(event: FocusEvent<HTMLSpanElement>) {
+    if (event.relatedTarget instanceof Node && panelRef.current?.contains(event.relatedTarget)) {
+      return;
+    }
+    focusWithin.current = false;
+    scheduleClose();
+  }
+
+  useEffect(
+    () => () => {
+      if (showTimer.current) clearTimeout(showTimer.current);
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      clearShowTimer();
+      clearCloseTimer();
+      setOpen(false);
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [open]);
+
+  const renderedTrigger = cloneElement(trigger, {
+    'aria-describedby': open ? popoverId : trigger.props['aria-describedby'],
+    'aria-expanded': open,
+  });
+
+  return (
+    <span
+      ref={rootRef}
+      className="inline-flex"
+      onMouseEnter={() => {
+        hoverWithin.current = true;
+        scheduleOpen();
+      }}
+      onMouseLeave={onTriggerLeave}
+      onFocus={() => {
+        focusWithin.current = true;
+        if (delay === undefined) scheduleOpen();
+        else {
+          clearCloseTimer();
+          clearShowTimer();
+          setOpen(true);
+        }
+      }}
+      onBlur={onTriggerBlur}
+    >
+      {renderedTrigger}
+      {open && users.length > 0 && typeof document !== 'undefined' ? (
+        <OverlayPortal>
+          <div
+            ref={panelRef}
+            id={popoverId}
+            role="tooltip"
+            style={style}
+            onMouseEnter={() => {
+              hoverWithin.current = true;
+              clearCloseTimer();
+            }}
+            onMouseLeave={() => {
+              hoverWithin.current = false;
+              schedulePointerClose();
+            }}
+            className="w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface p-2.5 text-start shadow-md"
+          >
+            <p className="mb-1.5 text-xs font-semibold text-text">{label}</p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-text-muted">
+              {users.map((user) => (
+                <li key={user.id} className="truncate">
+                  <bdi dir="auto">{user.name}</bdi>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </OverlayPortal>
+      ) : null}
+    </span>
+  );
+}
 
 type Props = {
   card: CardModel;
@@ -21,6 +193,16 @@ type Props = {
   onReaction: (reaction: 'like' | 'dislike') => void;
   onVisibilityChange: (visible: boolean) => void;
   onDelete: () => void;
+  server?: {
+    canDelete: boolean;
+    dateLabel: string;
+    statusLabel: string;
+    published?: ReactNode;
+    detailsLabel: string;
+    reactionsLabel: string;
+    ordering?: ReactNode;
+    busy: boolean;
+  };
 };
 
 export function RetrospectiveCard({
@@ -35,12 +217,16 @@ export function RetrospectiveCard({
   onReaction,
   onVisibilityChange,
   onDelete,
+  server,
 }: Props) {
-  if (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')) return null;
+  if (!server && (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')))
+    return null;
   const myReaction = card.reactions[role] ?? null;
   const authorName = card.anonymous ? copy.anonymousFeedback : card.author.name;
-  const canDelete = card.author.id === currentUserId && !card.isListCreatorComment;
-  const canChangeVisibility = isOwner && !card.isListCreatorComment && card.approval === 'accepted';
+  const canDelete =
+    server?.canDelete ?? (card.author.id === currentUserId && !card.isListCreatorComment);
+  const canChangeVisibility =
+    isOwner && (server || !card.isListCreatorComment) && card.approval === 'accepted';
   return (
     <article
       className={`retro-thought-card${card.isListCreatorComment ? ' retro-thought-card--pinned' : canDelete ? ' retro-thought-card--has-delete-action' : ''} space-y-1.5 rounded-card border border-border bg-surface p-2.5 shadow-sm`}
@@ -53,13 +239,15 @@ export function RetrospectiveCard({
         >
           <PinIcon />
         </span>
-      ) : canDelete ? (
+      ) : null}
+      {canDelete ? (
         <button
           type="button"
           className="retro-thought-card__delete"
           aria-label={copy.deleteComment}
           title={copy.deleteComment}
           onClick={onDelete}
+          disabled={server?.busy}
         >
           <TrashIcon />
         </button>
@@ -67,7 +255,9 @@ export function RetrospectiveCard({
       <header className="flex min-w-0 items-center gap-2">
         <Avatar name={authorName} size="sm" className="retro-thought-card__avatar" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-text">{authorName}</p>
+          <p className="text-xs font-semibold text-text wrap-anywhere">
+            <bdi>{authorName}</bdi>
+          </p>
           <p className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
             <span className="min-w-0 truncate">
               {card.anonymous ? (
@@ -76,46 +266,57 @@ export function RetrospectiveCard({
                 <bdi dir={language === 'fa' ? 'ltr' : undefined}>{card.author.jobTitle}</bdi>
               )}
             </span>
-            <span className="shrink-0">· {copy[card.createdLabel]}</span>
+            <span className="shrink-0">{server?.dateLabel ?? copy[card.createdLabel]}</span>
           </p>
         </div>
       </header>
-      <p className="whitespace-pre-wrap text-xs leading-[1.55] text-text wrap-anywhere">
+      <p dir="auto" className="whitespace-pre-wrap text-xs leading-[1.55] text-text wrap-anywhere">
         {card.content}
       </p>
-      <footer className="flex items-center justify-between gap-2 border-t border-border pt-1.5">
+      <footer className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border pt-1.5">
         <div className="flex gap-1.5">
-          <Button
-            size="sm"
-            className="retro-footer-action retro-reaction-button"
-            variant={myReaction === 'like' ? 'secondary' : 'soft'}
-            disabled={!canReact}
-            aria-label={`${copy.like}: ${card.likes}`}
-            aria-pressed={myReaction === 'like'}
-            onClick={() => onReaction('like')}
-          >
-            <ThumbsUpIcon className="size-3" />
-            <span>{card.likes}</span>
-            <span className="sr-only">{copy.like}</span>
-          </Button>
-          <Button
-            size="sm"
-            className="retro-footer-action retro-reaction-button"
-            variant={myReaction === 'dislike' ? 'secondary' : 'soft'}
-            disabled={!canReact}
-            aria-label={`${copy.dislike}: ${card.dislikes}`}
-            aria-pressed={myReaction === 'dislike'}
-            onClick={() => onReaction('dislike')}
-          >
-            <ThumbsDownIcon className="size-3" />
-            <span>{card.dislikes}</span>
-            <span className="sr-only">{copy.dislike}</span>
-          </Button>
+          {(['like', 'dislike'] as const).map((kind) => {
+            const label = kind === 'like' ? copy.like : copy.dislike;
+            const count = kind === 'like' ? card.likes : card.dislikes;
+            const Icon = kind === 'like' ? ThumbsUpIcon : ThumbsDownIcon;
+            const users = card.reactionUsers[kind];
+            const vote = (
+              <Button
+                key={kind}
+                size="sm"
+                className="retro-footer-action retro-reaction-button"
+                variant={myReaction === kind ? 'secondary' : 'soft'}
+                disabled={server ? undefined : !canReact}
+                aria-disabled={server && (!canReact || server.busy) ? true : undefined}
+                aria-label={`${label}: ${count}`}
+                aria-pressed={myReaction === kind}
+                onClick={() => {
+                  if (canReact && !server?.busy) onReaction(kind);
+                }}
+              >
+                <Icon className="size-3" />
+                <span>{count}</span>
+              </Button>
+            );
+            return isOwner && (!server || users.length > 0) ? (
+              <ReactionUserPopover
+                key={kind}
+                users={users}
+                label={kind === 'like' ? copy.likedBy : copy.dislikedBy}
+                trigger={vote}
+                {...(server ? { delay: 220 } : {})}
+              />
+            ) : (
+              vote
+            );
+          })}
         </div>
         {isOwner &&
-        !card.isListCreatorComment &&
-        card.author.role === 'developer' &&
-        card.approval === 'pending' ? (
+        (server
+          ? card.approval !== 'accepted'
+          : !card.isListCreatorComment &&
+            card.author.role === 'developer' &&
+            card.approval === 'pending') ? (
           <div className="retro-review-actions">
             <Button
               size="sm"
@@ -124,6 +325,7 @@ export function RetrospectiveCard({
               title={copy.accept}
               className="retro-footer-action retro-review-action"
               onClick={() => onApproval('accepted')}
+              disabled={server?.busy}
             >
               <CheckIcon
                 className="size-3.5"
@@ -138,6 +340,7 @@ export function RetrospectiveCard({
               title={copy.reject}
               className="retro-footer-action retro-review-action"
               onClick={() => onApproval('rejected')}
+              disabled={server?.busy || Boolean(server && card.approval === 'rejected')}
             >
               <XIcon className="size-3.5" />
             </Button>
@@ -154,11 +357,50 @@ export function RetrospectiveCard({
               aria-pressed={card.visibleToDevelopers === true}
               title={card.visibleToDevelopers ? copy.hideFromDevelopers : copy.showToDevelopers}
               onClick={() => onVisibilityChange(card.visibleToDevelopers !== true)}
+              disabled={server?.busy}
             >
               {card.visibleToDevelopers ? <EyeIcon /> : <EyeHiddenIcon />}
             </Button>
           </div>
         ) : null}
+        {server && (
+          <details className="retro-card-details ms-auto text-xs text-text-muted">
+            <summary
+              className="retro-footer-action ms-auto grid w-7 cursor-pointer list-none place-items-center rounded-control hover:bg-surface-2 focus-visible:shadow-focus"
+              aria-label={server.detailsLabel}
+              title={server.detailsLabel}
+            >
+              <MoreIcon className="size-4" />
+            </summary>
+            <div className="mt-1 space-y-1.5 border-t border-border pt-2">
+              <p>{server.statusLabel}</p>
+              {server.published}
+              {server.ordering}
+              {isOwner && Object.values(card.reactionUsers).some((users) => users.length) && (
+                <section aria-label={server.reactionsLabel}>
+                  {(['like', 'dislike'] as const).map((kind) => {
+                    const users = card.reactionUsers[kind];
+                    if (!users.length) return null;
+                    return (
+                      <div key={kind}>
+                        <p className="font-medium">
+                          {kind === 'like' ? copy.likedBy : copy.dislikedBy}
+                        </p>
+                        <ul className="mb-1 max-h-40 overflow-auto wrap-anywhere">
+                          {users.map((user) => (
+                            <li key={user.id}>
+                              <bdi>{user.name}</bdi>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+            </div>
+          </details>
+        )}
       </footer>
     </article>
   );

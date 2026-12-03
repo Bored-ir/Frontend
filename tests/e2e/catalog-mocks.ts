@@ -22,8 +22,11 @@ import {
 } from '../../src/features/boards/api/board-test-fixtures';
 
 // Synthetic JWT-shaped value for deterministic browser tests. No live credentials are used.
-const syntheticAccess = `synthetic.${btoa(JSON.stringify({ user_id: 1 }))}.synthetic`;
-export async function installCatalogMocks(page: Page) {
+export async function installCatalogMocks(page: Page, accountId = 1) {
+  const claims = btoa(JSON.stringify({ user_id: accountId }));
+  const cookieAttributes = 'Path=/api/accounts/; HttpOnly; SameSite=Lax';
+  let generation = 0;
+  let refreshCookie: string | null = null;
   const state = {
     workspaces: [workspaceList],
     boards: [boardDetail, { ...boardDetail, id: 22, name: secondBoard.name, icon_id: 3 }],
@@ -35,6 +38,7 @@ export async function installCatalogMocks(page: Page) {
     writes: [] as Array<{ path: string; body: unknown }>,
     statusFailures: [] as number[],
     activityFailures: [] as number[],
+    access: '',
   };
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -43,13 +47,38 @@ export async function installCatalogMocks(page: Page) {
     state.requests.push(path);
     const respond = (value: unknown, code = 200) =>
       route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(value) });
-    if (path === '/api/accounts/login/')
-      return respond({ message: 'Welcome', access: syntheticAccess });
+    const issueSession = (body: { message?: string } = {}) => {
+      generation += 1;
+      state.access = `synthetic.${claims}.access-${generation}`;
+      refreshCookie = `refresh=synthetic-cookie-${generation}`;
+      return route.fulfill({
+        json: { ...body, access: state.access },
+        headers: { 'Set-Cookie': `${refreshCookie}; ${cookieAttributes}` },
+      });
+    };
+    if (path === '/api/accounts/login/') return issueSession({ message: 'Welcome' });
+    if (path === '/api/accounts/refresh/' || path === '/api/accounts/logout/') {
+      expect(request.method()).toBe('POST');
+      expect(request.postData()).toBeNull();
+      expect(request.headers().authorization).toBeUndefined();
+      expect(request.headers()['content-type']).toBeUndefined();
+      if (path === '/api/accounts/refresh/') {
+        const cookies = (await request.headerValue('cookie'))?.split('; ');
+        return refreshCookie && cookies?.includes(refreshCookie)
+          ? issueSession()
+          : respond({ detail: 'Refresh cookie is missing or invalid.' }, 401);
+      }
+      refreshCookie = null;
+      state.access = '';
+      return route.fulfill({
+        json: { message: 'Logged out' },
+        headers: { 'Set-Cookie': `refresh=; ${cookieAttributes}; Max-Age=0` },
+      });
+    }
     if (path === '/api/accounts/captcha/')
       return respond({ captcha_key: 'test-key', captcha_image: '/captcha/test.svg' });
-    // Logout blacklists the refresh cookie; no access Authorization header is required.
-    if (path === '/api/accounts/logout/') return respond({ message: 'Logged out' });
-    expect(request.headers().authorization).toBe(`Bearer ${syntheticAccess}`);
+    expect(request.headers().authorization).toBe(`Bearer ${state.access}`);
+    if (path === '/api/boards/notifications/') return respond([]);
     if (path === '/api/accounts/profile/') return respond(profile);
     if (request.method() === 'POST') {
       const body: unknown = request.postDataJSON();
@@ -197,9 +226,9 @@ export async function installCatalogMocks(page: Page) {
   });
   return state;
 }
-export async function loginToCatalog(page: Page, destination = '/home') {
+export async function loginToCatalog(page: Page, destination = '/home', phone = '09120000000') {
   await page.goto(`/login?returnTo=${encodeURIComponent(destination)}`);
-  await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09120000000');
+  await page.getByLabel('PHONE NUMBER', { exact: true }).fill(phone);
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   const isBoard = /^\/boards\/\d+(?:\/(?:retrospective|burndown|logs))?\/?(?:\?|$)/.test(

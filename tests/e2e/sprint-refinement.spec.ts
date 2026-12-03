@@ -110,7 +110,6 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
   }
   await expect(opener).toBeFocused();
   await expect(cardDetails(page)).toBeVisible();
-  await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'true');
   await opener.click();
   if (isMobile) {
     await nav
@@ -175,7 +174,7 @@ test('pointer card drags reorder and change lists on an overflowing board withou
     page.locator('[data-task-id="101"]'),
   );
   await expect.poll(async () => (await taskIds(page, '2')).includes('104')).toBe(true);
-  await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
 });
 
 test('pointer list drags reorder an overflowing board', async ({ page }, info) => {
@@ -275,8 +274,12 @@ for (const theme of ['dark', 'light']) {
       await test.step(`${theme}, ${width}px RTL`, async () => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=fa&task=101`);
-        await expect(cardDetails(page, 'fa')).toBeVisible();
-        const buttons = await page.locator('.card-details-meta-row button').evaluateAll((nodes) =>
+        const details = cardDetails(page, 'fa');
+        await expect(details).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        const buttons = await details.locator('.card-details-meta-row button').evaluateAll((nodes) =>
           nodes.map((node) => ({
             width: node.clientWidth,
             scroll: node.scrollWidth,
@@ -286,6 +289,7 @@ for (const theme of ['dark', 'light']) {
         expect(buttons.length).toBeGreaterThan(0);
         expect(buttons.every((button) => button.height >= 24)).toBe(true);
         if (width < 768) {
+          await details.getByRole('button', { name: 'بستن جزئیات کارت', exact: true }).click();
           const summary = page.locator('.sprint-mobile-summary');
           await expect(
             summary.getByText('امتیاز تکمیل‌شده', { exact: true }).first(),
@@ -344,10 +348,10 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
     await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   }
   const originalTasks = await taskIds(page, '2');
-  await touchDrag(
-    page.getByRole('button', { name: 'Drag task: KB-101', exact: true }),
-    page.locator('[data-task-id="105"]'),
-  );
+  const nextTask = page.locator('[data-task-id="105"]');
+  // Start the gesture with both cards in the viewport on shorter phone layouts.
+  await nextTask.scrollIntoViewIfNeeded();
+  await touchDrag(page.getByRole('button', { name: 'Drag task: KB-101', exact: true }), nextTask);
   await expect.poll(async () => (await taskIds(page, '2'))[0]).not.toBe(originalTasks[0]);
   expect((await taskIds(page, '2')).sort()).toEqual([...originalTasks].sort());
   await page.locator('.sprint-status-navigation').scrollIntoViewIfNeeded();
@@ -374,7 +378,7 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
       .getByRole('region', { name: 'Touch destination', exact: true })
       .locator('[data-task-id="105"]'),
   ).toBeVisible();
-  await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
   await session.detach();
 });
 
@@ -456,7 +460,6 @@ test('board autoscroll remains available while dragging and cancellation preserv
 test('card details open as a centered dialog and retain description drafts across reopen', async ({
   page,
 }, info) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
   const task = boardTask(page, 'Implement real-time updates');
   await openBoardTask(page, 'Implement real-time updates');

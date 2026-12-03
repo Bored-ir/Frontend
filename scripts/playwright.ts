@@ -16,7 +16,8 @@ if (args[0] !== 'test' || args.some((arg) => ['--list', '--help', '-h'].includes
   // Own Vite in this Bun process: Windows shell-tree termination can leave preview running.
   const server = await preview({
     root: projectRoot,
-    preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+    // Browser suites mock their APIs. Keep unhandled requests on the test server.
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy: {} },
   });
   const controller = new AbortController();
   const interrupt = () => controller.abort();

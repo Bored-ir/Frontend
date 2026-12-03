@@ -47,6 +47,7 @@ export function loginDestination() {
     '/boards',
     '/boards/starred',
     '/sprint-board',
+    '/notifications',
   ].includes(url.pathname);
   const workspace = /^\/workspaces\/([^/]+)\/?$/.exec(url.pathname);
   return staticRoute || parseSprintWorkspacePath(url.pathname) || parseEntityId(workspace?.[1])

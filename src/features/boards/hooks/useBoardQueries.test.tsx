@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   clearSession();
 });
-beforeEach(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+beforeEach(() => establishSession('synthetic-access'));
 function setup() {
   const client = createQueryClient();
   clients.push(client);
@@ -58,8 +58,10 @@ test('shows loading/success, isolates boards and filters, and invalidates only t
   );
   expect(boardKeys.lists('scope', 42, {})).not.toEqual(boardKeys.lists('scope', 43, {}));
 });
-test('401 clears protected cache and gates queries without retries; 403 retains other data', async () => {
-  const request = vi.fn(async () => Response.json({ detail: 'Denied' }, { status: 401 }));
+test('a rejected refresh clears protected data while 403 retains the session', async () => {
+  const request = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ detail: 'Denied' }, { status: 401 }),
+  );
   vi.stubGlobal('fetch', request);
   const { client, wrapper } = setup();
   client.setQueryData(['public'], { name: 'Public' });
@@ -67,15 +69,17 @@ test('401 clears protected cache and gates queries without retries; 403 retains 
   client.setQueryData(['private'], { name: 'Secret' });
   const { result } = renderHook(() => useBoard(42), { wrapper });
   await waitFor(() => expect(result.current.fetchStatus).toBe('idle'));
-  const urls = request.mock.calls.map((call) => String(call.at(0) ?? ''));
-  // One protected board GET, then one refresh attempt — Query must not retry the board.
-  expect(urls.filter((url) => url.includes('/api/boards/42/'))).toHaveLength(1);
-  expect(urls.some((url) => url.includes('/api/accounts/refresh/'))).toBe(true);
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    '/api/boards/42/',
+    '/api/accounts/refresh/',
+  ]);
   expect(client.getQueryData(['private'])).toBeUndefined();
   expect(client.getQueryData(['public'])).toBeDefined();
   request.mockImplementation(async () => Response.json({ detail: 'Denied' }, { status: 403 }));
-  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+  act(() => establishSession('synthetic-access'));
   await waitFor(() => expect(result.current.error).toMatchObject({ status: 403 }));
+  expect(request.mock.calls.at(-1)?.[0]).toBe('/api/boards/42/');
+  expect(request).toHaveBeenCalledTimes(3);
   expect(client.getQueryData(['public'])).toBeDefined();
 });
 test('forwards cancellation and avoids automatic mutation retry or false optimistic success', async () => {
@@ -160,7 +164,7 @@ test('board and account switches expose no previous rows and ignore late private
   rerender({ id: 43 });
   expect(result.current.data).toBeUndefined();
   await waitFor(() => expect(request.mock.calls.some(([url]) => url.includes('/43/'))).toBe(true));
-  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+  act(() => establishSession('synthetic-access'));
   expect(result.current.data).toBeUndefined();
   expect(
     client
@@ -199,7 +203,7 @@ test('a mutation completed after an account switch cannot repopulate private cac
     .getQueryCache()
     .getAll()
     .map((q) => q.queryKey);
-  act(() => establishSession({ access: 'synthetic-access', refresh: '' }));
+  act(() => establishSession('synthetic-access'));
   await act(async () => {
     late.complete(Response.json({ ...testList, id: 8, name: 'Old account list' }));
     await expect(mutation).rejects.toMatchObject({ name: 'AbortError' });

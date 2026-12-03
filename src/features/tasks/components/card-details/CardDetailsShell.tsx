@@ -9,6 +9,7 @@ type Props = {
   open: boolean;
   title: string;
   onClose: () => void;
+  getReturnFocus?: (() => HTMLElement | undefined) | undefined;
   closeLabel: string;
   headerActions?: ReactNode;
   cover?: ReactNode;
@@ -22,6 +23,7 @@ export function CardDetailsShell({
   open,
   title,
   onClose,
+  getReturnFocus,
   closeLabel,
   headerActions,
   cover,
@@ -52,9 +54,10 @@ export function CardDetailsShell({
     return () => {
       if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      previouslyFocused.current?.focus();
+      const target = getReturnFocus?.() ?? previouslyFocused.current;
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
     };
-  }, [open, lang, dir]);
+  }, [open, lang, dir, getReturnFocus]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.defaultPrevented) return;

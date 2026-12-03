@@ -20,7 +20,7 @@ import { ApiProvider } from '../../../app/providers/ApiProvider';
 import { useQueryClient } from '@tanstack/react-query';
 let client: QueryClient;
 beforeEach(() => {
-  establishSession({ access: 'synthetic-access', refresh: 'synthetic-refresh' });
+  establishSession('synthetic-access');
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
@@ -112,7 +112,7 @@ test('private cache is cleared immediately on logout and account changes', () =>
   act(() => clearSession());
   expect(hook.result.current.getQueryCache().getAll()).toHaveLength(0);
   hook.result.current.setQueryData(['private', 2], { private: true });
-  act(() => establishSession({ access: 'next-account', refresh: 'next-refresh' }));
+  act(() => establishSession('next-account'));
   expect(hook.result.current.getQueryCache().getAll()).toHaveLength(0);
 });
 test('workspace completion is weighted by denominators, with no-card and partial data cases explicit', () => {

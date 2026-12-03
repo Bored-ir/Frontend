@@ -24,6 +24,7 @@ export type DatePickerProps = {
   value: Date | null;
   onChange: (value: Date | null) => void;
   calendar?: DatePickerCalendar;
+  referenceDate?: Date;
   locale?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** Inclusive local date-only bounds. A 14-day window ends 13 days after its start. */
@@ -56,6 +57,7 @@ export function DatePicker(props: DatePickerProps) {
   const key = [
     props.value ? dayKey(props.value) : 'empty',
     props.calendar,
+    props.referenceDate ? dayKey(props.referenceDate) : '',
     props.minDate ? dayKey(props.minDate) : '',
     props.maxDate ? dayKey(props.maxDate) : '',
   ].join(':');
@@ -66,6 +68,7 @@ function DatePickerDraft({
   value,
   onChange,
   calendar = 'gregory',
+  referenceDate,
   locale = calendar === 'persian' ? 'fa-IR' : 'en',
   weekStartsOn = calendar === 'persian' ? 6 : 0,
   minDate,
@@ -87,7 +90,9 @@ function DatePickerDraft({
     hasDates
       ? new Date(Math.min(upperBound, Math.max(lowerBound, dayKey(date))))
       : startOfDay(date);
-  const initialDate = constrain(value && !Number.isNaN(value.getTime()) ? value : new Date());
+  const initialDate = constrain(
+    value && !Number.isNaN(value.getTime()) ? value : (referenceDate ?? new Date()),
+  );
   const [month, setMonth] = useState(() => monthStart(initialDate, calendar));
   const [draft, setDraft] = useState(() =>
     value && isSelectable(value) ? startOfDay(value) : null,

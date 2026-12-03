@@ -53,6 +53,7 @@ export type TaskDetailsPanelProps = {
   attachments?: CardAttachment[];
   locale: 'en' | 'fa';
   onClose: () => void;
+  getReturnFocus?: (() => HTMLElement | undefined) | undefined;
   onUpdate: (
     id: string,
     changes: Partial<TaskInput> & { checklists?: CardChecklistGroup[] },
@@ -81,6 +82,9 @@ export type TaskDetailsPanelProps = {
   onRenameChecklist?: (id: string, title: string) => void | Promise<void>;
   onDeleteChecklist?: (id: string) => void | Promise<void>;
   readOnly?: boolean;
+  mutationPending?: boolean;
+  /** When set, members may toggle checklist items independently of task writes. */
+  canToggleChecklist?: boolean;
   sprintNumber?: number | undefined;
   features?: CardDetailsFeatures;
   status?: ReactNode;
@@ -103,6 +107,7 @@ export function TaskDetailsPanel({
   attachments: attachmentsProp,
   locale,
   onClose,
+  getReturnFocus,
   onUpdate,
   onComment,
   onEditComment,
@@ -120,10 +125,13 @@ export function TaskDetailsPanel({
   onRenameChecklist,
   onDeleteChecklist,
   onDuplicate,
+  onEdit,
   onDelete,
   onComplete,
   assignmentRoster,
-  readOnly = false,
+  readOnly: lacksWriteAccess = false,
+  mutationPending = false,
+  canToggleChecklist,
   sprintNumber,
   features,
   status,
@@ -148,6 +156,7 @@ export function TaskDetailsPanel({
     setCompleteOverride(null);
   }
   const fa = locale === 'fa';
+  const readOnly = lacksWriteAccess || mutationPending;
   const completedFromTask = task ? Boolean(task.isCompleted) || Boolean(task.completedAt) : false;
   const completionScope = `${task?.id ?? ''}:${completedFromTask ? '1' : '0'}`;
   const [seenCompletionScope, setSeenCompletionScope] = useState(completionScope);
@@ -186,7 +195,14 @@ export function TaskDetailsPanel({
     for (const person of people) byId.set(person.id, person);
     if (assignmentRoster) {
       for (const member of assignmentRoster.members) {
-        byId.set(member.id, { id: member.id, backendId: Number(member.id), name: member.name });
+        const existing = byId.get(member.id);
+        const src = member.src ?? existing?.src;
+        byId.set(member.id, {
+          id: member.id,
+          backendId: existing?.backendId ?? Number(member.id),
+          name: member.name,
+          ...(src ? { src } : {}),
+        });
       }
     }
     return [...byId.values()];
@@ -335,6 +351,7 @@ export function TaskDetailsPanel({
       open={open}
       title={fa ? 'جزئیات کارت' : 'Card details'}
       onClose={onClose}
+      getReturnFocus={getReturnFocus}
       closeLabel={fa ? 'بستن جزئیات کارت' : 'Close card details'}
       lang={fa ? 'fa' : 'en'}
       dir={fa ? 'rtl' : 'ltr'}
@@ -385,6 +402,16 @@ export function TaskDetailsPanel({
                     setEditingTitle(true);
                   },
                 },
+                ...(onEdit
+                  ? [
+                      {
+                        id: 'edit-task',
+                        disabled: readOnly,
+                        label: fa ? 'ویرایش وظیفه' : 'Edit task',
+                        onSelect: () => onEdit(current),
+                      },
+                    ]
+                  : []),
                 ...(onDelete
                   ? [
                       {
@@ -650,6 +677,7 @@ export function TaskDetailsPanel({
                 checklists={checklists}
                 locale={locale}
                 readOnly={readOnly}
+                allowItemToggle={(canToggleChecklist ?? true) && !mutationPending}
                 allowMultiple
                 onChange={(next) => {
                   setLocalChecklists(next);

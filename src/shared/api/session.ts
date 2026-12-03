@@ -2,14 +2,14 @@ import { useSyncExternalStore } from 'react';
 
 export type Session = {
   revision: number;
-  status: 'anonymous' | 'authenticated' | 'expired';
+  status: 'restoring' | 'anonymous' | 'authenticated' | 'expired' | 'signing-out';
   accountId: string | null;
 };
-let snapshot: Session = { revision: 0, status: 'anonymous', accountId: null };
+let snapshot: Session = { revision: 0, status: 'restoring', accountId: null };
 let accessToken: string | null = null;
 const listeners = new Set<() => void>();
 
-// Identity comes from the JWT issued by a successful login, never from a display name.
+// Identity comes from the access JWT issued by the server.
 function accountIdFromToken(token: string): string | null {
   try {
     const payload = token.split('.')[1];
@@ -28,34 +28,36 @@ function accountIdFromToken(token: string): string | null {
     return null;
   }
 }
-
-/**
- * Access JWT stays in memory. Refresh is HttpOnly-cookie-owned by the API; any legacy
- * `refresh` argument is ignored and never stored in JavaScript.
- */
-export function establishSession(tokens: { access: string; refresh?: string }) {
-  void tokens.refresh;
-  accessToken = tokens.access;
-  snapshot = {
-    revision: snapshot.revision + 1,
-    status: 'authenticated',
-    accountId: accountIdFromToken(tokens.access),
-  };
+function setSession(status: Session['status'], access: string | null, revision: number) {
+  accessToken = access;
+  snapshot = { revision, status, accountId: access ? accountIdFromToken(access) : null };
   listeners.forEach((listener) => listener());
+}
+export function establishSession(access: string) {
+  setSession('authenticated', access, snapshot.revision + 1);
 }
 export function clearSession(status: 'anonymous' | 'expired' = 'anonymous') {
-  accessToken = null;
-  snapshot = { revision: snapshot.revision + 1, status, accountId: null };
-  listeners.forEach((listener) => listener());
+  setSession(status, null, snapshot.revision + 1);
 }
-export function updateSessionTokens(tokens: { access: string }, revision: number) {
+export function completeSessionRestore(access: string | null, revision: number) {
+  if (snapshot.revision !== revision || snapshot.status !== 'restoring') return;
+  setSession(access ? 'authenticated' : 'anonymous', access, revision);
+}
+export function beginSignOut() {
+  const revision = snapshot.revision + 1;
+  setSession('signing-out', null, revision);
+  return revision;
+}
+export function completeSignOut(revision: number) {
+  if (snapshot.revision !== revision || snapshot.status !== 'signing-out') return;
+  setSession('anonymous', null, revision);
+}
+export function updateAccessToken(access: string, revision: number) {
   if (snapshot.revision !== revision || snapshot.status !== 'authenticated') return false;
-  accessToken = tokens.access;
+  accessToken = access;
   return true;
 }
 export const getAccessToken = () => accessToken;
-/** @deprecated Refresh is cookie-owned; always null in the browser. Kept for call-site compatibility. */
-export const getRefreshToken = () => null;
 export const getSession = () => snapshot;
 export function subscribeSession(listener: () => void) {
   listeners.add(listener);

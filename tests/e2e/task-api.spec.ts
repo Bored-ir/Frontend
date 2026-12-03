@@ -27,6 +27,7 @@ async function setup(
     member?: boolean;
     empty?: boolean;
     rosterFailure?: boolean;
+    rosterGate?: Promise<void>;
   } = {},
 ) {
   await installCatalogMocks(page);
@@ -80,6 +81,7 @@ async function setup(
       : undefined;
     if (method !== 'GET') writes.push({ path, method, body });
     const respond = (json: unknown, status = 200) => route.fulfill({ json, status });
+    if (path === '/api/boards/notifications/') return route.fallback();
     if (path.endsWith('/dashboard/'))
       return respond({
         total_board_count: 1,
@@ -104,8 +106,11 @@ async function setup(
         ],
       });
     if (path === '/api/boards/workspaces/7/') return respond(testWorkspace);
-    if (path.endsWith('/members/'))
+    if (path.endsWith('/members/')) {
+      await options.rosterGate;
       return options.rosterFailure ? respond({ detail: 'Denied' }, 403) : respond(testMembers);
+    }
+    if (path.endsWith('/attachments/')) return respond([]);
     if (path.endsWith('/filters/')) return respond(testFilterOptions);
     if (path.endsWith('/status/')) return respond(testStatus);
     if (path.endsWith('/card-labels/')) return respond([{ id: 2, name: 'Engineering' }]);
@@ -217,6 +222,10 @@ async function setup(
       card.checklist = null;
       return route.fulfill({ status: 204 });
     }
+    if (card?.checklist && path === '/api/boards/checklists/15/' && method === 'PATCH') {
+      card.checklist.title = body.title;
+      return respond(card.checklist);
+    }
     if (card?.checklist && path === '/api/boards/checklists/15/items/') {
       const item = {
         id: 21,
@@ -276,8 +285,11 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
   let form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Persistent task');
+  await form.getByRole('button', { name: '2', exact: true }).click();
+  await expect(form.getByLabel('Estimate / points')).toHaveValue('2');
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(form).toBeHidden();
+  expect(state.writes.at(-1)?.body).toMatchObject({ story_point: 2 });
   await page.getByRole('button', { name: 'Persistent task', exact: true }).click();
   let details = cardDetails(page);
   await details.getByRole('button', { name: 'Card actions', exact: true }).click();
@@ -315,6 +327,8 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await expect(form.getByLabel('Task summary')).toHaveValue('Edited task (copy)');
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+  await expect(form).toBeHidden();
+  await details.getByRole('button', { name: 'Close card details', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edited task (copy)', exact: true })).toBeVisible();
   await openBoardTask(page, 'Edited task (copy)');
   details = cardDetails(page);
@@ -359,7 +373,7 @@ test('mocked checklist and comment writes plus server-confirmed card movement', 
   await saveComment(details);
   await expect(details).toContainText('Verified');
   await details.getByRole('button', { name: 'Status', exact: true }).click();
-  await page.getByRole('option', { name: 'Done', exact: true }).click();
+  await details.getByRole('option', { name: 'Done', exact: true }).click();
   await expect
     .poll(() =>
       state.writes.some(
@@ -379,7 +393,7 @@ test('mocked card completion and details reopening never depend on the destinati
   await openTask.click();
   const details = cardDetails(page);
   await details.getByRole('button', { name: 'Status', exact: true }).click();
-  await page.getByRole('option', { name: 'Done', exact: true }).click();
+  await details.getByRole('option', { name: 'Done', exact: true }).click();
   await expect.poll(() => state.cards[0]?.board_list_id).toBe(7);
   await expect(details.getByRole('checkbox', { name: 'Complete card', exact: true })).toBeEnabled();
   expect(state.cards[0]?.is_completed).toBe(false);
@@ -413,7 +427,7 @@ test('mocked card completion and details reopening never depend on the destinati
   await expect(details.getByRole('checkbox', { name: 'Complete card', exact: true })).toBeChecked();
   await expect(details.getByText(/Nov 12, 2026/)).toBeVisible();
   await details.getByRole('button', { name: 'Status', exact: true }).click();
-  await page.getByRole('option', { name: 'In progress', exact: true }).click();
+  await details.getByRole('option', { name: 'In progress', exact: true }).click();
   await expect.poll(() => state.cards[0]?.board_list_id).toBe(6);
   await expect(details.getByRole('checkbox', { name: 'Complete card', exact: true })).toBeChecked();
   await details.getByRole('checkbox', { name: 'Complete card', exact: true }).click();
@@ -464,7 +478,7 @@ test('mocked task creation can select multiple members even when search hides ev
   });
 });
 
-test('mocked task details preserve assignments on unrelated edits, retry changes, and clear all', async ({
+test('mocked card members include unassigned roster entries, preserve assignments on edits, and retry changes', async ({
   page,
 }) => {
   const state = await setup(page);
@@ -496,6 +510,38 @@ test('mocked task details preserve assignments on unrelated edits, retry changes
   await expect(details.locator('[title="Server assignee"]')).toHaveCount(0);
   await expect.poll(() => state.cards[0]?.assignees).toEqual([]);
   expect(state.writes.at(-1)?.body).toEqual({ assignee_ids: [] });
+});
+
+test('mocked card member roster denial leaves assignments visible and offers retry', async ({
+  page,
+}) => {
+  let respondToRoster!: () => void;
+  const rosterGate = new Promise<void>((resolve) => {
+    respondToRoster = resolve;
+  });
+  const state = await setup(page, { rosterFailure: true, rosterGate });
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = cardDetails(page);
+  const current = details.locator('.card-members-row');
+  await expect(current.locator('[title="Server assignee"]')).toBeVisible();
+  await expect(current.locator('[title="Second assignee"]')).toBeVisible();
+  await details.getByRole('button', { name: 'Add member', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Select members' });
+  // Known assignees stay listed; a loading roster must not replace them.
+  await expect(picker.getByRole('button', { name: /Server assignee/ })).toBeVisible();
+  await expect(picker.getByText('Loading members…')).toHaveCount(0);
+  respondToRoster();
+  await expect(current.locator('[title="Server assignee"]')).toBeVisible();
+  await expect(current.locator('[title="Second assignee"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.route('**/api/boards/42/members/', (route) => route.fulfill({ json: testMembers }));
+  await details.getByRole('button', { name: 'Add member', exact: true }).click();
+  await expect(picker.getByRole('button', { name: /Unassigned member/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /Server assignee/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(state.writes).toHaveLength(0);
 });
 
 test('mocked card menu appends a filtered move after hidden destination cards', async ({
@@ -656,6 +702,9 @@ test.describe('mocked kit calendar and time integration', () => {
     await picker.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(picker.getByRole('alert')).toBeVisible();
     await expect(picker.getByLabel('Due time', { exact: true })).toHaveValue('14:30');
+    await expect(picker.getByRole('gridcell', { selected: true })).toContainText('13');
+    const patch = { due_date: '2026-11-13T14:30:00+03:30' };
+    expect(state.writes.at(-1)?.body).toEqual(patch);
     expect(state.cards[0]?.due_date).toBe(testTime);
     await picker.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(picker).toBeHidden();

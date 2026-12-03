@@ -98,11 +98,16 @@
 .sprint-navigation-drawer {
   position: absolute;
   inset-block: 0;
-  left: 0;
+  inset-inline-start: 0;
   inline-size: min(19rem, calc(100vw - 2.5rem));
   max-inline-size: none;
-  border-radius: 0 1rem 1rem 0;
+  border-radius: 0;
+  border-start-end-radius: 1rem;
+  border-end-end-radius: 1rem;
   animation: sprint-navigation-enter 220ms var(--board-ease, ease-out) both;
+}
+.sprint-navigation-drawer:dir(rtl) {
+  --sprint-drawer-offset: 100%;
 }
 .sprint-navigation-drawer.is-closing {
   animation: sprint-navigation-exit 180ms ease-in both;
@@ -137,7 +142,7 @@
 }
 @keyframes sprint-navigation-enter {
   from {
-    transform: translateX(-100%);
+    transform: translateX(var(--sprint-drawer-offset, -100%));
     opacity: 0;
   }
   to {
@@ -151,7 +156,7 @@
     opacity: 1;
   }
   to {
-    transform: translateX(-100%);
+    transform: translateX(var(--sprint-drawer-offset, -100%));
     opacity: 0;
   }
 }

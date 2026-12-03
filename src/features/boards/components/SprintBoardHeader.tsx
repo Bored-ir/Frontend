@@ -1,5 +1,5 @@
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
-import type { Ref } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
 import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
@@ -7,6 +7,7 @@ import { Badge } from '../../../shared/ui/primitives/Badge';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
+import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
   BoardIcon,
@@ -20,7 +21,6 @@ import {
   SunIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../tasks/public-api';
-import { navigate } from '../../../shared/hooks/usePathname';
 import type { BoardFilterOptions } from '../api/board-schemas';
 import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
@@ -37,9 +37,11 @@ export type SprintBoardTopbarControls = {
   canCreate: boolean;
   searchOpen: boolean;
   query: string;
+  useEmbedding: boolean;
   myWork: boolean;
   onQuery: (value: string) => void;
-  onMyWork: () => void;
+  onEmbeddingToggle: () => void;
+  onMyWorkChange: (enabled: boolean) => void;
   onSearchToggle: () => void;
   onCreate: () => void;
 };
@@ -47,6 +49,7 @@ type TopbarProps = {
   userName?: string | undefined;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
+  notifications: ReactNode;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef?: Ref<HTMLInputElement> | undefined;
   locale: BoardLocale;
@@ -57,9 +60,41 @@ type TopbarProps = {
   onLocale: () => void;
   onProfile: () => void;
 };
+
+function SprintCycleSwitch({
+  locale,
+  myWork,
+  onChange,
+}: {
+  locale: BoardLocale;
+  myWork: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  const name = useId();
+  const copy = boardCopy[locale];
+  return (
+    <div className="sprint-cycle-switch" role="radiogroup" aria-label={copy.taskScope}>
+      {[false, true].map((showMyWork) => (
+        <label key={String(showMyWork)}>
+          <input
+            type="radio"
+            name={name}
+            value={showMyWork ? 'my-work' : 'active-cycle'}
+            checked={myWork === showMyWork}
+            onChange={() => onChange(showMyWork)}
+          />
+          {showMyWork ? copy.myWork : copy.activeCycle}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function SprintBoardTopbar(props: TopbarProps) {
   const {
+    apiMode,
     boardControls,
+    notifications,
     navigationToggleRef,
     searchRef,
     locale,
@@ -71,6 +106,17 @@ export function SprintBoardTopbar(props: TopbarProps) {
     onProfile,
   } = props;
   const copy = boardCopy[locale];
+  const fa = locale === 'fa';
+  const direction = fa ? 'rtl' : 'ltr';
+  const searchId = useId();
+  const semanticSearchLabel = fa ? 'جست‌وجوی معنایی' : 'Semantic search';
+  const searchPlaceholder = boardControls?.useEmbedding
+    ? fa
+      ? 'توصیف وظیفه…'
+      : 'Describe…'
+    : fa
+      ? 'جست‌وجو…'
+      : 'Search…';
   const themeLabel =
     locale === 'fa'
       ? theme === 'dark'
@@ -80,141 +126,151 @@ export function SprintBoardTopbar(props: TopbarProps) {
         ? 'Light mode'
         : 'Dark mode';
   return (
-    <header
-      className="sprint-topbar"
-      data-search-open={boardControls?.searchOpen}
-      dir={locale === 'fa' ? 'rtl' : 'ltr'}
-    >
+    <header className="app-header-slot sprint-topbar" dir={direction}>
       <Button
         variant="ghost"
         size="icon"
+        surface="glass"
         className="sprint-navigation-toggle"
         ref={navigationToggleRef}
         aria-label={navigationOpen ? copy.closeNavigation : copy.openNavigation}
         aria-expanded={navigationOpen}
         onClick={onNavigation}
       >
-        <SidebarIcon />
+        <SidebarIcon className="size-5" />
       </Button>
-      <a
-        href={props.apiMode ? '/home' : '/sprint-board?mode=demo'}
-        aria-label="KarBoard"
-        onClick={(event) => {
-          if (props.apiMode) {
-            event.preventDefault();
-            navigate('/home');
-          }
-        }}
-        className="sprint-mobile-brand"
+      <div
+        className="app-header app-header--glass sprint-topbar-panel"
+        data-search-open={boardControls?.searchOpen}
+        dir={direction}
       >
-        <BoardIcon />
-        <strong>KarBoard</strong>
-        <Badge tone="primary">{locale === 'fa' ? 'اسپرینت' : 'SPRINT'}</Badge>
-      </a>
-      {boardControls ? (
-        <>
-          <div className="sprint-global-search">
+        <AppLink
+          href="/home"
+          aria-label="KarBoard"
+          className="sprint-mobile-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
+        >
+          <BoardIcon />
+          <strong>KarBoard</strong>
+        </AppLink>
+        {boardControls && (
+          <div className="header-search sprint-global-search" id={searchId}>
             <SearchInput
               ref={searchRef ?? null}
               aria-label={copy.searchLabel}
-              placeholder={
-                props.apiMode
-                  ? locale === 'fa'
-                    ? 'جست‌وجوی عنوان و توضیحات وظیفه…'
-                    : 'Search task titles and descriptions…'
-                  : copy.search
-              }
+              placeholder={apiMode ? searchPlaceholder : copy.search}
               value={boardControls.query}
               onChange={(event) => boardControls.onQuery(event.target.value)}
+              surface="glass"
+              containerClassName="max-w-none"
+              trailing={
+                <>
+                  <kbd aria-hidden="true">
+                    <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
+                  </kbd>
+                  {apiMode && (
+                    <button
+                      type="button"
+                      className="sprint-semantic-toggle"
+                      aria-description={semanticSearchLabel}
+                      aria-pressed={boardControls.useEmbedding}
+                      title={semanticSearchLabel}
+                      onClick={boardControls.onEmbeddingToggle}
+                    >
+                      AI
+                    </button>
+                  )}
+                </>
+              }
             />
-            <kbd aria-hidden="true">
-              <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
-            </kbd>
           </div>
-          <div className="sprint-cycle-switch">
-            <span>{copy.activeCycle}</span>
-            <button
-              type="button"
-              disabled={props.apiMode}
-              aria-pressed={boardControls.myWork}
-              onClick={boardControls.onMyWork}
+        )}
+        <div className="header-actions">
+          {boardControls && (
+            <>
+              <SprintCycleSwitch
+                locale={locale}
+                myWork={boardControls.myWork}
+                onChange={boardControls.onMyWorkChange}
+              />
+              <Button
+                className="sprint-mobile-search-toggle"
+                variant="ghost"
+                size="icon"
+                surface="glass"
+                aria-label={fa ? 'نمایش جست‌وجو' : 'Toggle search'}
+                aria-expanded={boardControls.searchOpen}
+                aria-controls={searchId}
+                onClick={boardControls.onSearchToggle}
+              >
+                <SearchIcon className="size-5" />
+              </Button>
+            </>
+          )}
+          <Tooltip
+            content={
+              fa
+                ? themeLabel
+                : `${theme === 'dark' ? 'Warm Stone' : 'Graphite Sunset'} · ${themeLabel}`
+            }
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              surface="glass"
+              aria-label={themeLabel}
+              onClick={onTheme}
             >
-              {copy.myWork}
-            </button>
-          </div>
-          <Button
-            className="sprint-mobile-search-toggle"
-            variant="ghost"
-            size="icon"
-            aria-label={locale === 'fa' ? 'نمایش جست‌وجو' : 'Toggle search'}
-            aria-expanded={boardControls.searchOpen}
-            onClick={boardControls.onSearchToggle}
-          >
-            <SearchIcon />
-          </Button>
-        </>
-      ) : (
-        <div className="flex-1 max-md:hidden" />
-      )}
-      <Tooltip
-        content={
-          locale === 'fa'
-            ? themeLabel
-            : `${theme === 'dark' ? 'Warm Stone' : 'Graphite Sunset'} · ${themeLabel}`
-        }
-      >
-        <Button variant="ghost" size="icon" aria-label={themeLabel} onClick={onTheme}>
-          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-        </Button>
-      </Tooltip>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={locale === 'fa' ? 'Switch to English' : 'تغییر زبان به فارسی'}
-        onClick={onLocale}
-        className="sprint-language-switch"
-      >
-        {locale === 'fa' ? 'EN' : 'فا'}
-      </Button>
-      <DropdownMenu
-        label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
-        trigger={
+              {theme === 'dark' ? <SunIcon className="size-5" /> : <MoonIcon className="size-5" />}
+            </Button>
+          </Tooltip>
           <Button
             variant="ghost"
             size="icon"
-            aria-label={locale === 'fa' ? 'اعلان‌ها' : 'Notifications'}
+            surface="glass"
+            aria-label={fa ? 'Switch to English' : 'تغییر زبان به فارسی'}
+            onClick={onLocale}
+            className="text-xs"
           >
-            <BellIcon />
+            {fa ? 'EN' : 'فا'}
           </Button>
-        }
-        items={[
-          {
-            id: 'empty',
-            label: props.apiMode
-              ? locale === 'fa'
-                ? 'اعلان‌ها در این نما متصل نیستند.'
-                : 'Notifications are not connected in this view.'
-              : locale === 'fa'
-                ? 'اعلان جدیدی وجود ندارد.'
-                : 'You’re all caught up.',
-            disabled: true,
-          },
-        ]}
-      />
-      {boardControls && (
-        <Button
-          className="sprint-topbar-create board-gradient-button"
-          size="sm"
-          leadingIcon={<PlusIcon />}
-          onClick={boardControls.onCreate}
-          disabled={!boardControls.canCreate}
-        >
-          {copy.create}
-        </Button>
-      )}
-      <Button variant="ghost" size="icon" aria-label={copy.profile} onClick={onProfile}>
-        <Avatar name={props.userName ?? 'Aria Chen'} size="sm" />
-      </Button>
+          {notifications ?? (
+            <DropdownMenu
+              label={fa ? 'اعلان‌ها' : 'Notifications'}
+              trigger={
+                <Button variant="ghost" size="icon" surface="glass">
+                  <BellIcon className="size-5" />
+                </Button>
+              }
+              items={[
+                {
+                  id: 'empty',
+                  label: fa ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
+                  disabled: true,
+                },
+              ]}
+            />
+          )}
+          {boardControls && (
+            <Button
+              className="sprint-topbar-create board-gradient-button"
+              leadingIcon={<PlusIcon className="size-4" />}
+              aria-label={copy.create}
+              onClick={boardControls.onCreate}
+              disabled={!boardControls.canCreate}
+            >
+              <span>{copy.create}</span>
+            </Button>
+          )}
+          <button
+            type="button"
+            className="header-avatar-trigger sprint-topbar-profile"
+            aria-label={copy.profile}
+            onClick={onProfile}
+          >
+            <Avatar name={props.userName ?? 'Aria Chen'} size="md" />
+          </button>
+        </div>
+      </div>
     </header>
   );
 }
@@ -235,6 +291,7 @@ type HeaderProps = {
   filters: BoardFilterState;
   locale: BoardLocale;
   people: Array<Pick<TaskPerson, 'name' | 'src'>>;
+  membership?: ReactNode;
 };
 
 function SprintFacetMenu({
@@ -279,6 +336,7 @@ function SprintFacetMenu({
 export function SprintBoardHeader({
   locale,
   people,
+  membership,
   filters,
   apiMode = false,
   boardName,
@@ -384,22 +442,12 @@ export function SprintBoardHeader({
         </p>
       )}
       <div className="sprint-board-tools">
-        {people.length > 0 && (
-          <AvatarGroup className="sprint-heading-people" people={people} max={3} />
-        )}
+        <SprintCycleSwitch locale={locale} myWork={myWork} onChange={setMyWork} />
+        {membership ??
+          (people.length > 0 && (
+            <AvatarGroup className="sprint-heading-people" people={people} max={3} />
+          ))}
         <div className="sprint-tool-actions">
-          <Tooltip content={copy.myWork}>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={copy.myWork}
-              aria-pressed={myWork}
-              onClick={() => setMyWork((value) => !value)}
-              disabled={apiMode}
-            >
-              <BoardIcon />
-            </Button>
-          </Tooltip>
           <DropdownMenu
             label={copy.filter}
             trigger={

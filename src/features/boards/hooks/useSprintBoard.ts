@@ -1,15 +1,17 @@
 import { useSession, getSessionSnapshot, privateKey } from '../../../shared/api/session';
 import { useTaskOperations, useTaskLabels, taskChangesDto, type TaskChange } from '../../tasks/api';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApiSession } from '../../../shared/api/session';
 import { ApiError } from '../../../shared/api/http';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { boardCapabilities } from '../lib/board-capabilities';
 import { mapBoard } from '../api/board-adapters';
 import type { KanbanDto } from '../api/board-schemas';
 import type { BoardFilters } from '../api/board-api';
 import {
   useBoard,
+  useBoardAssignedCards,
   useBoardMembers,
   useBoardWorkspace,
   boardKeys,
@@ -22,25 +24,30 @@ import type { SprintBoardController } from '../types/board-types';
 
 export function useSprintBoard(
   boardId: number,
-  filters: BoardFilters,
+  { use_embedding, ...filters }: BoardFilters,
   {
     sprintNumber,
     dashboardManageable,
-  }: { sprintNumber?: number | undefined; dashboardManageable?: boolean } = {},
+    myWork = false,
+  }: { sprintNumber?: number | undefined; dashboardManageable?: boolean; myWork?: boolean } = {},
 ) {
   const session = useApiSession();
   const identity = useSession();
   const labels = useTaskLabels(boardId);
   const busy = useRef(false);
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState(filters.search ?? '');
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(filters.search ?? ''), 300);
-    return () => clearTimeout(timer);
-  }, [filters.search]);
+  const query = filters.search?.trim() ?? '';
+  const debouncedSearch = useDebouncedValue(query);
+  const search = query ? debouncedSearch : '';
+  const useEmbedding = Boolean(search && use_embedding);
   const metadata = useBoard(boardId);
   const workspace = useBoardWorkspace(metadata.data?.workspace_id ?? 0, Boolean(metadata.data));
-  const lists = useBoardLists(boardId, { ...filters, search });
+  const lists = useBoardLists(boardId, {
+    ...filters,
+    search,
+    ...(useEmbedding ? { use_embedding: true } : {}),
+  });
+  const assignedCards = useBoardAssignedCards(boardId, myWork);
   const status = useBoardStatus(boardId, sprintNumber);
   const members = useBoardMembers(boardId);
   const options = useBoardFilterOptions(boardId);
@@ -63,6 +70,9 @@ export function useSprintBoard(
     metadata.data && displayLists
       ? mapBoard(metadata.data, displayLists, workspace.data)
       : undefined;
+  const assignedCardIds = myWork
+    ? new Set(assignedCards.isSuccess ? assignedCards.data : [])
+    : null;
   const columns = data?.columns ?? [];
   const manageable =
     !data?.isArchived &&
@@ -167,11 +177,15 @@ export function useSprintBoard(
   const controller: SprintBoardController | undefined = data
     ? {
         data:
-          sprintNumber === undefined
+          sprintNumber === undefined && !assignedCardIds
             ? data
             : {
                 ...data,
-                tasks: data.tasks.filter((task) => task.sprintNumber === sprintNumber),
+                tasks: data.tasks.filter(
+                  (task) =>
+                    (sprintNumber === undefined || task.sprintNumber === sprintNumber) &&
+                    (!assignedCardIds || assignedCardIds.has(task.backendId)),
+                ),
               },
         columns,
         addColumn: async (name) => {
@@ -291,12 +305,22 @@ export function useSprintBoard(
     capabilities,
     status,
     options,
+    assignedCards: myWork ? assignedCards : undefined,
     mutationError,
     pending: mutations.pending || taskMutations.isPending,
     loading: metadata.isPending || lists.isPending,
+    searchResultsReady:
+      Boolean(query) &&
+      search === query &&
+      lists.isSuccess &&
+      !lists.isPlaceholderData &&
+      lists.fetchStatus === 'idle' &&
+      (!myWork || (assignedCards.isSuccess && assignedCards.fetchStatus === 'idle')),
     showingPreviousResults: Boolean(lists.error && displayLists),
-    fetching: metadata.isFetching || lists.isFetching || search !== (filters.search ?? ''),
+    fetching: metadata.isFetching || lists.isFetching || search !== query,
     error: metadata.error ?? lists.error,
+    semanticSearchUnavailable:
+      useEmbedding && lists.error instanceof ApiError && lists.error.status === 503,
     authenticationRequired: session.authenticationRequired,
     retry: () => {
       void metadata.refetch();

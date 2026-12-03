@@ -1,36 +1,62 @@
 import { useState } from 'react';
-import { initialColumns } from '../lib/mock-data';
+import { initialColumns, mockReactionActors } from '../lib/mock-data';
 import type {
   DeveloperAccessMode,
   RetrospectiveCard,
   RetrospectiveColumn,
   RetrospectiveRole,
   Reaction,
+  RetrospectiveReactionUser,
 } from '../types/retrospective';
 
-const sampleColumns = initialColumns.map((column) => ({
-  ...column,
-  cards: column.cards.map((card) => ({
-    ...card,
-    ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
-    reactions: { ...card.reactions },
-  })),
-}));
-const emptyColumns: RetrospectiveColumn[] = [];
+type RetrospectiveBoardOptions = {
+  startEmpty?: boolean;
+  initialColumns?: RetrospectiveColumn[];
+  reactionActors?: Record<RetrospectiveRole, RetrospectiveReactionUser>;
+};
 
-export function useRetrospectiveBoard(startEmpty = false, scope = 'preview') {
+function cloneColumns(sourceColumns: RetrospectiveColumn[]) {
+  return sourceColumns.map((column) => ({
+    ...column,
+    cards: column.cards.map((card) => ({
+      ...card,
+      ...(card.approval !== 'accepted' ? { likes: 0, dislikes: 0 } : {}),
+      reactions: { ...card.reactions },
+      reactionUsers: {
+        like: [...card.reactionUsers.like],
+        dislike: [...card.reactionUsers.dislike],
+      },
+    })),
+  }));
+}
+
+export function useRetrospectiveBoard(
+  {
+    startEmpty = false,
+    initialColumns: sourceColumns = initialColumns,
+    reactionActors = mockReactionActors,
+  }: RetrospectiveBoardOptions = {},
+  scope = 'preview',
+) {
   const [columnsBySprint, setColumnsBySprint] = useState<Record<string, RetrospectiveColumn[]>>({});
   const [accessBySprint, setAccessBySprint] = useState<Record<string, DeveloperAccessMode>>({});
-  const initial = startEmpty ? emptyColumns : sampleColumns;
+
+  const initial = startEmpty ? [] : cloneColumns(sourceColumns);
   const columns = columnsBySprint[scope] ?? initial;
   const accessMode = accessBySprint[scope] ?? 'edit';
 
   function setColumns(update: (current: RetrospectiveColumn[]) => RetrospectiveColumn[]) {
-    setColumnsBySprint((current) => ({ ...current, [scope]: update(current[scope] ?? initial) }));
+    setColumnsBySprint((current) => ({
+      ...current,
+      [scope]: update(current[scope] ?? initial),
+    }));
   }
 
   function setAccessMode(mode: DeveloperAccessMode) {
-    setAccessBySprint((current) => ({ ...current, [scope]: mode }));
+    setAccessBySprint((current) => ({
+      ...current,
+      [scope]: mode,
+    }));
   }
 
   function addColumn(title: string, firstComment: string, role: RetrospectiveRole) {
@@ -53,6 +79,7 @@ export function useRetrospectiveBoard(startEmpty = false, scope = 'preview') {
       approval: 'accepted',
       visibleToDevelopers: true,
       reactions: {},
+      reactionUsers: { like: [], dislike: [] },
     };
     setColumns((current) => [...current, { id: columnId, title: title.trim(), cards: [card] }]);
   }
@@ -109,6 +136,7 @@ export function useRetrospectiveBoard(startEmpty = false, scope = 'preview') {
       approval: role === 'owner' ? 'accepted' : 'pending',
       visibleToDevelopers: role === 'owner',
       reactions: {},
+      reactionUsers: { like: [], dislike: [] },
     };
     setColumns((current) =>
       current.map((column) =>
@@ -165,12 +193,18 @@ export function useRetrospectiveBoard(startEmpty = false, scope = 'preview') {
           if (card.id !== cardId) return card;
           const previous = card.reactions[role] ?? null;
           const next: Reaction = previous === reaction ? null : reaction;
+          const actor = reactionActors[role];
+          const nextReactionUsers = {
+            like: card.reactionUsers.like.filter((user) => user.id !== actor.id),
+            dislike: card.reactionUsers.dislike.filter((user) => user.id !== actor.id),
+          };
+          if (next) nextReactionUsers[next].push(actor);
           return {
             ...card,
-            likes: card.likes + (next === 'like' ? 1 : 0) - (previous === 'like' ? 1 : 0),
-            dislikes:
-              card.dislikes + (next === 'dislike' ? 1 : 0) - (previous === 'dislike' ? 1 : 0),
+            likes: nextReactionUsers.like.length,
+            dislikes: nextReactionUsers.dislike.length,
             reactions: { ...card.reactions, [role]: next },
+            reactionUsers: nextReactionUsers,
           };
         }),
       })),

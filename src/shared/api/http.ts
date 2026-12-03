@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { getApiBaseUrl } from '../config/env';
-import { clearSession, getAccessToken, getSession, updateSessionTokens } from './session';
+import {
+  clearSession,
+  completeSessionRestore,
+  getAccessToken,
+  getSession,
+  updateAccessToken,
+} from './session';
 
 export type ApiErrorBody = { detail?: unknown; non_field_errors?: unknown; [key: string]: unknown };
 export class ApiHttpError extends Error {
@@ -21,6 +27,7 @@ export type HttpRequestOptions = {
   timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
+  response?: 'csv';
 };
 export class ApiError extends ApiHttpError {
   constructor(
@@ -60,49 +67,73 @@ async function readBody(response: Response): Promise<unknown> {
     return null;
   }
 }
-const refreshSchema = z.object({
-  access: z.string().min(1),
-  message: z.string().optional(),
-});
-let refreshing: { revision: number; promise: Promise<void> } | null = null;
-async function refreshAccess(revision: number): Promise<void> {
-  if (refreshing?.revision === revision) return refreshing.promise;
-  const promise = (async () => {
-    // Refresh JWT is HttpOnly; the browser sends it via credentials, not a JSON body.
-    if (getSession().revision !== revision || getSession().status !== 'authenticated') {
-      throw new ApiError('Your session has expired. Please log in again.', 401);
-    }
-    const response = await fetch(`${getApiBaseUrl()}/api/accounts/refresh/`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(15000),
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) throw new ApiError('Unable to refresh your session.', response.status);
-    const result = refreshSchema.safeParse(await readBody(response));
-    if (!result.success)
-      throw new ApiError(
-        'The session response does not match the API contract.',
-        502,
-        'invalid-response',
-      );
-    if (!updateSessionTokens({ access: result.data.access }, revision))
-      throw new DOMException('Session changed', 'AbortError');
-  })();
-  refreshing = { revision, promise };
+async function readCsv(response: Response) {
+  if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'text/csv')
+    throw new ApiError(
+      'The server returned an invalid CSV response.',
+      response.status,
+      'invalid-response',
+    );
+  return new Blob([await response.arrayBuffer()], { type: 'text/csv;charset=utf-8' });
+}
+
+// Order responses that can write the same browser cookie, including rotation and revocation.
+let pendingCookieRequest: Promise<unknown> | undefined;
+export async function runCookieRequest<T>(run: () => Promise<T>): Promise<T> {
+  const request = pendingCookieRequest ? pendingCookieRequest.then(run, run) : run();
+  pendingCookieRequest = request;
   try {
-    await promise;
-  } catch (error) {
-    if (
-      getSession().revision === revision &&
-      error instanceof ApiHttpError &&
-      [400, 401].includes(error.status)
-    ) {
-      clearSession('expired');
-    }
-    throw error;
+    return await request;
   } finally {
+    if (pendingCookieRequest === request) pendingCookieRequest = undefined;
+  }
+}
+
+const refreshSchema = z.object({ access: z.string().min(1) });
+let refreshing: { revision: number; promise: Promise<void> } | null = null;
+function refreshAccess(revision: number): Promise<void> {
+  if (refreshing?.revision === revision) return refreshing.promise;
+  const restoring = getSession().status === 'restoring';
+  const promise = runCookieRequest(async () => {
+    try {
+      if (getSession().revision !== revision)
+        throw new DOMException('Session changed', 'AbortError');
+      const response = await apiRequest('/api/accounts/refresh/', { method: 'POST' });
+      const result = refreshSchema.safeParse(response);
+      if (!result.success)
+        throw new ApiError(
+          'The session response does not match the API contract.',
+          502,
+          'invalid-response',
+        );
+      if (restoring) completeSessionRestore(result.data.access, revision);
+      else if (!updateAccessToken(result.data.access, revision))
+        throw new DOMException('Session changed', 'AbortError');
+    } catch (error) {
+      if (restoring) completeSessionRestore(null, revision);
+      else if (
+        getSession().revision === revision &&
+        error instanceof ApiHttpError &&
+        error.status === 401
+      ) {
+        clearSession('expired');
+      }
+      throw error;
+    }
+  }).finally(() => {
     if (refreshing?.promise === promise) refreshing = null;
+  });
+  refreshing = { revision, promise };
+  return promise;
+}
+
+export async function restoreSession(): Promise<void> {
+  const { status, revision } = getSession();
+  if (status !== 'restoring') return;
+  try {
+    await refreshAccess(revision);
+  } catch {
+    // The session has already settled; protected routes will send the user to login.
   }
 }
 
@@ -128,7 +159,10 @@ export async function apiRequest<T = unknown>(
   const revision = getSession().revision;
   const protectedRequest = options.auth === 'protected';
   const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
+  headers.set(
+    'Accept',
+    options.response === 'csv' ? 'text/csv, application/json' : 'application/json',
+  );
   headers.delete('Authorization');
   const formDataBody =
     typeof FormData !== 'undefined' && options.body instanceof FormData ? options.body : null;
@@ -165,6 +199,7 @@ export async function apiRequest<T = unknown>(
     });
   }
   try {
+    if (protectedRequest && getSession().status === 'restoring') await restoreSession();
     let response = await send();
     checkCancellation();
     if (protectedRequest && response.status === 401) {
@@ -173,10 +208,19 @@ export async function apiRequest<T = unknown>(
         await refreshAccess(revision);
       checkCancellation();
       response = await send();
-      if (response.status === 401 && getSession().revision === revision) clearSession('expired');
     }
-    const data = await readBody(response);
-    if (response.status !== 401) checkCancellation();
+    const data =
+      response.ok && options.response === 'csv'
+        ? await readCsv(response)
+        : await readBody(response);
+    checkCancellation();
+    if (
+      protectedRequest &&
+      response.status === 401 &&
+      headers.get('Authorization') === `Bearer ${getAccessToken()}`
+    ) {
+      clearSession('expired');
+    }
     if (!response.ok) {
       const body = errorBody(data);
       throw new ApiError(

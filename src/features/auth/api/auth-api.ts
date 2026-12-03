@@ -1,7 +1,12 @@
 import { z } from 'zod';
-import { clearSession, establishSession, getSession } from '../../../shared/api/session';
-export { getAccessToken, getRefreshToken } from '../../../shared/api/session';
-import { ApiHttpError, apiRequest } from '../../../shared/api/http';
+import {
+  beginSignOut,
+  clearSession,
+  completeSignOut,
+  establishSession,
+  getSession,
+} from '../../../shared/api/session';
+import { ApiHttpError, apiRequest, runCookieRequest } from '../../../shared/api/http';
 import { normalizeOtpDigits } from '../lib/validate-signup';
 import { normalizePhoneDigits } from '../lib/validate-login';
 import type {
@@ -38,7 +43,6 @@ export type LoginRequestDto = {
   password: string;
 };
 
-/** Live OpenAPI LoginResponse: access JWT in body; refresh is an HttpOnly cookie. */
 const loginResponseSchema = z.object({
   message: z.string(),
   access: z.string().min(1),
@@ -102,16 +106,12 @@ export type ResetPasswordResponseDto = {
   phone: string;
 };
 
-export function clearAuthTokens() {
-  clearSession();
-}
 export async function logout() {
-  const revision = getSession().revision;
+  const revision = beginSignOut();
   try {
-    // OpenAPI: blacklists the refresh cookie; no access token or refresh body required.
-    await apiRequest('/api/accounts/logout/', { method: 'POST' });
+    await runCookieRequest(() => apiRequest('/api/accounts/logout/', { method: 'POST' }));
   } finally {
-    if (getSession().revision === revision) clearSession();
+    completeSignOut(revision);
   }
 }
 
@@ -187,22 +187,24 @@ export const authApi: AuthApi = {
     };
 
     try {
-      const response = await apiRequest('/api/accounts/login/', {
-        method: 'POST',
-        body,
-      });
+      return await runCookieRequest(async () => {
+        const revision = getSession().revision;
+        const response = await apiRequest('/api/accounts/login/', { method: 'POST', body });
+        if (getSession().revision !== revision)
+          throw new DOMException('Session changed', 'AbortError');
 
-      const parsed = loginResponseSchema.safeParse(response);
-      if (!parsed.success) {
-        clearSession();
-        return {
-          ok: false,
-          code: 'network',
-          message: 'The login response does not match the API contract.',
-        };
-      }
-      establishSession({ access: parsed.data.access });
-      return { ok: true, user: toLoginUser(phone) };
+        const parsed = loginResponseSchema.safeParse(response);
+        if (!parsed.success) {
+          clearSession();
+          return {
+            ok: false,
+            code: 'network',
+            message: 'The login response does not match the API contract.',
+          };
+        }
+        establishSession(parsed.data.access);
+        return { ok: true, user: toLoginUser(phone) };
+      });
     } catch (error) {
       const mapped = mapHttpFailure(error, 'Invalid phone number or password.');
       if (mapped) {

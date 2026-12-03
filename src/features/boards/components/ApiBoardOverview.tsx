@@ -14,6 +14,11 @@ export function ApiBoardOverview({
   summaryRef: Ref<HTMLDivElement>;
 }) {
   const fa = locale === 'fa';
+  const searchError = api.semanticSearchUnavailable
+    ? fa
+      ? 'جست‌وجوی معنایی فعلاً در دسترس نیست. دوباره تلاش کنید یا AI را خاموش کنید.'
+      : 'Semantic search is temporarily unavailable. Try again or turn off AI.'
+    : undefined;
   return (
     <>
       {api.workspace.error && (
@@ -31,7 +36,26 @@ export function ApiBoardOverview({
         </p>
       )}
       {api.fetching && <p role="status">{fa ? 'در حال به‌روزرسانی…' : 'Refreshing…'}</p>}
-      {api.error && <ApiBoardState locale={locale} error={api.error} onRetry={api.retry} />}
+      {api.error && (
+        <ApiBoardState
+          locale={locale}
+          error={api.error}
+          message={searchError}
+          onRetry={api.retry}
+        />
+      )}
+      {api.assignedCards?.isError && (
+        <ApiBoardState
+          locale={locale}
+          error={api.assignedCards.error}
+          message={
+            fa ? 'بارگذاری کارهای شما انجام نشد.' : 'Your assigned tasks could not be loaded.'
+          }
+          onRetry={() => {
+            void api.assignedCards?.refetch();
+          }}
+        />
+      )}
       {Boolean(api.mutationError) && <ApiBoardState locale={locale} error={api.mutationError} />}
       {api.status.data ? (
         <ApiSprintSummary status={api.status.data} locale={locale} mobileRef={summaryRef} />

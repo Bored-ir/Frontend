@@ -145,6 +145,7 @@
 }
 .sprint-task-card__bottom {
   min-block-size: 1.5rem;
+  flex-wrap: wrap;
 }
 .sprint-task-card__bottom [title] {
   inline-size: 1.375rem;
@@ -152,7 +153,8 @@
   font-size: var(--board-text-xs, 0.75rem);
 }
 .sprint-task-card__metadata {
-  max-inline-size: calc(100% - 3.5rem);
+  flex: 1 1 min-content;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

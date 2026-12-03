@@ -1,18 +1,18 @@
-# KarBoard API coverage — 102 operations
+# KarBoard API coverage
 
 Updated 2026-11-21 against supplied **KarBoard API (3).yaml**.
 SHA-256: `5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
 
-Classifications reflect actual frontend consumers, not backend completeness. All connected operations
-below remain **not live-verified against this YAML**. Synthetic unit/browser evidence is in
-[testing](testing.md); a connected endpoint does not mean every field/action is exposed or browser-tested.
-There are 42 connected operations and 60 unused operations in this worktree.
+Classifications reflect frontend consumers and the verification performed. Synthetic unit and
+browser evidence is in [testing](testing.md). The Burndown and Retrospective rows use
+**KarBoard API (6).yaml** and the two focused API guides. Owner smoke indicates an endpoint exercised in a
+live board-owner workflow on 2026-12-02. The exact scenarios and remaining role coverage are in
+[the API contract](api-contract.md#sprint-retrospective-and-burndown).
 
 Roster reads are connected; adding/replacing assignments remains gated because member_id is not
 explicitly mapped to assignee_ids user IDs. Checklist item toggling by members was approved by the
 maintainer in this session. Checklist estimates, label CRUD, reminders/notifications, archive/sprint
-controls, invitations/settings, burndown and retrospective integration were not added.
-Existing prototype profile/retrospective screens do not establish connected endpoint coverage.
+controls, and invitations/settings were outside the original integration scope.
 
 | Method | Endpoint                                                  | Status                  | Consumer / limit                                                        |
 | ------ | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------- |
@@ -95,26 +95,27 @@ Existing prototype profile/retrospective screens do not establish connected endp
 | PATCH  | `/api/boards/workspaces/{workspace_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | DELETE | `/api/boards/workspaces/{workspace_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/boards/workspaces/{workspace_id}/sidebar/`          | Connected; live pending | Workspace board directory                                               |
-| GET    | `/api/burndown/boards/{board_id}/`                        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/burndown/boards/{board_id}/`                        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| PATCH  | `/api/burndown/boards/{board_id}/access/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| GET    | `/api/burndown/boards/{board_id}/export.csv`              | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/burndown/boards/{board_id}/`                        | Connected; owner smoke  | Sprint snapshot and filtered contribution log                           |
+| POST   | `/api/burndown/boards/{board_id}/`                        | Connected; owner smoke  | Current account report upsert with sprint query                         |
+| PATCH  | `/api/burndown/boards/{board_id}/access/`                 | Connected; owner smoke  | Per-sprint access settings                                              |
+| GET    | `/api/burndown/boards/{board_id}/export.csv`              | Connected; owner smoke  | Filtered authenticated CSV download                                     |
 | GET    | `/api/health/`                                            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/health/celery/`                                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/health/database/`                                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/health/django/`                                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/health/redis/`                                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| GET    | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| PATCH  | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| DELETE | `/api/retrospectives/{retrospective_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/{retrospective_id}/lists/`           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| DELETE | `/api/retrospectives/{retrospective_id}/lists/{list_id}/` | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| GET    | `/api/retrospectives/boards/{board_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/boards/{board_id}/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| DELETE | `/api/retrospectives/entries/{entry_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/entries/{entry_id}/reaction/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| DELETE | `/api/retrospectives/entries/{entry_id}/reaction/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/entries/{entry_id}/review/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/lists/{list_id}/entries/`            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/retrospectives/lists/{list_id}/entries/reorder/`    | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/retrospectives/{retrospective_id}/`                 | Connected; owner smoke  | Selected retrospective and viewer-specific entries                      |
+| PATCH  | `/api/retrospectives/{retrospective_id}/`                 | Connected; owner smoke  | Settings, publication, lock and manager assignment                      |
+| DELETE | `/api/retrospectives/{retrospective_id}/`                 | Connected; owner smoke  | Confirmed cascading retrospective deletion                              |
+| POST   | `/api/retrospectives/{retrospective_id}/lists/`           | Connected; owner smoke  | List creation with initial entry                                        |
+| PATCH  | `/api/retrospectives/{retrospective_id}/lists/{list_id}/` | Connected; owner smoke  | Rename a list                                                           |
+| DELETE | `/api/retrospectives/{retrospective_id}/lists/{list_id}/` | Connected; live pending | Confirmed cascading list deletion                                       |
+| GET    | `/api/retrospectives/boards/{board_id}/`                  | Connected; owner smoke  | Board-scoped sprint discovery                                           |
+| POST   | `/api/retrospectives/boards/{board_id}/`                  | Connected; owner smoke  | Create a retrospective for the selected sprint                          |
+| DELETE | `/api/retrospectives/entries/{entry_id}/`                 | Connected; live pending | Confirmed author deletion                                               |
+| POST   | `/api/retrospectives/entries/{entry_id}/reaction/`        | Connected; owner smoke  | Add or replace viewer reaction                                          |
+| DELETE | `/api/retrospectives/entries/{entry_id}/reaction/`        | Connected; live pending | Remove viewer reaction                                                  |
+| POST   | `/api/retrospectives/entries/{entry_id}/review/`          | Connected; owner smoke  | Accept, reject and set accepted-entry visibility                        |
+| POST   | `/api/retrospectives/lists/{list_id}/entries/`            | Connected; owner smoke  | Add named or anonymous comment                                          |
+| POST   | `/api/retrospectives/lists/{list_id}/entries/reorder/`    | Connected; owner smoke  | Reorder viewer-permitted entries                                        |
 | POST   | `/api/token/verify/`                                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |

@@ -185,3 +185,35 @@ test('chart separates loading, empty and retryable errors and handles replacemen
   );
   expect(screen.getByRole('status')).toHaveTextContent('Replacement');
 });
+
+test('reported effort renders only configured series in the plot, inspection and source data', () => {
+  const { container } = render(
+    <BurndownChart
+      title="Reported daily effort"
+      unit="reported story points"
+      series={['estimated', 'actual']}
+      labels={{ actual: 'Done' }}
+      data={{
+        state: 'ready',
+        observations: [
+          { id: 'day1', label: 'Day 1', ideal: 99, actual: 0, estimated: 5 },
+          { id: 'day2', label: 'Day 2', ideal: 99, actual: null, estimated: null },
+        ],
+      }}
+    />,
+  );
+  expect(container.querySelector('[data-series="ideal"]')).toBeNull();
+  const first = screen.getByRole('button', { name: 'Day 1' });
+  first.focus();
+  expect(screen.getByRole('status')).toHaveTextContent('Estimated 5 · Done 0');
+  fireEvent.keyDown(first, { key: 'ArrowRight' });
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Estimated Not observed · Done Not observed',
+  );
+  fireEvent.click(screen.getByText('View source data', { selector: 'summary' }));
+  expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+    'Observation',
+    'Estimated',
+    'Done',
+  ]);
+});

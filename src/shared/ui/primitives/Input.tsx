@@ -229,7 +229,7 @@ export function PasswordInput({
   );
 }
 
-export type SearchInputProps = TextInputProps;
+export type SearchInputProps = TextInputProps & { trailing?: ReactNode };
 
 export function SearchInput({
   id,
@@ -241,6 +241,7 @@ export function SearchInput({
   surface = 'solid',
   className,
   containerClassName,
+  trailing,
   ...props
 }: SearchInputProps) {
   const generatedId = useId();
@@ -257,6 +258,7 @@ export function SearchInput({
       surface={surface}
       className={containerClassName}
       leading={<SearchIcon className="size-4 shrink-0 text-text-muted" />}
+      trailing={trailing}
     >
       <input
         {...props}

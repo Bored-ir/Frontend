@@ -134,7 +134,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('columns and cards fill spare space and preserve their minimum when details reduce room', async ({
+test('columns share space up to their maximum width with or without the card modal', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -143,8 +143,15 @@ test('columns and cards fill spare space and preserve their minimum when details
     await page.goto(`/sprint-board?mode=demo&lang=${locale}&theme=dark`);
     for (const width of [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
+      const details = page.getByRole('dialog', {
+        name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
+        exact: true,
+      });
       for (const detailsOpen of [false, true]) {
-        if (detailsOpen) await page.locator('[data-task-id="101"] .sprint-task-card__open').click();
+        if (detailsOpen) {
+          await page.locator('[data-task-id="101"] .sprint-task-card__open').click();
+          await expect(details).toBeVisible();
+        }
         const geometry = await page.locator('.sprint-columns').evaluate((node) => {
           const style = getComputedStyle(node);
           const slots = [...node.querySelectorAll<HTMLElement>('.sprint-column-slot')];
@@ -154,15 +161,13 @@ test('columns and cards fill spare space and preserve their minimum when details
             node.clientWidth -
             parseFloat(style.paddingInlineStart) -
             parseFloat(style.paddingInlineEnd);
-          const expected = Math.max(
-            160,
+          const widthPerColumn =
             (available -
               add.getBoundingClientRect().width -
               parseFloat(style.columnGap) * slots.length) /
-              slots.length,
-          );
+            slots.length;
           return {
-            expected,
+            widthPerColumn,
             widths: slots.map((slot) => slot.getBoundingClientRect().width),
             cardWidths: slots.map((slot) => {
               const column = slot.querySelector('.sprint-column');
@@ -180,11 +185,11 @@ test('columns and cards fill spare space and preserve their minimum when details
             overflows: node.scrollWidth > node.clientWidth,
           };
         });
-        for (const actual of geometry.widths)
-          expect(Math.abs(actual - geometry.expected)).toBeLessThan(1);
+        const expected = Math.min(288, Math.max(160, geometry.widthPerColumn));
+        for (const actual of geometry.widths) expect(Math.abs(actual - expected)).toBeLessThan(1);
         for (const card of geometry.cardWidths)
           expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
-        expect(geometry.overflows).toBe(geometry.expected === 160);
+        expect(geometry.overflows).toBe(geometry.widthPerColumn < 160);
         if (width === 1440 && detailsOpen)
           await page.screenshot({
             path: test.info().outputPath(`reference-board-${locale}.png`),
@@ -195,7 +200,7 @@ test('columns and cards fill spare space and preserve their minimum when details
         );
       }
       await page.keyboard.press('Escape');
-      await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
+      await expect(details).toBeHidden();
     }
   }
 });
@@ -231,9 +236,7 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('tablet overview text stays inside its surfaces while navigation and details share the workspace', async ({
-  page,
-}) => {
+test('tablet overview text stays inside its surfaces behind the card modal', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 768, height: 1000 });
   for (const theme of ['light', 'dark']) {
@@ -275,3 +278,71 @@ test('tablet overview text stays inside its surfaces while navigation and detail
     }
   }
 });
+
+for (const locale of ['en', 'fa']) {
+  test(`opening and closing card details holds the board and scroll in place (${locale})`, async ({
+    page,
+    isMobile,
+  }) => {
+    if (!isMobile) await page.setViewportSize({ width: 900, height: 650 });
+    await page.goto(`/sprint-board?mode=demo&lang=${locale}`);
+    const opener = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
+    if (isMobile) await opener.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    else await opener.scrollIntoViewIfNeeded();
+    await page.evaluate(
+      ({ isMobile, locale }) => {
+        if (isMobile) return;
+        document.querySelector('.sprint-columns')?.scrollBy(locale === 'fa' ? -48 : 48, 0);
+      },
+      { isMobile, locale },
+    );
+    await expect(opener).toBeInViewport();
+    const snapshot = () =>
+      page.evaluate(() => ({
+        pageScroll: [window.scrollX, window.scrollY],
+        board: [
+          ...document.querySelectorAll(
+            '.sprint-board-workspace, .sprint-navigation-slot, .sprint-columns, .sprint-column-slot, .sprint-column',
+          ),
+        ].map((node) => ({
+          box: node.getBoundingClientRect().toJSON(),
+          scroll: [node.scrollLeft, node.scrollTop],
+          size: [node.scrollWidth, node.scrollHeight],
+        })),
+      }));
+    const before = await snapshot();
+    if (isMobile) expect(before.pageScroll[1]).toBeGreaterThan(0);
+    else expect(before.board.some(({ scroll }) => scroll[0] !== 0)).toBe(true);
+
+    if (isMobile) await opener.tap();
+    else await opener.press('Enter');
+    const details = page.getByRole('dialog', {
+      name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
+      exact: true,
+    });
+    await expect(details).toBeVisible();
+    await expect(details).toHaveAttribute('dir', locale === 'fa' ? 'rtl' : 'ltr');
+    const panel = details.locator('.card-details-panel');
+    const bounds = await panel.boundingBox();
+    const viewport = page.viewportSize();
+    if (!bounds || !viewport) throw new Error('The card modal must have viewport geometry.');
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(bounds.y + bounds.height / 2).toBeCloseTo(viewport.height / 2, 0);
+    expect(await panel.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(await snapshot()).toEqual(before);
+
+    if (isMobile) {
+      await details
+        .getByRole('button', {
+          name: locale === 'fa' ? 'بستن جزئیات کارت' : 'Close card details',
+          exact: true,
+        })
+        .tap();
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await expect(details).toBeHidden();
+    await expect(opener).toBeFocused();
+    expect(await snapshot()).toEqual(before);
+  });
+}

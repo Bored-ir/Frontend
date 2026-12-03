@@ -36,7 +36,7 @@ export type CreateTaskModalProps = {
   initialColumnId: string;
   people?: TaskPerson[];
   initialTask?: TaskInput;
-  presentation?: 'example' | 'sprint' | 'dossier';
+  presentation?: 'example' | 'sprint';
   surface?: UiSurface;
   locale?: 'en' | 'fa';
 };
@@ -90,13 +90,9 @@ function TaskFormDialog({
       : 'Edit task'
     : example
       ? 'Create example task'
-      : presentation === 'dossier'
-        ? fa
-          ? 'پروندهٔ وظیفهٔ جدید'
-          : 'New Task Dossier'
-        : fa
-          ? 'ایجاد وظیفه'
-          : 'Create Task';
+      : fa
+        ? 'ایجاد وظیفه'
+        : 'Create Task';
   const titleLabel = example ? 'Example task title' : fa ? 'عنوان وظیفه' : 'Task summary';
   const columnLabel = example ? 'Example task status' : fa ? 'فهرست / وضعیت' : 'Column / status';
   const errorCount = Object.keys(errors).length;
@@ -155,11 +151,7 @@ function TaskFormDialog({
       }
       classNames={example ? {} : { header: 'task-create-header', body: 'task-create-body' }}
       surface={surface}
-      {...(!example
-        ? {
-            className: `task-create-dialog${presentation === 'dossier' ? ' task-create-dossier' : ''}`,
-          }
-        : {})}
+      {...(!example ? { className: 'task-create-dialog' } : {})}
       footer={
         <>
           {!example && (
