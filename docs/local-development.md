@@ -21,6 +21,8 @@ the toolchain and starts Vite in one command; `-Port 5174` selects another stric
 Open <http://127.0.0.1:5173/ui-kit> or <http://127.0.0.1:5173/ui-kit-glass>. Keep the terminal running;
 press Ctrl+C to stop. Root opens login; the UI-kit routes need no backend or environment file.
 For the authenticated home/workspace/board walkthrough, see [presentation](presentation.md).
+Local Vite rewrites upstream auth `Set-Cookie` headers (strips `Secure`/`Domain`, keeps
+`SameSite=Lax`) so the HttpOnly refresh cookie works on `http://127.0.0.1` through the `/api` proxy.
 
 Before full checks:
 

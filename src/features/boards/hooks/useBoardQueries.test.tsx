@@ -67,7 +67,10 @@ test('401 clears protected cache and gates queries without retries; 403 retains 
   client.setQueryData(['private'], { name: 'Secret' });
   const { result } = renderHook(() => useBoard(42), { wrapper });
   await waitFor(() => expect(result.current.fetchStatus).toBe('idle'));
-  expect(request).toHaveBeenCalledOnce();
+  const urls = request.mock.calls.map((call) => String(call.at(0) ?? ''));
+  // One protected board GET, then one refresh attempt — Query must not retry the board.
+  expect(urls.filter((url) => url.includes('/api/boards/42/'))).toHaveLength(1);
+  expect(urls.some((url) => url.includes('/api/accounts/refresh/'))).toBe(true);
   expect(client.getQueryData(['private'])).toBeUndefined();
   expect(client.getQueryData(['public'])).toBeDefined();
   request.mockImplementation(async () => Response.json({ detail: 'Denied' }, { status: 403 }));

@@ -7,7 +7,6 @@ export type Session = {
 };
 let snapshot: Session = { revision: 0, status: 'anonymous', accountId: null };
 let accessToken: string | null = null;
-let refreshToken: string | null = null;
 const listeners = new Set<() => void>();
 
 // Identity comes from the JWT issued by a successful login, never from a display name.
@@ -29,9 +28,14 @@ function accountIdFromToken(token: string): string | null {
     return null;
   }
 }
-export function establishSession(tokens: { access: string; refresh: string }) {
+
+/**
+ * Access JWT stays in memory. Refresh is HttpOnly-cookie-owned by the API; any legacy
+ * `refresh` argument is ignored and never stored in JavaScript.
+ */
+export function establishSession(tokens: { access: string; refresh?: string }) {
+  void tokens.refresh;
   accessToken = tokens.access;
-  refreshToken = tokens.refresh;
   snapshot = {
     revision: snapshot.revision + 1,
     status: 'authenticated',
@@ -40,21 +44,18 @@ export function establishSession(tokens: { access: string; refresh: string }) {
   listeners.forEach((listener) => listener());
 }
 export function clearSession(status: 'anonymous' | 'expired' = 'anonymous') {
-  accessToken = refreshToken = null;
+  accessToken = null;
   snapshot = { revision: snapshot.revision + 1, status, accountId: null };
   listeners.forEach((listener) => listener());
 }
-export function updateSessionTokens(
-  tokens: { access: string; refresh?: string | undefined },
-  revision: number,
-) {
+export function updateSessionTokens(tokens: { access: string }, revision: number) {
   if (snapshot.revision !== revision || snapshot.status !== 'authenticated') return false;
   accessToken = tokens.access;
-  if (tokens.refresh) refreshToken = tokens.refresh;
   return true;
 }
 export const getAccessToken = () => accessToken;
-export const getRefreshToken = () => refreshToken;
+/** @deprecated Refresh is cookie-owned; always null in the browser. Kept for call-site compatibility. */
+export const getRefreshToken = () => null;
 export const getSession = () => snapshot;
 export function subscribeSession(listener: () => void) {
   listeners.add(listener);

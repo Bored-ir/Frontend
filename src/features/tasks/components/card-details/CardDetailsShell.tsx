@@ -41,7 +41,8 @@ export function CardDetailsShell({
     if (!dialog) return;
     if (lang) dialog.lang = lang;
     if (dir) dialog.dir = dir;
-    if (!dialog.open) dialog.showModal();
+    // Non-modal: board search/filters must stay usable while a card is open.
+    if (!dialog.open) dialog.show();
     const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
@@ -58,6 +59,19 @@ export function CardDetailsShell({
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
+      // Nested popovers own Escape (including portaled pickers still mounted this tick).
+      const nested =
+        event.target instanceof Element
+          ? event.target.closest(
+              '.card-dates-popover, .card-picker, [role="listbox"], [role="menu"], [role="dialog"]',
+            )
+          : null;
+      if (
+        (nested && nested !== event.currentTarget) ||
+        document.querySelector('.card-dates-popover, .card-picker, [role="listbox"], [role="menu"]')
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -90,14 +104,14 @@ export function CardDetailsShell({
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
+        // Non-modal shell: Escape is handled in onKeyDown so nested popovers can dismiss first.
         event.preventDefault();
-        onClose();
       }}
     >
       <button
         type="button"
         className="card-details-backdrop"
-        aria-label={closeLabel}
+        aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
       />

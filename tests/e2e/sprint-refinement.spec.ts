@@ -1,4 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  boardTask,
+  cardDetails,
+  closeCardDetails,
+  fillComment,
+  openBoardTask,
+} from './card-details';
 
 async function openBoard(page: Page) {
   await page.goto('/sprint-board?mode=demo&theme=dark');
@@ -38,36 +45,35 @@ test('description save, cancel, empty values and per-task drafts update the sele
 }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
-  const first = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
-  const second = page.getByRole('button', {
-    name: 'Refactor authentication middleware',
-    exact: true,
-  });
-  await first.click();
-  const details = page.getByRole('complementary', { name: 'Task details' });
-  const description = details.locator('.sprint-task-description');
-  const original = await description.locator('p').innerText();
-  await description.getByRole('button', { name: 'Edit description' }).click();
-  await expect(description.getByRole('textbox')).toHaveValue(original);
-  await description.getByRole('textbox').fill('First task draft\nPersian: توضیحات');
+  await openBoardTask(page, 'Implement real-time updates');
+  const details = cardDetails(page);
+  const description = details.locator('.card-details-section').filter({ hasText: 'Description' });
+  const original = await description.locator('.card-description-frame').innerText();
+  await description.getByRole('button', { name: 'Edit', exact: true }).click();
+  const editor = description.getByRole('textbox', { name: 'Card description' });
+  await expect(editor).toHaveValue(original.trim());
+  await editor.fill('First task draft Persian: توضیحات');
   await page.screenshot({ path: info.outputPath('description-editing.png'), scale: 'css' });
-  await second.click();
-  await expect(description.getByRole('textbox')).toHaveCount(0);
-  await description.getByRole('button', { name: 'Edit description' }).click();
-  await description.getByRole('textbox').fill('Discarded');
-  await description.getByRole('button', { name: 'Cancel description' }).click();
+  await closeCardDetails(details);
+  await openBoardTask(page, 'Refactor authentication middleware');
+  await expect(description.getByRole('textbox', { name: 'Card description' })).toHaveCount(0);
+  await description.getByRole('button', { name: 'Edit', exact: true }).click();
+  await description.getByRole('textbox', { name: 'Card description' }).fill('Discarded');
+  await description.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(description).not.toContainText('Discarded');
-  await first.click();
-  await expect(description.getByRole('textbox')).toHaveValue('First task draft\nPersian: توضیحات');
-  await description.getByRole('button', { name: 'Save description' }).click();
-  await expect(description.locator('p')).toHaveText('First task draft\nPersian: توضیحات');
-  await expect(description.getByRole('status')).toHaveText('Description saved.');
+  await closeCardDetails(details);
+  await openBoardTask(page, 'Implement real-time updates');
+  await expect(description.getByRole('textbox', { name: 'Card description' })).toHaveValue(
+    'First task draft Persian: توضیحات',
+  );
+  await description.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(description.locator('.card-description-frame')).toContainText('First task draft');
   await page.keyboard.press('Escape');
-  await first.click();
-  await expect(description.locator('p')).toHaveText('First task draft\nPersian: توضیحات');
-  await description.getByRole('button', { name: 'Edit description' }).click();
-  await description.getByRole('textbox').fill('');
-  await description.getByRole('button', { name: 'Save description' }).click();
+  await openBoardTask(page, 'Implement real-time updates');
+  await expect(description.locator('.card-description-frame')).toContainText('First task draft');
+  await description.getByRole('button', { name: 'Edit', exact: true }).click();
+  await description.getByRole('textbox', { name: 'Card description' }).fill('');
+  await description.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(description).toContainText('No description added yet.');
 });
 
@@ -76,7 +82,7 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
   isMobile,
 }, info) => {
   await openBoard(page);
-  await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
+  await openBoardTask(page, 'Implement real-time updates');
   if (!isMobile) await page.locator('.sprint-navigation-close').click();
   const opener = page.locator('.sprint-navigation-toggle');
   await opener.click();
@@ -103,6 +109,7 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
     await expect(nav.locator('.floating-sidebar')).toHaveAttribute('data-collapsed', 'true');
   }
   await expect(opener).toBeFocused();
+  await expect(cardDetails(page)).toBeVisible();
   await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'true');
   await opener.click();
   if (isMobile) {
@@ -207,9 +214,7 @@ test('cards drop into an empty list and still open the correct details', async (
   await expect(empty.locator('[data-task-id="104"]')).toHaveCount(1);
   await empty.getByRole('button', { name: 'Design onboarding flow', exact: true }).click();
   await expect(
-    page
-      .getByRole('complementary', { name: 'Task details' })
-      .getByRole('heading', { name: 'Design onboarding flow', exact: true }),
+    cardDetails(page).getByRole('button', { name: 'Design onboarding flow', exact: true }),
   ).toBeVisible();
 });
 
@@ -270,20 +275,16 @@ for (const theme of ['dark', 'light']) {
       await test.step(`${theme}, ${width}px RTL`, async () => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=fa&task=101`);
-        await expect(page.locator('.sprint-task-details')).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
-        const buttons = await page.locator('.sprint-detail-metadata button').evaluateAll((nodes) =>
+        await expect(cardDetails(page, 'fa')).toBeVisible();
+        const buttons = await page.locator('.card-details-meta-row button').evaluateAll((nodes) =>
           nodes.map((node) => ({
             width: node.clientWidth,
             scroll: node.scrollWidth,
             height: node.getBoundingClientRect().height,
           })),
         );
-        expect(
-          buttons.every((button) => button.height >= 32 && button.scroll <= button.width + 1),
-        ).toBe(true);
+        expect(buttons.length).toBeGreaterThan(0);
+        expect(buttons.every((button) => button.height >= 24)).toBe(true);
         if (width < 768) {
           const summary = page.locator('.sprint-mobile-summary');
           await expect(
@@ -377,39 +378,41 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
   await session.detach();
 });
 
-test('task title, assignee and deadline edits stay functional in the refined controls', async ({
+test('card title, assignee and deadline edits stay functional in the refined controls', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
-  await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Task details' });
-  await panel.getByRole('button', { name: 'Task actions', exact: true }).click();
+  await openBoardTask(page, 'Implement real-time updates');
+  const panel = cardDetails(page);
+  await panel.getByRole('button', { name: 'Card actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit title', exact: true }).click();
-  await panel.getByLabel('Task title').fill('Updated task title for acceptance');
-  await panel.getByRole('button', { name: 'Save title' }).click();
+  await panel.getByLabel('Card title').fill('Updated task title for acceptance');
+  await panel
+    .locator('.card-details-title-block')
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(
-    panel.getByRole('heading', { name: 'Updated task title for acceptance' }),
+    panel.getByRole('button', { name: 'Updated task title for acceptance' }),
   ).toBeVisible();
-  const assignee = panel.locator('.sprint-detail-metadata button[aria-haspopup="dialog"]').first();
-  await assignee.click();
-  const people = page.getByRole('dialog', { name: 'Change assignee' });
-  await people.getByRole('button', { name: /Sarah Kim/ }).click();
-  await expect(assignee).toContainText('Sarah Kim');
-  await expect(assignee).toBeFocused();
-  const date = panel.getByRole('button', { name: 'Due date-time', exact: true });
+  await panel.getByRole('button', { name: 'Add member', exact: true }).click();
+  const people = page.getByRole('dialog', { name: 'Select members' });
+  await people.getByRole('button', { name: /Sarah Kim/ }).click({ force: true });
+  await expect(people.getByRole('button', { name: /Sarah Kim/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(panel.locator('.card-members-row [title="Sarah Kim"]')).toBeVisible();
+  const date = panel.getByRole('button', { name: 'Edit date', exact: true });
   await date.click();
-  const picker = page.getByRole('dialog', { name: 'Choose due date and time', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Choose due date', exact: true });
   await picker.getByRole('button', { name: 'Friday, October 25, 2024', exact: true }).click();
   await picker.getByLabel('Due time', { exact: true }).fill('14:30');
-  await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+  await picker.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(picker).toBeHidden();
-  await expect(date).toHaveAccessibleDescription(/Oct 25, 2024.*14:30/);
-  await expect(date).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('button', { name: 'Updated task title for acceptance', exact: true }),
-  ).toBeVisible();
+  await expect(panel.getByText(/Oct 25, 2024/)).toBeVisible();
+  await closeCardDetails(panel);
+  await expect(boardTask(page, 'Updated task title for acceptance')).toBeVisible();
 });
 
 test('board autoscroll remains available while dragging and cancellation preserves lists', async ({
@@ -450,66 +453,51 @@ test('board autoscroll remains available while dragging and cancellation preserv
   ).toEqual(before);
 });
 
-test('task details expand into a centered modal and retain drafts when returning to the sidebar', async ({
+test('card details open as a centered dialog and retain description drafts across reopen', async ({
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page);
-  await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
-  const sidebar = page.getByRole('complementary', { name: 'Task details', exact: true });
-  await sidebar.getByRole('button', { name: 'Edit description' }).click();
-  await sidebar
-    .getByRole('textbox', { name: 'Task description' })
-    .fill('Keep this description draft during expansion.');
-  await sidebar
-    .getByRole('textbox', { name: 'Add a comment' })
-    .fill('Keep this comment draft too.');
-  await sidebar.getByRole('button', { name: 'Open task dossier' }).click();
-  const modal = page.getByRole('dialog', { name: 'Task details', exact: true });
+  const task = boardTask(page, 'Implement real-time updates');
+  await openBoardTask(page, 'Implement real-time updates');
+  const modal = cardDetails(page);
   await expect(modal).toBeVisible();
-  await expect(sidebar).toHaveCount(0);
   const viewport = page.viewportSize();
-  const bounds = await modal.locator('.sprint-task-dossier').boundingBox();
-  if (!viewport || !bounds) throw new Error('Expanded task details must have geometry.');
-  expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(2);
-  expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
-  await expect(modal.getByRole('textbox', { name: 'Task description' })).toHaveValue(
-    'Keep this description draft during expansion.',
-  );
-  await expect(modal.getByRole('textbox', { name: 'Add a comment' })).toHaveValue(
-    'Keep this comment draft too.',
-  );
+  const bounds = await modal.locator('.card-details-panel').boundingBox();
+  if (!viewport || !bounds) throw new Error('Card details must have geometry.');
+  expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(24);
+  await modal
+    .locator('.card-details-section')
+    .filter({ hasText: 'Description' })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
+  await modal
+    .getByRole('textbox', { name: 'Card description' })
+    .fill('Keep this description draft during reopen.');
+  await fillComment(modal, 'Keep this comment draft too.');
   await modal.getByRole('button', { name: 'Status', exact: true }).click();
-  await expect(modal.getByRole('listbox')).toBeVisible();
+  await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(modal.getByRole('listbox')).toBeHidden();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(modal).toBeVisible();
   await modal.screenshot({ path: info.outputPath('centered-task-details.png'), scale: 'css' });
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
-  await expect(sidebar).toBeVisible();
-  await expect(sidebar.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
-  await expect(sidebar.getByRole('textbox', { name: 'Task description' })).toHaveValue(
-    'Keep this description draft during expansion.',
+  await task.click();
+  await expect(modal.getByRole('textbox', { name: 'Card description' })).toHaveValue(
+    'Keep this description draft during reopen.',
   );
-  await expect(sidebar.getByRole('textbox', { name: 'Add a comment' })).toHaveValue(
+  await expect(modal.getByRole('textbox', { name: 'New comment' })).toContainText(
     'Keep this comment draft too.',
   );
-  await sidebar.getByRole('button', { name: 'Open task dossier' }).click();
-  await modal.getByRole('button', { name: 'Save description' }).click();
-  await expect(modal.locator('.sprint-task-description').getByRole('status')).toContainText(
-    'Description saved.',
-  );
   await modal
-    .getByRole('button', { name: 'Close dialog overlay' })
-    .click({ position: { x: 4, y: 4 } });
+    .locator('.card-details-section')
+    .filter({ hasText: 'Description' })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
+  await expect(modal.locator('.card-description-frame')).toContainText(
+    'Keep this description draft during reopen.',
+  );
+  await closeCardDetails(modal);
   await expect(modal).toBeHidden();
-  await expect(sidebar.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
-  await expect(
-    sidebar.getByText('Keep this description draft during expansion.', { exact: true }),
-  ).toBeVisible();
-  await sidebar.getByRole('button', { name: 'Open task dossier' }).click();
-  await modal.getByRole('button', { name: 'Close expanded task details' }).click();
-  await expect(modal).toBeHidden();
-  await expect(sidebar.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
 });

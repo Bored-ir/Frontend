@@ -89,7 +89,8 @@ export function useSprintBoard(
             labels: card.labels,
             story_point: card.story_point === undefined ? existing.story_point : card.story_point,
             due_date: card.due_date === undefined ? existing.due_date : card.due_date,
-            completed_at: card.completed_at,
+            completed_at:
+              card.completed_at === undefined ? existing.completed_at : card.completed_at,
             sprint_number:
               card.sprint_number === undefined ? existing.sprint_number : card.sprint_number,
             is_completed: card.is_completed ?? existing.is_completed,
@@ -117,7 +118,8 @@ export function useSprintBoard(
                 ...previous,
                 lists: previous.lists.map((list) => ({
                   ...list,
-                  cards: list.cards.filter((card) => card.id !== change.id),
+                  // Coerce IDs — kanban DTOs are numeric, but callers may pass string task ids.
+                  cards: list.cards.filter((card) => Number(card.id) !== Number(change.id)),
                 })),
               }
             : previous,

@@ -172,3 +172,70 @@ test('omitted optional detail fields preserve known metadata while explicit null
     mapTaskDetail({ ...parsed, story_point: null, due_date: null, is_completed: false }, previous),
   ).toMatchObject({ points: null, dueDate: null, isCompleted: false });
 });
+
+test('accepts live card detail nullability for sprint, points, checklist and description', () => {
+  const live = {
+    id: 37,
+    board_id: 2,
+    board_list_id: 9,
+    card_number: 37,
+    title: 'test',
+    description: null,
+    priority: 'low',
+    assignees: [],
+    labels: [{ id: 3, name: 'bug', color: null }],
+    sprint_number: null,
+    story_point: 0,
+    position: 1,
+    due_date: null,
+    completed_at: null,
+    is_completed: true,
+    is_archived: false,
+    checklist: {
+      id: 12,
+      title: 'Steps',
+      created_at: testTime,
+      items: [
+        {
+          id: 40,
+          content: 'Member step',
+          story_point: 0,
+          is_completed: false,
+          position: 0,
+          completed_by_user: null,
+          completed_at: null,
+          created_at: testTime,
+        },
+      ],
+    },
+  };
+  expect(taskDetailSchema.safeParse(live).success).toBe(true);
+  expect(taskDetailSchema.safeParse({ ...live, checklist: undefined }).success).toBe(true);
+  expect(taskDetailSchema.safeParse({ ...live, checklist: null }).success).toBe(true);
+});
+
+test('accepts multiple embedded checklists and normalizes them through detail reads', async () => {
+  const first = {
+    id: 12,
+    title: 'Steps',
+    created_at: testTime,
+    items: [] as Array<{
+      id: number;
+      content: string;
+      story_point: null;
+      is_completed: boolean;
+      position: number;
+    }>,
+  };
+  const second = { ...first, id: 13, title: 'QA' };
+  const request = vi.spyOn(http, 'apiRequest');
+  request.mockResolvedValue({ ...detail, checklist: [first, second] });
+  await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({
+    checklists: [first, second],
+    checklist: first,
+  });
+  request.mockResolvedValue([first, second]);
+  await expect(taskApi.listChecklists(10001)).resolves.toEqual([first, second]);
+  request.mockResolvedValue(first);
+  await expect(taskApi.listChecklists(10001)).resolves.toEqual([first]);
+});

@@ -6,7 +6,7 @@ import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { SearchInput } from '../../../../shared/ui/primitives/Input';
 import { CheckIcon, PlusIcon } from '../../../../shared/ui/primitives/icons';
-import type { TaskPerson } from '../../types/task-types';
+import type { TaskAssignmentRoster, TaskPerson } from '../../types/task-types';
 
 export function CardMembers({
   people,
@@ -14,12 +14,14 @@ export function CardMembers({
   locale,
   readOnly,
   onChange,
+  roster,
 }: {
   people: TaskPerson[];
   memberIds: string[];
   locale: 'en' | 'fa';
   readOnly?: boolean;
   onChange: (memberIds: string[]) => void;
+  roster?: TaskAssignmentRoster;
 }) {
   const fa = locale === 'fa';
   const [open, setOpen] = useState(false);
@@ -29,8 +31,16 @@ export function CardMembers({
   const panelId = useId();
   const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start');
   const popup = usePopup(open, rootRef, panelRef, setOpen, 'input');
-  const selected = people.filter((person) => memberIds.includes(person.id));
-  const filtered = people.filter((person) =>
+  const directory = (() => {
+    const byId = new Map<string, TaskPerson>();
+    for (const person of people) byId.set(person.id, person);
+    for (const member of roster?.members ?? []) {
+      byId.set(member.id, { id: member.id, backendId: Number(member.id), name: member.name });
+    }
+    return [...byId.values()];
+  })();
+  const selected = directory.filter((person) => memberIds.includes(person.id));
+  const filtered = directory.filter((person) =>
     person.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
@@ -60,7 +70,21 @@ export function CardMembers({
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
               aria-label={fa ? 'افزودن عضو' : 'Add member'}
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => {
+                setQuery('');
+                setOpen((value) => {
+                  const next = !value;
+                  if (
+                    next &&
+                    roster &&
+                    roster.members.length === 0 &&
+                    roster.status !== 'loading'
+                  ) {
+                    roster.onRetry();
+                  }
+                  return next;
+                });
+              }}
             >
               <PlusIcon />
             </button>
@@ -83,7 +107,22 @@ export function CardMembers({
                     aria-label={fa ? 'جست‌وجوی اعضا' : 'Search members'}
                   />
                   <ul className="card-picker-list">
-                    {filtered.length === 0 ? (
+                    {roster?.status === 'loading' && directory.length === 0 ? (
+                      <li className="px-2 py-3 text-sm text-text-muted">
+                        {fa ? 'در حال بارگذاری اعضا…' : 'Loading members…'}
+                      </li>
+                    ) : roster?.status === 'error' && directory.length === 0 ? (
+                      <li className="px-2 py-3 text-sm text-text-muted">
+                        {fa ? 'بارگذاری اعضا ممکن نشد.' : 'Could not load members.'}
+                        <button
+                          type="button"
+                          className="ms-2 underline"
+                          onClick={() => roster.onRetry()}
+                        >
+                          {fa ? 'تلاش دوباره' : 'Retry'}
+                        </button>
+                      </li>
+                    ) : filtered.length === 0 ? (
                       <li className="px-2 py-3 text-sm text-text-muted">
                         {fa ? 'موردی یافت نشد.' : 'No matches.'}
                       </li>

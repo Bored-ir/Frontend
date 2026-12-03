@@ -532,7 +532,7 @@ export function SelectField({
             }
           }}
         >
-          <span className={cn('truncate', valueClassName)}>{selectedLabel}</span>
+          <span className={cn(valueClassName ?? 'truncate')}>{selectedLabel}</span>
           <ChevronDownIcon className="size-4 shrink-0 text-text-muted" />
         </button>
         {name ? (

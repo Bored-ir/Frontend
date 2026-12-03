@@ -5,8 +5,7 @@ import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPane
 import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { SearchInput, TextInput } from '../../../../shared/ui/primitives/Input';
-import { Switch } from '../../../../shared/ui/primitives/Switch';
-import { CheckIcon, PlusIcon, TrashIcon } from '../../../../shared/ui/primitives/icons';
+import { PlusIcon, XIcon } from '../../../../shared/ui/primitives/icons';
 import { labelColorStyles, labelToneClass } from '../../lib/label-colors';
 import {
   TASK_LABEL_COLORS,
@@ -50,7 +49,6 @@ export function CardLabels({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const [colorblind, setColorblind] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftColor, setDraftColor] = useState<TaskLabelColor>('blue');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -122,7 +120,7 @@ export function CardLabels({
         {visible.map((label) => {
           const color = label.color ?? 'blue';
           return (
-            <span key={label.id} className={labelToneClass(color, colorblind)}>
+            <span key={label.id} className={labelToneClass(color, false)}>
               {label.name || labelColorStyles[color].label}
             </span>
           );
@@ -176,13 +174,6 @@ export function CardLabels({
                     placeholder={fa ? 'جست‌وجوی برچسب' : 'Search labels'}
                     aria-label={fa ? 'جست‌وجوی برچسب' : 'Search labels'}
                   />
-                  <div className="mt-2">
-                    <Switch
-                      checked={colorblind}
-                      onCheckedChange={setColorblind}
-                      label={fa ? 'حالت مناسب کوررنگی' : 'Colorblind-friendly mode'}
-                    />
-                  </div>
                   <ul className="card-picker-list">
                     {filtered.map((label) => {
                       const pressed = selectedIds.includes(label.id);
@@ -194,15 +185,14 @@ export function CardLabels({
                             aria-pressed={pressed}
                             onClick={() => toggle(label.id)}
                           >
-                            <span className={labelToneClass(color, colorblind)}>
+                            <span className={labelToneClass(color, false)}>
                               {label.name || labelColorStyles[color].label}
                             </span>
-                            <span className="ms-auto inline-flex gap-1">
-                              {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
+                            <span className="ms-auto inline-flex items-center gap-2">
                               <span
                                 role="button"
                                 tabIndex={0}
-                                className="text-xs text-text-muted underline"
+                                className="text-xs text-text-muted"
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   setEditingId(label.id);
@@ -238,7 +228,7 @@ export function CardLabels({
                                   })();
                                 }}
                               >
-                                <TrashIcon className="size-3.5" />
+                                <XIcon className="size-3.5" />
                               </button>
                             </span>
                           </button>
@@ -270,7 +260,7 @@ export function CardLabels({
                           <button
                             key={color}
                             type="button"
-                            className={cn('card-color-swatch', labelToneClass(color, colorblind))}
+                            className={cn('card-color-swatch', labelToneClass(color, false))}
                             style={{ backgroundColor: labelColorStyles[color].fill }}
                             aria-label={labelColorStyles[color].label}
                             aria-pressed={draftColor === color}

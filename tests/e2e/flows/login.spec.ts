@@ -31,7 +31,7 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/api/accounts/login/', (route) =>
-    route.fulfill({ json: { access: 'synthetic-access', refresh: 'synthetic-refresh' } }),
+    route.fulfill({ json: { message: 'Welcome', access: 'synthetic-access' } }),
   );
   await page.route('**/api/accounts/profile/', (route) => route.fulfill({ json: profile }));
   const board = { ...testBoard, background_color: undefined };

@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, type KeyboardEvent, type RefObject } from 'react';
 
 export function usePopup(
   open: boolean,
@@ -7,27 +7,44 @@ export function usePopup(
   setOpen: (open: boolean) => void,
   initialFocus = '[aria-selected="true"], button:not(:disabled), input:not(:disabled)',
 ) {
-  function close(restoreFocus = true) {
-    setOpen(false);
-    if (restoreFocus) root.current?.querySelector<HTMLElement>('button')?.focus();
-  }
+  const close = useCallback(
+    (restoreFocus = true) => {
+      setOpen(false);
+      if (restoreFocus) root.current?.querySelector<HTMLElement>('button')?.focus();
+    },
+    [root, setOpen],
+  );
 
   useEffect(() => {
     if (!open) return;
     (panel.current?.querySelector<HTMLElement>(initialFocus) ?? panel.current)?.focus();
-    function outside(event: PointerEvent | FocusEvent) {
-      if (!(event.target instanceof Node)) return;
-      if (!root.current?.contains(event.target) && !panel.current?.contains(event.target)) {
-        setOpen(false);
-      }
+    function isInsidePopup(event: Event) {
+      const path = event.composedPath();
+      return (
+        Boolean(root.current && path.includes(root.current)) ||
+        Boolean(panel.current && path.includes(panel.current))
+      );
+    }
+    function outside(event: Event) {
+      if (!isInsidePopup(event)) setOpen(false);
+    }
+    function onEscape(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      close();
     }
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
+    // Capture so nested dialog shells do not close on the same Escape.
+    document.addEventListener('keydown', onEscape, true);
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', onEscape, true);
     };
-  }, [open, root, panel, setOpen, initialFocus]);
+  }, [open, root, panel, setOpen, initialFocus, close]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {

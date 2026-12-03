@@ -124,7 +124,7 @@ test('rejects invalid success JSON and network errors', async () => {
   await expect(apiRequest('/api/test/', { auth: 'public' })).rejects.toBeInstanceOf(Error);
 });
 
-test('simultaneous unauthorized reads share refresh and retry only once', async () => {
+test('simultaneous unauthorized reads share cookie refresh and retry only once', async () => {
   login();
 
   let refreshes = 0;
@@ -132,14 +132,10 @@ test('simultaneous unauthorized reads share refresh and retry only once', async 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes('/refresh/')) {
       refreshes += 1;
-
-      expect(JSON.parse(String(init?.body))).toEqual({
-        refresh: 'synthetic-refresh',
-      });
-
+      expect(init?.body).toBeUndefined();
+      expect(init).toMatchObject({ credentials: 'include', method: 'POST' });
       return Response.json({
         access: 'new-synthetic-access',
-        refresh: 'rotated-synthetic-refresh',
       });
     }
 

@@ -58,8 +58,18 @@ export function useBoard(id: number, enabled = true) {
   }, [client, revision, query.dataUpdatedAt]);
   return query;
 }
-export const useBoardMembers = (id: number, enabled = true) =>
-  useBoardQuery(id, 'members', boardApi.members, enabled);
+export function useBoardMembers(id: number, enabled = true) {
+  const session = useApiSession();
+  return useQuery({
+    queryKey: [...boardKeys.detail(session.scope, id), 'members'],
+    queryFn: ({ signal }) => boardApi.members(id, signal),
+    enabled: enabled && Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
+    // Keep prior members only for the same board/account; never reuse another board's roster.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === session.scope && query.queryKey[2] === id ? previous : undefined,
+    meta: { private: true },
+  });
+}
 export function useBoardStatus(id: number, sprintNumber?: number) {
   const session = useApiSession();
   return useQuery({

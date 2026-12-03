@@ -44,12 +44,13 @@ export async function installCatalogMocks(page: Page) {
     const respond = (value: unknown, code = 200) =>
       route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(value) });
     if (path === '/api/accounts/login/')
-      return respond({ message: 'Welcome', access: syntheticAccess, refresh: 'synthetic-refresh' });
+      return respond({ message: 'Welcome', access: syntheticAccess });
     if (path === '/api/accounts/captcha/')
       return respond({ captcha_key: 'test-key', captcha_image: '/captcha/test.svg' });
+    // Logout blacklists the refresh cookie; no access Authorization header is required.
+    if (path === '/api/accounts/logout/') return respond({ message: 'Logged out' });
     expect(request.headers().authorization).toBe(`Bearer ${syntheticAccess}`);
     if (path === '/api/accounts/profile/') return respond(profile);
-    if (path === '/api/accounts/logout/') return respond({ message: 'Logged out' });
     if (request.method() === 'POST') {
       const body: unknown = request.postDataJSON();
       state.writes.push({ path, body });

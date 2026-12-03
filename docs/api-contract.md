@@ -8,9 +8,11 @@ No authorized live environment was supplied and no live requests or writes were 
 
 ## Sprint Board transport and identity
 
-Login, catalog, profile and board use the same in-memory JWT access/refresh session and
-shared `apiRequest`. Protected requests explicitly opt into bearer auth and configured-origin
-`/api/` paths. Public requests have no implicit bearer header. Credentials are never persisted.
+Login, catalog, profile and board use the same in-memory JWT **access** session and
+shared `apiRequest`. The refresh JWT is stored only in an HttpOnly cookie from the API.
+Protected requests explicitly opt into bearer auth and configured-origin
+`/api/` paths. Public requests have no implicit bearer header. Access tokens are never persisted
+to web storage.
 A protected 401 coordinates one refresh and retry; rejected refresh/second 401 expires the
 session. A 403 is an action-specific denial and preserves the session. Errors distinguish
 validation, missing resources, conflicts, rate limiting, network/server failure and malformed data.
@@ -21,8 +23,8 @@ Query keys include session revision, board ID, resource, and server filters. Acc
 and logout cancel/remove private queries and mutations. Board composition is keyed by account
 and board to reset private drafts, dialogs and selection. Late old-account responses cannot
 populate new caches. Profile uses the existing `useProfile` query and `ProfileDialog`.
-Home navigates to `/home` without reloading the memory session; logout uses the existing
-refresh-token revocation flow, clears this session even on failure, and retains board `returnTo`.
+Home navigates to `/home` without reloading the memory session; logout revokes the refresh
+cookie, clears this session even on failure, and retains board `returnTo`.
 A late logout cannot clear a newer account. Locale is retained in the board URL and preference.
 
 ## Consumed board endpoints
@@ -140,17 +142,17 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 
 ### 4.2 Login
 
-| Item                            | Contract                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Operation                       | `accounts_login_create`                                                                                       |
-| Method / path                   | `POST /api/accounts/login/`                                                                                   |
-| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                          |
-| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                     |
-| Success `200` (`LoginResponse`) | `{ "access": string, "refresh": string, "message"?: string }`; nonempty tokens required and runtime validated |
-| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                               |
+| Item                            | Contract                                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Operation                       | `accounts_login_create`                                                                                  |
+| Method / path                   | `POST /api/accounts/login/`                                                                              |
+| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                     |
+| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                |
+| Success `200` (`LoginResponse`) | `{ "access": string, "message": string }`; nonempty access required; refresh JWT is HttpOnly cookie-only |
+| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                          |
 
-The older phone-only schema is historical and is not accepted as an authenticated session.
-A token-only response without the optional display message is accepted; both forms have regression tests.
+Authoritative docs: <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>.
+The older body-refresh and phone-only schemas are historical and are not accepted as a session.
 
 ### 4.3 Send OTP
 
@@ -234,9 +236,11 @@ Frontend adapter: `src/features/auth/api/auth-api.ts`.
 Transport helper: `src/shared/api/http.ts`.
 Local development: empty `VITE_API_BASE_URL` + Vite proxy `/api` and `/captcha` → `https://api.karboard.fpna.ir`.
 
-JWT access/refresh tokens live only in `shared/api/session.ts` memory. `Remember me` does not persist credentials.
-Reloading requires login. Protected calls opt in to bearer auth and only accept configured-origin
-root-relative `/api/` paths; signup/reset/captcha stay public. No tokens enter storage or query strings.
+The access JWT lives only in `shared/api/session.ts` memory. The refresh JWT is cookie-owned and
+never readable from JavaScript. `Remember me` does not persist credentials. Reloading clears the
+in-memory access token and requires login again. Protected calls opt in to bearer auth and only
+accept configured-origin root-relative `/api/` paths; signup/reset/captcha/logout/refresh stay
+public (cookie credentials still included). No tokens enter storage or query strings.
 A validated internal `returnTo` route is honored after login, defaulting to `/home`.
 
 | Item                  | Contract                                                              |
@@ -268,7 +272,8 @@ Local development uses:
 
 The historical phone-only `Login` schema is superseded by the token contract in section 4.2.
 
-If the live response includes `access` / `refresh`, they are kept in memory only, not in `localStorage`.
+Login returns `access` + `message` in the JSON body and sets the refresh cookie. Only `access` is
+kept in memory; it is never written to `localStorage`.
 
 ### Mock authentication
 
@@ -300,8 +305,8 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived     |
 | Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage      |
 | Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
-| Refresh               | `POST /api/accounts/refresh/`              | `{ refresh }`                                                                      | required access; optional rotated refresh                                                                                                           |
-| Logout                | `POST /api/accounts/logout/`               | `{ refresh }`                                                                      | success body unused; session and private cache clear even if revocation cannot be confirmed                                                         |
+| Refresh               | `POST /api/accounts/refresh/`              | empty body; HttpOnly refresh cookie                                                | `{ access }` (optional `message`); cookie may rotate via `Set-Cookie`                                                                               |
+| Logout                | `POST /api/accounts/logout/`               | empty body; HttpOnly refresh cookie                                                | `{ message }`; in-memory session and private cache clear even if revocation cannot be confirmed                                                     |
 
 Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
 access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays

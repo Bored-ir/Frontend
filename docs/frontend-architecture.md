@@ -193,13 +193,15 @@ the board's existing sidebar/topbar. Home uses in-app /home navigation, logout r
 and locale persists across navigation. There is one session/cache/HTTP implementation. Demo retains
 its sample profile and local state. See [API gaps](api-gaps.md).
 
-The shared session boundary owns memory-only access/refresh tokens. Login, catalog and Sprint Board
-observe the same session revision; explicit login/logout/account changes cancel/remove private
-queries and reset mutation cache. Both `meta.private` board queries and `private`-prefixed catalog
-queries are cleared. Public cached data is retained. Protected 401 responses coordinate one refresh
-and one retry; rejected refresh or a second 401 expires the session. A 403 retains authentication.
-The transport preserves board `ApiError` classification and auth/catalog `ApiHttpError` compatibility,
-request cancellation and timeouts. The development proxy remains separate from production serving.
+The shared session boundary owns a memory-only access JWT. The refresh JWT is HttpOnly-cookie-owned
+by the API and is never stored in JavaScript. Login, catalog and Sprint Board observe the same
+session revision; explicit login/logout/account changes cancel/remove private queries and reset
+mutation cache. Both `meta.private` board queries and `private`-prefixed catalog queries are cleared.
+Public cached data is retained. Protected 401 responses coordinate one cookie-based refresh and one
+retry; rejected refresh or a second 401 expires the session. A 403 retains authentication. The
+transport preserves board `ApiError` classification and auth/catalog `ApiHttpError` compatibility,
+request cancellation and timeouts. The development proxy rewrites auth cookies for local HTTP and
+remains separate from production serving.
 
 Workspace details are fetched only after board metadata supplies its integer workspace ID, with a
 separate session/workspace key. The sidebar uses that response's name rather than a fixture name.

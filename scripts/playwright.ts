@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { preview } from 'vite';
+import { build, preview } from 'vite';
 
 import { assertRuntimes, localBinary, projectRoot, run } from './run.ts';
 
@@ -11,6 +11,8 @@ const command = ['node', localBinary('@playwright/test/cli.js'), ...args];
 if (args[0] !== 'test' || args.some((arg) => ['--list', '--help', '-h'].includes(arg))) {
   await run(command);
 } else {
+  // Preview serves dist/; rebuild so e2e never runs against a stale production bundle.
+  await build({ root: projectRoot, configFile: join(projectRoot, 'vite.config.ts') });
   // Own Vite in this Bun process: Windows shell-tree termination can leave preview running.
   const server = await preview({
     root: projectRoot,

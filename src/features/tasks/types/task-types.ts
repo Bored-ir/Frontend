@@ -17,6 +17,12 @@ export type TaskComment = {
 };
 export type TaskLabel = { id: string; name: string; color?: string };
 
+export type TaskChecklistGroup = {
+  id: string;
+  title: string;
+  items: ChecklistItem[];
+};
+
 export type TaskInput = {
   title: string;
   columnId: string;
@@ -38,6 +44,8 @@ export type SprintTask = TaskInput & {
   labels?: TaskLabel[];
   checklistId?: number | undefined;
   checklistTitle?: string | undefined;
+  /** API may return several checklists per card. */
+  checklists?: TaskChecklistGroup[];
   createdAt?: string;
   updatedAt?: string;
   completedAt?: string | null;

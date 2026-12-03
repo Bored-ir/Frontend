@@ -3,30 +3,30 @@
 .card-details-dialog {
   position: fixed;
   inset: 0;
+  z-index: 40;
   margin: 0;
-  padding: 1rem;
+  /* Keep top chrome (search/filters) clear of the centered panel. */
+  padding: 4.75rem 1rem 1rem;
   width: 100vw;
   max-width: none;
   height: 100dvh;
   max-height: none;
   border: 0;
-  background: transparent;
+  background: rgb(0 0 0 / 0.45);
   color: var(--kb-text);
   display: grid;
   place-items: center;
   overflow: hidden;
+  /* Clicks pass through the dimmed board; panel and portaled overlays capture input. */
+  pointer-events: none;
 }
 
-.card-details-dialog::backdrop {
-  background: rgb(0 0 0 / 0.62);
+.card-details-dialog > * {
+  pointer-events: auto;
 }
 
 .card-details-backdrop {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  background: transparent;
-  cursor: default;
+  display: none;
 }
 
 .card-details-panel {
@@ -35,13 +35,16 @@
   display: flex;
   flex-direction: column;
   width: min(100%, 56rem);
-  max-height: min(92dvh, 52rem);
+  max-height: min(calc(100dvh - 6rem), 48rem);
   overflow: hidden;
   border-radius: 0.75rem;
-  border: 1px solid var(--kb-border);
-  background: var(--kb-surface);
-  box-shadow: var(--kb-shadow-lg);
+  border: 1px solid var(--kb-glass-border);
+  background-color: var(--kb-glass-strong);
+  background-image: var(--kb-glass-sheen);
+  box-shadow: var(--kb-glass-shadow);
+  backdrop-filter: blur(24px) saturate(1.5);
   isolation: isolate;
+  pointer-events: auto;
 }
 
 .card-details-sr-title {
@@ -87,7 +90,7 @@
 
 .card-details-topbar {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 0.5rem;
   flex-shrink: 0;
   padding: 0.75rem 0.75rem 0.35rem 1rem;
@@ -107,12 +110,17 @@
   align-items: center;
   gap: 0.15rem;
   margin-inline-start: auto;
+  /* Sit on the status control row, not under the Status label. */
+  margin-block-end: 0.15rem;
+  transform: translateY(-0.7rem);
   flex-shrink: 0;
 }
 
 .card-details-close {
   flex-shrink: 0;
-  margin-block-start: 0.15rem;
+  align-self: flex-end;
+  margin-block-end: 0.15rem;
+  transform: translateY(-0.7rem);
   color: var(--kb-text-muted);
 }
 
@@ -263,6 +271,10 @@
   align-items: flex-start;
   gap: 0.85rem 1.25rem;
   margin-block-end: 1rem;
+}
+
+.card-details-meta-row button {
+  min-height: 1.5rem;
 }
 
 .card-details-meta-block {
@@ -540,11 +552,6 @@
   color: inherit;
   font: inherit;
   font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.card-date-badge:disabled {
-  cursor: default;
 }
 
 .card-date-badge[data-state='overdue'] {
@@ -603,12 +610,97 @@
   display: grid;
   place-items: center;
   overflow: hidden;
+  position: relative;
 }
 
-.card-attachment-preview img {
+.card-attachment-preview-media {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border: 0;
+  display: block;
+  background: var(--kb-bg);
+}
+
+.card-attachment-preview-pdf {
+  pointer-events: none;
+  transform: scale(1.02);
+  transform-origin: top center;
+}
+
+.card-attachment-preview-fallback {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.card-attachment-doc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  box-sizing: border-box;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--kb-primary) 12%, transparent),
+      transparent 48%
+    ),
+    var(--kb-surface-2);
+}
+
+.card-attachment-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #2b579a;
+}
+
+.card-attachment-doc-badge[data-kind='doc'] {
+  background: #1e4e8c;
+}
+
+.card-attachment-doc-name {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--kb-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-attachment-doc-text {
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--kb-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-attachment-doc-text--muted {
+  color: var(--kb-text-muted);
 }
 
 .card-attachment-meta {
@@ -653,6 +745,18 @@
   font-size: 0.75rem;
 }
 
+.card-comment-box {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--kb-border);
+  border-radius: 0.65rem;
+  background: var(--kb-bg);
+}
+
+.card-comment-box[data-editing='true'] {
+  padding: 0.5rem;
+}
+
 .card-comment-actions {
   display: flex;
   flex-wrap: wrap;
@@ -675,14 +779,15 @@
 
 @media (max-width: 800px) {
   .card-details-dialog {
-    padding: 0;
+    /* Keep mobile top chrome (nav/search) usable with the non-modal shell. */
+    padding: 3.5rem 0 0;
     place-items: stretch;
   }
 
   .card-details-panel {
     width: 100%;
-    max-height: 100dvh;
-    height: 100dvh;
+    max-height: calc(100dvh - 3.5rem);
+    height: calc(100dvh - 3.5rem);
     border-radius: 0;
   }
 

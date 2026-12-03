@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { boardTask, cardDetails, closeCardDetails, openBoardTask } from './card-details';
 
 test('search and task focus survive closing details and transferring a card to another list', async ({
   page,
@@ -10,15 +11,13 @@ test('search and task focus survive closing details and transferring a card to a
   await page.keyboard.press('Control+k');
   await expect(search).toBeFocused();
   await search.fill('101');
-  await expect(
-    page.getByRole('button', { name: 'Implement real-time updates', exact: true }),
-  ).toBeVisible();
+  await expect(boardTask(page, 'Implement real-time updates')).toBeVisible();
   await search.fill('');
 
-  const task = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
-  const panel = page.getByRole('complementary', { name: 'Task details' });
-  await task.click();
-  await panel.getByRole('button', { name: 'Close task details', exact: true }).click();
+  const task = boardTask(page, 'Implement real-time updates');
+  const panel = cardDetails(page);
+  await openBoardTask(page, 'Implement real-time updates');
+  await closeCardDetails(panel);
   await expect(task).toBeFocused();
 
   await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
@@ -27,7 +26,7 @@ test('search and task focus survive closing details and transferring a card to a
   await expect(
     page
       .getByRole('region', { name: 'Review', exact: true })
-      .getByRole('button', { name: 'Implement real-time updates', exact: true }),
+      .locator('.sprint-task-card__open', { hasText: 'Implement real-time updates' }),
   ).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();

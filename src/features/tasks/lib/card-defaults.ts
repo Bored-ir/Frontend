@@ -75,17 +75,19 @@ export function asCardTask(task: SprintTask): CardTaskView {
       : [];
   const synced = syncChecklistFields({
     checklist: task.checklist,
-    ...(task.checklistId !== undefined
-      ? {
-          checklists: [
-            {
-              id: String(task.checklistId),
-              title: task.checklistTitle ?? 'Checklist',
-              items: task.checklist,
-            },
-          ],
-        }
-      : {}),
+    ...(task.checklists?.length
+      ? { checklists: task.checklists }
+      : task.checklistId !== undefined
+        ? {
+            checklists: [
+              {
+                id: String(task.checklistId),
+                title: task.checklistTitle ?? 'Checklist',
+                items: task.checklist,
+              },
+            ],
+          }
+        : {}),
   });
   return {
     ...task,

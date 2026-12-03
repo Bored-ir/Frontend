@@ -1,6 +1,20 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Button } from '../../../../shared/ui/primitives/Button';
-import { PaperclipIcon, TrashIcon, UploadIcon } from '../../../../shared/ui/primitives/icons';
+import {
+  FileTextIcon,
+  PaperclipIcon,
+  UploadIcon,
+  XIcon,
+} from '../../../../shared/ui/primitives/icons';
+import {
+  attachmentNeedsAuthFetch,
+  extractDocxPreviewText,
+  fetchAttachmentObjectUrl,
+  isImageAttachment,
+  isPdfAttachment,
+  isWordAttachment,
+  wordAttachmentKind,
+} from '../../lib/attachment-preview';
 import { createAttachmentFromFile } from '../../lib/create-attachment';
 import type { CardAttachment as TaskAttachment } from '../../lib/card-defaults';
 
@@ -8,6 +22,146 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function AttachmentPreview({ file, locale }: { file: TaskAttachment; locale: 'en' | 'fa' }) {
+  const showImage = isImageAttachment(file);
+  const showPdf = !showImage && isPdfAttachment(file);
+  const showWord = !showImage && !showPdf && isWordAttachment(file);
+  if (!showImage && !showPdf && !showWord) {
+    return <PaperclipIcon className="size-6 text-text-muted" aria-hidden="true" />;
+  }
+  return (
+    <AttachmentMediaPreview
+      key={file.url}
+      file={file}
+      locale={locale}
+      showImage={showImage}
+      showPdf={showPdf}
+      showWord={showWord}
+      wordKind={showWord ? wordAttachmentKind(file) : null}
+    />
+  );
+}
+
+function AttachmentMediaPreview({
+  file,
+  locale,
+  showImage,
+  showPdf,
+  showWord,
+  wordKind,
+}: {
+  file: TaskAttachment;
+  locale: 'en' | 'fa';
+  showImage: boolean;
+  showPdf: boolean;
+  showWord: boolean;
+  wordKind: ReturnType<typeof wordAttachmentKind> | null;
+}) {
+  const fa = locale === 'fa';
+  const [previewUrl, setPreviewUrl] = useState(() =>
+    attachmentNeedsAuthFetch(file.url) ? null : file.url,
+  );
+  const [wordText, setWordText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    void (async () => {
+      try {
+        if (showWord) {
+          if (wordKind === 'docx') {
+            const text = await extractDocxPreviewText(file.url, controller.signal);
+            if (!controller.signal.aborted) setWordText(text);
+          }
+          if (!controller.signal.aborted) setLoading(false);
+          return;
+        }
+        if (!attachmentNeedsAuthFetch(file.url)) {
+          if (!controller.signal.aborted) setPreviewUrl(file.url);
+        } else {
+          objectUrl = await fetchAttachmentObjectUrl(file.url, controller.signal);
+          if (!controller.signal.aborted) setPreviewUrl(objectUrl);
+        }
+        if (!controller.signal.aborted) setLoading(false);
+      } catch {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          setPreviewUrl(null);
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [file.url, showImage, showPdf, showWord, wordKind]);
+
+  if (failed) {
+    return (
+      <div className="card-attachment-preview-fallback" aria-hidden="true">
+        <PaperclipIcon className="size-6 text-text-muted" />
+        <span className="truncate px-2 text-xs text-text-muted">{file.name}</span>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <span className="text-xs text-text-muted" role="status">
+        {fa ? 'در حال بارگذاری پیش‌نمایش…' : 'Loading preview…'}
+      </span>
+    );
+  }
+
+  if (showImage && previewUrl) {
+    return (
+      <img
+        src={previewUrl}
+        alt={file.name}
+        className="card-attachment-preview-media"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+
+  if (showPdf && previewUrl) {
+    return (
+      <iframe
+        title={fa ? `پیش‌نمایش ${file.name}` : `Preview ${file.name}`}
+        src={`${previewUrl}#page=1&toolbar=0&navpanes=0&scrollbar=0`}
+        className="card-attachment-preview-media card-attachment-preview-pdf"
+        tabIndex={-1}
+      />
+    );
+  }
+
+  if (showWord && wordKind) {
+    return (
+      <div className="card-attachment-doc-preview">
+        <div className="card-attachment-doc-badge" data-kind={wordKind}>
+          <FileTextIcon className="size-4" />
+          <span>{wordKind.toUpperCase()}</span>
+        </div>
+        <p className="card-attachment-doc-name" title={file.name}>
+          {file.name}
+        </p>
+        {wordText ? (
+          <p className="card-attachment-doc-text">{wordText}</p>
+        ) : (
+          <p className="card-attachment-doc-text card-attachment-doc-text--muted">
+            {fa ? 'پیش‌نمایش متن برای این پرونده در دسترس نیست.' : 'Text preview unavailable.'}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return <PaperclipIcon className="size-6 text-text-muted" aria-hidden="true" />;
 }
 
 export function CardAttachments({
@@ -131,18 +285,14 @@ export function CardAttachments({
           {attachments.map((file) => (
             <article key={file.id} className="card-attachment-card">
               <div className="card-attachment-preview">
-                {file.isImage ? (
-                  <img src={file.url} alt={file.name} />
-                ) : (
-                  <PaperclipIcon className="size-6 text-text-muted" />
-                )}
+                <AttachmentPreview file={file} locale={locale} />
               </div>
               <div className="card-attachment-meta">
                 <p className="m-0 truncate font-medium text-text" title={file.name}>
                   {file.name}
                 </p>
                 <p className="m-0 text-text-muted">{formatSize(file.size)}</p>
-                <div className="mt-1 flex flex-wrap gap-1">
+                <div className="mt-1 flex flex-wrap items-center gap-1">
                   <a href={file.url} download={file.name} className="text-primary underline">
                     {fa ? 'دانلود' : 'Download'}
                   </a>
@@ -155,7 +305,7 @@ export function CardAttachments({
                         void remove(file.id);
                       }}
                     >
-                      <TrashIcon />
+                      <XIcon />
                     </Button>
                   )}
                 </div>

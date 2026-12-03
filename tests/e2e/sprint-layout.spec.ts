@@ -240,8 +240,8 @@ test('tablet overview text stays inside its surfaces while navigation and detail
     for (const locale of ['en', 'fa']) {
       await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}&task=101`);
       await expect(
-        page.getByRole('complementary', {
-          name: locale === 'fa' ? 'جزئیات وظیفه' : 'Task details',
+        page.getByRole('dialog', {
+          name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
           exact: true,
         }),
       ).toBeVisible();

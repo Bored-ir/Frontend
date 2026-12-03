@@ -1,12 +1,6 @@
 import { z } from 'zod';
 import { getApiBaseUrl } from '../config/env';
-import {
-  clearSession,
-  getAccessToken,
-  getRefreshToken,
-  getSession,
-  updateSessionTokens,
-} from './session';
+import { clearSession, getAccessToken, getSession, updateSessionTokens } from './session';
 
 export type ApiErrorBody = { detail?: unknown; non_field_errors?: unknown; [key: string]: unknown };
 export class ApiHttpError extends Error {
@@ -68,20 +62,21 @@ async function readBody(response: Response): Promise<unknown> {
 }
 const refreshSchema = z.object({
   access: z.string().min(1),
-  refresh: z.string().min(1).optional(),
+  message: z.string().optional(),
 });
 let refreshing: { revision: number; promise: Promise<void> } | null = null;
 async function refreshAccess(revision: number): Promise<void> {
   if (refreshing?.revision === revision) return refreshing.promise;
-  const refresh = getRefreshToken();
   const promise = (async () => {
-    if (!refresh) throw new ApiError('Your session has expired. Please log in again.', 401);
+    // Refresh JWT is HttpOnly; the browser sends it via credentials, not a JSON body.
+    if (getSession().revision !== revision || getSession().status !== 'authenticated') {
+      throw new ApiError('Your session has expired. Please log in again.', 401);
+    }
     const response = await fetch(`${getApiBaseUrl()}/api/accounts/refresh/`, {
       method: 'POST',
       signal: AbortSignal.timeout(15000),
       credentials: 'include',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
+      headers: { Accept: 'application/json' },
     });
     if (!response.ok) throw new ApiError('Unable to refresh your session.', response.status);
     const result = refreshSchema.safeParse(await readBody(response));
@@ -91,7 +86,7 @@ async function refreshAccess(revision: number): Promise<void> {
         502,
         'invalid-response',
       );
-    if (!updateSessionTokens(result.data, revision))
+    if (!updateSessionTokens({ access: result.data.access }, revision))
       throw new DOMException('Session changed', 'AbortError');
   })();
   refreshing = { revision, promise };

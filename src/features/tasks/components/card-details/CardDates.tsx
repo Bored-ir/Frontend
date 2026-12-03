@@ -52,7 +52,7 @@ export function CardDates({
   completed: boolean;
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  onChange: (changes: { dueDate?: string | null }) => void;
+  onChange: (changes: { dueDate?: string | null }) => void | Promise<void>;
   defaultOpen?: boolean;
 }) {
   const fa = locale === 'fa';
@@ -65,9 +65,10 @@ export function CardDates({
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start', {
-    allowAnchorOverlap: false,
+    // Persian calendars are tall; use the viewport instead of clipping Save/Apply.
+    allowAnchorOverlap: true,
   });
-  usePopup(open, rootRef, panelRef, setOpen, 'input');
+  const popup = usePopup(open, rootRef, panelRef, setOpen, 'input');
 
   const dueTimeMs = dueDate ? new Date(dueDate).getTime() : Number.NaN;
   const overdue = !completed && Boolean(dueDate) && !Number.isNaN(dueTimeMs) && dueTimeMs < nowMs;
@@ -84,8 +85,17 @@ export function CardDates({
   function commit(nextDate: Date | null, time = draftTime) {
     if (nextDate === null) {
       setError('');
-      onChange({ dueDate: null });
-      setOpen(false);
+      void Promise.resolve(onChange({ dueDate: null }))
+        .then(() => setOpen(false))
+        .catch((caught: unknown) => {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : fa
+                ? 'ذخیرهٔ مهلت ممکن نشد.'
+                : 'Could not save the due date.',
+          );
+        });
       return;
     }
     const nextDue = combineDue(nextDate, time, dueDate);
@@ -94,8 +104,17 @@ export function CardDates({
       return;
     }
     setError('');
-    onChange({ dueDate: nextDue });
-    setOpen(false);
+    void Promise.resolve(onChange({ dueDate: nextDue }))
+      .then(() => setOpen(false))
+      .catch((caught: unknown) => {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : fa
+              ? 'ذخیرهٔ مهلت ممکن نشد.'
+              : 'Could not save the due date.',
+        );
+      });
   }
 
   return (
@@ -103,13 +122,7 @@ export function CardDates({
       <span>{fa ? 'تاریخ‌ها' : 'Dates'}</span>
       <div ref={rootRef} className="relative flex flex-wrap items-center gap-2">
         {dueDate ? (
-          <button
-            type="button"
-            className="card-date-badge"
-            data-state={state}
-            disabled={readOnly}
-            onClick={openEditor}
-          >
+          <span className="card-date-badge" data-state={state}>
             <CalendarIcon className="size-3.5" />
             {formatTaskDate(dueDate, fa ? 'fa-IR' : 'en-US')}
             {completed
@@ -121,7 +134,7 @@ export function CardDates({
                   ? ' · دیرکرد'
                   : ' · Overdue'
                 : ''}
-          </button>
+          </span>
         ) : null}
         {!readOnly && (
           <Button
@@ -151,6 +164,7 @@ export function CardDates({
               style={panelStyle}
               lang={fa ? 'fa' : 'en'}
               dir={fa ? 'rtl' : 'ltr'}
+              onKeyDown={popup.onKeyDown}
             >
               <DatePicker
                 value={draftDue}
@@ -162,8 +176,8 @@ export function CardDates({
                 {...(fa ? { calendar: 'persian' as const } : {})}
                 labels={
                   fa
-                    ? { apply: 'ذخیره', clear: 'حذف مهلت', previous: 'ماه قبل', next: 'ماه بعد' }
-                    : { apply: 'Save', clear: 'Remove due date' }
+                    ? { apply: 'ذخیره', clear: 'حذف', previous: 'ماه قبل', next: 'ماه بعد' }
+                    : { apply: 'Save', clear: 'Remove' }
                 }
               >
                 <TextInput
@@ -178,9 +192,6 @@ export function CardDates({
                     {error}
                   </p>
                 ) : null}
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-                  {fa ? 'انصراف' : 'Cancel'}
-                </Button>
               </DatePicker>
             </div>
           </OverlayPortal>

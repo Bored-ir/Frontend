@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  clearSession,
-  establishSession,
-  getRefreshToken,
-  getSession,
-} from '../../../shared/api/session';
+import { clearSession, establishSession, getSession } from '../../../shared/api/session';
 export { getAccessToken, getRefreshToken } from '../../../shared/api/session';
 import { ApiHttpError, apiRequest } from '../../../shared/api/http';
 import { normalizeOtpDigits } from '../lib/validate-signup';
@@ -43,10 +38,10 @@ export type LoginRequestDto = {
   password: string;
 };
 
+/** Live OpenAPI LoginResponse: access JWT in body; refresh is an HttpOnly cookie. */
 const loginResponseSchema = z.object({
-  message: z.string().optional(),
+  message: z.string(),
   access: z.string().min(1),
-  refresh: z.string().min(1),
 });
 export type LoginResponseDto = z.infer<typeof loginResponseSchema>;
 
@@ -112,14 +107,9 @@ export function clearAuthTokens() {
 }
 export async function logout() {
   const revision = getSession().revision;
-  const refresh = getRefreshToken();
   try {
-    if (refresh)
-      await apiRequest('/api/accounts/logout/', {
-        method: 'POST',
-        body: { refresh },
-        auth: 'protected',
-      });
+    // OpenAPI: blacklists the refresh cookie; no access token or refresh body required.
+    await apiRequest('/api/accounts/logout/', { method: 'POST' });
   } finally {
     if (getSession().revision === revision) clearSession();
   }
@@ -211,7 +201,7 @@ export const authApi: AuthApi = {
           message: 'The login response does not match the API contract.',
         };
       }
-      establishSession(parsed.data);
+      establishSession({ access: parsed.data.access });
       return { ok: true, user: toLoginUser(phone) };
     } catch (error) {
       const mapped = mapHttpFailure(error, 'Invalid phone number or password.');

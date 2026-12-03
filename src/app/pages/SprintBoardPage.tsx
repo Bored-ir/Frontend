@@ -48,15 +48,19 @@ export function SprintBoardView({
   sprintNumber?: number | undefined;
 }) {
   const { locale } = chrome;
+  const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
-        members:
-          api.members.data?.map((member) => ({
-            id: String(member.member_id),
-            name: member.display_name,
-            role: member.role_display,
-          })) ?? [],
-        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'ready',
+        members: (rosterMembers ?? []).map((member) => ({
+          id: String(member.member_id),
+          name: member.display_name,
+          role: member.role_display,
+        })),
+        status: api.members.isError
+          ? 'error'
+          : api.members.isPending && !rosterMembers
+            ? 'loading'
+            : 'ready',
         onRetry: () => {
           void api.members.refetch();
         },
@@ -340,7 +344,7 @@ export function SprintBoardView({
             </Button>
           </div>
         )}
-        {detailsOpen && selectedId && !selectedTask && (
+        {selectedId && !selectedTask && (
           <p role="status">
             {locale === 'fa'
               ? 'وظیفهٔ انتخاب‌شده در نتیجهٔ فعلی وجود ندارد؛ شاید حذف یا فیلتر شده باشد.'
@@ -385,6 +389,14 @@ export function SprintBoardView({
             canManageTasks={capabilities.taskWrites}
             mutationPending={api?.pending ?? false}
             onDelete={setDeleteTarget}
+            {...(board.deleteTask
+              ? {
+                  onDeleteTask: (task: SprintTask) => {
+                    setDeleteError('');
+                    setDeleteTask(task);
+                  },
+                }
+              : {})}
             onMoveTask={(id, columnId, index) => {
               void Promise.resolve(board.moveTask(id, columnId, index))
                 .then(() => {
@@ -440,7 +452,16 @@ export function SprintBoardView({
           task={selectedTask}
           open={detailsOpen}
           columns={columnOptions}
-          people={board.data.people}
+          people={[
+            ...board.data.people,
+            ...(assignmentRoster?.members.map((member) => ({
+              id: member.id,
+              backendId: Number(member.id),
+              name: member.name,
+            })) ?? []),
+          ].filter(
+            (person, index, list) => list.findIndex((entry) => entry.id === person.id) === index,
+          )}
           locale={locale}
           onClose={closeDetails}
           onUpdate={async (id, changes) => {

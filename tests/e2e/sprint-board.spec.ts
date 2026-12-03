@@ -1,4 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  boardTask,
+  cardDetails,
+  closeCardDetails,
+  fillComment,
+  openBoardTask,
+  saveComment,
+} from './card-details';
 
 async function openBoard(page: Page, theme = 'dark') {
   await page.goto(`/sprint-board?mode=demo&theme=${theme}`);
@@ -51,10 +59,10 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(task).toBeVisible();
   await expect(column.locator('.sprint-task-card')).toHaveCount(1);
   await task.click();
-  const details = page.getByRole('complementary', { name: 'Task details' });
+  const details = cardDetails(page);
   await expect(details).toContainText('A complete frontend-only creation flow.');
   await expect(details.getByRole('checkbox', { name: 'Review keyboard behavior' })).toBeVisible();
-  await details.getByRole('button', { name: 'Close task details' }).click();
+  await closeCardDetails(details);
   await (
     isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
   ).click();
@@ -80,39 +88,35 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   isMobile,
 }, testInfo) => {
   await openBoard(page);
-  const first = page.getByRole('button', { name: 'Implement real-time updates', exact: true });
-  await first.click();
-  const panel = page.getByRole('complementary', { name: 'Task details' });
+  const first = boardTask(page, 'Implement real-time updates');
+  await openBoardTask(page, 'Implement real-time updates');
+  const panel = cardDetails(page);
   await expect(panel).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('checkbox', { name: 'Add event handling tests' }).check();
-  await expect(panel.getByRole('status')).toHaveText('100% complete');
-  await panel.getByRole('textbox', { name: 'Add a comment' }).fill('Draft belongs to this task');
-  await page
-    .getByRole('button', { name: 'Refactor authentication middleware', exact: true })
-    .click();
+  await expect(panel.getByText('4/4 · 100%')).toBeVisible();
+  await fillComment(panel, 'Draft belongs to this task');
+  await closeCardDetails(panel);
+  await openBoardTask(page, 'Refactor authentication middleware');
   await expect(
-    panel.getByRole('heading', { name: 'Refactor authentication middleware', exact: true }),
+    panel.getByRole('button', { name: 'Refactor authentication middleware', exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole('textbox', { name: 'Add a comment' })).toHaveValue('');
-  await first.click();
-  await expect(panel.getByRole('textbox', { name: 'Add a comment' })).toHaveValue(
+  await expect(panel.getByRole('textbox', { name: 'New comment' })).toHaveText('');
+  await closeCardDetails(panel);
+  await openBoardTask(page, 'Implement real-time updates');
+  await expect(cardDetails(page)).toBeVisible();
+  await expect(cardDetails(page).getByRole('textbox', { name: 'New comment' })).toContainText(
     'Draft belongs to this task',
   );
-  await panel.getByRole('button', { name: 'Send comment' }).click();
-  await expect(panel.getByRole('article').last()).toContainText('Draft belongs to this task');
-  await panel.getByRole('button', { name: 'Open task dossier' }).click();
-  const dossier = page.getByRole('dialog', { name: 'Task details', exact: true });
-  await expect(dossier).toContainText('Technical brief');
-  await dossier.screenshot({ path: testInfo.outputPath('task-dossier.png'), scale: 'css' });
-  await page.keyboard.press('Escape');
-  await expect(dossier).toBeHidden();
-  await expect(panel.getByRole('button', { name: 'Open task dossier' })).toBeFocused();
+  await saveComment(panel);
+  await expect(panel.getByRole('region', { name: 'Comments and activity' })).toContainText(
+    'Draft belongs to this task',
+  );
+  await panel.screenshot({ path: testInfo.outputPath('task-dossier.png'), scale: 'css' });
   await panel.getByRole('button', { name: 'Status', exact: true }).click();
   await page.getByRole('option', { name: 'Review', exact: true }).click();
   await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: 'Close task details' }).click();
+  await closeCardDetails(panel);
   await expect(panel).toHaveCount(0);
   if (isMobile)
     await page
@@ -122,7 +126,7 @@ test('docked details, checklist, comments, task movement and sidebar dismissal',
   await expect(
     page
       .getByRole('region', { name: 'Review', exact: true })
-      .getByRole('button', { name: 'Implement real-time updates', exact: true }),
+      .locator('.sprint-task-card__open', { hasText: 'Implement real-time updates' }),
   ).toBeVisible();
   const navigation = page.locator('.sprint-navigation-slot');
   if (!isMobile)
@@ -168,10 +172,10 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
       fullPage: isMobile,
       scale: 'css',
     });
-    await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
+    await openBoardTask(page, 'Implement real-time updates');
     const card = page.locator('.sprint-task-card[data-selected="true"]');
     await expect(card).toHaveCount(1);
-    await card.hover();
+    await card.hover({ force: true });
     await expect(card).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await expect(card).toHaveAttribute('data-selected', 'true');
@@ -181,6 +185,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
       scale: 'css',
     });
     await page.keyboard.press('Escape');
+    await expect(cardDetails(page)).toHaveCount(0);
     await expect(page.locator('.sprint-details-slot')).toHaveAttribute('data-open', 'false');
   }
   for (const width of [320, 393, 768, 1440]) {
