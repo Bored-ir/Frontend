@@ -25,9 +25,15 @@ import { useApiSession, useSession } from '../../shared/api/session';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { SprintBoardView } from './SprintBoardPage';
 import { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
-import { useBoard, useBoardMembers, useBoards } from '../../features/boards/hooks/useBoardQueries';
+import {
+  useBoard,
+  useBoardMembers,
+  useBoards,
+  useBoardStatus,
+} from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
+import { formatSprintDateRange } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { SprintBoardLoading } from './SprintBoardLoading';
 
@@ -242,6 +248,20 @@ function SprintReports({
   const session = useSession();
   const accountId = parseEntityId(session.accountId ?? undefined);
   const roster = useBoardMembers(boardId, sprint !== undefined);
+  const status = useBoardStatus(boardId, sprint, page === 'retrospective' && sprint !== undefined);
+  const timing = status.isSuccess ? status.data : undefined;
+  const sprintTiming =
+    page === 'retrospective' && timing?.sprint_start_at && timing.sprint_duration_days > 0
+      ? {
+          dateRange: formatSprintDateRange(
+            timing.sprint_start_at,
+            timing.sprint_duration_days - 1,
+            locale,
+          ),
+          day: timing.sprint_day,
+          duration: timing.sprint_duration_days,
+        }
+      : undefined;
   const isAdmin =
     accountId === ownerId ||
     Boolean(
@@ -274,6 +294,7 @@ function SprintReports({
         <ApiRetrospectivePage
           {...scope}
           onSprintChange={onSprintChange}
+          sprintTiming={sprintTiming}
           people={people}
           rosterError={roster.error}
           retryRoster={refreshPermissions}

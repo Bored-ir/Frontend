@@ -7,7 +7,10 @@ import { selectWorkspaceSprint } from './sprint-selector';
 async function chooseDate(page: Page, picker: RegExp, dateName: string) {
   const button = page.getByRole('button', { name: picker });
   await button.click();
-  const popup = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
+  const popup = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('grid') })
+    .last();
   await popup.getByRole('button', { name: dateName, exact: true }).click();
   await popup.getByRole('button', { name: 'Apply', exact: true }).click();
 }
@@ -55,7 +58,8 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   await expect(summary).toContainText('5 tasks left');
   await page.getByText('Active sprint cards', { exact: true }).click();
   await expect(page.getByText('Server snapshot card')).toBeVisible();
-  await chart.getByText('View chart data').click();
+  await expect(chart.getByText('Day 1 · Nov 21', { exact: true })).toBeVisible();
+  await chart.getByRole('button', { name: 'View chart data' }).click();
   await expect(chart.getByRole('row', { name: 'Nov 24, 2026 Not observed 0' })).toBeVisible();
   await expect(
     chart.getByRole('row', { name: 'Nov 25, 2026 Not observed Not observed' }),
@@ -72,7 +76,6 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   const log = page.locator('.burndown-contribution-log');
   await log.getByRole('button', { name: 'Filter Member' }).click();
   await page.getByRole('option', { name: 'Unassigned member' }).click();
-  await log.getByRole('button', { name: 'Apply filters' }).click();
   await expect
     .poll(() => fixture.requests.at(-1)?.query)
     .toEqual({ sprint_number: '3', member_id: '700' });
@@ -113,14 +116,19 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   });
 
   // Inclusive equal dates retain the report at the boundary. Reversed dates stay local.
+  const allDates = log.getByRole('button', { name: 'All Dates' });
+  await allDates.focus();
+  await page.keyboard.press('Enter');
+  const dateFilters = page.getByRole('dialog', { name: 'Filter dates', exact: true });
+  await expect(dateFilters).toBeVisible();
   await chooseDate(page, /^From date ·/, 'Thursday, November 26, 2026');
   await chooseDate(page, /^To date ·/, 'Tuesday, November 24, 2026');
-  await log.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(log.getByRole('alert')).toContainText(
+  await dateFilters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(dateFilters.getByRole('alert')).toContainText(
     'The start date must be on or before the end date.',
   );
   await chooseDate(page, /^From date ·/, 'Tuesday, November 24, 2026');
-  await log.getByRole('button', { name: 'Apply filters' }).click();
+  await dateFilters.getByRole('button', { name: 'Apply filters' }).click();
   await expect
     .poll(() => fixture.requests.at(-1)?.query)
     .toEqual({
@@ -147,6 +155,13 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
     path: '/api/burndown/boards/21/export.csv',
     query: { sprint_number: '3', member_id: '700', date_from: '2026-11-24', date_to: '2026-11-24' },
   });
+  await log.getByRole('button', { name: /^Filter dates ·/ }).click();
+  await dateFilters.getByRole('button', { name: 'Clear dates' }).click();
+  await expect(allDates).toBeFocused();
+  await expect(log.getByRole('button', { name: 'Filter Member' })).toHaveText('Unassigned member');
+  await expect(
+    log.getByText('Nov 26, 2026', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 });
 
 test('admin retains authoring while disabled and can retry reads after a confirmed write', async ({

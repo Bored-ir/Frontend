@@ -21,9 +21,9 @@ function sprintDateFormatter(
   });
 }
 
-export function formatSprintDateRange(startAt: string, durationDays: number, locale: BoardLocale) {
+export function formatSprintDateRange(startAt: string, endOffsetDays: number, locale: BoardLocale) {
   const start = new Date(startAt);
-  const end = new Date(start.getTime() + durationDays * 86_400_000);
+  const end = new Date(start.getTime() + endOffsetDays * 86_400_000);
   return sprintDateFormatter(startAt, locale, { dateStyle: 'medium' }).formatRange(start, end);
 }
 

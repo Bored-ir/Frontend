@@ -2,7 +2,7 @@ import { Badge } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { ArrowRightIcon } from '../../../shared/ui/primitives/icons';
 import { homeCopy, type HomeLanguage } from '../lib/home-copy';
-import { formatRelativeTime } from '../lib/format-relative-time';
+import { formatRelativeTime } from '../../../shared/lib/format-relative-time';
 import type { Board, HomeAction, Workspace } from '../types/home';
 import { BoardsGridIcon, HomeGlyph, HomeIcon } from './HomeDashboardIcon';
 import { EntityAccentIcon } from '../../../shared/ui/entity-icons/EntityAccentIcon';
