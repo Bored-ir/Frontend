@@ -75,10 +75,22 @@ additive response fields are ignored and unsupported write fields rejected.
 | DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                           |
 | GET    | `/api/boards/workspaces/{workspace_id}/`  | Actual workspace name; ID from board metadata                                                        |
 
-List names/colors/order carry no completion semantics. Canonical list writes update matching
-cache fields while retaining each filtered card subset, then refetch the board. Drag/keyboard/menu
-moves patch only the moved entity. A rejected write leaves saved state alone; a successful write
-followed by failed refresh retains confirmed fields and offers read retry without replaying writes.
+List names/colors/order carry no completion semantics. List creates and renames update matching
+cache fields while retaining each filtered card subset, then refetch the board. Pointer, keyboard
+and menu moves PATCH the moved list with `{"position": destinationIndex}`, using the zero-based
+index among the ordered active lists. The response contains one `BoardListWithCards`. The frontend
+refetches the board before displaying the updated order because neighboring positions can change.
+A rejected move leaves the saved order visible. If the refetch fails, the board keeps the last
+known order and offers a read retry.
+
+`KarBoard API (7).yaml` documents an integer `position >= 0` with no maximum. The current
+backend requires `position < active list count` and requires at least one editable field in an
+update. It also skips reordering if the requested index equals the moved list's stored position.
+To reproduce, start with three active lists at positions 0, 1 and 2 and delete the first. The
+remaining lists are `A(position=1), B(position=2)`. Moving A from visible index 0 to 1 sends
+`PATCH` for A with `{"position":1}`. The server returns 200 with A still at position 1, and the
+subsequent lists GET still returns A, B.
+[Backend implementation](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/boards/services/board_list_service.py#L790-L869)
 
 My Work intersects the card IDs returned by the protected cards endpoint with the Kanban cards for
 the selected sprint and active filters. The assignment read is scoped to the session and board,

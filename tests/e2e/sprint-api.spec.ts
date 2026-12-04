@@ -9,6 +9,7 @@ import {
   testKanban,
   testList,
   testStatus,
+  mockBoardListUpdate,
 } from '../../src/features/boards/api/board-test-fixtures';
 
 async function navigateToBoard(page: Page, path: string) {
@@ -29,26 +30,34 @@ function holdResponse() {
 
 type MockOptions = {
   failCreate?: boolean;
+  rejectReorder?: boolean;
+  allowRefresh?: boolean;
   status?: number;
   viewOnly?: boolean;
   empty?: boolean;
   description?: string;
   sprintStatus?: Partial<typeof testStatus>;
   cards?: typeof testList.cards;
+  positions?: number[];
 };
 async function mockBoard(page: Page, options: MockOptions = {}) {
   const board = { ...testBoard, description: options.description ?? testBoard.description };
-  let lists = options.empty
-    ? []
-    : [
-        { ...testList, cards: structuredClone(options.cards ?? testList.cards) },
-        { ...testList, id: 7, name: 'Done', position: 2, cards: [] },
-      ];
+  const positions = options.empty ? [] : (options.positions ?? [1, 2]);
+  let lists = positions.map((position, index) => ({
+    ...testList,
+    id: testList.id + index,
+    name: [testList.name, 'Done', 'Review'][index] ?? `List ${index + 1}`,
+    position,
+    cards: index === 0 ? structuredClone(options.cards ?? testList.cards) : [],
+  }));
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
   await installCatalogMocks(page);
   await loginToCatalog(page, '/workspaces');
-  await page.route('**/api/accounts/refresh/', (route) => route.fulfill({ status: 401, json: {} }));
+  if (!options.allowRefresh)
+    await page.route('**/api/accounts/refresh/', (route) =>
+      route.fulfill({ status: 401, json: {} }),
+    );
   await page.route('**/api/boards/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -134,16 +143,16 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
           ...testList,
           id: 8,
           name: request.postDataJSON().name,
-          position: 3,
+          position: 0,
           cards: [],
         };
         lists.push(created);
         await route.fulfill({ status: 201, json: created });
         return;
       }
-      let filtered = lists;
+      let filtered = [...lists].sort((a, b) => a.position - b.position || a.id - b.id);
       if (url.searchParams.has('search'))
-        filtered = lists.map((list) => ({
+        filtered = filtered.map((list) => ({
           ...list,
           cards: list.cards.filter((c) =>
             c.title.toLowerCase().includes((url.searchParams.get('search') ?? '').toLowerCase()),
@@ -171,7 +180,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       await route.fulfill({ json: { ...testKanban, lists: filtered } });
       return;
     }
-    const match = /\/lists\/(\d+)\/$/.exec(url.pathname);
+    const match = /^\/api\/boards\/42\/lists\/(\d+)\/$/.exec(url.pathname);
     if (match) {
       const id = Number(match[1]);
       if (method === 'DELETE') {
@@ -179,9 +188,17 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
         await route.fulfill({ status: 204 });
         return;
       }
-      const input = request.postDataJSON();
-      lists = lists.map((l) => (l.id === id ? { ...l, ...input } : l));
-      await route.fulfill({ json: lists.find((l) => l.id === id) });
+      if (method !== 'PATCH' && method !== 'PUT') {
+        await route.fulfill({ status: 405, json: { detail: 'Method not allowed.' } });
+        return;
+      }
+      const result = mockBoardListUpdate(lists, id, request.postDataJSON());
+      if (options.rejectReorder && result.status === 200 && 'position' in request.postDataJSON()) {
+        await route.fulfill({ status: 403, json: { detail: 'Permission changed.' } });
+        return;
+      }
+      if (result.status === 200) lists = result.lists;
+      await route.fulfill({ status: result.status, json: result.json });
       return;
     }
     await route.fulfill({ json: board });
@@ -477,12 +494,16 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
   await rename.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(rename).toBeHidden();
   await page.getByRole('button', { name: 'Release ready actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Move list earlier', exact: true }).click();
-  await expect
-    .poll(() =>
-      requests.some((r) => r.method === 'PATCH' && JSON.stringify(r.body) === '{"position":2}'),
-    )
-    .toBe(true);
+  await page.getByRole('menuitem', { name: 'Move list later', exact: true }).click();
+  await expect(page.locator('.sprint-column-title')).toHaveText([
+    'In progress',
+    'Release ready',
+    'Done',
+  ]);
+  expect(requests.filter(({ method }) => method === 'PATCH')).toEqual([
+    { method: 'PATCH', path: '/api/boards/42/lists/8/', body: { name: 'Release ready' } },
+    { method: 'PATCH', path: '/api/boards/42/lists/8/', body: { position: 1 } },
+  ]);
   await page.getByRole('button', { name: 'Release ready actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete list', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete list', exact: true });
@@ -497,6 +518,126 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
     { name: 'Release' },
   ]);
 });
+
+test('mocked API pointer reorder moves a sparse list to the first index and survives reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const requests = await mockBoard(page, { positions: [1, 3], allowRefresh: true });
+  await navigateToBoard(page, '/boards/42');
+  const titles = page.locator('.sprint-column-title');
+  await expect(titles).toHaveText(['In progress', 'Done']);
+
+  const source = page.getByRole('button', { name: 'Drag list: Done', exact: true });
+  const target = page.getByRole('button', { name: 'Drag list: In progress', exact: true });
+  await source.scrollIntoViewIfNeeded();
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  if (!from || !to) throw new Error('List drag handles must be visible.');
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 8, y, { steps: 3 });
+  await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'true');
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(titles).toHaveText(['Done', 'In progress']);
+  const patch = requests.findIndex(({ method }) => method === 'PATCH');
+  expect(requests[patch]).toEqual({
+    method: 'PATCH',
+    path: '/api/boards/42/lists/7/',
+    body: { position: 0 },
+  });
+  expect(requests.slice(patch + 1)).toContainEqual({
+    method: 'GET',
+    path: '/api/boards/42/lists/',
+    body: null,
+  });
+  await page.reload();
+  await expect(titles).toHaveText(['Done', 'In progress']);
+});
+
+test('mocked API keyboard reorder moves the first contiguous list to the last index', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const requests = await mockBoard(page, { positions: [0, 1] });
+  await navigateToBoard(page, '/boards/42');
+  const titles = page.locator('.sprint-column-title');
+  await expect(titles).toHaveText(['In progress', 'Done']);
+  const handle = page.getByRole('button', { name: 'Drag list: In progress', exact: true });
+  const dragWorkspace = page.locator('.sprint-drag-workspace');
+  await handle.focus();
+  await page.keyboard.press('Space');
+  await expect(dragWorkspace).toHaveAttribute('data-dragging', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Move canceled.', { exact: true })).toBeVisible();
+  await expect(handle).toBeFocused();
+  expect(requests.filter(({ method }) => method === 'PATCH')).toHaveLength(0);
+
+  await page.keyboard.press('Space');
+  await expect(dragWorkspace).toHaveAttribute('data-dragging', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(
+    page.locator(
+      '[data-drop-target="true"][data-column-id], [data-drop-target="true"][data-status-id]',
+    ),
+  ).toHaveCount(1);
+  await page.keyboard.press('Space');
+  await expect(titles).toHaveText(['Done', 'In progress']);
+  expect(requests.filter(({ method }) => method === 'PATCH')).toEqual([
+    { method: 'PATCH', path: '/api/boards/42/lists/6/', body: { position: 1 } },
+  ]);
+});
+
+test('mocked API list menu moves a sparse list to the middle and back to the last index', async ({
+  page,
+  isMobile,
+}) => {
+  const requests = await mockBoard(page, { positions: [1, 2, 4] });
+  await navigateToBoard(page, '/boards/42');
+  const titles = page.locator('.sprint-column-title');
+  await expect(titles).toHaveText(['In progress', 'Done', 'Review']);
+  if (isMobile)
+    await page
+      .getByRole('navigation', { name: 'Task statuses' })
+      .getByRole('button', { name: /^Review/ })
+      .click();
+  const actions = page.getByRole('button', { name: 'Review actions', exact: true });
+  await actions.click();
+  await expect(page.getByRole('menuitem', { name: 'Move list later', exact: true })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Move list earlier', exact: true }).click();
+  await expect(titles).toHaveText(['In progress', 'Review', 'Done']);
+  await actions.click();
+  await page.getByRole('menuitem', { name: 'Move list later', exact: true }).click();
+  await expect(titles).toHaveText(['In progress', 'Done', 'Review']);
+  expect(requests.filter(({ method }) => method === 'PATCH')).toEqual([
+    { method: 'PATCH', path: '/api/boards/42/lists/8/', body: { position: 1 } },
+    { method: 'PATCH', path: '/api/boards/42/lists/8/', body: { position: 2 } },
+  ]);
+});
+
+test('mocked API rejected list reorder reports the error and keeps the saved order', async ({
+  page,
+}) => {
+  const requests = await mockBoard(page, { positions: [2, 3], rejectReorder: true });
+  await navigateToBoard(page, '/boards/42');
+  const titles = page.locator('.sprint-column-title');
+  await expect(titles).toHaveText(['In progress', 'Done']);
+  await page.getByRole('button', { name: 'In progress actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move list later', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'You do not have permission for this action.',
+  );
+  await expect(titles).toHaveText(['In progress', 'Done']);
+  expect(requests.filter(({ method }) => method === 'PATCH')).toEqual([
+    { method: 'PATCH', path: '/api/boards/42/lists/6/', body: { position: 1 } },
+  ]);
+});
+
 for (const status of [401, 403, 404, 500])
   test(`mocked API ${status} is explicit and never falls back to demo`, async ({ page }) => {
     await mockBoard(page, { status });

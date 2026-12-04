@@ -17,6 +17,7 @@ import {
   testFilterOptions,
   testWorkspace,
   testTime,
+  mockBoardListUpdate,
 } from '../api/board-test-fixtures';
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
@@ -28,8 +29,18 @@ afterEach(() => {
   clearSession();
   vi.unstubAllGlobals();
 });
-function setup(manageable = true) {
+function setup(manageable = true, positions = [1, 2]) {
   const card = { ...structuredClone(testCard), board_id: 42, board_list_id: 6, checklist: null };
+  let lists: (typeof testList)[] = positions.map((position, index) => ({
+    ...testList,
+    id: testList.id + index,
+    position,
+    cards: [],
+  }));
+  const withCards = (list: typeof testList) => ({
+    ...list,
+    cards: card.board_list_id === list.id ? [card] : [],
+  });
   const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
   let denied = false;
   let unavailable = false;
@@ -51,13 +62,13 @@ function setup(manageable = true) {
             completed_at: testTime,
             created_at: testTime,
           });
-        if (path.includes('/lists/'))
-          return Response.json({
-            ...testList,
-            id: Number(path.split('/').at(-2)),
-            ...body,
-            cards: [card],
-          });
+        const listMatch = /^\/api\/boards\/42\/lists\/(\d+)\/$/.exec(path);
+        if (listMatch) {
+          const result = mockBoardListUpdate(lists, Number(listMatch[1]), body);
+          if (result.status !== 200) return Response.json(result.json, { status: result.status });
+          lists = result.lists;
+          return Response.json(withCards(result.json));
+        }
         Object.assign(card, body);
         if (body.is_completed !== undefined)
           card.completed_at = body.is_completed ? testTime : null;
@@ -73,10 +84,7 @@ function setup(manageable = true) {
           ? Response.json({}, { status: 503 })
           : Response.json({
               ...testKanban,
-              lists: [
-                { ...testList, cards: card.board_list_id === 6 ? [card] : [] },
-                { ...testList, id: 7, cards: card.board_list_id === 7 ? [card] : [] },
-              ],
+              lists: lists.map(withCards),
             });
       if (path.endsWith('/members/')) return Response.json(testMembers);
       if (path.endsWith('/status/')) return Response.json(testStatus);
@@ -110,6 +118,37 @@ function setup(manageable = true) {
     },
   };
 }
+
+test.each([[], [1], [1, 2]].map((positions) => ({ positions })))(
+  'same-index and invalid list moves do not write with positions $positions',
+  async ({ positions }) => {
+    const state = setup(true, positions);
+    await waitFor(() => expect(state.result.current.controller).toBeDefined());
+    const board = state.result.current.controller;
+    await act(async () => {
+      await board?.moveColumn('6', 0);
+      await board?.moveColumn('6', 0.5);
+      await board?.moveColumn('6', positions.length);
+      await board?.moveColumn('missing', 0);
+      await board?.reorderColumn('6', -1);
+    });
+    expect(state.writes).toEqual([]);
+  },
+);
+
+test('keeps canonical order when the backend skips a move at the same stored position', async () => {
+  const state = setup();
+  await waitFor(() => expect(state.result.current.controller).toBeDefined());
+  await act(async () => {
+    await state.result.current.controller?.moveColumn('6', 1);
+  });
+  expect(state.writes).toEqual([{ path: '/api/boards/42/lists/6/', body: { position: 1 } }]);
+  expect(state.result.current.controller?.columns.map(({ id, order }) => [id, order])).toEqual([
+    ['6', 1],
+    ['7', 2],
+  ]);
+});
+
 test('controller completes and reopens explicitly, preserves canonical writes after failed refresh, and moves without changing completion', async () => {
   const state = setup();
   await waitFor(() => expect(state.result.current.capabilities.taskWrites).toBe(true));

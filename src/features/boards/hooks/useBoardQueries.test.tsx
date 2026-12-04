@@ -3,9 +3,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createQueryClient, bindPrivateCache } from '../../../shared/api/query-client';
-import { clearSession, establishSession } from '../../../shared/api/session';
+import { clearSession, establishSession, getSessionSnapshot } from '../../../shared/api/session';
 import { useBoardLists, useBoard, useListMutations, boardKeys } from './useBoardQueries';
-import { testBoard, testKanban, testList } from '../api/board-test-fixtures';
+import { mockBoardListUpdate, testBoard, testKanban, testList } from '../api/board-test-fixtures';
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
 const cleanups: Array<() => void> = [];
@@ -213,39 +213,45 @@ test('a mutation completed after an account switch cannot repopulate private cac
   expect(result.current.lists.data?.lists.some((list) => list.id === 8)).toBe(false);
 });
 
-test('canonical refetch order wins over requested and returned list positions', async () => {
-  let updated = false;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init: RequestInit) => {
-      if (init.method === 'PATCH') {
-        updated = true;
-        return Response.json({ ...testList, position: 9 });
-      }
-      return Response.json({
-        ...testKanban,
-        lists: updated
-          ? [
-              { ...testList, position: 4 },
-              { ...testList, id: 7, position: 1 },
-            ]
-          : [testList],
-      });
-    }),
-  );
-  const { wrapper } = setup();
+test('position writes await the full canonical order before changing cached lists', async () => {
+  const before = {
+    ...testKanban,
+    lists: [testList, { ...testList, id: 7, position: 3, cards: [] }],
+  };
+  const refresh = deferredResponse();
+  let savedLists = before.lists;
+  const request = vi.fn(async (_url: string, init: RequestInit) => {
+    if (init.method === 'PATCH') {
+      const result = mockBoardListUpdate(before.lists, 7, JSON.parse(String(init.body)));
+      if (result.status === 200) savedLists = result.lists;
+      return Response.json(result.json, { status: result.status });
+    }
+    return savedLists === before.lists ? Response.json(before) : refresh.promise;
+  });
+  vi.stubGlobal('fetch', request);
+  const { client, wrapper } = setup();
   const { result } = renderHook(
     () => ({ lists: useBoardLists(42, {}), mutation: useListMutations(42) }),
     { wrapper },
   );
   await waitFor(() => expect(result.current.lists.isSuccess).toBe(true));
+  let update: Promise<unknown> | undefined;
+  act(() => {
+    update = result.current.mutation.update.mutateAsync({ listId: 7, changes: { position: 0 } });
+  });
+  await waitFor(() =>
+    expect(request.mock.calls.map(([, init]) => init.method)).toEqual(['GET', 'PATCH', 'GET']),
+  );
+  expect(client.getQueryData(boardKeys.lists(getSessionSnapshot(), 42, {}))).toEqual(before);
+  expect(result.current.mutation.update.isPending).toBe(true);
   await act(async () => {
-    await result.current.mutation.update.mutateAsync({ listId: 6, changes: { position: 2 } });
+    refresh.complete(Response.json({ ...testKanban, lists: savedLists }));
+    await expect(update).resolves.toMatchObject({ id: 7, position: 0 });
   });
   await waitFor(() =>
     expect(result.current.lists.data?.lists.map((list) => [list.id, list.position])).toEqual([
-      [6, 4],
-      [7, 1],
+      [7, 0],
+      [6, 1],
     ]),
   );
 });
