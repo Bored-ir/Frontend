@@ -95,8 +95,9 @@ download_artifact() {
       rm -f "$headers_file"
       return 0
       ;;
-    301|302|303)
-      redirect_url="$(awk '/^Location:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value = $0 } END { print value }' "$headers_file")"
+    3??)
+      # HTTP/2 header names are lowercase; HTTP header names are case-insensitive.
+      redirect_url="$(awk 'tolower($1) == "location:" { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value = $0 } END { print value }' "$headers_file")"
       rm -f "$headers_file"
       if [[ "$redirect_url" != https://* ]]; then
         log_error 'GitHub returned an invalid artifact download redirect.'
