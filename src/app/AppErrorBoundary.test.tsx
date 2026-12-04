@@ -20,7 +20,7 @@ test('focuses safe recovery UI and only recovers when the child can render', () 
   const heading = screen.getByRole('heading', { name: 'This page could not be displayed' });
   expect(heading).toHaveFocus();
   expect(screen.queryByText(/Sensitive request/)).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Open UI kit' })).toHaveAttribute('href', '/ui-kit');
+  expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(screen.getByRole('heading', { name: 'This page could not be displayed' })).toHaveFocus();
 

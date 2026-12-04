@@ -1,4 +1,5 @@
 .app-header-slot {
+  --kb-desktop-header-offset: 17.5rem;
   position: relative;
   z-index: 20;
   display: flex;

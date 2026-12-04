@@ -182,7 +182,7 @@ function AuthenticatedShell() {
         {copy('Skip to content', 'رفتن به محتوا')}
       </a>
       <div className="catalog-shell-layout">
-        <div className="catalog-shell-sidebar">{sidebar}</div>
+        <div className="app-sidebar-slot catalog-shell-sidebar">{sidebar}</div>
         <div className="catalog-shell-column">
           <div className="app-header-slot">
             <Button
@@ -252,6 +252,7 @@ function AuthenticatedShell() {
             throw new DOMException('Session changed', 'AbortError');
           toast.push({ title: copy('Workspace created', 'فضای کاری ایجاد شد'), tone: 'success' });
           if (resumeBoard) setBoardWorkspace(created.id);
+          go('/workspaces');
         }}
       />
       {boardOpen && (

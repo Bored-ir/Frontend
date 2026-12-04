@@ -11,6 +11,7 @@ import { SidebarProfile, SidebarWorkspace } from './SidebarControls';
 import type { FloatingSidebarProps, SidebarLink } from './sidebar-types';
 import './floating-sidebar.css';
 import './sidebar-variants.css';
+import './app-sidebar.css';
 
 function NavigationLink({
   item,

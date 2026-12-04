@@ -26,8 +26,8 @@ in example and sprint presentations. It is a feature composition of existing sha
 controls, not a second modal infrastructure. Shared UI never imports it or other feature modules.
 
 Reusable presentation components for Tak-Ray. Import concrete modules; keep values, callbacks,
-permissions, API calls and persistence in the caller. The galleries at `/ui-kit` and
-`/ui-kit-glass` share synthetic examples; they are not product screens.
+permissions, API calls and persistence in the caller. The development-only galleries at `/ui-kit`
+and `/ui-kit-glass` share synthetic examples.
 
 ## Modules
 
