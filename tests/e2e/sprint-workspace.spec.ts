@@ -135,7 +135,7 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   await sprintPicker.click();
   await page.getByRole('menuitemradio', { name: 'Sprint 3', exact: true }).click();
   await expect(page).toHaveURL('/boards/21' + search + '3');
-  await expect.poll(() => statusSprints).toEqual(['3', '8']);
+  await expect.poll(() => [...new Set(statusSprints)]).toEqual(['3', '8', '10']);
   expect(retrospective.requests).toEqual(['GET boards/21/', 'GET 108/']);
   expect(burndown.requests.map(({ query }) => query)).toEqual([
     { sprint_number: '8' },
@@ -281,6 +281,9 @@ test('boards without a valid current sprint do not request reports until one is 
   catalog.boards[0] = { ...board, current_sprint_number: 0 };
   const retro = await installRetroMocks(page, catalog, []);
   const burndown = await installBurndownMocks(page, catalog);
+  await page.route('**/api/boards/21/status/**', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'Board status unavailable' } }),
+  );
   await loginToCatalog(page, '/boards/21/retrospective?sprint=0');
   await expect(page.getByText('Select a sprint to view its retrospective.')).toBeVisible();
   expect(retro.requests).toEqual([]);

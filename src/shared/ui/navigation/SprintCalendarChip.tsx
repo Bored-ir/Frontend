@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import { CalendarIcon } from '../primitives/icons';
 
+export type SprintCalendar = {
+  dates: { start_date: string; end_date: string };
+  dateRange: string;
+  day: number | null;
+  duration: number;
+};
+
 export function SprintCalendarChip({
   children,
   className,

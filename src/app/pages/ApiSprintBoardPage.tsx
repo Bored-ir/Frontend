@@ -33,7 +33,8 @@ import {
 } from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
-import { formatSprintDateRange } from '../../features/boards/lib/sprint-timing';
+import { isBoardAdmin } from '../../features/boards/lib/board-capabilities';
+import { sprintCalendar } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { SprintBoardLoading } from './SprintBoardLoading';
 
@@ -73,16 +74,23 @@ function ApiBoard({
       group.boards.some((entry) => entry.id === boardId && entry.accessLabel === 'manageable'),
     );
   const requestedSprint = parseEntityId(url.searchParams.get('sprint') ?? undefined);
-  const currentSprint = parseEntityId(board?.current_sprint_number.toString());
+  const boardCurrent = parseEntityId(board?.current_sprint_number.toString());
+  const status = useBoardStatus(
+    boardId,
+    requestedSprint ?? boardCurrent ?? undefined,
+    page !== 'logs' && Boolean(board),
+  );
+  const currentSprint = status.data?.calculated_current_sprint_number ?? boardCurrent;
   const sprintNumber = requestedSprint ?? currentSprint ?? undefined;
+  const findingCurrent = requestedSprint === null && status.isLoading;
 
   useEffect(() => {
-    if (requestedSprint !== null || currentSprint === null) return;
+    if (findingCurrent || requestedSprint !== null || currentSprint === null) return;
     if (window.location.pathname + window.location.search !== location) return;
     const current = new URL(window.location.href);
     current.searchParams.set('sprint', String(currentSprint));
     navigate(current.pathname + current.search + current.hash, { replace: true });
-  }, [currentSprint, location, requestedSprint]);
+  }, [currentSprint, findingCurrent, location, requestedSprint]);
 
   function onSprintChange(number: number) {
     if (!Number.isSafeInteger(number) || number < 1) return;
@@ -116,7 +124,7 @@ function ApiBoard({
     logoutBusy.current = false;
     setLoggingOut(false);
   }
-  if (metadata.isPending) return <SprintBoardLoading />;
+  if (metadata.isPending || findingCurrent) return <SprintBoardLoading />;
   if (
     !board ||
     (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
@@ -201,6 +209,12 @@ function ApiBoard({
                 tr(locale, 'Board owner', 'مالک برد')
               }
               sprint={sprintNumber}
+              calendar={sprintCalendar(
+                status.isSuccess && status.data.sprint_number === sprintNumber
+                  ? status.data
+                  : undefined,
+                locale,
+              )}
               onSprintChange={onSprintChange}
               theme={theme}
               locale={locale}
@@ -232,6 +246,7 @@ function SprintReports({
   ownerId,
   ownerName,
   sprint,
+  calendar,
   onSprintChange,
   theme,
   locale,
@@ -241,6 +256,7 @@ function SprintReports({
   ownerId: number;
   ownerName: string;
   sprint: number | undefined;
+  calendar: ReturnType<typeof sprintCalendar>;
   onSprintChange: (number: number) => void;
   theme: 'light' | 'dark';
   locale: BoardLocale;
@@ -248,26 +264,7 @@ function SprintReports({
   const session = useSession();
   const accountId = parseEntityId(session.accountId ?? undefined);
   const roster = useBoardMembers(boardId, sprint !== undefined);
-  const status = useBoardStatus(boardId, sprint, page === 'retrospective' && sprint !== undefined);
-  const timing = status.isSuccess ? status.data : undefined;
-  const sprintTiming =
-    page === 'retrospective' && timing?.sprint_start_at && timing.sprint_duration_days > 0
-      ? {
-          dateRange: formatSprintDateRange(
-            timing.sprint_start_at,
-            timing.sprint_duration_days - 1,
-            locale,
-          ),
-          day: timing.sprint_day,
-          duration: timing.sprint_duration_days,
-        }
-      : undefined;
-  const isAdmin =
-    accountId === ownerId ||
-    Boolean(
-      !roster.isError &&
-      roster.data?.some((member) => member.member_id === accountId && member.role === 'admin'),
-    );
+  const isAdmin = isBoardAdmin(accountId, ownerId, roster.isSuccess ? roster.data : undefined);
   const people = (roster.data ?? []).map(({ member_id, display_name }) => ({
     id: member_id,
     name: display_name,
@@ -281,7 +278,7 @@ function SprintReports({
   const refreshPermissions = () => {
     void roster.refetch();
   };
-  const scope = { board: boardId, accountId, isAdmin, sprint, language: locale };
+  const scope = { board: boardId, accountId, isAdmin, sprint, calendar, language: locale };
   return (
     <Suspense
       fallback={
@@ -294,7 +291,6 @@ function SprintReports({
         <ApiRetrospectivePage
           {...scope}
           onSprintChange={onSprintChange}
-          sprintTiming={sprintTiming}
           people={people}
           rosterError={roster.error}
           retryRoster={refreshPermissions}

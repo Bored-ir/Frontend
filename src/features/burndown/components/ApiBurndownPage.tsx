@@ -4,7 +4,10 @@ import { formatDateOnlyRange, type Language } from '../../../shared/config/local
 import { BurndownChart } from '../../../shared/ui/charts/BurndownChart';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
 import { glassFieldClass, glassPanelClass } from '../../../shared/ui/glass';
-import { SprintCalendarChip } from '../../../shared/ui/navigation/SprintCalendarChip';
+import {
+  SprintCalendarChip,
+  type SprintCalendar,
+} from '../../../shared/ui/navigation/SprintCalendarChip';
 import { SelectField } from '../../../shared/ui/primitives/Input';
 import { EyeIcon, LockIcon, PencilIcon } from '../../../shared/ui/primitives/icons';
 import type { BurndownFilters } from '../api/burndown-schemas';
@@ -26,6 +29,7 @@ export function ApiBurndownPage({
   accountId,
   isAdmin,
   sprint,
+  calendar,
   language,
   refreshPermissions,
 }: {
@@ -33,6 +37,7 @@ export function ApiBurndownPage({
   accountId: number | null;
   isAdmin: boolean;
   sprint: number | undefined;
+  calendar: SprintCalendar | undefined;
   language: Language;
   refreshPermissions: () => void;
 }) {
@@ -57,12 +62,20 @@ export function ApiBurndownPage({
   const denied = base.error instanceof ApiError && [401, 403, 404].includes(base.error.status);
   const deniedLog = log.error instanceof ApiError && [401, 403, 404].includes(log.error.status);
   const readError = base.error ?? log.error;
+  const reportDates = data?.sprint;
+  const dates = calendar?.dates ?? reportDates;
+  const datesDisagree = Boolean(
+    calendar &&
+    reportDates &&
+    (calendar.dates.start_date !== reportDates.start_date ||
+      calendar.dates.end_date !== reportDates.end_date),
+  );
   const observations = useMemo(
     () =>
-      data && logData?.entries.length && !deniedLog
-        ? reportedEffort(data.sprint, logData.entries, filters, language)
+      dates && logData?.entries.length && !deniedLog && !datesDisagree
+        ? reportedEffort(dates, logData.entries, filters, language)
         : [],
-    [data, logData, deniedLog, filters, language],
+    [dates, logData, deniedLog, datesDisagree, filters, language],
   );
   const rows = !deniedLog
     ? [...(logData?.entries ?? [])].sort((a, b) => b.report_date.localeCompare(a.report_date))
@@ -113,7 +126,10 @@ export function ApiBurndownPage({
               className={`${glassFieldClass} burndown-date-field`}
               iconClassName="burndown-date-icon"
             >
-              {formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
+              <span className="sprint-calendar-range">
+                {calendar?.dateRange ??
+                  formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
+              </span>
               <span aria-hidden="true"> · </span>
               <span>
                 {copy.day} {number.format(data.day_number)} {copy.of}{' '}
@@ -160,11 +176,13 @@ export function ApiBurndownPage({
             data={
               log.isPending
                 ? { state: 'loading' }
-                : log.isError && rows.length === 0
-                  ? { state: 'error', message: apiCopy.chartError }
-                  : observations.length
-                    ? { state: 'ready', observations }
-                    : { state: 'empty', message: apiCopy.noFiltered }
+                : datesDisagree
+                  ? { state: 'error', message: apiCopy.sprintDatesMismatch }
+                  : log.isError && rows.length === 0
+                    ? { state: 'error', message: apiCopy.chartError }
+                    : observations.length
+                      ? { state: 'ready', observations }
+                      : { state: 'empty', message: apiCopy.noFiltered }
             }
             series={['estimated', 'actual']}
             surface="glass"
@@ -199,7 +217,7 @@ export function ApiBurndownPage({
                 <BurndownReportFilters
                   members={data.members}
                   language={language}
-                  referenceDate={data.sprint.start_date}
+                  dates={data.sprint}
                   filters={filters}
                   onApply={setFilters}
                 />

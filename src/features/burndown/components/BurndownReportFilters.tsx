@@ -15,13 +15,13 @@ import { burndownApiCopy, burndownCopy } from '../lib/translations';
 export function BurndownReportFilters({
   members,
   language,
-  referenceDate,
+  dates,
   filters,
   onApply,
 }: {
   members: Burndown['members'];
   language: Language;
-  referenceDate: string;
+  dates: Pick<Burndown['sprint'], 'start_date' | 'end_date'>;
   filters: BurndownFilters;
   onApply: (filters: BurndownFilters) => void;
 }) {
@@ -127,14 +127,18 @@ export function BurndownReportFilters({
                     value={from}
                     onChange={setFrom}
                     language={language}
-                    referenceDate={referenceDate}
+                    referenceDate={dates.start_date}
+                    min={dates.start_date}
+                    max={dates.end_date}
                   />
                   <DateOnlyPicker
                     label={apiCopy.end}
                     value={to}
                     onChange={setTo}
                     language={language}
-                    referenceDate={referenceDate}
+                    referenceDate={dates.start_date}
+                    min={dates.start_date}
+                    max={dates.end_date}
                   />
                   {invalid && (
                     <SprintRequestError language={language} error={null} message={apiCopy.range} />

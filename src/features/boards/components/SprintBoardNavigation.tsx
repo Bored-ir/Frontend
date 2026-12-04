@@ -90,6 +90,8 @@ export function SprintBoardNavigation({
       ? tr(locale, 'Select sprint', 'انتخاب اسپرینت')
       : sprintLabel(sprint.number);
   const currentNumber = sprint.currentNumber ?? 0;
+  const currentLabel =
+    sprint.number === currentNumber ? ` · ${tr(locale, 'Current sprint', 'اسپرینت جاری')}` : '';
   const recent = sprint.onChange
     ? Array.from({ length: Math.min(currentNumber, 6) }, (_, index) => currentNumber - index)
     : [];
@@ -147,7 +149,7 @@ export function SprintBoardNavigation({
       workspace={{
         name: selectedLabel,
         label: sprint.boardName,
-        menuLabel: `${tr(locale, 'Select sprint', 'انتخاب اسپرینت')} · ${sprint.boardName} · ${selectedLabel}`,
+        menuLabel: `${tr(locale, 'Select sprint', 'انتخاب اسپرینت')} · ${sprint.boardName} · ${selectedLabel}${currentLabel}`,
         icon: <BoardIcon />,
         items: sprintItems,
       }}

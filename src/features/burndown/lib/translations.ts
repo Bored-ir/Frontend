@@ -180,6 +180,7 @@ export const burndownApiCopy = {
     invalid:
       'Enter a report date within this sprint, whole nonnegative numbers, and at most 10,000 characters.',
     chartError: 'Chart data is unavailable.',
+    sprintDatesMismatch: 'Board and report sprint dates differ. Chart data is unavailable.',
     ownUnavailable: 'Your saved report could not be verified.',
     saved: 'Report saved.',
     accessSaved: 'Access saved.',
@@ -211,6 +212,7 @@ export const burndownApiCopy = {
     clearDates: 'پاک کردن تاریخ‌ها',
     invalid: 'تاریخی در بازهٔ اسپرینت، عدد صحیح نامنفی و توضیحی تا ۱۰٬۰۰۰ نویسه وارد کنید.',
     chartError: 'داده‌های نمودار در دسترس نیست.',
+    sprintDatesMismatch: 'تاریخ‌های اسپرینت در برد و گزارش متفاوت‌اند. نمودار در دسترس نیست.',
     ownUnavailable: 'امکان بررسی گزارش ذخیره‌شدهٔ شما وجود ندارد.',
     saved: 'گزارش ذخیره شد.',
     accessSaved: 'دسترسی ذخیره شد.',

@@ -10,7 +10,7 @@ import { normalizeDigits } from '../../../shared/lib/normalize-digits';
 import type { DailyEffortForm } from '../types/burndown';
 
 export function reportedEffort(
-  sprint: Burndown['sprint'],
+  sprint: Pick<Burndown['sprint'], 'start_date' | 'end_date'>,
   entries: BurndownReport[],
   filters: BurndownFilters,
   language: Language,

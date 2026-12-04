@@ -30,6 +30,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function setup(manageable = true, positions = [1, 2]) {
+  establishSession(
+    `synthetic.${btoa(JSON.stringify({ user_id: manageable ? testBoard.owner : 700 }))}.access`,
+  );
   const card = { ...structuredClone(testCard), board_id: 42, board_list_id: 6, checklist: null };
   let lists: (typeof testList)[] = positions.map((position, index) => ({
     ...testList,
@@ -229,6 +232,8 @@ test('ordinary members can toggle items and comment, while all management and mi
       status: 403,
     });
     await expect(controller?.renameColumn('6', 'Renamed')).rejects.toMatchObject({ status: 403 });
+    await expect(controller?.addColumn('New list')).rejects.toMatchObject({ status: 403 });
+    await expect(controller?.deleteColumn('6')).rejects.toMatchObject({ status: 403 });
     await expect(
       controller?.editChecklist?.('10001', {
         type: 'update-item',
