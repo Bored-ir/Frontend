@@ -27,7 +27,7 @@ successful checks job.
 
 The expected server checkout is:
 
-/home/fpna/KarBoard/Frontend
+/home/fpna/KarBoard/Frontend-cd
 
 The systemd unit uses this path. If the checkout is elsewhere, update WorkingDirectory and
 ExecStart in karboard-frontend-cd.service before installing it.
@@ -59,7 +59,7 @@ or place it in shell history.
   Docker Compose as fpna).
 - curl, jq, unzip, sha256sum, flock, and Bash.
 - Outbound HTTPS access to api.github.com and GitHub's artifact download storage.
-- The checkout at /home/fpna/KarBoard/Frontend contains the deployment files from production.
+- The checkout at /home/fpna/KarBoard/Frontend-cd contains the deployment files from production.
 
 Install missing command-line dependencies if required:
 
@@ -68,20 +68,20 @@ Install missing command-line dependencies if required:
 
 Check the checkout before updating it; do not discard local changes:
 
-    git -C /home/fpna/KarBoard/Frontend status -sb
-    git -C /home/fpna/KarBoard/Frontend remote -v
-    git -C /home/fpna/KarBoard/Frontend branch --show-current
+    git -C /home/fpna/KarBoard/Frontend-cd status -sb
+    git -C /home/fpna/KarBoard/Frontend-cd remote -v
+    git -C /home/fpna/KarBoard/Frontend-cd branch --show-current
 
 If the checkout does not exist, clone the private repository using an SSH key already authorized
 for Bored-ir/Frontend:
 
-    git clone git@github-443:Bored-ir/Frontend.git /home/fpna/KarBoard/Frontend
+    git clone git@github-443:Bored-ir/Frontend.git /home/fpna/KarBoard/Frontend-cd
 
 If the existing checkout is clean, update the deployment files after this change has merged:
 
-    git -C /home/fpna/KarBoard/Frontend fetch origin production
-    git -C /home/fpna/KarBoard/Frontend switch production
-    git -C /home/fpna/KarBoard/Frontend pull --ff-only origin production
+    git -C /home/fpna/KarBoard/Frontend-cd fetch origin production
+    git -C /home/fpna/KarBoard/Frontend-cd switch production
+    git -C /home/fpna/KarBoard/Frontend-cd pull --ff-only origin production
 
 ## Install and start the polling service
 
@@ -108,7 +108,7 @@ Add this line, replacing the placeholder with the fine-grained token:
 Install the systemd unit and start the monitor:
 
     sudo install -m 0644 \
-      /home/fpna/KarBoard/Frontend/deploy/karboard-frontend-cd.service \
+      /home/fpna/KarBoard/Frontend-cd/deploy/karboard-frontend-cd.service \
       /etc/systemd/system/karboard-frontend-cd.service
     sudo systemctl daemon-reload
     sudo systemctl enable --now karboard-frontend-cd.service
@@ -141,12 +141,12 @@ the new container or host health endpoint fails. Inspect service logs and contai
 
     sudo journalctl -u karboard-frontend-cd.service -n 100 --no-pager
     docker compose --project-name karboard-frontend \
-      --file /home/fpna/KarBoard/Frontend/deploy/compose.yaml ps
+      --file /home/fpna/KarBoard/Frontend-cd/deploy/compose.yaml ps
     docker image ls karboard-frontend
 
 To manually deploy a retained image tag:
 
-    cd /home/fpna/KarBoard/Frontend/deploy
+    cd /home/fpna/KarBoard/Frontend-cd/deploy
     IMAGE_TAG=<previous-image-tag> bash ./deploy.sh
 
 Do not prune previous karboard-frontend image tags until the current release has been verified and
