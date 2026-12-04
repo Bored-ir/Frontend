@@ -69,8 +69,16 @@ export function SignupHero({ className, language = 'en' }: SignupHeroProps) {
     >
       <div className="mx-auto w-full max-w-xl space-y-3 sm:space-y-4 md:space-y-5 lg:mx-0 lg:pt-1">
         <h2 className="max-w-full text-balance text-[1.65rem] font-bold leading-[1.2] tracking-tight text-text min-[400px]:text-[1.85rem] sm:text-4xl sm:leading-[1.15] md:text-[2.75rem] lg:text-[3rem]">
-          {copy.signupHeroLead} <span className="text-primary">{copy.brandName}</span>
-          {copy.signupHeroTrail}
+          {language === 'fa' ? (
+            <>
+              {copy.signupHeroLead} <span className="text-primary">{copy.brandName}</span>
+              {copy.signupHeroTrail}
+            </>
+          ) : (
+            <>
+              {copy.signupHeroTitleLead} <span className="text-primary">{copy.brandName}</span>
+            </>
+          )}
         </h2>
         <p className="mx-auto max-w-md text-pretty text-sm leading-relaxed text-text-muted sm:text-base md:text-lg lg:mx-0 lg:max-w-xl">
           {copy.signupHeroBody}

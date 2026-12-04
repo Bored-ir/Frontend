@@ -144,7 +144,7 @@ function TaskCard({
       <div className="mb-2 flex items-start justify-between gap-2">
         <span
           className={cn(
-            'inline-flex rounded-md px-1.5 py-0.5 text-[0.62rem] font-semibold tracking-wide',
+            'login-sprint-tag inline-flex items-center rounded-md px-1.5 text-[0.62rem] font-semibold leading-none tracking-wide',
             task.tagClass,
           )}
         >
@@ -167,10 +167,12 @@ function TaskCard({
       <SkeletonLines />
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 text-[0.68rem] font-medium text-text-muted">
+        <span className="inline-flex items-center gap-1 text-[0.68rem] font-medium leading-none text-text-muted">
           {task.meta === 'due' ? <ClockGlyph className="size-3.5" /> : null}
           {task.meta === 'checks' ? <ChecklistIcon className="size-3.5" /> : null}
-          {task.meta === 'shipped' ? shippedLabel : task.metaLabel}
+          <span className="login-sprint-meta-label">
+            {task.meta === 'shipped' ? shippedLabel : task.metaLabel}
+          </span>
         </span>
         {task.people.length > 1 ? (
           <AvatarGroup people={task.people.map((person) => ({ name: person.name }))} max={2} />
@@ -275,8 +277,8 @@ export function AnimatedSprintBoard({
             </div>
 
             {/* Fixed column body: live card slot + ghost rows keep height stable */}
-            <div className="flex h-[10.5rem] flex-col gap-2 min-[400px]:h-[11rem] sm:h-[11.75rem]">
-              <div className="relative h-[6.75rem] shrink-0 min-[400px]:h-[7rem] sm:h-[7.5rem]">
+            <div className="flex h-[11rem] flex-col gap-2 min-[400px]:h-[11.5rem] sm:h-[12.25rem]">
+              <div className="relative h-[7.25rem] shrink-0 min-[400px]:h-[7.5rem] sm:h-[8rem]">
                 <AnimatePresence initial={false} mode="sync">
                   {column.task ? (
                     <motion.div

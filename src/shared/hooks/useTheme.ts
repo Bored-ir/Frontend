@@ -1,19 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
-import { applyTheme, isTheme, themeStorageKey, type Theme } from '../config/theme';
+import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../config/theme';
 
-function readInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light';
-  const stored = window.localStorage.getItem(themeStorageKey);
-  if (isTheme(stored)) return stored;
-  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-  return media?.matches ? 'dark' : 'light';
-}
+export function useTheme(initialTheme?: Theme, routeTheme?: Theme) {
+  const [preference, setThemeState] = useState<Theme>(() => initialTheme ?? readInitialTheme());
+  const theme = routeTheme ?? preference;
 
-export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(() => readInitialTheme());
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme);
     window.localStorage.setItem(themeStorageKey, theme);
   }, [theme]);
@@ -23,7 +16,7 @@ export function useTheme() {
   }
 
   function toggleTheme() {
-    setThemeState((current) => (current === 'light' ? 'dark' : 'light'));
+    setThemeState(theme === 'light' ? 'dark' : 'light');
   }
 
   return { theme, setTheme, toggleTheme };

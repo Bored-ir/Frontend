@@ -16,6 +16,11 @@ const ENGLISH_TO_PERSIAN: Record<string, string> = {
   'Could not send the SMS code. Try again.': 'ارسال کد پیامک ممکن نشد. دوباره تلاش کنید.',
   'Could not create your account. Check the details and try again.':
     'ساخت حساب ممکن نشد. اطلاعات را بررسی کنید و دوباره تلاش کنید.',
+  'Could not send the reset SMS. Try again.': 'ارسال پیامک بازیابی ممکن نشد. دوباره تلاش کنید.',
+  'Could not reset your password. Check the details and try again.':
+    'بازیابی رمز عبور ممکن نشد. اطلاعات را بررسی کنید و دوباره تلاش کنید.',
+  'Invalid or expired verification code.': 'کد تأیید نامعتبر یا منقضی است.',
+  'User with this phone does not exist.': 'کاربری با این شماره موبایل وجود ندارد.',
   [SIGNUP_PASSWORD_RULE_MESSAGE]:
     'رمز عبور باید حداقل ۸ کاراکتر باشد و حرف بزرگ، حرف کوچک، عدد و کاراکتر ویژه داشته باشد.',
   'Passwords do not match.': 'رمزهای عبور یکسان نیستند.',

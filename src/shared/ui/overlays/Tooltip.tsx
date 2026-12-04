@@ -15,9 +15,10 @@ export type TooltipProps = {
   content: string;
   children: ReactElement<HTMLAttributes<HTMLElement>>;
   className?: string;
+  touch?: boolean;
 };
 
-export function Tooltip({ content, children, className }: TooltipProps) {
+export function Tooltip({ content, children, className, touch = false }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
@@ -46,13 +47,26 @@ export function Tooltip({ content, children, className }: TooltipProps) {
       event.stopImmediatePropagation();
       setOpen(false);
     }
+    function dismissOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !root.current?.contains(event.target) &&
+        !panel.current?.contains(event.target)
+      )
+        setOpen(false);
+    }
     document.addEventListener('keydown', dismiss, true);
-    return () => document.removeEventListener('keydown', dismiss, true);
-  }, [open]);
+    if (touch) document.addEventListener('pointerdown', dismissOutside);
+    return () => {
+      document.removeEventListener('keydown', dismiss, true);
+      if (touch) document.removeEventListener('pointerdown', dismissOutside);
+    };
+  }, [open, touch]);
   return (
     <span
       ref={root}
       className={cn('inline-flex', className)}
+      onClick={touch ? show : undefined}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={() => {
@@ -79,9 +93,12 @@ export function Tooltip({ content, children, className }: TooltipProps) {
             style={style}
             onMouseEnter={show}
             onMouseLeave={hide}
-            className="max-w-xs rounded-md bg-tooltip px-3 py-2 text-xs text-tooltip-foreground shadow-md"
+            className={cn(
+              'max-w-xs rounded-md bg-tooltip px-3 py-2 text-xs text-tooltip-foreground shadow-md',
+              touch && 'max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere',
+            )}
           >
-            {content}
+            {touch ? <bdi>{content}</bdi> : content}
           </span>
         </OverlayPortal>
       ) : null}

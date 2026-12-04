@@ -368,3 +368,13 @@ arbitrary consumer backdrops. Evidence and the sampling script are ignored under
 
 Final assets: CSS 42.41 kB (8.50 kB gzip), JS 321.08 kB (92.90 kB gzip). No dependency, asset
 download, new product workflow or interaction API was introduced for this visual change.
+
+### Sprint date picker follow-up (2026-11-16)
+
+The user explicitly requested Solar Hijri calendar support, inclusive sprint date limits and
+light/dark glass date pickers. The earlier Gregorian-only limitation is superseded by
+[ADR 0004](../decisions/0004-date-picker-calendars.md). Both galleries now demonstrate an exact
+14-day Gregorian window and a custom Persian sprint crossing Nowruz, inline and in popovers.
+The default Gregorian calendar remains compatible; date values remain local JavaScript Date
+objects. Consumer details are in the [UI kit contract](../../src/shared/ui/README.md), with actual
+verification results in [testing evidence](../testing.md).

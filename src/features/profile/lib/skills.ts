@@ -1,0 +1,18 @@
+export const availableSkills = [
+  'CSS',
+  'Django',
+  'Docker',
+  'Figma',
+  'Git',
+  'HTML',
+  'JavaScript',
+  'Next.js',
+  'Node.js',
+  'PostgreSQL',
+  'Python',
+  'React',
+  'SQL',
+  'Tailwind CSS',
+  'TypeScript',
+  'UI/UX Design',
+] as const;

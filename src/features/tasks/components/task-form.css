@@ -1,0 +1,364 @@
+.task-create-dialog {
+  --spacing-modal: 1.25rem;
+  --text-control: 0.875rem;
+  --spacing-field: 2.25rem;
+  max-inline-size: 30rem;
+}
+.task-create-header h2::before {
+  content: '';
+  display: inline-block;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: var(--kb-primary);
+  box-shadow: 0 0 0.5rem color-mix(in srgb, var(--kb-primary) 40%, transparent);
+}
+.task-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+dialog:has(> .task-create-dialog)::backdrop {
+  backdrop-filter: blur(5px);
+}
+.task-create-form > div {
+  max-inline-size: none;
+}
+.task-create-form label,
+.task-create-form legend,
+.task-form-control > span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: var(--kb-text-muted);
+}
+.task-create-form input,
+.task-create-form textarea {
+  font-size: 0.875rem;
+}
+.task-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem 0.75rem;
+}
+.task-form-full {
+  grid-column: 1 / -1;
+}
+.task-form-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.task-form-control > div,
+.task-form-control button {
+  inline-size: 100%;
+}
+.task-form-control button {
+  justify-content: start;
+  font-size: 0.875rem;
+  min-block-size: 2.25rem;
+  block-size: auto;
+  padding-inline: 0.625rem;
+  overflow: hidden;
+}
+.task-form-control button > span[title] {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.task-form-categories legend {
+  margin-block-end: 0.375rem;
+}
+.task-form-categories > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.task-form-categories button {
+  block-size: 1.5rem;
+  padding-inline: 0.4rem;
+  font-size: 0.75rem;
+  border-radius: 0.25rem;
+  background: var(--kb-surface-2);
+}
+.task-form-categories button[aria-pressed='true'],
+.task-point-options button[aria-pressed='true'] {
+  background: var(--kb-primary-soft);
+  color: var(--kb-primary-foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kb-primary) 40%, transparent);
+}
+.task-form-points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.task-point-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.task-point-options button {
+  block-size: 1.25rem;
+  min-inline-size: 1.5rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--kb-surface-2);
+  font-size: 0.75rem;
+}
+.task-create-form textarea {
+  min-block-size: 5rem;
+}
+.task-form-subtasks {
+  position: relative;
+  min-inline-size: 0;
+  border: 1px solid var(--kb-border);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+.task-form-subtasks legend {
+  padding-inline: 0.25rem;
+}
+.task-form-subtasks legend span {
+  color: var(--kb-primary-foreground);
+}
+.task-subtask-add {
+  font-size: 0.75rem;
+  block-size: 2rem;
+  margin-block-end: 0.5rem;
+  padding-inline: 0.375rem;
+  color: var(--kb-primary-foreground);
+}
+.task-subtask-add svg {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+.task-subtasks-empty {
+  color: var(--kb-text-muted);
+  font-size: 0.875rem;
+  padding-block: 0.25rem;
+}
+.task-subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.375rem;
+}
+.task-subtask-row > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+.task-subtask-row > div > div {
+  block-size: 2rem;
+  padding-inline: 0.5rem;
+}
+.task-subtask-row > button {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.task-subtask-row > button svg {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+.task-field-error {
+  color: var(--kb-danger-foreground);
+  font-size: 0.875rem;
+}
+.task-form-shortcut {
+  flex: 1;
+  align-self: center;
+  font-size: 0.75rem;
+  color: var(--kb-text-muted);
+}
+.task-form-shortcut span {
+  opacity: 0.8;
+}
+.task-form-shortcut kbd {
+  border: 1px solid var(--kb-border);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.25rem;
+}
+.task-form-error-count {
+  border-radius: 0.25rem;
+  background: var(--kb-danger);
+  color: var(--kb-on-danger);
+  padding: 0.125rem 0.3rem;
+  font-size: 0.75rem;
+}
+.board-gradient-button {
+  background: linear-gradient(
+    110deg,
+    var(--kb-primary) 10%,
+    color-mix(in srgb, var(--kb-primary-active) 80%, var(--kb-secondary)) 65%,
+    color-mix(in srgb, var(--kb-primary-active) 70%, var(--kb-accent))
+  );
+  color: var(--kb-on-primary);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--kb-primary) 20%, transparent);
+}
+.board-gradient-button:hover {
+  filter: brightness(0.96);
+}
+@media (max-width: 420px) {
+  .task-form-grid {
+    column-gap: 0.5rem;
+  }
+  .task-create-dialog {
+    --spacing-modal: 1rem;
+  }
+  .task-form-shortcut {
+    display: none;
+  }
+}
+
+.task-create-header h2 {
+  font-size: 1.125rem;
+}
+.task-create-dialog .task-create-body {
+  scrollbar-width: thin;
+}
+.task-due-date-picker,
+.task-assignees-popover {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.task-due-date-picker > button,
+.task-assignees-popover > button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.25rem;
+  padding: 0.5rem 0.625rem;
+  justify-content: start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  text-align: start;
+}
+.task-due-date-picker > button > span {
+  white-space: normal;
+  line-height: 1.4;
+}
+.task-assignees-popover > button > .task-assignees-value {
+  inline-size: auto;
+  block-size: auto;
+  min-inline-size: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.task-due-date-picker > button > svg,
+.task-assignees-popover > button > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+}
+.task-roster-panel {
+  inline-size: 18rem;
+  max-inline-size: calc(100vw - 1rem);
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+}
+.task-roster-panel ul {
+  max-block-size: 12rem;
+  overflow: auto;
+  padding-block: 0.25rem;
+}
+.task-roster-panel li {
+  padding-block: 0.375rem;
+  font-size: 0.875rem;
+}
+.task-roster-panel p {
+  font-size: 0.75rem;
+  color: var(--kb-text-muted);
+  line-height: 1.6;
+}
+@media (pointer: coarse) {
+  .task-due-date-picker > button,
+  .task-assignees-popover > button {
+    min-block-size: 2.75rem;
+  }
+}
+
+.task-form-note {
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--kb-text-muted);
+}
+
+.task-form-labels {
+  min-width: 0;
+}
+
+.task-form-labels legend {
+  margin-block-end: 0.45rem;
+}
+
+.task-form-labels-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.task-form-labels-empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--kb-text-muted);
+}
+
+.task-form-label-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.15rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.task-form-label-option:hover:not(:disabled),
+.task-form-label-option:focus-visible {
+  border-color: var(--kb-border);
+  background: var(--kb-surface-2);
+  outline: none;
+}
+
+.task-form-label-option[aria-pressed='true'] {
+  border-color: color-mix(in oklab, var(--kb-primary) 45%, var(--kb-border));
+  background: color-mix(in oklab, var(--kb-primary) 10%, transparent);
+}
+
+.task-form-label-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.task-form-label-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 10rem;
+  min-height: 1.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.35rem;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-form-label-check {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  color: var(--kb-primary);
+}
+
+.task-create-form .task-option-label {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}

@@ -64,26 +64,11 @@
   }
 }
 
-/* Continuous loop. Soft masks hide the copy join; blurred base fills gaps.
- * Track is always physical LTR (background root sets dir=ltr). */
-.login-wave-track {
-  width: 200%;
-  animation: login-wave-rtl 30s linear infinite;
-  will-change: transform;
+/* WebGL silk-wave canvas (see createSilkWaveBackground). */
+.login-wave-image {
+  display: block;
   backface-visibility: hidden;
   transform: translateZ(0);
-}
-
-.login-wave-slide {
-  /* Wide feathered edges dissolve the meeting line between copies */
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    #000 18%,
-    #000 82%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 
 .login-panel-enter {
@@ -101,6 +86,45 @@
 
 .login-sprint-card-active {
   animation: login-sprint-pulse 1.2s ease-in-out 1;
+}
+
+/* Persian glyphs sit low in small pills; lift and pad so descenders stay inside. */
+.login-sprint-tag {
+  padding-block: 0.2rem 0.35rem;
+}
+
+.login-sprint-meta-label {
+  line-height: 1;
+  padding-bottom: 0.1rem;
+}
+
+[lang='fa'] .login-sprint-tag,
+[dir='rtl'] .login-sprint-tag {
+  padding-block: 0.1rem 0.4rem;
+  transform: translateY(-0.08em);
+}
+
+[lang='fa'] .login-sprint-meta-label,
+[dir='rtl'] .login-sprint-meta-label {
+  transform: translateY(-0.08em);
+  padding-bottom: 0.15rem;
+}
+
+/* Auth field / OTP boxes: give Persian glyphs room and a slight optical lift. */
+[lang='fa'] .login-auth-panel input:not(.h-otp-h),
+[dir='rtl'] .login-auth-panel input:not(.h-otp-h) {
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+  padding-block: 0 0.2rem;
+}
+
+[lang='fa'] .login-auth-panel input.h-otp-h,
+[dir='rtl'] .login-auth-panel input.h-otp-h {
+  height: 3rem;
+  min-height: 3rem;
+  width: 2.65rem;
+  line-height: 1.4;
+  padding-block: 0.2rem 0.55rem;
 }
 
 .login-sprint-board {
@@ -238,16 +262,6 @@
   }
 }
 
-@keyframes login-wave-rtl {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
 @keyframes login-float-y {
   0%,
   100% {
@@ -260,22 +274,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-wave-track,
   .login-float,
   .login-float-delayed,
   .login-panel-enter,
   .login-sprint-card-active,
   .login-sprint-shimmer {
     animation: none !important;
-  }
-
-  .login-wave-track {
-    width: 100%;
-  }
-
-  .login-wave-slide {
-    width: 100%;
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 }

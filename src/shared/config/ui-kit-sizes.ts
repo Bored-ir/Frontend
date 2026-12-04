@@ -26,6 +26,8 @@ export const uiKitSizes = {
   modalSmallPx: 400,
   modalStandardPx: 480,
   modalLargePx: 720,
+  /** Wide card-details / dossier dialogs */
+  modalXlPx: 1024,
   toastMinPx: 240,
   toastMaxPx: 360,
   taskCardWidthPx: 280,

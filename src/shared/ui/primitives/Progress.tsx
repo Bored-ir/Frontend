@@ -6,6 +6,7 @@ export type ProgressProps = {
   max?: number;
   valueText?: string;
   className?: string;
+  fillClassName?: string;
 };
 function progress(value: number | undefined, max: number) {
   const limit = Number.isFinite(max) && max > 0 ? max : 100;
@@ -15,7 +16,14 @@ function progress(value: number | undefined, max: number) {
       : Math.min(limit, Math.max(0, value));
   return { limit, current, percent: current === undefined ? undefined : (current / limit) * 100 };
 }
-export function ProgressBar({ label, value, max = 100, valueText, className }: ProgressProps) {
+export function ProgressBar({
+  label,
+  value,
+  max = 100,
+  valueText,
+  className,
+  fillClassName,
+}: ProgressProps) {
   const { limit, current, percent } = progress(value, max);
   return (
     <div
@@ -31,6 +39,7 @@ export function ProgressBar({ label, value, max = 100, valueText, className }: P
         className={cn(
           'h-full rounded-full bg-primary',
           percent === undefined && 'w-1/3 motion-safe:animate-pulse',
+          fillClassName,
         )}
         style={percent !== undefined ? { width: percent + '%' } : undefined}
       />

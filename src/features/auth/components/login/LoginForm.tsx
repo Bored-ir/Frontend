@@ -12,22 +12,27 @@ import { useLoginForm } from '../../hooks/useLoginForm';
 import { authCopy } from '../../lib/auth-copy';
 import { localizeAuthMessage } from '../../lib/localize-auth-message';
 import { formatPhoneForDisplay } from '../../lib/validate-login';
-import type { AuthApi } from '../../types/auth';
+import type { AuthApi, AuthUser } from '../../types/auth';
 import { KarBoardLogo } from './KarBoardLogo';
 
 type LoginFormProps = {
   className?: string;
   authApi?: AuthApi;
   language?: Language;
+  onSuccess?: (user: AuthUser) => void;
 };
 
 const fieldLabelClass =
   'max-w-none [&_label]:text-[0.7rem] [&_label]:font-semibold [&_label]:tracking-[0.08em] [&_label]:text-text-muted';
 
-export function LoginForm({ className, authApi, language = 'en' }: LoginFormProps) {
+export function LoginForm({ className, authApi, language = 'en', onSuccess }: LoginFormProps) {
   const copy = authCopy(language);
   const toast = useToast();
-  const form = useLoginForm({ ...(authApi ? { authApi } : {}), language });
+  const form = useLoginForm({
+    ...(authApi ? { authApi } : {}),
+    language,
+    ...(onSuccess ? { onSuccess } : {}),
+  });
   const phoneError = form.errors.phone;
   const passwordError = form.errors.password;
   const lastToastKey = useRef<string | null>(null);
@@ -86,6 +91,9 @@ export function LoginForm({ className, authApi, language = 'en' }: LoginFormProp
         >
           {copy.welcomeBack}
         </h1>
+        {copy.loginSubtitle ? (
+          <p className="mt-1 text-sm text-text-muted">{copy.loginSubtitle}</p>
+        ) : null}
       </div>
 
       <form className="space-y-4 sm:space-y-5" onSubmit={form.handleSubmit} noValidate>
@@ -132,7 +140,7 @@ export function LoginForm({ className, authApi, language = 'en' }: LoginFormProp
             onChange={(event) => form.setRememberMe(event.target.checked)}
           />
           <a
-            href="#forgot-password"
+            href="/reset-password"
             className="text-sm font-medium text-primary-foreground underline-offset-2 hover:underline"
           >
             {copy.forgotPassword}

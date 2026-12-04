@@ -1,11 +1,45 @@
 import { render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { ApiProvider } from './providers/ApiProvider';
+import { clearSession, establishSession } from '../shared/api/session';
 import { App } from './App';
+import { ToastProvider } from '../shared/ui/feedback/Toast';
+
+function renderApp() {
+  return render(
+    <ApiProvider>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ApiProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearSession();
+  window.history.replaceState({}, '', '/');
+});
+
+function renderAuthenticatedProfileApp(pathname: string, response: unknown) {
+  establishSession('synthetic-access');
+  window.history.pushState({}, '', pathname);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof globalThis.fetch>(async () => Response.json(response)),
+  );
+
+  render(
+    <ApiProvider>
+      <App />
+    </ApiProvider>,
+  );
+}
 
 test('renders the UI kit showcase for peer review', () => {
   window.history.pushState({}, '', '/ui-kit');
-  render(<App />);
+  renderApp();
 
   const main = screen.getByRole('main');
   expect(within(main).getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
@@ -14,9 +48,48 @@ test('renders the UI kit showcase for peer review', () => {
   expect(screen.getByRole('button', { name: 'Dark mode' })).toBeVisible();
 });
 
+test('renders a shared member profile and API-provided shared boards', async () => {
+  renderAuthenticatedProfileApp('/users/42', {
+    profile: {
+      display_name: 'API Member',
+      user_display_name: 'API Member',
+      member_since: '2026-11-25T20:40:24.364Z',
+      avatar: null,
+      bio: 'A member loaded from the API.',
+      skills: 'React',
+      resume: null,
+    },
+    shared_boards: [{ id: 8, name: 'API Shared Board', icon_id: 2, current_sprint_number: 6 }],
+  });
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'API Member' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Shared Boards' })).toBeVisible();
+  expect(screen.getByText('API Shared Board')).toBeVisible();
+  expect(screen.getByText('Sprint 6')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Edit Profile' })).not.toBeInTheDocument();
+});
+
+test('renders the current profile from the API through the shared profile layout', async () => {
+  renderAuthenticatedProfileApp('/profile', {
+    display_name: 'API Current User',
+    user_display_name: 'API Current User',
+    user_phone_number: '09123456789',
+    member_since: '2026-11-25T20:40:24.364Z',
+    avatar: null,
+    bio: 'A profile loaded from the API.',
+    skills: 'TypeScript',
+    resume: null,
+  });
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'API Current User' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Account & Security' })).toBeVisible();
+  expect(screen.getByText('KarBoard')).toBeVisible();
+});
+
 test('renders the login page at /login', () => {
   window.history.pushState({}, '', '/login');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   expect(screen.getByLabelText('PHONE NUMBER')).toBeVisible();
@@ -33,12 +106,28 @@ test('renders the login page at /login', () => {
 
 test('renders the signup page at /signup', () => {
   window.history.pushState({}, '', '/signup');
-  render(<App />);
+  renderApp();
 
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Transform project management with/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  expect(
+    screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
+  ).toBeVisible();
+});
+
+test('renders the reset password page at /reset-password', () => {
+  window.history.pushState({}, '', '/reset-password');
+  renderApp();
+
+  expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reset password' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Return to KarBoard Login/i })).toHaveAttribute(
+    'href',
+    '/login',
+  );
   expect(
     screen.getByRole('button', { name: /Switch to dark mode|Switch to light mode/i }),
   ).toBeVisible();

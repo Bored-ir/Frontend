@@ -1,9 +1,185 @@
-# API integration status
+# API integration contract
 
-Authoritative interactive docs: <https://api.karboard.fpna.ir/api/docs/>  
-OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
+## Notifications contract (2026-11-27)
 
-## Consumed: Auth captcha
+The notification feature consumes authenticated `GET /api/boards/notifications/`,
+`POST /api/boards/notifications/{notification_id}/read/`, and invitation accept/reject endpoints
+under `/api/boards/invitations/{invitation_id}/`. It reuses `shared/api/http`, derives unread state
+from `read_at === null`, performs category/date filtering locally, and polls every 60 seconds while
+visible. Notification preferences and card reminder endpoints remain documented backend follow-ups
+without UI integration in this phase.
+
+Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
+
+## Phone invitations and board members
+
+This integration uses **KarBoard API (4).yaml**, SHA-256
+`d5827220dd84cc9b070413be449f4e170573fa3f531e4f6a5b49e51f2d9cb7af`.
+
+- `GET /api/boards/{board_id}/members/` supplies the owner and members for the header and task
+  assignee picker through the same query. The header counts each `member_id` once.
+- `POST /api/boards/{board_id}/invitations/` takes only `{ phone_number }`, with 11 digits
+  beginning with `09`. A 201 returns `{ invitation_id, status: "pending" }` and the server
+  notifies an existing account. A 400 means invalid phone, 403 means permission denied, 404 can
+  mean a missing board or recipient account, and 409 covers membership or an earlier invitation.
+- Invitation actions apply to `board_invitation` rows with an `invitation_id`. Accept and reject
+  send bodyless POSTs with that ID, while the read POST uses the notification's `id`. Acceptance
+  grants the server-defined observer role and refreshes board membership and board catalogs.
+- Notifications have no documented invitation status or expiry field. When the API still returns
+  an actionable-looking row, the session cache retains a resolved outcome after success, 404,
+  or 410. A fresh session depends on what the API returns. The 404 and 410 responses distinguish
+  unavailable and expired invitations after an action.
+
+## Prior Sprint Board contract
+
+The supplied **KarBoard API (3).yaml**, OpenAPI 3.0.3 / API 1.0.0, is authoritative for
+this Sprint Board update (2026-11-21). SHA-256:
+`5f02003f6534083c5fba0f3521786593c5eab4d61a37d976ade2fef216f44863`.
+Earlier live observations below concern older contracts; this update uses synthetic tests only.
+No authorized live environment was supplied and no live requests or writes were made.
+
+## Sprint Board transport and identity
+
+Login, catalog, profile and board use the same in-memory access JWT and shared `apiRequest`.
+Protected requests explicitly opt into bearer auth and configured-origin `/api/` paths. Public
+requests omit the bearer. The browser manages the HttpOnly refresh cookie.
+A protected 401 coordinates one refresh and retry; rejected refresh/second 401 expires the
+session. A 403 is an action-specific denial and preserves the session. Errors distinguish
+validation, missing resources, conflicts, rate limiting, network/server failure and malformed data.
+GET retries are bounded. Mutations may retry once after a protected 401 and successful refresh.
+
+Query keys include session revision, board ID, resource, and server filters. Account changes
+and logout cancel/remove private queries and mutations. Board composition is keyed by account
+and board to reset private drafts, dialogs and selection. Late old-account responses cannot
+populate new caches. Profile uses the existing `useProfile` query and `ProfileDialog`.
+Home navigates to `/home` through the client router. Logout revokes the refresh cookie, clears
+local session state even on failure, and retains board `returnTo`.
+A late logout cannot clear a newer account. Locale is retained in the board URL and preference.
+
+## Consumed board endpoints
+
+All IDs are integer entity IDs. Response schemas validate types/nullability without coercion;
+additive response fields are ignored and unsupported write fields rejected.
+
+| Method | Path                                      | Request / response used                                                                              |
+| ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| GET    | `/api/boards/`                            | Owned `Board[]` chooser; shared boards use a direct link                                             |
+| GET    | `/api/boards/{board_id}/`                 | `Board`: owner, workspace_id, icon_id, sprint metadata, archive state, timestamps                    |
+| GET    | `/api/boards/{board_id}/lists/`           | `search`, `priority=high/medium/low`, `label`, `story_point` (including zero); `BoardKanbanResponse` |
+| GET    | `/api/boards/{board_id}/cards/`           | Authenticated user's cards via `assigned_to_me=true`. Consumes `id` and `board_id`.                  |
+| GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                             |
+| GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                |
+| GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML            |
+| POST   | `/api/boards/{board_id}/lists/`           | Strict name plus optional description/position/color; UI sends name; canonical list                  |
+| PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Changed name or zero-based position; canonical list                                                  |
+| DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                           |
+| GET    | `/api/boards/workspaces/{workspace_id}/`  | Actual workspace name; ID from board metadata                                                        |
+
+`KarBoard API (7).yaml` restricts list creation (`201`) and deletion (`204`) to the board owner or
+a roster member with role `admin`. The frontend checks the authenticated account against `Board.owner`
+and the board roster. The owner can manage an empty board and retains access when the roster
+is unavailable. An `observer` or a viewer without board membership cannot manage lists. The server
+authorizes every write. A rejected create preserves the draft. A rejected delete leaves the list
+visible. A `403` on either action refreshes the roster.
+
+List names/colors/order carry no completion semantics. List creates and renames update matching
+cache fields while retaining each filtered card subset, then refetch the board. Pointer, keyboard
+and menu moves PATCH the moved list with `{"position": destinationIndex}`, using the zero-based
+index among the ordered active lists. The response contains one `BoardListWithCards`. The frontend
+refetches the board before displaying the updated order because neighboring positions can change.
+A rejected move leaves the saved order visible. If the refetch fails, the board keeps the last
+known order and offers a read retry.
+
+`KarBoard API (7).yaml` documents an integer `position >= 0` with no maximum. The current
+backend requires `position < active list count` and requires at least one editable field in an
+update. It also skips reordering if the requested index equals the moved list's stored position.
+To reproduce, start with three active lists at positions 0, 1 and 2 and delete the first. The
+remaining lists are `A(position=1), B(position=2)`. Moving A from visible index 0 to 1 sends
+`PATCH` for A with `{"position":1}`. The server returns 200 with A still at position 1, and the
+subsequent lists GET still returns A, B.
+[Backend implementation](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/boards/services/board_list_service.py#L790-L869)
+
+My Work intersects the card IDs returned by the protected cards endpoint with the Kanban cards for
+the selected sprint and active filters. The assignment read is scoped to the session and board,
+runs when My Work is selected, and is invalidated with other board data after writes.
+
+The board's AI toggle adds `use_embedding=true` to the lists request for a non-empty card search.
+When semantic search returns `503`, the board keeps the last available results and offers a retry.
+Turning AI off reruns the current text query using regular search.
+
+## Card, checklist and comment endpoints
+
+| Method         | Path                                           | Request / response used                                                                                                                                                                  |
+| -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST           | `/api/boards/{board_id}/cards/`                | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
+| GET            | `/api/boards/cards/{card_id}/`                 | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded checklist                                                                                         |
+| PATCH          | `/api/boards/cards/{card_id}/`                 | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
+| DELETE         | `/api/boards/cards/{card_id}/`                 | Confirm per-card deletion; empty success                                                                                                                                                 |
+| GET            | `/api/boards/{board_id}/card-labels/`          | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
+| POST           | `/api/boards/cards/{card_id}/checklist/`       | Title; canonical checklist                                                                                                                                                               |
+| PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`       | Rename title / confirm delete                                                                                                                                                            |
+| POST           | `/api/boards/checklists/{checklist_id}/items/` | Content; canonical item                                                                                                                                                                  |
+| PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`       | Content or is_completed / confirm delete                                                                                                                                                 |
+| GET / POST     | `/api/boards/cards/{card_id}/comments/`        | Comment array / content; canonical comment                                                                                                                                               |
+| PATCH / DELETE | `/api/boards/comments/{comment_id}/`           | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+
+Card detail/update responses must match the requested board and card identities. Checklist/comment
+updates also check returned resource IDs. Points on card writes are positive integers or null;
+Kanban summaries/filter values permit zero. Due dates are ISO instants with explicit offset or
+null, never date-only strings. The task UI uses the shared calendar plus an explicit time field rather than raw ISO entry.
+Full timestamp strings/offsets survive adaptation and unrelated edits;
+compact card/detail date display uses the source offset. Comments display in Asia/Tehran.
+
+### Completion and reopening
+
+`is_completed` is writable independently of `board_list_id`. Complete/reopen sends only
+`{ is_completed: true/false }`. Moving or renaming a list never changes completion, and
+`done_label.id` is a label identity, never a list destination. UI state follows the returned
+boolean, not `completed_at`; timestamps remain server-owned. The YAML makes detail is_completed
+optional, so an omitted field retains the existing Kanban boolean rather than inferring from time.
+The detail schema accepts/preserves an explicitly returned boolean. Omitted optional metadata retains
+known values; explicit null due dates/estimates clear them. Creates accept is_completed
+in the adapter; the existing creation UI starts a new unfinished task.
+
+### Membership and assignments
+
+Roster items contain member_id, display_name, nullable avatar URL, bio, skills, role,
+role_display and joined_at. KarBoard uses `member_id` as the account user ID accepted by card
+assignment writes, as recorded in `boardMemberSchema`. The create, edit and card details pickers
+use the board roster, including on filtered and empty boards, and expose loading, denial and retry.
+
+Existing assignments remain visible when a member is absent from the roster. Unrelated edits omit
+`assignee_ids`, and applying an empty selection sends `assignee_ids: []`. Duplicate creation omits
+assignments, comments, checklists and completion history.
+
+### Action-specific permissions
+
+`board-capabilities` centralizes task/list writes, task completion, checklist management/toggling,
+commenting and comment moderation. Management is established by actual board owner identity or
+server dashboard `manageable` access; assignment grants no edit rights. The existing archived-board management gate is retained; participation follows the documented
+comment/item permissions and backend denials. Backend denials remain authoritative and preserve useful input.
+
+The maintainer explicitly approved ordinary-member checklist toggling on 2026-11-21, resolving
+that conflict with the frontend policy for this task. Members may PATCH only is_completed on
+items and post comments; checklist content/estimate changes and task/list writes remain management
+operations. Comment authors edit/delete their own comments; managers can moderate. Controls,
+forms, card/list menus and pointer/keyboard drag use the same capabilities and pending state.
+
+Description/comment Markdown remains escaped plain text. Checklist estimate editing, label CRUD,
+archive/sprint reassignment, reminders, notifications, invitations, settings, burndown and
+retrospective integration are follow-ups, not missing endpoints implied by disabled controls.
+See [gaps](api-gaps.md), [coverage](api-coverage.md) and [testing](testing.md).
+
+# Part 2 — Authentication API Integration
+
+## 4. Authentication API Overview
+
+The frontend separately implements the KarBoard authentication endpoints.
+
+Authoritative interactive documentation: https://api.karboard.fpna.ir/api/docs/  
+OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
+
+### 4.1 CAPTCHA
 
 | Item                     | Contract                                                            |
 | ------------------------ | ------------------------------------------------------------------- |
@@ -12,18 +188,23 @@ OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
 | Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
 | Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
 
-## Consumed: Auth login
+### 4.2 Login
 
-| Item                     | Contract                                                             |
-| ------------------------ | -------------------------------------------------------------------- |
-| Operation                | `accounts_login_create`                                              |
-| Method / path            | `POST /api/accounts/login/`                                          |
-| Docs                     | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create> |
-| Request (`LoginRequest`) | `{ "phone": string, "password": string }`                            |
-| Success `200` (`Login`)  | `{ "phone": string }`                                                |
-| Observed error `400`     | `{ "non_field_errors": ["Invalid phone number or password."] }`      |
+The login, refresh and logout contract follows the supplied KarBoard API (6).yaml and the
+[backend handlers at 1f2e513](https://github.com/Bored-ir/Backend/commit/1f2e513c98ccb2bfcf527465d781edfafe601ee4).
 
-## Consumed: Auth send OTP
+| Item                            | Contract                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Operation                       | `accounts_login_create`                                                                                              |
+| Method / path                   | `POST /api/accounts/login/`                                                                                          |
+| Docs                            | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_login_create>                                                 |
+| Request (`LoginRequest`)        | `{ "phone": string, "password": string }`                                                                            |
+| Success `200` (`LoginResponse`) | `{ "message": string, "access": string }` with a nonempty access token. The server sets the HttpOnly refresh cookie. |
+| Observed error `400`            | `{ "non_field_errors": ["Invalid phone number or password."] }`                                                      |
+
+The client sends JSON with `credentials: 'include'` and validates the response at runtime.
+
+### 4.3 Send OTP
 
 | Item                                   | Contract                                                                                       |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -33,7 +214,7 @@ OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
 | Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
 | Observed error `400` (missing captcha) | `{ "captcha_key": ["This field is required."], "captcha_value": ["This field is required."] }` |
 
-## Consumed: Auth register
+### 4.4 Register
 
 | Item                             | Contract                                                                                                                         |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,16 +225,303 @@ OpenAPI schema: <https://api.karboard.fpna.ir/api/schema/>
 | Password policy (observed `400`) | `{ "password": ["Password must contain at least 8 characters including uppercase, lowercase, number, and special character."] }` |
 | Success `201` (`Register`)       | `{ "id": number, "phone_number": string, "created_at": string }`                                                                 |
 
-Frontend adapter: `src/features/auth/api/auth-api.ts`.  
-Transport helper: `src/shared/api/http.ts`.  
+### 4.5 Forgot Password
+
+| Item                 | Contract                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operation            | `accounts_password_forgot_create`                                                                                                                   |
+| Method / path        | `POST /api/accounts/password/forgot/`                                                                                                               |
+| Request              | `{ "phone": string }`                                                                                                                               |
+| Success `201`        | `{ "phone": string }`                                                                                                                               |
+| Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
+| Gap                  | OpenAPI/live body is phone-only. The reset UI still requires captcha (same widget as signup) before Send SMS; captcha is not sent to this endpoint. |
+
+**Known gap:**
+
+The OpenAPI/live request body is phone-only.
+
+The password-reset UI still requires CAPTCHA (the same widget as signup) before Send SMS; however, CAPTCHA is not sent to this endpoint.
+
+This means the frontend CAPTCHA requirement is not currently backed by a corresponding CAPTCHA field in the documented password-forgot request contract.
+
+### 4.6 Password Verify OTP
+
+| Item          | Contract                                  |
+| ------------- | ----------------------------------------- |
+| Operation     | `accounts_password_verify_otp_create`     |
+| Method / path | `POST /api/accounts/password/verify-otp/` |
+| Request       | `{ "phone": string, "otp": string }`      |
+| Success `201` | `{ "phone": string, "otp": string }`      |
+
+### 4.7 Password Reset
+
+| Item          | Contract                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Operation     | `accounts_password_reset_create`                                                                                    |
+| Method / path | `POST /api/accounts/password/reset/`                                                                                |
+| Request       | `{ "phone": string, "password": string, "password_confirm": string }` (`password` / `password_confirm` minLength 8) |
+| Success `201` | `{ "phone": string }`                                                                                               |
+
+Frontend adapter: `src/features/auth/api/auth-api.ts`.
+Transport helper: `src/shared/api/http.ts`.
 Local development: empty `VITE_API_BASE_URL` + Vite proxy `/api` and `/captcha` → `https://api.karboard.fpna.ir`.
 
-Tokens are **not** part of the documented `Login` schema. If the live response includes `access` / `refresh`, they are kept in memory only (not `localStorage`).
+The access JWT lives in memory in `shared/api/session.ts`. The browser manages the refresh JWT as an
+HttpOnly cookie scoped to `/api/accounts/`. The backend sets `SameSite=Lax` and enables `Secure`
+outside debug mode. Login, refresh, and logout include credentials. Refresh and logout use bodyless
+POSTs without an access bearer. Keep the existing same-origin `/api` proxy for cookie delivery.
+Direct API origins depend on backend CORS and browser cookie policy.
 
-A provisional mock adapter remains at `src/features/auth/api/mock-auth-api.ts` for unit tests only.
+On startup, protected routes wait for one cookie refresh. Success keeps the current route and query
+parameters. On failure, protected routes redirect to login with `returnTo`, validated on use with
+`/home` as the fallback. Signup, reset and login stay accessible. Protected calls use the access
+bearer and only accept configured-origin root-relative `/api/` paths.
 
-## Still needed for later features
+---
 
-- Logout (`refresh`), token refresh, profile DTOs, board/sprint/burndown/retrospective contracts.
-- Distinct unauthenticated vs forbidden handling once protected routes exist.
+## 5. Authentication Implementation Details
+
+### Frontend files
+
+- Authentication adapter: `src/features/auth/api/auth-api.ts`
+- Transport helper: `src/shared/api/http.ts`
+
+### Local development configuration
+
+Local development uses:
+
+- Empty `VITE_API_BASE_URL`.
+- Vite proxy for `/api` and `/captcha`.
+- Proxy destination: `https://api.karboard.fpna.ir`.
+
+### Token handling
+
+The shared session keeps the access token in memory. The browser sends the HttpOnly refresh cookie
+with credentialed requests and applies rotations from the backend's `Set-Cookie` response header.
+
+### Mock authentication
+
+A provisional mock adapter remains at:
+
+`src/features/auth/api/mock-auth-api.ts`
+
+- Full sprint/board/burndown/retrospective integration is outside this directory feature.
 - Production base URL / CORS assumptions when not using the local Vite proxy.
+- Optional: captcha fields on `password/forgot/` if the backend wants server-side bot checks for reset SMS.
+
+## Workspace and board directories (2026-11-14)
+
+All requests below use JWT bearer auth; GET requests consume Query's cancellation signal. Network
+values are parsed as unknown, validated with Zod, and mapped once. Extra read fields are stripped;
+consumed required fields are never replaced with sample data. Optional sidebar fields stay unknown;
+nullable actor names and board categories retain null. Contract mismatches show an error.
+
+| Purpose               | Method / path                              | Query / body                                                                       | Response consumed                                                                                                                                   |
+| --------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace directory   | `GET /api/boards/workspaces/`              | `search`, `sort=recent\|most_board`                                                | `WorkspaceList[]`: numeric id, name, description, icon_id, created_at, board_count                                                                  |
+| Create workspace      | `POST /api/boards/workspaces/`             | `{ name, description?, icon_id? }`                                                 | `WorkspaceDetail`: id, name, description, icon_id, is_archived, created_at, updated_at                                                              |
+| Workspace details     | `GET /api/boards/workspaces/{id}/`         | none                                                                               | `WorkspaceDetail`; no boards, statistics or activity are assumed                                                                                    |
+| Workspace boards      | `GET /api/boards/workspaces/{id}/sidebar/` | none                                                                               | `BoardWorkspaceSidebar[]`; map **workspace** to workspaceId; preserve optional fields, including archive state                                      |
+| All accessible boards | `GET /api/boards/dashboard/`               | `search`, `access=all\|manageable`                                                 | total_board_count; workspace groups with workspace_name, board_count, boards                                                                        |
+| Home recents          | `GET /api/boards/recent/`                  | none                                                                               | recent_workspaces and recent_boards; display **visited_at**, never updated_at/created_at as visit time                                              |
+| Current profile       | `GET /api/accounts/profile/`               | none                                                                               | display_name, user_display_name, user_phone_number, member_since, avatar/resume nullable URLs, bio, skills                                          |
+| Create board          | `POST /api/boards/create/`                 | `{ workspace_id, name, description?, sprint_duration_days?, category?, icon_id? }` | Full `Board`; map **workspace_id** to workspaceId                                                                                                   |
+| Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived     |
+| Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage      |
+| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
+| Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                |
+| Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.              |
+
+### Current profile media editing (2026-11-26)
+
+- `PATCH /api/accounts/profile/update/`: changed `display_name`, `bio`, and/or `skills` only.
+- `PUT /api/accounts/profile/avatar/`: multipart `image` upload.
+- `PUT /api/accounts/profile/resume/`: multipart `resume` upload.
+- `GET /api/accounts/profile/avatar/file/`: authenticated binary avatar; API client must provide
+  bearer auth.
+- `GET /api/accounts/profile/resume/file/`: authenticated binary resume; API client must provide
+  bearer auth.
+
+The [OpenAPI schema](https://api.karboard.fpna.ir/api/schema/) does not define a profile-media deletion
+operation or writable `avatar`/`resume` PATCH fields. Sending those fields as `null` is rejected with
+“This field is not allowed.” The editor therefore does not send a deletion request or report a saved
+deletion; it explains the limitation, disables Save while a saved-file removal is staged, and lets the
+user restore the file. Persistent deletion requires a backend contract change. Protected file reads and
+documented uploads remain supported. No live write was performed; frontend behavior is covered by mocked tests.
+
+Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
+access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays
+actual counts and server labels. The label does not establish workspace ownership or authorize an
+unrelated action. No member/avatar requests are needed. `GET /api/boards/` is intentionally unused
+because it returns owned boards only.
+
+Dashboard groups have no workspace ID. Group headings are plain text, even for duplicate names.
+Workspace links/selectors use only IDs from ID-bearing workspace/detail/sidebar/recent responses.
+Board detail is fetched only when opening a board, since successful reads change recent history.
+`/boards/:id` opens the API-backed Sprint Board with that path ID, using the existing board detail,
+lists, filters, status and workspace adapters. `/sprint-board?board=<id>` remains a compatible entry
+point. The board path takes precedence over legacy query IDs and cannot enable demo fixtures.
+
+The Sprint Workspace uses `?sprint=N` for the board, retrospective and burndown routes. The Kanban
+filters the lists response by each card's `sprint_number`. All three pages use the board status
+endpoint for the selected sprint and prefer its calculated current sprint. Board metadata supplies
+the default if status is unavailable. The backend calculates the selected start from the fixed
+Sprint 1 `sprint_started_at` plus `(N - 1) * sprint_duration_days`. The frontend converts the
+selected start timestamp to a UTC calendar day and adds `duration - 1` calendar days for the
+inclusive end. The exclusive next-sprint boundary previously displayed in Kanban was one day later.
+The standalone development previews use local fixtures.
+[Board status calculation](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/boards/services/board_list_service.py#L294-L367)
+[Burndown reporting period](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/burndown/services/burndown_service.py#L24-L42)
+
+The Activity Logs route loads all activity for its board in pages of 50. The workspace overview
+keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
+in the Sprint Workspace. The activity endpoint still permits authorized board members to read
+board activity. The endpoint has no sprint filter.
+
+Creation rules: workspace names trim to 1–150 characters; board names to 1–255. Category is free text
+up to 100 characters, not a fabricated enum. Sprint duration is integer 1–365, default 14; localized
+digits are normalized at the form boundary. Both icon fields are integer 1–20, default 1. Request
+schemas strip unsupported fields: owner, sprint number, archive state, timestamps, favorites,
+background colors and workspace moves are never sent. Board creation is restricted to workspace
+owners on the server; WorkspaceList has no ownership field. All accessible workspaces remain
+selectable with an explicit ownership explanation; a denial preserves the complete form.
+
+Workspace summaries aggregate **board_progress** across all accessible sidebar boards, including
+explicitly marked archived boards. Completion is sum(completed_cards) / sum(total_cards), not a mean
+of percentages; zero cards means no percentage. Any failed or still-pending status withholds totals;
+it does not contribute zero. Each successful card still shows its own progress. Status/activity
+requests run only on the overview, use per-workspace/board account keys, cache for 30 seconds, and
+share a four-request concurrency limit. Responses with another board/workspace ID are rejected.
+Activity merges by timestamp, then board/event ID; keys include both IDs. At most five events from
+each board are sampled and fifteen displayed. This is recent activity, not a complete audit log.
+
+API date-times must include a timezone offset. Absolute times render with Intl in the browser's
+local timezone, en-US or fa-IR locale/calendar; home recents use elapsed relative time from visited_at.
+Workspace sort “recent” means recently created, never recently visited.
+
+Protected 401s coordinate one shared cookie refresh and at most one retry per original unauthorized
+request. Rotation keeps the same cache scope. A second 401 or a 401 from refresh clears the session.
+403 remains an action-specific permission denial.
+Network refresh failures remain errors and do not report successful authentication. Concurrent
+account changes reject old responses as cancellation and clear private queries/mutations.
+TanStack Query disables mutation retries. Success invalidates account-scoped lists, counts, details,
+overview data and home queries. GET board success specifically invalidates recents.
+
+Errors distinguish validation, 401 expiry, 403 denial, 404 missing resources and network/server
+failures. Server field errors and generic form errors remain visible with input preserved. No
+edit/archive/delete endpoint is called; no dead management menu is offered.
+
+## Favorites contract gap
+
+The YAML contains no star/unstar endpoint or writable favorite field. Sidebar favorite_by is not a
+mutation contract or a complete global favorites source. `features/favorites` is a replaceable local
+preference adapter. Storage contains only positive numeric board IDs under an account-scoped key.
+A numeric user_id/sub from the successfully issued JWT provides the account namespace; it is used
+for preference partitioning, never permission enforcement. Missing identity or inaccessible storage
+falls back to session memory. UI labels say “Saved on this device · Not synced” or “Saved for this
+session only · Not synced”. No board contents, credentials or profile data are stored. The Starred
+view intersects preferences with current accessible dashboard results, with separate empty and
+no-search-match states. It never renders stored board metadata. See [known gaps](api-gaps.md).
+It is intended for unit tests only.
+
+---
+
+## Current verification boundary
+
+The task and Kanban browser suites use deterministic mocks. Live completion, assignment, and
+concurrency verification remain pending. The report pages have separate owner-role evidence in
+[Sprint Retrospective and Burndown](#sprint-retrospective-and-burndown).
+
+## Sprint Retrospective and Burndown
+
+These routes use `KarBoard API (7).yaml` (SHA-256
+`6b3310839c985e2f2e7a92881bf8e9937f7ae1d1839cc4134ced02d882bd0fcd`),
+`retrospectives-api.md`, and pages 2–9 of the Burndown API guide. Browser fixtures derived from
+the guides cover the frontend contract. On 2026-12-02, the production frontend build exercised
+owner workflows on the authorized test backend with a disposable workspace, board and sprint.
+Other roles retain mocked browser coverage.
+
+Board feature capabilities use the authenticated JWT account ID, `Board.owner`, and the roster
+`member_id` and `role`. The owner is available in the manager picker even when absent from the
+roster response. Burndown `members[].id` and `entries[].member_id` refer to the account ID accepted
+by the member filter. The editor verifies the account in the sprint members array before allowing
+a write. Activity Logs retain their existing dashboard policy.
+
+### Retrospective
+
+The header shows the selected sprint range and preserves a saved retrospective `sprint_date` when
+it differs from the range start. The settings form displays the saved value. Creation sends the
+selected sprint number and omits an unset date so the backend can calculate its default.
+
+| Method | Path under `/api/retrospectives/`     | Contract                                                                                                                                                   |
+| ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `boards/{board_id}/`                  | Board collection. Select by `sprint_number`.                                                                                                               |
+| POST   | `boards/{board_id}/`                  | Selected sprint, optional title, summary, date, publication, editability and managers. Omitted date is server-derived. Returns a retrospective with `201`. |
+| GET    | `{retrospective_id}/`                 | Board/sprint-scoped detail with nested lists, entries and viewer capabilities. A detail `404` replaces cached detail with an unavailable state.            |
+| PATCH  | `{retrospective_id}/`                 | Changed settings, including date and sprint number. An empty manager array clears all assignments. Returns canonical detail.                               |
+| DELETE | `{retrospective_id}/`                 | Cascading deletion, empty `204`.                                                                                                                           |
+| POST   | `{retrospective_id}/lists/`           | Name, required initial comment, optional description/position. Returns the list with the initial entry.                                                    |
+| PATCH  | `{retrospective_id}/lists/{list_id}/` | Rename with `{name}`. Returns the updated list.                                                                                                            |
+| DELETE | `{retrospective_id}/lists/{list_id}/` | Cascading list deletion, empty `204`.                                                                                                                      |
+| POST   | `lists/{list_id}/entries/`            | Required content, optional anonymity/position. Returns the entry with server status and author capabilities.                                               |
+| POST   | `entries/{entry_id}/review/`          | Accept/reject or set accepted-entry visibility. Returns the updated entry.                                                                                 |
+| DELETE | `entries/{entry_id}/`                 | Author deletion from `can_delete`, including anonymous authors, empty `204`.                                                                               |
+| POST   | `lists/{list_id}/entries/reorder/`    | Unique `entry_ids` equal to the viewer's permitted set. Returns entries in canonical order.                                                                |
+| POST   | `entries/{entry_id}/reaction/`        | Add/replace `like` or `dislike`. Returns `{entry_id, reaction}`; reload detail for counts and admin identities.                                            |
+| DELETE | `entries/{entry_id}/reaction/`        | Remove viewer reaction, empty `204`.                                                                                                                       |
+
+The focused guide allows admins to manage lists on locked or hidden retrospectives. Generated
+rename prose requires editability. The live board-owner check returned `200` for list rename on a
+published retrospective with `is_editable: false`. A subsequent detail read confirmed the renamed
+list and the unchanged lock. Live verification of a non-owner admin and rename on a hidden
+retrospective remains pending. Member and list-manager contributions respect
+publication and editability, and stale `403` or `404` permissions trigger reads. Review uses
+`POST` and accepts visibility changes for accepted entries. Reaction responses acknowledge the
+selection and canonical detail supplies the new counts. Reorder requires a published, editable
+retrospective. Admin payloads include every returned list entry, and manager payloads include
+accepted visible entries. The detail response controls which entries the viewer can see.
+
+The live owner smoke also confirmed creation and the accepted initial comment (`201`), publication
+and lock changes (`200`), an accepted anonymous owner comment with `can_delete` (`201`), reorder
+(`200`), hiding an accepted comment and reacting to it as the owner (`200`), and retrospective
+deletion (`204`).
+
+### Burndown
+
+| Method | Path under `/api/burndown/`    | Contract                                                                                                                                                         |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `boards/{board_id}/`           | Positive `sprint_number`, optional `member_id`, `date_from` and `date_to`. Inclusive filters apply to `entries`. The remaining fields describe the whole sprint. |
+| POST   | `boards/{board_id}/`           | Sprint query only. Body includes `report_date`, changed `estimated`, `done` and/or `description`. Returns a report, `201` on create and `200` on update.         |
+| PATCH  | `boards/{board_id}/access/`    | Admin sends `sprint_number` and `access_state`. Response identifies the board and sprint.                                                                        |
+| GET    | `boards/{board_id}/export.csv` | Same active filters as the log. Protected `text/csv; charset=utf-8` response, downloaded byte for byte with BOM and empty cells.                                 |
+
+The Burndown guide supplies the upsert body and `201` behavior absent from the generated POST
+operation. The editor uses the unfiltered sprint response independently of the filtered log.
+A numeric `null` clears the estimate or done count, an empty string clears the description,
+and omission preserves the saved field. Server date-only fields retain their calendar day,
+including inclusive sprint bounds, and `day_number` can be zero. Access changes affect only the
+selected sprint. Report authoring follows `can_edit`, which may remain true for admins when access
+is `disabled` or `view_only`.
+
+The date filter limits choices to the report's inclusive sprint period. The chart and header
+use the shared board status dates when available. If status is unavailable, Burndown uses the
+report's date-only bounds. If both responses are available and their bounds disagree, the chart
+shows an error and the contribution log and CSV remain available.
+
+The live owner smoke confirmed the sprint read (`200`), report creation (`201`), same-day update
+(`200`), numeric and description clearing, and owner reads and writes after setting access to
+`disabled`. The member-filtered CSV returned `text/csv` with a UTF-8 BOM, an empty estimate
+cell and a reported zero. The browser download matched the raw response byte for byte. The protected
+session restored on browser reload. Both disposable fixtures were removed and returned `404`
+on readback.
+
+The chart presents **Reported daily effort** as direct values for a selected member and sums of
+available reports for all members. Zero is an observation. Missing dates and all-null values remain
+gaps. Current card and story-point totals, percentages and active cards come from `summary` and
+`cards`. **An authoritative historical remaining-story-point series or documented reconstruction
+rules are still needed for a true burndown.** The `/dev/burndown` route retains the fixture
+ideal/actual calculations.
+
+Both pages use the protected transport and session-scoped private queries. Writes reconcile their
+canonical response before refresh. A failed read after a successful write can be retried without
+replaying the mutation. CSV handling shares authentication, abort, timeout, and JSON error handling.

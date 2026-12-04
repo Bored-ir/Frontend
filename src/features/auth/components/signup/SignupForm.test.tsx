@@ -20,6 +20,9 @@ const mockAuthApi: AuthApi = {
     ok: true,
     user: { id: '1', displayName: phone, phone },
   })),
+  forgotPassword: vi.fn(),
+  verifyPasswordOtp: vi.fn(),
+  resetPassword: vi.fn(),
 };
 
 function renderSignupForm() {

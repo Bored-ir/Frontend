@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { CreateTaskModal } from '../../features/tasks/public-api';
 import { cn } from '../../shared/lib/cn';
 import { glassPanelClass, type UiSurface } from '../../shared/ui/glass';
 import { BurndownChart, type BurndownData } from '../../shared/ui/charts/BurndownChart';
@@ -9,7 +10,6 @@ import { FeedbackCard } from '../../shared/ui/compositions/FeedbackCard';
 import { KanbanColumn } from '../../shared/ui/compositions/KanbanColumn';
 import { InlineAlert } from '../../shared/ui/feedback/InlineAlert';
 import { DatePickerPopover } from '../../shared/ui/overlays/DatePickerPopover';
-import { Modal } from '../../shared/ui/overlays/Modal';
 import { SidePanel } from '../../shared/ui/overlays/SidePanel';
 import { Button } from '../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../shared/ui/primitives/Input';
@@ -54,16 +54,12 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
   const [items, setItems] = useState(exampleChecklist);
   const [createOpen, setCreateOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [status, setStatus] = useState('todo');
-  const [error, setError] = useState('');
   const [tasks, setTasks] = useState([
     { id: 'example', title: 'Review the reusable UI kit', status: 'todo' },
   ]);
   const [rtlTab, setRtlTab] = useState('overview');
   const [rtlSwitch, setRtlSwitch] = useState(true);
   const [date, setDate] = useState<Date | null>(new Date(2026, 10, 12));
-  const formId = useId();
   const toggleItem = (id: string, completed: boolean) =>
     setItems((current) => current.map((item) => (item.id === id ? { ...item, completed } : item)));
   const data: BurndownData =
@@ -149,7 +145,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
         </div>
         <BurndownChart
           title="Sprint burndown"
-          description="Synthetic example · daily observations in display order"
+          description="Synthetic example · ideal, actual and estimated daily values in display order"
           unit="points"
           data={data}
           surface={surface}
@@ -278,7 +274,6 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
             count={tasks.length}
             emptyMessage="No tasks in this example."
             onAdd={() => {
-              setError('');
               setCreateOpen(true);
             }}
             addLabel="Create example task"
@@ -324,7 +319,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
 
       <ExampleSection
         title="10. Persian and RTL"
-        description="Long-content and mixed-direction examples. Gregorian dates use Persian formatting; a Jalali product calendar remains a separate product decision."
+        description="Long-content and mixed-direction examples. This Gregorian picker uses Persian formatting; the sprint date picker section also demonstrates the Solar Hijri calendar."
         surface={surface}
       >
         <div lang="fa" dir="rtl" className="space-y-4">
@@ -367,6 +362,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
               onCheckedChange={setRtlSwitch}
             />
             <DatePickerPopover
+              surface={surface}
               value={date}
               onChange={setDate}
               locale="fa-IR"
@@ -390,69 +386,23 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
         </div>
       </ExampleSection>
 
-      <Modal
+      <CreateTaskModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create example task"
-        description="Synthetic gallery data only."
+        presentation="example"
         surface={surface}
-        footer={
-          <>
-            <Button variant="outline" surface={surface} onClick={() => setCreateOpen(false)}>
-              Cancel example
-            </Button>
-            <Button type="submit" form={formId}>
-              Add example
-            </Button>
-          </>
+        initialColumnId="todo"
+        columns={[
+          { id: 'todo', name: 'To Do' },
+          { id: 'doing', name: 'In Progress' },
+        ]}
+        onCreate={(input) =>
+          setTasks((current) => [
+            ...current,
+            { id: crypto.randomUUID(), title: input.title, status: input.columnId },
+          ])
         }
-      >
-        <form
-          id={formId}
-          noValidate
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!title.trim()) {
-              setError('Enter an example task title.');
-              return;
-            }
-            setTasks((current) => [
-              ...current,
-              { id: crypto.randomUUID(), title: title.trim(), status },
-            ]);
-            setTitle('');
-            setStatus('todo');
-            setError('');
-            setCreateOpen(false);
-          }}
-        >
-          {error ? (
-            <InlineAlert title="Check the example form" tone="error" announcement="assertive">
-              {error}
-            </InlineAlert>
-          ) : null}
-          <TextInput
-            label="Example task title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            error={error}
-            surface={surface}
-            required
-          />
-          <SelectField
-            label="Example task status"
-            value={status}
-            onValueChange={setStatus}
-            surface={surface}
-            options={[
-              { value: 'todo', label: 'To Do' },
-              { value: 'doing', label: 'In Progress' },
-            ]}
-            required
-          />
-        </form>
-      </Modal>
+      />
       <SidePanel
         open={detailOpen}
         onClose={() => setDetailOpen(false)}

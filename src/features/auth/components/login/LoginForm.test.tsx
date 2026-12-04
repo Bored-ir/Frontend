@@ -13,6 +13,9 @@ const mockAuthApi: AuthApi = {
   fetchCaptcha: vi.fn(),
   sendOtp: vi.fn(),
   register: vi.fn(),
+  forgotPassword: vi.fn(),
+  verifyPasswordOtp: vi.fn(),
+  resetPassword: vi.fn(),
 };
 
 function renderLoginForm() {

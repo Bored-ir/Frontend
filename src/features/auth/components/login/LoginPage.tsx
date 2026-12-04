@@ -3,6 +3,7 @@ import './login-page.css';
 import authDarkWaves from '../../../../assets/images/auth-dark-waves.jpg';
 import loginMarbleWaves from '../../../../assets/images/login-marble-waves.jpg';
 import { cn } from '../../../../shared/lib/cn';
+import { navigate, loginDestination } from '../../../../shared/hooks/usePathname';
 import { useTheme } from '../../../../shared/hooks/useTheme';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import { useAuthLanguage } from '../../hooks/useAuthLanguage';
@@ -22,6 +23,11 @@ export function LoginPage() {
       <ToastProvider language={language}>
         <main className="relative z-[1] min-h-dvh min-w-0 overflow-x-clip text-text">
           <LoginWaveBackground key={theme} imageSrc={waveSrc} />
+          {new URLSearchParams(window.location.search).get('logout') === 'unconfirmed' && (
+            <p role="alert" className="relative z-20 bg-surface p-4 text-sm text-text">
+              Signed out on this device. Server logout could not be confirmed.
+            </p>
+          )}
           <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
             <AuthLanguageToggle language={language} onToggle={toggleLanguage} />
             <AuthThemeToggle theme={theme} onToggle={toggleTheme} language={language} />
@@ -38,7 +44,7 @@ export function LoginPage() {
             )}
           >
             <div className="order-1 flex w-full min-w-0 justify-center lg:order-2 lg:w-auto lg:justify-end">
-              <LoginForm language={language} />
+              <LoginForm language={language} onSuccess={() => navigate(loginDestination())} />
             </div>
             <LoginHero className="order-2 w-full min-w-0 lg:order-1 lg:pt-2" language={language} />
           </div>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AdvancedKitExamples } from './AdvancedKitExamples';
+import { DatePickerExamples } from './DatePickerExamples';
 
 import {
   graphiteSunset,
@@ -121,6 +122,12 @@ function GlassKitContent() {
             KarBoard glass kit
           </p>
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/sprint-board"
+              className="inline-flex h-button-sm items-center rounded-control border border-glass-border bg-glass-field px-3 text-xs font-medium text-text hover:bg-glass-strong"
+            >
+              Sprint Board
+            </a>
             <a
               href="/ui-kit"
               className={cn(
@@ -343,6 +350,7 @@ function GlassKitContent() {
               }
             />
             <DatePickerPopover
+              surface="glass"
               value={selectedDate}
               onChange={setSelectedDate}
               trigger={
@@ -523,6 +531,7 @@ function GlassKitContent() {
           </div>
         </GlassSection>
         <AdvancedKitExamples surface="glass" />
+        <DatePickerExamples surface="glass" />
       </main>
 
       <Modal

@@ -77,12 +77,62 @@ export type FetchCaptchaFailure = {
 
 export type FetchCaptchaResult = FetchCaptchaSuccess | FetchCaptchaFailure;
 
+export type ForgotPasswordCredentials = {
+  phone: string;
+};
+
+export type VerifyPasswordOtpCredentials = {
+  phone: string;
+  otp: string;
+};
+
+export type ResetPasswordCredentials = {
+  phone: string;
+  password: string;
+  passwordConfirm: string;
+};
+
+export type ForgotPasswordSuccess = { ok: true; phone: string };
+
+export type ForgotPasswordFailure = {
+  ok: false;
+  code: 'invalid_input' | 'validation' | 'network';
+  message: string;
+};
+
+export type ForgotPasswordResult = ForgotPasswordSuccess | ForgotPasswordFailure;
+
+export type VerifyPasswordOtpSuccess = { ok: true; phone: string; otp: string };
+
+export type VerifyPasswordOtpFailure = {
+  ok: false;
+  code: 'invalid_input' | 'validation' | 'network';
+  message: string;
+};
+
+export type VerifyPasswordOtpResult = VerifyPasswordOtpSuccess | VerifyPasswordOtpFailure;
+
+export type ResetPasswordSuccess = { ok: true; phone: string };
+
+export type ResetPasswordFailure = {
+  ok: false;
+  code: 'invalid_input' | 'validation' | 'network';
+  message: string;
+};
+
+export type ResetPasswordResult = ResetPasswordSuccess | ResetPasswordFailure;
+
 /** Feature auth port — real adapter in `api/auth-api.ts`, mocks only in tests. */
 export type AuthApi = {
   login: (credentials: LoginCredentials) => Promise<LoginResult>;
   fetchCaptcha: () => Promise<FetchCaptchaResult>;
   sendOtp: (credentials: SendOtpCredentials) => Promise<SendOtpResult>;
   register: (credentials: RegisterCredentials) => Promise<RegisterResult>;
+  forgotPassword: (credentials: ForgotPasswordCredentials) => Promise<ForgotPasswordResult>;
+  verifyPasswordOtp: (
+    credentials: VerifyPasswordOtpCredentials,
+  ) => Promise<VerifyPasswordOtpResult>;
+  resetPassword: (credentials: ResetPasswordCredentials) => Promise<ResetPasswordResult>;
 };
 
 export type LoginFormErrors = {
@@ -103,4 +153,16 @@ export type SignupFormErrors = {
 };
 
 export type SignupFormStatus =
+  'idle' | 'loading_captcha' | 'submitting' | 'sending_otp' | 'success' | 'error';
+
+export type ResetPasswordFormErrors = {
+  phone?: string;
+  captcha?: string;
+  otp?: string;
+  password?: string;
+  passwordConfirm?: string;
+  form?: string;
+};
+
+export type ResetPasswordFormStatus =
   'idle' | 'loading_captcha' | 'submitting' | 'sending_otp' | 'success' | 'error';

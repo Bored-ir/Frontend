@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import type { UiSurface } from '../glass';
 import { Button } from '../primitives/Button';
 import { Checkbox } from '../primitives/Checkbox';
 import { TextInput } from '../primitives/Input';
@@ -10,7 +11,12 @@ export type ChecklistProps = {
   items: readonly ChecklistItem[];
   onToggle: (id: string, completed: boolean) => void;
   onAdd?: (label: string) => void;
+  itemActions?: (item: ChecklistItem) => ReactNode;
+  headerActions?: ReactNode;
+  formatProgress?: (completed: number, total: number) => string;
+  addPlaceholder?: string;
   disabled?: boolean;
+  surface?: UiSurface;
   labels?: { empty: string; add: string; newItem: string; completed: string };
 };
 const defaultLabels = {
@@ -24,39 +30,47 @@ export function Checklist({
   items,
   onToggle,
   onAdd,
+  itemActions,
+  headerActions,
+  formatProgress,
+  addPlaceholder,
   disabled,
+  surface = 'solid',
   labels = defaultLabels,
 }: ChecklistProps) {
   const titleId = useId();
   const [draft, setDraft] = useState('');
   const done = items.filter((item) => item.completed).length;
+  const progress =
+    formatProgress?.(done, items.length) ?? `${done}/${items.length} ${labels.completed}`;
   return (
     <section aria-labelledby={titleId} className="min-w-0 space-y-3">
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={titleId} className="font-semibold text-text">
           {title}
         </h3>
         <p role="status" className="text-xs text-text-muted">
-          {done}/{items.length} {labels.completed}
+          {progress}
         </p>
+        {headerActions}
       </div>
-      <ProgressBar
-        label={title}
-        value={done}
-        max={items.length || 1}
-        valueText={done + '/' + items.length + ' ' + labels.completed}
-      />
+      <ProgressBar label={title} value={done} max={items.length || 1} valueText={progress} />
       {items.length ? (
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.id}>
+            <li
+              key={item.id}
+              data-completed={item.completed}
+              className={itemActions ? 'flex flex-wrap items-center gap-2' : undefined}
+            >
               <Checkbox
                 label={item.label}
                 checked={item.completed}
                 disabled={disabled}
                 onChange={(event) => onToggle(item.id, event.target.checked)}
-                className="items-start [overflow-wrap:anywhere]"
+                className="min-w-0 items-start [overflow-wrap:anywhere]"
               />
+              {itemActions?.(item)}
             </li>
           ))}
         </ul>
@@ -75,13 +89,22 @@ export function Checklist({
           }}
         >
           <TextInput
-            label={labels.newItem}
+            surface={surface}
+            {...(addPlaceholder
+              ? { 'aria-label': labels.newItem, placeholder: addPlaceholder }
+              : { label: labels.newItem })}
             value={draft}
             disabled={disabled}
             onChange={(event) => setDraft(event.target.value)}
             containerClassName="min-w-0 flex-1"
           />
-          <Button type="submit" size="sm" disabled={disabled || !draft.trim()}>
+          <Button
+            type="submit"
+            surface={surface}
+            size="sm"
+            variant={addPlaceholder ? 'outline' : 'primary'}
+            disabled={disabled || !draft.trim()}
+          >
             {labels.add}
           </Button>
         </form>

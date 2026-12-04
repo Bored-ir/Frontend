@@ -10,6 +10,7 @@ export function authCopy(language: Language) {
     switchToEnglish: tr(language, 'Switch language to English', 'تغییر زبان به انگلیسی'),
 
     welcomeBack: tr(language, 'Welcome back', 'خوش آمدید'),
+    loginSubtitle: tr(language, 'Log in to your account to continue', ''),
     phoneNumber: tr(language, 'PHONE NUMBER', 'شماره موبایل'),
     phonePlaceholder: tr(language, '0912 345 6789', '۰۹۱۲۳۴۵۶۷۸۹'),
     password: tr(language, 'PASSWORD', 'رمز عبور'),
@@ -23,11 +24,14 @@ export function authCopy(language: Language) {
     loggedInTitle: tr(language, 'Logged in successfully', 'با موفقیت وارد شدید'),
     loggedInBody: tr(language, 'Welcome back to KarBoard.', 'دوباره به کاربورد خوش آمدید.'),
 
-    loginHeroLead: tr(language, 'From idea to execution with', 'با'),
+    // English keeps the previous marketing copy; Persian uses its own wording (not a reverse translation).
+    loginHeroTitle: tr(language, 'Plan. Track.', ''),
+    loginHeroAccent: tr(language, 'Deliver.', ''),
+    loginHeroLead: tr(language, '', 'با'),
     loginHeroTrail: tr(language, '', '، از ایده تا اجرا همراه شوید'),
     loginHeroBody: tr(
       language,
-      'KarBoard gives you all the tools you need for project management so you can organize tasks, monitor progress, and finish projects on time through better collaboration.',
+      'KarBoard helps teams organize work, stay aligned, and turn ideas into real progress — all in one unified, tactile workspace.',
       'کاربورد تمام ابزارهای موردنیاز برای مدیریت پروژه را در اختیار شما قرار می‌دهد تا وظایف را سازمان‌دهی کنید، روند پیشرفت را زیر نظر داشته باشید و با همکاری بهتر، پروژه‌ها را به‌موقع و با موفقیت به پایان برسانید.',
     ),
 
@@ -79,29 +83,69 @@ export function authCopy(language: Language) {
     ),
     signupFailed: tr(language, 'Sign-up failed', 'ثبت‌نام ناموفق بود'),
 
-    signupHeroLead: tr(language, 'Transform project management with', 'با'),
+    resetHeading: tr(language, 'Reset your password', 'بازیابی رمز عبور'),
+    captchaVerification: tr(language, 'Captcha verification', 'کد امنیتی'),
+    resetCaptchaPlaceholder: tr(language, 'ENTER CODE ABOVE', 'کد تصویر را وارد کنید'),
+    newPassword: tr(language, 'New password', 'رمز عبور جدید'),
+    newPasswordPlaceholder: tr(language, 'Enter your new password', 'رمز عبور جدید را وارد کنید'),
+    confirmNewPasswordLabel: tr(language, 'Confirm new password', 'تکرار رمز عبور جدید'),
+    confirmNewPasswordPlaceholder: tr(
+      language,
+      'Confirm your new password',
+      'رمز عبور جدید را تکرار کنید',
+    ),
+    resetPassword: tr(language, 'Reset password', 'بازیابی رمز عبور'),
+    returnToLogin: tr(language, '← Return to KarBoard Login', 'بازگشت به ورود کاربورد'),
+    passwordResetTitle: tr(language, 'Password reset', 'رمز عبور بازیابی شد'),
+    passwordResetBody: tr(
+      language,
+      'Your password was updated. You can sign in now.',
+      'رمز عبور شما به‌روز شد. اکنون می‌توانید وارد شوید.',
+    ),
+    resetFailed: tr(language, 'Password reset failed', 'بازیابی رمز عبور ناموفق بود'),
+    enterNewPassword: tr(language, 'Enter your new password.', 'رمز عبور جدید را وارد کنید.'),
+    confirmYourNewPassword: tr(
+      language,
+      'Confirm your new password.',
+      'رمز عبور جدید را تکرار کنید.',
+    ),
+    resetPasswordTooShort: tr(
+      language,
+      'Password must be at least 8 characters.',
+      'رمز عبور باید حداقل ۸ کاراکتر باشد.',
+    ),
+    resetHeroLead: tr(language, 'Recover access', 'بازگشت به کاربورد، فقط چند قدم فاصله دارد!'),
+    resetHeroAccent: tr(language, 'quickly.', ''),
+    resetHeroBody: tr(
+      language,
+      "No worries. Verify your registered mobile number and set your new credentials to resume your team's workflow in minutes.",
+      'اگر رمز عبور خود را فراموش کرده‌اید، نگران نباشید. با تأیید شماره موبایل ثبت‌شده، رمز عبور جدیدی انتخاب کنید و دوباره به فضای کاری خود در کاربورد دسترسی پیدا کنید.',
+    ),
+
+    signupHeroTitleLead: tr(language, 'Get started with', ''),
+    signupHeroLead: tr(language, '', 'با'),
     signupHeroTrail: tr(language, '', '، مدیریت پروژه را متحول کنید'),
     signupHeroBody: tr(
       language,
-      'Manage all your projects, tasks, and team activities in one unified workspace. KarBoard helps you turn ideas into results with better planning, more effective collaboration, and closer tracking.',
+      'Plan, track, and deliver work with a modern project management platform built for teams that move fast.',
       'تمام پروژه‌ها، وظایف و فعالیت‌های تیم خود را در یک فضای کاری یکپارچه مدیریت کنید. کاربورد به شما کمک می‌کند با برنامه‌ریزی بهتر، همکاری مؤثرتر و پیگیری دقیق‌تر، ایده‌هایتان را به نتیجه برسانید.',
     ),
-    featureOrganizeTitle: tr(language, 'Smart planning', 'برنامه‌ریزی هوشمندانه'),
+    featureOrganizeTitle: tr(language, 'Organize your work', 'برنامه‌ریزی هوشمندانه'),
     featureOrganizeBody: tr(
       language,
-      'Organize your tasks, set priorities, and move project stages forward with more order.',
+      'Turn ideas into clear plans and actionable tasks effortlessly.',
       'وظایف خود را سازمان‌دهی کنید، اولویت‌ها را مشخص کنید و مراحل پروژه را با نظم بیشتری پیش ببرید.',
     ),
-    featureAlignedTitle: tr(language, 'Collaborate in one shared space', 'همکاری در یک فضای مشترک'),
+    featureAlignedTitle: tr(language, 'Keep your team aligned', 'همکاری در یک فضای مشترک'),
     featureAlignedBody: tr(
       language,
-      'Keep team members aligned, divide responsibilities, and stay informed about the latest project changes.',
+      'Share progress, set priorities, and stay in sync across workspaces.',
       'اعضای تیم را هماهنگ نگه دارید، مسئولیت‌ها را تقسیم کنید و از آخرین تغییرات پروژه مطلع شوید.',
     ),
-    featureDeliverTitle: tr(language, 'Always one step ahead', 'همیشه یک قدم جلوتر'),
+    featureDeliverTitle: tr(language, 'Deliver results faster', 'همیشه یک قدم جلوتر'),
     featureDeliverBody: tr(
       language,
-      'Track project progress, identify obstacles, and reach your goals with greater focus.',
+      'Track milestones, reduce bottlenecks, and hit your target goals.',
       'پیشرفت پروژه‌ها را دنبال کنید، موانع را شناسایی کنید و با تمرکز بیشتری به اهداف خود برسید.',
     ),
 

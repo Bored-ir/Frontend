@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { cn } from '../../lib/cn';
 import { glassControlClass, type UiSurface } from '../glass';
@@ -40,6 +40,7 @@ const sizeClass: Record<ButtonSize, string> = {
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** `glass` softens outline/ghost/secondary/soft fills for frosted surfaces. Primary stays solid. */

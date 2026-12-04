@@ -1,19 +1,104 @@
 # Frontend architecture
 
+The implemented path is `index.html` → `src/main.tsx` → `ApiProvider` → `App`. The lightweight
+history router retains all auth/UI-kit routes and adds `/home`, `/workspaces`, `/boards`,
+`/boards/starred`, `/workspaces/:id` and `/boards/:id`. Static routes precede validated numeric IDs.
+Navigation within the authenticated app uses pushState/popstate, including query-only filters.
+At startup the shared HTTP client attempts to restore the memory-only access token using the
+HttpOnly refresh cookie. Private routes wait, then either load in place or redirect to login with a
+validated internal return destination. Normal product routes use the API and never fall back to fixtures.
+
+`app/layouts/CatalogApp` owns the shared shell, navigation, responsive sidebar dialog, profile dialog,
+creation flows, theme/language and route composition. Home retains its existing glass identity;
+directories use solid kit surfaces/tokens and the supplied six-panel screenshot as task design
+reference. Both support English/LTR and Persian/RTL. Document theme/lang/dir apply to portals too.
+`AppSidebar` reuses the existing FloatingSidebar. Header search navigates to the board directory;
+local directory filters are in the URL with debounced, cancelable API reads. Minor screenshot copy
+was adapted to available API fields; assumptions are in the [product reference](product/catalog.md).
+
+`App` routes validated `/boards/:id` paths directly to the lazy Sprint Board route, passing the ID
+explicitly and resetting local state when it changes. These paths require a session and preserve
+their return destination through login; query parameters cannot switch them to demo mode or another
+board. The legacy `/sprint-board?board=<id>` entry and explicit demo route remain available.
+
+`features/catalog` owns workspace/board schemas, DTO mapping, query hooks, directories and overview.
+Home consumes its narrow `catalog.ts` boundary for directory counts and state
+components; its own adapter fetches recents. Profile has a dedicated read adapter. Shared entity
+icons now support numeric IDs 1–20 without changing IDs 1–16; unknown IDs render a folder while the
+original number survives mapping. `features/favorites` owns a small replaceable local preference
+adapter and provider, shared across home/directories/details; it never stores board contents.
+
+TanStack Query is the single owner of server state. Keys begin with the current private session
+revision and include entity IDs and every filter; per-overview reads include workspace/board IDs.
+Each login/account change/logout clears private caches and aborts obsolete work. Successful creates
+invalidate account queries; opening a board refreshes recents. Query results never reuse placeholder
+results under a new search. A four-request pool bounds overview-only status/activity fan-out, with
+individual cache entries and partial errors. Metrics withhold totals unless every board responds.
+
+Shared `api/session.ts` owns memory tokens and session subscriptions. `api/http.ts` only sends bearer
+auth for explicit protected configured-origin `/api/` requests, preserves cancellation and coordinates
+one token refresh with an optional rotation. It retries unauthorized calls once, distinguishes 403,
+rejects account-race responses and does not retry failed writes. Feature schemas validate network
+inputs. Signup/reset endpoints and marketing pages are preserved. See [API contract](api-contract.md)
+and [known gaps](api-gaps.md).
+
+## Sprint Board local prototype
+
+The lazy `/sprint-board?mode=demo` route reproduces the user-authorized collage using the existing UI kit.
+`SprintBoardPage` composes board and task features. Board metadata, columns and sample tasks live in
+an isolated fixture; `useDemoSprintBoard` owns their in-memory reducer. Stable column IDs, explicit order
+and completion metadata are independent of display labels and colors. Search/sort filters derive
+views without mutating membership or changing sprint-wide metrics. No API is added. The refinement uses dnd-kit for board-local drag interactions.
+
+`useBoardFilters` owns the display filters, while `useBoardFocus` owns native refs for search,
+navigation, task openers and scroll destinations. The page composes an extracted mobile navigation.
+Task openers register by stable task ID; drag handles register by the drag entity ID in a board-local
+context. Focus restoration survives a cross-list remount without querying child CSS classes. The
+document search shortcut also works when initial focus is on the body and respects open dialogs.
+
+`boards/components/SprintTaskCard.tsx` and its stylesheet own the sprint card presentation. The shared
+TaskCard keeps its gallery presentation without a sprint mode. Card detail presentation lives in
+`tasks/components/card-details/`. The Card details dialog renders in the browser's top layer and
+leaves the board grid, sidebar and scroll position in place. Opening a nested selector keeps it in
+the active dialog. Native refs identify task, search and navigation focus targets.
+
+`features/tasks/public-api.ts` is the narrow task boundary used by board code. The Create Task form
+shares validation and existing Modal fields between the gallery and the board. TaskDetailsPanel
+keeps comment and description drafts by task ID across dismissal and reopening. The board
+controller owns saved task content and explicit movement and ordering updates. The assignee and
+deadline pickers keep their drafts until a save succeeds or the user dismisses them. Shared
+code imports only shared modules and external dependencies.
+
+The theme hook applies existing document tokens before paint. Board layout and typography live in
+scoped board styles. Overview container queries respond to the space available beside navigation.
+Numeric ratios are isolated for RTL. See [scope and interactions](product/sprint-board.md).
+
+The board drag provider uses the existing reducer only at drop completion. dnd-kit owns sensors,
+collisions, keyboard target navigation, overlay and autoscroll; React retains DOM ownership by omitting
+its optional optimistic DOM-reparenting plugin. Failed/canceled gestures leave saved local state alone.
+Desktop columns grow equally inside a scroll viewport and keep a 216 px minimum; mobile registers
+status-strip targets while keeping the single-list presentation. Desktop navigation expands and
+collapses inline, reusing FloatingSidebar's icon rail independently of its glass surface. Mobile
+navigation composes the same FloatingSidebar inside the existing Modal. Gallery defaults remain intact.
+
+## Existing foundation
+
 The implemented path is `index.html` → `src/main.tsx` → `src/app/App.tsx`, with Tailwind generated by
-Vite. App routes `/login` and `/signup` to KarBoard auth marketing pages (feature `auth`), and `/ui-kit`
-plus `/ui-kit-glass` to the solid and glass development showcases; `/` redirects to `/login` and
-unknown paths show a missing-page message. Both auth pages share the marble wave background. Login
-and signup use kit glass controls; `features/auth/api/auth-api.ts` calls `POST /api/accounts/login/`,
-`GET /api/accounts/captcha/`, `POST /api/accounts/send-otp/`, and `POST /api/accounts/register/`
-(Vite proxies `/api` and `/captcha` to the KarBoard API in local development). A mock adapter remains
-for unit tests only. Theme choice is persisted locally. Product Persian/RTL screens remain pending.
+Vite. App routes `/login`, `/signup`, and `/reset-password` (alias `/forgot-password`) to KarBoard
+auth marketing pages (feature `auth`), and `/ui-kit` plus `/ui-kit-glass` to the solid and glass
+development showcases; `/` redirects to `/login` and unknown paths show a missing-page message.
+Auth pages share the marble wave background and kit glass controls. `features/auth/api/auth-api.ts`
+calls login/register/send-otp/captcha plus password forgot, verify-otp, and reset (Vite proxies
+`/api` and `/captcha` to the KarBoard API in local development). A mock adapter remains for unit
+tests only. Theme choice is persisted locally. The board and catalog support Persian/RTL.
 
 The galleries share `AdvancedKitExamples` and deterministic fixtures under `src/app/pages/`.
 Domain-independent charts, progress, cards, alerts and controlled compositions live under
 `src/shared/ui/`. Their props carry data/callbacks, with no feature imports or persistence.
-The burndown chart consumes explicit ideal/actual observations; it preserves gaps and has keyboard
-inspection and an accessible data table. It never calculates history from task cards.
+The burndown chart consumes explicit ideal/actual observations and optional estimated values. It
+preserves gaps and has keyboard inspection and an accessible data table. It never calculates history
+or estimates from task cards. Its typed props, partial label overrides and layout class support reuse
+without a provider; see the [consumer contract](../src/shared/ui/README.md#charts-and-progress).
 
 Dialogs use native modal top-layer behavior with explicit Tab wrapping. Nested popups portal into
 the dialog element, outside the frosted content panel, so focus containment, viewport coordinates
@@ -21,24 +106,26 @@ and layering agree. A shared popup lifecycle and placement hook handle entry, di
 return, logical alignment, resize/scroll and visual-viewport collision constraints.
 
 The prior standalone workspace preview has been removed from application routes and source.
-The galleries demonstrate components, including Persian/RTL fixtures, rather than full product flows.
+An explicitly requested, lazy-loaded `/ui-kit-sidebars` gallery now compares five controlled
+full-height navigation configurations, flush against the preview workspace edge. Its composition,
+screenshot-sourced identities and synthetic context live under `src/app/pages/sidebar-preview/`.
+Shared `navigation/FloatingSidebar` receives links,
+groups, workspace/account actions and optional progress through props. The gallery remains synthetic; the authenticated shell separately supplies actual routes and API data. URL parameters retain variant, light/dark theme, selected destination, workspace,
+direction and preview viewport across reload and browser history. The initial theme uses the shared
+saved-preference/system resolver unless overridden by the URL. The gallery temporarily applies the
+selected document tokens (including portaled controls), restores them on unmount and never changes
+saved theme preferences. The default route and original galleries are unchanged.
+See [the sidebar design guide](product/sidebar-designs.md).
 
 Dependency direction is app → features/shared and features → shared. Shared code cannot import app
 or features. App owns composition, future routing/providers and error boundaries. Each feature owns
 its components, hooks, API adapters, domain types and pure helpers. Use narrow public boundaries only
 when real collaboration requires them; there are no speculative barrels or placeholder components.
 
-Future feature adapters consume an agreed contract and validate external data at the boundary,
-mapping DTOs once where presentation shapes differ. Shared transport will own credentials/CSRF,
-cancellation and error normalization once agreed. Components receive typed data and callbacks.
-Permissions are capabilities from the backend contract; hiding controls cannot enforce access.
-No endpoints, DTOs, authentication storage or fake successful writes are defined by this scaffold.
-
-Keep local state local, put shareable filters in URLs when appropriate, and establish one owner for
-server state. Private data must be partitioned/cleared across account, board and sprint changes.
-Routing, cache/state, forms, charts, icons and drag libraries remain unselected until a real screen
-requires them. The kit uses shared primitives, overlays and feedback with semantic CSS tokens; no
-additional UI framework or router was introduced. See [the UI-kit decision](decisions/0002-ui-kit-foundation.md).
+Feature adapters validate external data and map DTOs once. Shared UI receives typed data/callbacks
+and imports no app/features. Local form input and UI preferences stay outside the server cache.
+No additional router, UI framework, form/date library or global client-state library is introduced.
+The kit remains the source for fields, buttons, dialogs, menus, feedback and semantic styling tokens.
 
 The application TypeScript project includes DOM/React types. The tooling project includes Bun/Node
 and DOM types for browser-side Playwright callbacks. Both use strict, no-emit checks. Vite handles
@@ -56,3 +143,104 @@ See [ADR 0003](decisions/0003-local-compliance.md).
 Production UI still requires approved Figma, a browser support policy, agreed API/authentication/
 timezone semantics and a test environment. Full system/C4 and sequence diagrams remain team work;
 this document describes only the frontend foundation.
+
+## Sprint Board API integration (2026-11-12)
+
+The earlier local-only description above is superseded for the default Sprint Board route. The
+existing card/column/dialog/theme/RTL compositions remain; `SprintBoardRoute` selects an explicit
+mode and owns filter state. `/sprint-board?board=<integer>` uses real API responses;
+`/sprint-board` loads an owned-board chooser. Shared-board links can specify their integer ID directly.
+`?mode=demo` alone opts into fixtures, `useDemoSprintBoard` and local reducer interactions. Failures
+in API mode never select demo mode. The existing login/session is reused.
+
+`src/main.tsx` composes one `ApiProvider` / QueryClient around the application. Feature hooks own
+server fetching and mutation/invalidation. Keys include session scope, integer board ID, part and
+all server filters. Search is debounced 300 ms, obsolete query signals reach Fetch, and prior list
+results are retained only within the same board/session while a replacement request runs. Sort and
+other transient filters/selection/dialog/form drafts remain local; server models are not copied into
+a reducer. Stable task identity survives refetch; missing selections are reported as removed/filtered.
+
+The request pipeline is UI → feature hooks → `board-api` → shared `apiRequest` → native Fetch.
+JSON is validated with focused Zod schemas before DTO adapters map to presentation models. List
+writes validate exact strict request fields and wait for server completion, then invalidate only
+that board's metadata/lists/status/filter queries. No speculative optimistic order or fake save is
+shown. Delete confirms the cascade. Failed writes preserve form input and display errors.
+
+`board-capabilities` separates task/list writes, task completion, checklist management/toggling,
+comments and moderation. Owner identity/server dashboard access gates management, with no invented
+owner role. The maintainer approved ordinary-member item toggling on 2026-11-21; members may toggle
+items and comment while task/list management remains restricted. Controls, drag finish guards and
+controllers consume the capabilities. The backend still authorizes every mutation.
+
+Task writes use the narrow `tasks/api.ts` boundary and feature adapters/hooks. Canonical card booleans
+and timestamps update cached summaries independently of list membership before refetch. Detail and
+comment queries include session/board/card identity and a private prefix, including mutation-created
+cache entries without mounted detail observers, so logout clears them too. Details display actual assignee user summaries;
+the complete roster is a separate board query independent of cards/filters. Its member_id is never
+mapped to assignee_ids without a documented user identity. Forms/details show the full roster and
+explain the assignment gate, preserve multiple existing assignees on unrelated saves and allow explicit
+[] clearing. There is no single-user replacement picker for API details.
+
+ApiSprintBoardPage composes the existing profile query/ProfileDialog and auth logout boundary into
+the board's existing sidebar/topbar. Home uses in-app /home navigation, logout retains board returnTo,
+and locale persists across navigation. There is one session/cache/HTTP implementation. Demo retains
+its sample profile and local state. See [API gaps](api-gaps.md).
+
+The shared session boundary owns the access token in memory. The browser manages the refresh cookie.
+Login, catalog and Sprint Board observe the same session revision. Login, logout and account changes
+cancel and remove private queries and reset the mutation cache. Both `meta.private` board queries
+and `private`-prefixed catalog
+queries are cleared. Public cached data is retained. Protected 401 responses coordinate one refresh
+and one retry; rejected refresh or a second 401 expires the session. A 403 retains authentication.
+The transport preserves board `ApiError` classification and auth/catalog `ApiHttpError` compatibility,
+request cancellation and timeouts. The development proxy remains separate from production serving.
+
+Workspace details are fetched only after board metadata supplies its integer workspace ID, with a
+separate session/workspace key. The sidebar uses that response's name rather than a fixture name.
+Unavailable workspace details do not block card/list reads. Board/status/filter/workspace response
+identities are checked against requested IDs so a server mismatch cannot silently cross cache scopes.
+Confirmed list mutation responses update matching cached lists before canonical refetch; failed
+requests never optimistically change those lists. Filtered caches retain their own card subsets.
+
+When a new filter request fails, the view can use an explicitly labelled prior successful result
+from that same board/session's Query cache. This keeps list drafts and selection state mounted;
+it never turns the failed query into success or represents old rows as current filter matches.
+Card footers show compact dates in the source offset; full timestamp strings remain unchanged in
+models and detail controls. API detail cycle labels use the card's actual nullable sprint number.
+
+## Sprint Board mode boundaries and account transitions — 2026-11-12 follow-up
+
+`SprintBoardRoute` owns locale and a localized Suspense boundary, then imports exactly one mode:
+`DemoSprintBoardPage` owns fixture/reducer composition; `ApiSprintBoardPage` owns the chooser,
+protected query hooks and adapters. Both reuse `SprintBoardView`. A demo visit does not request the
+API composition/schema chunk, and an API visit does not request the fixture/reducer chunk.
+The application-wide `ApiProvider` remains mounted once; no additional QueryClient/cache or HTTP
+client is created. UI-kit continues to share task forms without importing board API schemas/hooks.
+
+Board response/write schemas and date fields import `zod/mini` from the existing pinned Zod package.
+Functional constructors keep the same validation at network/form boundaries; the optimization removes
+unused validator method/locale code, not validation. No manual vendor chunks or speculative memoization
+are needed. Measured loaded script totals, including shared chunks, are in [testing](testing.md).
+
+The API composition keys its board subtree by session scope **and** integer board ID. Explicit host
+account changes reset local board selection, dialogs and filters along with the existing private-cache
+clearing. This prevents transient private UI state from surviving a session switch even if new-account
+cache data is immediately available. Login and token refresh use the shared session boundary above.
+
+A failed refresh labels the last available rows without implying that a filter change caused the
+failure: confirmed mutations may also be followed by a failed read. Confirmed list fields remain
+visible, filtered card subsets survive reconciliation, and retry reissues reads rather than replaying
+the write. Forbidden feedback describes the denied action; a list-write denial does not falsely state
+that all board access is forbidden. A forbidden board/list read still hides private board content.
+Task date input clears obsolete validation feedback when corrected, including restoration of the
+already saved full timestamp without a redundant write.
+
+## Reference layout and deadline composition — 2026-11-21
+
+The board keeps the existing glass/theme materials with denser navigation, details and columns.
+Tasks own `TaskAssigneesPopover` (shared portal/anchor/popup lifecycle, actual full roster),
+`TaskDueDateField` (shared DatePickerPopover plus kit time input) and pure civil-date/offset adapters.
+The shared calendar still owns date-only drafts and keyboard navigation; it now accepts surface,
+related controls and disabled/apply gating. Async popup commits preserve rejected drafts and restore
+focus after pending permissions re-enable the opener. No second calendar, HTTP client, state owner
+or dependency was added. See the current [product scope](product/sprint-board.md).
