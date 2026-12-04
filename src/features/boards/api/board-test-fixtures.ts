@@ -6,6 +6,7 @@ import type {
   BoardStatus,
   BoardMemberDto,
 } from './board-schemas';
+import { updateListSchema } from './board-schemas';
 
 export const testTime = '2026-11-12T00:15:00+03:30';
 export const testBoard: BoardDto = {
@@ -78,6 +79,35 @@ export const testKanban: KanbanDto = {
   },
   lists: [testList],
 };
+
+export function mockBoardListUpdate(lists: BoardListDto[], id: number, input: unknown) {
+  const list = lists.find((entry) => entry.id === id);
+  if (!list) return { status: 404, json: { detail: 'Board list not found.' } } as const;
+  const changes = updateListSchema.safeParse(input);
+  if (!changes.success) return { status: 400, json: { detail: 'Invalid list update.' } } as const;
+  const { name = list.name, position } = changes.data;
+  if (position !== undefined && position >= lists.length)
+    return {
+      status: 400,
+      json: { position: [`Position must be between 0 and ${lists.length - 1}.`] },
+    } as const;
+
+  const updated = { ...list, name };
+  const ordered = lists
+    .map((entry) => (entry.id === id ? updated : entry))
+    .sort((a, b) => a.position - b.position || a.id - b.id);
+  // The backend checks the stored position before reordering and renumbering the active lists.
+  if (position === undefined || position === list.position)
+    return { status: 200, json: updated, lists: ordered } as const;
+
+  ordered.splice(ordered.indexOf(updated), 1);
+  ordered.splice(position, 0, updated);
+  return {
+    status: 200,
+    json: { ...updated, position },
+    lists: ordered.map((entry, index) => ({ ...entry, position: index })),
+  } as const;
+}
 export const testStatus: BoardStatus = {
   board_id: 42,
   board_name: 'API board',

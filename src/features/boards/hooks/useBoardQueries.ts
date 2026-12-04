@@ -120,8 +120,9 @@ export function useListMutations(boardId: number) {
   const update = useMutation({
     mutationFn: ({ listId, changes }: { listId: number; changes: UpdateListDto }) =>
       boardApi.updateList(boardId, listId, changes),
-    onSuccess: async (list) => {
-      reconcileList(list);
+    onSuccess: async (list, { changes }) => {
+      // A move can renumber every list. Only the board query returns their full order.
+      if (changes.position === undefined) reconcileList(list);
       await reconcile();
     },
   });

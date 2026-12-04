@@ -165,11 +165,10 @@ export function useSprintBoard(
     if (!capabilities.listWrites) throw new ApiError('You cannot manage this board.', 403);
     const currentIndex = columns.findIndex((c) => c.id === id);
     const column = columns[currentIndex];
-    const target = columns[index];
-    if (!column || !target || currentIndex === index) return;
-    // Only the moved list is patched. Server response/refetch decides all canonical positions.
+    if (!column || !columns[index] || currentIndex === index) return;
+    // The API inserts at the destination index in the ordered active lists.
     await write(() =>
-      mutations.update.mutateAsync({ listId: Number(id), changes: { position: target.order } }),
+      mutations.update.mutateAsync({ listId: column.backendId, changes: { position: index } }),
     );
   }
   const controller: SprintBoardController | undefined = data

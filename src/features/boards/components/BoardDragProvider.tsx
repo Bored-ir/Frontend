@@ -65,7 +65,11 @@ export function BoardDragProvider({
       return;
     }
     const id = source.type === 'column' ? String(source.data.columnId) : String(source.data.taskId);
-    if (source.type === 'column' && isSortable(target)) {
+    if (source.type === 'column') {
+      if (target.type !== 'column' || !isSortable(target)) {
+        setAnnouncement(fa ? 'جابه‌جایی لغو شد.' : 'Move canceled.');
+        return;
+      }
       if (persistent) setAnnouncement(fa ? 'در حال ذخیره…' : 'Saving list position…');
       try {
         await onMoveColumn(id, target.index);
