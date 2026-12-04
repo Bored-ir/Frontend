@@ -107,7 +107,7 @@ export function NotificationRow({
             )}
           </span>
           <span
-            className={`mt-0.5 block text-xs text-text-muted ${isInvitation ? '[overflow-wrap:anywhere]' : ''} ${compact ? 'line-clamp-2' : ''}`}
+            className={`mt-0.5 block text-xs text-text-muted ${isInvitation ? 'wrap-anywhere' : ''} ${compact ? 'line-clamp-2' : ''}`}
             dir="auto"
           >
             {isInvitation ? invitationMessage(item, language) : item.message}
