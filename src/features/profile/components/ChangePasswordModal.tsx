@@ -1,10 +1,6 @@
-import { useState, type FormEvent } from 'react';
-
-import {
-  validateResetPasswordCredentials,
-  validateResetSendOtp,
-} from '../../auth/lib/validate-reset-password';
-import type { ResetPasswordFormErrors } from '../../auth/types/auth';
+import { CaptchaChallenge } from '../../auth/components/signup/CaptchaChallenge';
+import { useResetPasswordForm } from '../../auth/hooks/useResetPasswordForm';
+import { formatOtpExpiry } from '../../auth/lib/validate-reset-password';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { LockIcon, PhoneIcon } from '../../../shared/ui/primitives/icons';
@@ -16,87 +12,25 @@ type ChangePasswordModalProps = {
   onClose: () => void;
 };
 
-const captchaSamples = ['YQAL', 'K7P2', 'M4RX'];
 const fieldLabelClass =
   'max-w-none [&_label]:text-[0.7rem] [&_label]:font-semibold [&_label]:tracking-[0.04em] [&_label]:text-text-muted';
 
-function RefreshGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-      <path
-        d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M18 3v5h-5M6 21v-5h5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
   const t = useProfileText();
-  const [phone, setPhone] = useState('');
-  const [captchaInput, setCaptchaInput] = useState('');
-  const [otp, setOtp] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordConfirm, setPasswordConfirm] = useState('');
-  const [captchaIndex, setCaptchaIndex] = useState(0);
-  const [errors, setErrors] = useState<ResetPasswordFormErrors>({});
-  const [formMessage, setFormMessage] = useState('');
-  const captcha = captchaSamples[captchaIndex] ?? captchaSamples[0]!;
   const formId = 'profile-change-password-form';
+  const form = useResetPasswordForm();
+  const busy = form.isSubmitting || form.isSendingOtp;
+  const disabled = busy || form.status === 'success';
+  const success = form.status === 'success';
 
-  function handleSendSms() {
-    const nextErrors = validateResetSendOtp(phone, captchaInput);
-    if (captchaInput.trim().toUpperCase() !== captcha) {
-      nextErrors.captcha = 'Captcha code does not match.';
-    }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-    setFormMessage('SMS delivery will be available after API integration.');
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextErrors = validateResetPasswordCredentials({
-      phone,
-      captchaInput,
-      otp,
-      password,
-      passwordConfirm,
-    });
-    if (captchaInput.trim().toUpperCase() !== captcha) {
-      nextErrors.captcha = 'Captcha code does not match.';
-    }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      setFormMessage('');
-      return;
-    }
-    setFormMessage('Password update will be available after API integration.');
-  }
-
-  function refreshCaptcha() {
-    setCaptchaIndex((index) => (index + 1) % captchaSamples.length);
-    setCaptchaInput('');
-    setErrors((current) => {
-      const next = { ...current };
-      delete next.captcha;
-      return next;
-    });
-    setFormMessage('');
+  function handleClose() {
+    if (!busy) onClose();
   }
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={handleClose}
       title={t('Reset your password')}
       description={t('Follow the steps below to verify your phone and configure your credentials.')}
       surface="glass"
@@ -105,26 +39,45 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
       closeLabel={t('Close dialog')}
       footer={
         <>
-          <Button type="button" variant="outline" surface="glass" size="sm" onClick={onClose}>
-            {t('Cancel')}
+          <Button
+            type="button"
+            variant="outline"
+            surface="glass"
+            size="sm"
+            disabled={busy}
+            onClick={handleClose}
+          >
+            {t(success ? 'Done' : 'Cancel')}
           </Button>
-          <Button type="submit" form={formId} size="sm">
+          <Button
+            type="submit"
+            form={formId}
+            size="sm"
+            loading={form.isSubmitting}
+            disabled={form.status === 'success'}
+          >
             {t('Confirm')}
           </Button>
         </>
       }
     >
-      <form id={formId} className="space-y-3.5 sm:space-y-4" onSubmit={handleSubmit} noValidate>
+      <form
+        id={formId}
+        className="space-y-3.5 sm:space-y-4"
+        onSubmit={form.handleSubmit}
+        noValidate
+      >
         <PhoneInput
           label={t('Phone number')}
           surface="glass"
           density="auth"
           name="phone"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
+          value={form.phone}
+          onChange={(event) => form.setPhone(event.target.value)}
           placeholder={t('Enter your phone number')}
           autoComplete="tel"
-          {...(errors.phone ? { error: t(errors.phone) } : {})}
+          {...(form.errors.phone ? { error: t(form.errors.phone) } : {})}
+          disabled={disabled || form.otpSent}
           leading={<PhoneIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
         />
@@ -134,70 +87,57 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
             {t('Captcha verification')}
           </p>
           <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
-            <div className="relative flex h-[2.875rem] min-w-0 items-center overflow-hidden rounded-control border border-glass-border bg-glass-field/80">
-              <div
-                aria-label={t('Captcha preview: {code}', { code: captcha })}
-                className="relative flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#f3efe8] font-mono text-2xl font-bold tracking-[0.3em] text-[#393342]"
-                role="img"
-                dir="ltr"
-              >
-                <span
-                  className="absolute inset-x-0 top-1/2 h-px rotate-6 bg-[#393342]/30"
-                  aria-hidden="true"
-                />
-                <span className="relative -rotate-2 line-through decoration-primary/60">
-                  {captcha}
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                surface="glass"
-                size="icon"
-                className="h-full w-10 shrink-0 rounded-none border-0 border-s border-glass-border"
-                aria-label={t('Refresh captcha')}
-                onClick={refreshCaptcha}
-              >
-                <RefreshGlyph />
-              </Button>
-            </div>
+            <CaptchaChallenge
+              challenge={form.captcha}
+              loading={form.isLoadingCaptcha}
+              onRefresh={() => void form.refreshCaptcha()}
+              disabled={busy || form.status === 'success'}
+            />
             <TextInput
               label={t('Captcha code')}
               surface="glass"
               density="auth"
               name="captcha"
-              value={captchaInput}
-              onChange={(event) => setCaptchaInput(event.target.value)}
+              value={form.captchaInput}
+              onChange={(event) => form.setCaptchaInput(event.target.value)}
               placeholder={t('ENTER CODE ABOVE')}
               autoComplete="off"
-              {...(errors.captcha ? { error: t(errors.captcha) } : {})}
+              {...(form.errors.captcha ? { error: t(form.errors.captcha) } : {})}
+              disabled={disabled || form.isLoadingCaptcha || form.status === 'success'}
               leading={<LockIcon className="size-4 text-text-muted" />}
               containerClassName={`${fieldLabelClass} [&_label]:sr-only`}
             />
           </div>
         </div>
 
+        {form.otpSent && form.otpSecondsLeft > 0 ? (
+          <p className="text-end text-xs font-semibold text-warning-foreground" aria-live="polite">
+            {t('Expires in {time}', { time: formatOtpExpiry(form.otpSecondsLeft) })}
+          </p>
+        ) : null}
         <div className="flex flex-col gap-2 min-[450px]:flex-row min-[450px]:items-center">
           <OtpInput
             label={t('SMS verification code')}
             surface="glass"
-            value={otp}
-            onChange={setOtp}
+            value={form.otp}
+            onChange={form.setOtp}
+            disabled={disabled}
             className="min-w-0 flex-1 [&_legend]:sr-only"
           />
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={handleSendSms}
+            onClick={() => void form.handleSendOtp()}
+            disabled={busy || form.isLoadingCaptcha || !form.captcha || form.status === 'success'}
             className="self-end min-[450px]:shrink-0"
           >
-            {t('Send SMS')}
+            {t(form.isSendingOtp ? 'Sending…' : form.otpSent ? 'Resend SMS' : 'Send SMS')}
           </Button>
         </div>
-        {errors.otp ? (
+        {form.errors.otp ? (
           <p className="text-xs text-danger-foreground" role="alert">
-            {t(errors.otp)}
+            {t(form.errors.otp)}
           </p>
         ) : null}
 
@@ -206,11 +146,12 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
           surface="glass"
           density="auth"
           name="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          value={form.password}
+          onChange={(event) => form.setPassword(event.target.value)}
           placeholder={t('Enter your new password')}
           autoComplete="new-password"
-          {...(errors.password ? { error: t(errors.password) } : {})}
+          {...(form.errors.password ? { error: t(form.errors.password) } : {})}
+          disabled={disabled}
           leading={<LockIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
         />
@@ -220,23 +161,24 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
           surface="glass"
           density="auth"
           name="passwordConfirm"
-          value={passwordConfirm}
-          onChange={(event) => setPasswordConfirm(event.target.value)}
+          value={form.passwordConfirm}
+          onChange={(event) => form.setPasswordConfirm(event.target.value)}
           placeholder={t('Confirm your new password')}
           autoComplete="new-password"
-          {...(errors.passwordConfirm ? { error: t(errors.passwordConfirm) } : {})}
+          {...(form.errors.passwordConfirm ? { error: t(form.errors.passwordConfirm) } : {})}
+          disabled={disabled}
           leading={<LockIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
         />
 
-        {formMessage ? (
-          <p className="text-sm text-text-muted" role="status">
-            {t(formMessage)}
+        {success ? (
+          <p className="text-sm text-success-foreground" role="status">
+            {t('Password updated successfully.')}
           </p>
         ) : null}
-        {errors.form ? (
+        {form.errors.form ? (
           <p className="text-sm text-danger-foreground" role="alert">
-            {t(errors.form)}
+            {t(form.errors.form)}
           </p>
         ) : null}
       </form>

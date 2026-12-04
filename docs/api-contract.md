@@ -359,6 +359,23 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                |
 | Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.              |
 
+### Current profile media editing (2026-11-26)
+
+- `PATCH /api/accounts/profile/update/`: changed `display_name`, `bio`, and/or `skills` only.
+- `PUT /api/accounts/profile/avatar/`: multipart `image` upload.
+- `PUT /api/accounts/profile/resume/`: multipart `resume` upload.
+- `GET /api/accounts/profile/avatar/file/`: authenticated binary avatar; API client must provide
+  bearer auth.
+- `GET /api/accounts/profile/resume/file/`: authenticated binary resume; API client must provide
+  bearer auth.
+
+The [OpenAPI schema](https://api.karboard.fpna.ir/api/schema/) does not define a profile-media deletion
+operation or writable `avatar`/`resume` PATCH fields. Sending those fields as `null` is rejected with
+“This field is not allowed.” The editor therefore does not send a deletion request or report a saved
+deletion; it explains the limitation, disables Save while a saved-file removal is staged, and lets the
+user restore the file. Persistent deletion requires a backend contract change. Protected file reads and
+documented uploads remain supported. No live write was performed; frontend behavior is covered by mocked tests.
+
 Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
 access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays
 actual counts and server labels. The label does not establish workspace ownership or authorize an
