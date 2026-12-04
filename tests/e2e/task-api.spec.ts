@@ -207,7 +207,7 @@ async function setup(
       return respond(comments[0]);
     }
     const card = cards[0];
-    if (card && path.endsWith('/checklist/')) {
+    if (card && path.endsWith('/checklists/')) {
       if (method === 'GET') return respond(card.checklist ? [card.checklist] : []);
       if (method === 'POST') {
         card.checklist = { id: 15, title: body.title, created_at: testTime, items: [] };
@@ -352,17 +352,14 @@ test('mocked checklist and comment writes plus server-confirmed card movement', 
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
   const details = cardDetails(page);
   await details.getByRole('button', { name: 'Checklist', exact: true }).click();
-  await details.getByRole('button', { name: 'Rename', exact: true }).click();
+  const checklists = details.getByRole('region', { name: 'Checklists' });
+  await expect(checklists).toBeVisible();
+  await checklists.getByRole('button', { name: 'Add checklist', exact: true }).click();
+  await checklists.getByRole('button', { name: 'Rename', exact: true }).click();
   await details.getByLabel('Checklist title', { exact: true }).fill('Verification');
-  await details
-    .getByRole('region', { name: 'Checklists' })
-    .getByRole('button', { name: 'Save', exact: true })
-    .click();
+  await checklists.getByRole('button', { name: 'Save', exact: true }).click();
   await details.getByLabel('New item', { exact: true }).fill('Retry tests');
-  await details
-    .getByRole('region', { name: 'Checklists' })
-    .getByRole('button', { name: 'Add', exact: true })
-    .click();
+  await checklists.getByRole('button', { name: 'Add', exact: true }).click();
   await details.getByRole('checkbox', { name: 'Retry tests', exact: true }).click();
   await expect(details.getByRole('checkbox', { name: 'Retry tests', exact: true })).toBeChecked();
   await expect(details.getByRole('progressbar', { name: 'Verification' })).toHaveAttribute(

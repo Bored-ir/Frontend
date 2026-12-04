@@ -104,7 +104,7 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       });
       return;
     }
-    if (url.pathname === '/api/boards/cards/10001/checklist/') {
+    if (url.pathname === '/api/boards/cards/10001/checklists/') {
       await route.fulfill({ json: [] });
       return;
     }

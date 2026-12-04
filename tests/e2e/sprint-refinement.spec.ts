@@ -279,13 +279,15 @@ for (const theme of ['dark', 'light']) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
-        const buttons = await details.locator('.card-details-meta-row button').evaluateAll((nodes) =>
-          nodes.map((node) => ({
-            width: node.clientWidth,
-            scroll: node.scrollWidth,
-            height: node.getBoundingClientRect().height,
-          })),
-        );
+        const buttons = await details
+          .locator('.card-details-meta-row button')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => ({
+              width: node.clientWidth,
+              scroll: node.scrollWidth,
+              height: node.getBoundingClientRect().height,
+            })),
+          );
         expect(buttons.length).toBeGreaterThan(0);
         expect(buttons.every((button) => button.height >= 24)).toBe(true);
         if (width < 768) {

@@ -13,11 +13,14 @@ test('search and task focus survive closing details and transferring a card to a
   await search.fill('101');
   await expect(boardTask(page, 'Implement real-time updates')).toBeVisible();
   await search.fill('');
+  await page.keyboard.press('Escape');
 
   const task = boardTask(page, 'Implement real-time updates');
   const panel = cardDetails(page);
   await openBoardTask(page, 'Implement real-time updates');
+  await expect(panel).toBeVisible();
   await closeCardDetails(panel);
+  await expect(panel).toHaveCount(0);
   await expect(task).toBeFocused();
 
   await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();

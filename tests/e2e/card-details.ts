@@ -8,7 +8,9 @@ export function cardDetails(page: Page, locale: 'en' | 'fa' = 'en') {
 }
 
 export function closeCardDetails(panel: Locator) {
-  return panel.locator('.card-details-close').click();
+  return panel
+    .getByRole('button', { name: /Close card details|بستن جزئیات کارت/ })
+    .click({ force: true });
 }
 
 export function boardTask(page: Page, name: string | RegExp) {
@@ -24,7 +26,22 @@ export async function openBoardTask(page: Page, name: string | RegExp) {
     await closeCardDetails(openDetails);
     await expect(openDetails).toHaveCount(0);
   }
-  await boardTask(page, name).click({ force: true });
+  // Mobile Ctrl+K leaves search expanded; Escape blurs the field but does not collapse it.
+  const searchToggle = page.getByRole('button', { name: /Toggle search|نمایش جست‌وجو/ });
+  if (
+    (await searchToggle.isVisible().catch(() => false)) &&
+    (await searchToggle.getAttribute('aria-expanded')) === 'true'
+  ) {
+    await searchToggle.click();
+  }
+  const task = boardTask(page, name);
+  // Match sprint-layout: center the opener, then tap on coarse pointers (Pixel project).
+  await task.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await expect(task).toBeInViewport();
+  const coarsePointer = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  if (coarsePointer) await task.tap();
+  else await task.click();
+  await expect(cardDetails(page)).toBeVisible();
 }
 
 export async function fillComment(panel: Locator, text: string) {

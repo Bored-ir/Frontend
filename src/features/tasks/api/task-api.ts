@@ -148,7 +148,8 @@ export const taskApi = {
     await request(`/api/boards/attachments/${taskEntityId.parse(attachmentId)}/`, 'DELETE');
   },
   listChecklists: async (cardId: number, signal?: AbortSignal): Promise<TaskChecklistDto[]> => {
-    const raw = await request(`${cardPath(cardId)}checklist/`, 'GET', undefined, signal);
+    // Live contract: GET /api/boards/cards/{card_id}/checklists/ → CardChecklist[].
+    const raw = await request(`${cardPath(cardId)}checklists/`, 'GET', undefined, signal);
     if (Array.isArray(raw)) return parse(z.array(taskChecklistSchema), raw);
     if (raw == null) return [];
     return [parse(taskChecklistSchema, raw)];
@@ -156,7 +157,11 @@ export const taskApi = {
   createChecklist: async (cardId: number, title: string) =>
     parse(
       taskChecklistSchema,
-      await request(`${cardPath(cardId)}checklist/`, 'POST', checklistTitleSchema.parse({ title })),
+      await request(
+        `${cardPath(cardId)}checklists/`,
+        'POST',
+        checklistTitleSchema.parse({ title }),
+      ),
     ),
   renameChecklist: async (id: number, title: string) => {
     const result = parse(

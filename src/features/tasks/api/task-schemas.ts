@@ -100,7 +100,7 @@ export const taskDetailSchema = z.object({
   completed_at: z.optional(z.nullable(timestamp)),
   is_completed: z.optional(z.boolean()),
   is_archived: z.optional(z.boolean()),
-  // Live detail may embed one checklist, a list, or omit the field entirely.
+  // Live Card requires `checklists[]`. Keep singular optional for older fixtures/mocks.
   checklist: z.optional(z.nullable(z.union([taskChecklistSchema, z.array(taskChecklistSchema)]))),
   checklists: z.optional(z.array(taskChecklistSchema)),
   attachments: z.optional(z.array(taskAttachmentSchema)),

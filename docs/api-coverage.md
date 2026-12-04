@@ -59,12 +59,12 @@ controls, and invitations/settings were outside the original integration scope.
 | DELETE | `/api/boards/{board_id}/members/leave/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/boards/{board_id}/status/`                          | Connected; live pending | Server progress/capacity/timing                                         |
 | PATCH  | `/api/boards/{board_id}/update/`                          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| GET    | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Task detail and embedded checklist                                      |
+| GET    | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Task detail and embedded `checklists` array                             |
 | PUT    | `/api/boards/cards/{card_id}/`                            | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | PATCH  | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Task edit/move/complete/reopen; assignment [] clear; additions gated    |
 | DELETE | `/api/boards/cards/{card_id}/`                            | Connected; live pending | Confirmed task deletion                                                 |
-| GET    | `/api/boards/cards/{card_id}/checklist/`                  | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| POST   | `/api/boards/cards/{card_id}/checklist/`                  | Connected; live pending | Checklist create                                                        |
+| GET    | `/api/boards/cards/{card_id}/checklists/`                 | Connected; live pending | List checklists on a card                                               |
+| POST   | `/api/boards/cards/{card_id}/checklists/`                 | Connected; live pending | Checklist create (multi-checklist)                                      |
 | GET    | `/api/boards/cards/{card_id}/comments/`                   | Connected; live pending | Task comments                                                           |
 | POST   | `/api/boards/cards/{card_id}/comments/`                   | Connected; live pending | Member/admin comment creation                                           |
 | GET    | `/api/boards/cards/{card_id}/reminder/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |

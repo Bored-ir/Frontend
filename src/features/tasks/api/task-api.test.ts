@@ -229,13 +229,26 @@ test('accepts multiple embedded checklists and normalizes them through detail re
   };
   const second = { ...first, id: 13, title: 'QA' };
   const request = vi.spyOn(http, 'apiRequest');
-  request.mockResolvedValue({ ...detail, checklist: [first, second] });
+  request.mockResolvedValue({ ...detail, checklists: [first, second] });
   await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({
     checklists: [first, second],
     checklist: first,
   });
   request.mockResolvedValue([first, second]);
   await expect(taskApi.listChecklists(10001)).resolves.toEqual([first, second]);
+  expect(request).toHaveBeenLastCalledWith(
+    '/api/boards/cards/10001/checklists/',
+    expect.objectContaining({ method: 'GET' }),
+  );
   request.mockResolvedValue(first);
   await expect(taskApi.listChecklists(10001)).resolves.toEqual([first]);
+  request.mockResolvedValue({ ...first, id: 99, title: 'New' });
+  await expect(taskApi.createChecklist(10001, 'New')).resolves.toMatchObject({
+    id: 99,
+    title: 'New',
+  });
+  expect(request).toHaveBeenLastCalledWith(
+    '/api/boards/cards/10001/checklists/',
+    expect.objectContaining({ method: 'POST', body: { title: 'New' } }),
+  );
 });

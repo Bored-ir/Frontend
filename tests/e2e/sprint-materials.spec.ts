@@ -62,7 +62,7 @@ for (const theme of ['light', 'dark']) {
         });
         await expect(panel.locator('.card-details-panel')).toHaveCSS(
           'background-color',
-          theme === 'dark' ? 'rgb(30, 34, 48)' : 'rgb(255, 255, 255)',
+          theme === 'dark' ? 'rgba(30, 34, 48, 0.8)' : 'rgba(255, 255, 255, 0.76)',
         );
         expect(material.listFill).toBe(glass);
         expect(material.listBlur).toContain('blur(24px)');

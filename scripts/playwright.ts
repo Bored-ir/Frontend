@@ -1,3 +1,4 @@
+import { readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 
@@ -8,11 +9,21 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(projectRoot, '.local/browsers');
 const args = process.argv.slice(2);
 const command = ['node', localBinary('@playwright/test/cli.js'), ...args];
 
+/** Vite copies public/.gitkeep into dist/; strip markers like scripts/build.ts. */
+async function removeBuildMarkers(directory: string): Promise<void> {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) await removeBuildMarkers(path);
+    else if (entry.name === '.gitkeep') await unlink(path);
+  }
+}
+
 if (args[0] !== 'test' || args.some((arg) => ['--list', '--help', '-h'].includes(arg))) {
   await run(command);
 } else {
   // Preview serves dist/; rebuild so e2e never runs against a stale production bundle.
   await build({ root: projectRoot, configFile: join(projectRoot, 'vite.config.ts') });
+  await removeBuildMarkers(join(projectRoot, 'dist'));
   // Own Vite in this Bun process: Windows shell-tree termination can leave preview running.
   const server = await preview({
     root: projectRoot,

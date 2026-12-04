@@ -232,33 +232,8 @@ export function TaskDetailsPanel({
   }
 
   function openChecklistSection() {
+    // Top Checklist control only reveals/scrolls; create via "Add checklist".
     setSection('checklist');
-    const checklistTitle =
-      checklists.length === 0 ? (fa ? 'چک‌لیست' : 'Checklist') : fa ? 'چک‌لیست جدید' : 'Checklist';
-    const previous = checklists;
-    if (onCreateChecklist) {
-      const optimistic = {
-        id: crypto.randomUUID(),
-        title: checklistTitle,
-        items: [] as CardChecklistGroup['items'],
-      };
-      setLocalChecklists([...previous, optimistic]);
-      void (async () => {
-        try {
-          await onCreateChecklist(checklistTitle);
-        } catch {
-          setLocalChecklists(previous.length ? previous : null);
-        }
-      })();
-    } else if (previous.length === 0) {
-      setLocalChecklists([
-        {
-          id: crypto.randomUUID(),
-          title: checklistTitle,
-          items: [],
-        },
-      ]);
-    }
     scrollToSection('checklist');
   }
 

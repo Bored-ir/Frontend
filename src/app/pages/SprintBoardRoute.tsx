@@ -37,19 +37,19 @@ export function SprintBoardPage({
   if ((route || params.get('mode') !== 'demo') && session.status !== 'authenticated')
     return <SessionGate language={locale} />;
   return (
-    <Suspense fallback={<SprintBoardLoading />}>
-      {!route && params.get('mode') === 'demo' ? (
-        <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />
-      ) : (
-        <ToastProvider>
+    <ToastProvider>
+      <Suspense fallback={<SprintBoardLoading />}>
+        {!route && params.get('mode') === 'demo' ? (
+          <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />
+        ) : (
           <ApiSprintBoardPage
             route={route}
             location={location}
             locale={locale}
             onLocale={onLocale}
           />
-        </ToastProvider>
-      )}
-    </Suspense>
+        )}
+      </Suspense>
+    </ToastProvider>
   );
 }
