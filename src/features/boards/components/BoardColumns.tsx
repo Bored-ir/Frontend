@@ -98,15 +98,17 @@ export function BoardColumns({
             />
           ))}
         </nav>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={mutationPending || !canManageLists}
-          onClick={onAddList}
-          aria-label={copy.addList}
-        >
-          <PlusIcon />
-        </Button>
+        {canManageLists && (
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={mutationPending}
+            onClick={onAddList}
+            aria-label={copy.addList}
+          >
+            <PlusIcon />
+          </Button>
+        )}
       </div>
       {!manualOrder && !apiMode && (
         <p className="sprint-order-hint" role="status">
@@ -161,56 +163,58 @@ export function BoardColumns({
                   headerActions={
                     <div className="sprint-column-actions">
                       {handle}
-                      <DropdownMenu
-                        label={columnActions}
-                        trigger={
-                          <Button
-                            className="sprint-column-action"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={columnActions}
-                          >
-                            <MoreIcon />
-                          </Button>
-                        }
-                        items={[
-                          {
-                            id: 'add',
-                            disabled: !canManageTasks || mutationPending,
-                            label: copy.addTask,
-                            onSelect: () => onCreate(column.id),
-                          },
-                          {
-                            id: 'rename',
-                            disabled: !canManageLists || mutationPending,
-                            label: copy.renameList,
-                            onSelect: () => onRename(column),
-                          },
-                          ...(onDelete
-                            ? [
-                                {
-                                  id: 'delete',
-                                  label: locale === 'fa' ? 'حذف فهرست' : 'Delete list',
-                                  disabled: !canManageLists || mutationPending,
-                                  onSelect: () => onDelete(column),
-                                },
-                              ]
-                            : []),
-                          {
-                            id: 'earlier',
-                            label: copy.movePrevious,
-                            disabled: !canManageLists || mutationPending || index === 0,
-                            onSelect: () => onReorder(column.id, -1),
-                          },
-                          {
-                            id: 'later',
-                            label: copy.moveNext,
-                            disabled:
-                              !canManageLists || mutationPending || index === columns.length - 1,
-                            onSelect: () => onReorder(column.id, 1),
-                          },
-                        ]}
-                      />
+                      {(canManageLists || canManageTasks) && (
+                        <DropdownMenu
+                          label={columnActions}
+                          trigger={
+                            <Button
+                              className="sprint-column-action"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={columnActions}
+                            >
+                              <MoreIcon />
+                            </Button>
+                          }
+                          items={[
+                            {
+                              id: 'add',
+                              disabled: !canManageTasks || mutationPending,
+                              label: copy.addTask,
+                              onSelect: () => onCreate(column.id),
+                            },
+                            {
+                              id: 'rename',
+                              disabled: !canManageLists || mutationPending,
+                              label: copy.renameList,
+                              onSelect: () => onRename(column),
+                            },
+                            ...(onDelete
+                              ? [
+                                  {
+                                    id: 'delete',
+                                    label: locale === 'fa' ? 'حذف فهرست' : 'Delete list',
+                                    disabled: !canManageLists || mutationPending,
+                                    onSelect: () => onDelete(column),
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: 'earlier',
+                              label: copy.movePrevious,
+                              disabled: !canManageLists || mutationPending || index === 0,
+                              onSelect: () => onReorder(column.id, -1),
+                            },
+                            {
+                              id: 'later',
+                              label: copy.moveNext,
+                              disabled:
+                                !canManageLists || mutationPending || index === columns.length - 1,
+                              onSelect: () => onReorder(column.id, 1),
+                            },
+                          ].filter(({ id }) => (id === 'add' ? canManageTasks : canManageLists))}
+                        />
+                      )}
                     </div>
                   }
                 >
@@ -387,16 +391,18 @@ export function BoardColumns({
             </BoardColumnSlot>
           );
         })}
-        <Button
-          variant="ghost"
-          className="sprint-add-list"
-          disabled={mutationPending || !canManageLists}
-          onClick={onAddList}
-          aria-label={copy.addList}
-        >
-          <PlusIcon />
-          <span>{copy.addList}</span>
-        </Button>
+        {canManageLists && (
+          <Button
+            variant="ghost"
+            className="sprint-add-list"
+            disabled={mutationPending}
+            onClick={onAddList}
+            aria-label={copy.addList}
+          >
+            <PlusIcon />
+            <span>{copy.addList}</span>
+          </Button>
+        )}
       </div>
     </>
   );

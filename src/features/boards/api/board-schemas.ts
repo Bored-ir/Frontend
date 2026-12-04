@@ -64,6 +64,7 @@ export const boardStatusSchema = z.object({
   board_category: z.nullable(z.string()),
   board_created_at: dateTime,
   sprint_number: z.int(),
+  calculated_current_sprint_number: z.optional(z.int().check(z.positive())),
   sprint_duration_days: z.int(),
   sprint_start_at: z.nullable(dateTime),
   elapsed_seconds: z.int(),

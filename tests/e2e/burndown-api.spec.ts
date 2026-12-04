@@ -2,12 +2,16 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { burndownReport, csvBytes, installBurndownMocks, months } from './burndown-mocks';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
-import { selectWorkspaceSprint } from './sprint-selector';
+import { installRetroMocks, retroFixture } from './retrospective-mocks';
+import { selectWorkspaceSprint, workspaceSprintPicker } from './sprint-selector';
 
 async function chooseDate(page: Page, picker: RegExp, dateName: string) {
   const button = page.getByRole('button', { name: picker });
   await button.click();
-  const popup = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
+  const popup = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('grid') })
+    .last();
   await popup.getByRole('button', { name: dateName, exact: true }).click();
   await popup.getByRole('button', { name: 'Apply', exact: true }).click();
 }
@@ -23,6 +27,99 @@ function editor(page: Page) {
     update: effort.getByRole('button', { name: 'Update Daily Log' }),
   };
 }
+
+test.use({ timezoneId: 'America/Los_Angeles' });
+
+test('workspace pages share inclusive dates and the server current sprint across navigation', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const catalog = await installCatalogMocks(page);
+  const retrospective = { ...retroFixture(2), sprint_date: '2026-01-03' };
+  await installRetroMocks(page, catalog, [retrospective]);
+  const fixture = await installBurndownMocks(page, catalog);
+  fixture.currentSprint = 2;
+  fixture.periods.set(1, {
+    start_at: '2025-12-30T00:00:00Z',
+    end_at: '2026-01-01T00:00:00Z',
+    start_date: '2025-12-30',
+    end_date: '2025-12-31',
+    duration_days: 2,
+  });
+  fixture.periods.set(2, {
+    start_at: '2026-01-01T03:30:00+03:30',
+    end_at: '2026-01-03T00:00:00Z',
+    start_date: '2026-01-01',
+    end_date: '2026-01-02',
+    duration_days: 2,
+  });
+  fixture.periods.set(3, {
+    start_at: '2026-01-03T00:00:00Z',
+    end_at: '2026-01-05T00:00:00Z',
+    start_date: '2026-01-03',
+    end_date: '2026-01-04',
+    duration_days: 2,
+  });
+  fixture.entries.set(2, [
+    burndownReport(7, { report_date: '2026-01-02', done: 2, description: 'Current sprint report' }),
+  ]);
+  await loginToCatalog(page, '/boards/21?lang=en');
+  await expect(page).toHaveURL('/boards/21?lang=en&sprint=2');
+  const range = page.locator('.sprint-calendar-range');
+  const active = page.locator('.sprint-heading-cycle');
+  await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
+  await expect(active).toBeVisible();
+
+  async function open(path: string, sprint: number) {
+    const link = page
+      .locator('.sprint-sidebar')
+      .getByRole('link')
+      .and(page.locator(`a[href^="${path}?"]`));
+    const more = page
+      .getByRole('navigation', { name: 'Mobile navigation' })
+      .getByRole('button', { name: 'More', exact: true });
+    if ((await more.isVisible()) && !(await link.isVisible())) await more.click();
+    const current = sprint === 2 ? ' · Current sprint' : '';
+    await expect(workspaceSprintPicker(page)).toHaveAccessibleName(
+      `Select sprint · Software Engineering · Sprint ${sprint}${current}`,
+    );
+    await link.click();
+  }
+
+  await open('/boards/21/retrospective', 2);
+  await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
+  await expect(page.locator('time[datetime="2026-01-03"]')).toHaveText('Jan 3, 2026');
+  await open('/boards/21/burndown', 2);
+  await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
+  const chart = page.getByRole('figure', { name: 'Reported daily effort' });
+  await expect(chart.getByText('Day 2 · Jan 2', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator('.burndown-contribution-log')
+      .getByText('Current sprint report')
+      .filter({ visible: true }),
+  ).toBeVisible();
+
+  await selectWorkspaceSprint(page, 1);
+  await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
+  await expect(page.getByText('Current sprint report')).toHaveCount(0);
+  await open('/boards/21/retrospective', 1);
+  await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
+  await open('/boards/21', 1);
+  await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
+  await expect(active).toHaveCount(0);
+
+  await selectWorkspaceSprint(page, 3);
+  await expect(range).toHaveText(/Jan 3\s*–\s*4, 2026/);
+  await expect(active).toHaveCount(0);
+  await open('/boards/21/burndown', 3);
+  await expect(range).toHaveText(/Jan 3\s*–\s*4, 2026/);
+  expect(fixture.requests.map(({ query, path }) => [path, query.sprint_number])).toEqual([
+    ['/api/burndown/boards/21/', '2'],
+    ['/api/burndown/boards/21/', '1'],
+    ['/api/burndown/boards/21/', '3'],
+  ]);
+});
 
 test('burndown shows authoritative totals, filters reported effort, edits own report and preserves CSV bytes', async ({
   page,
@@ -55,7 +152,8 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   await expect(summary).toContainText('5 tasks left');
   await page.getByText('Active sprint cards', { exact: true }).click();
   await expect(page.getByText('Server snapshot card')).toBeVisible();
-  await chart.getByText('View chart data').click();
+  await expect(chart.getByText('Day 1 · Nov 21', { exact: true })).toBeVisible();
+  await chart.getByRole('button', { name: 'View chart data' }).click();
   await expect(chart.getByRole('row', { name: 'Nov 24, 2026 Not observed 0' })).toBeVisible();
   await expect(
     chart.getByRole('row', { name: 'Nov 25, 2026 Not observed Not observed' }),
@@ -72,7 +170,6 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   const log = page.locator('.burndown-contribution-log');
   await log.getByRole('button', { name: 'Filter Member' }).click();
   await page.getByRole('option', { name: 'Unassigned member' }).click();
-  await log.getByRole('button', { name: 'Apply filters' }).click();
   await expect
     .poll(() => fixture.requests.at(-1)?.query)
     .toEqual({ sprint_number: '3', member_id: '700' });
@@ -113,14 +210,19 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
   });
 
   // Inclusive equal dates retain the report at the boundary. Reversed dates stay local.
+  const allDates = log.getByRole('button', { name: 'All Dates' });
+  await allDates.focus();
+  await page.keyboard.press('Enter');
+  const dateFilters = page.getByRole('dialog', { name: 'Filter dates', exact: true });
+  await expect(dateFilters).toBeVisible();
   await chooseDate(page, /^From date ·/, 'Thursday, November 26, 2026');
   await chooseDate(page, /^To date ·/, 'Tuesday, November 24, 2026');
-  await log.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(log.getByRole('alert')).toContainText(
+  await dateFilters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(dateFilters.getByRole('alert')).toContainText(
     'The start date must be on or before the end date.',
   );
   await chooseDate(page, /^From date ·/, 'Tuesday, November 24, 2026');
-  await log.getByRole('button', { name: 'Apply filters' }).click();
+  await dateFilters.getByRole('button', { name: 'Apply filters' }).click();
   await expect
     .poll(() => fixture.requests.at(-1)?.query)
     .toEqual({
@@ -147,6 +249,13 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
     path: '/api/burndown/boards/21/export.csv',
     query: { sprint_number: '3', member_id: '700', date_from: '2026-11-24', date_to: '2026-11-24' },
   });
+  await log.getByRole('button', { name: /^Filter dates ·/ }).click();
+  await dateFilters.getByRole('button', { name: 'Clear dates' }).click();
+  await expect(allDates).toBeFocused();
+  await expect(log.getByRole('button', { name: 'Filter Member' })).toHaveText('Unassigned member');
+  await expect(
+    log.getByText('Nov 26, 2026', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 });
 
 test('admin retains authoring while disabled and can retry reads after a confirmed write', async ({

@@ -134,6 +134,23 @@ test('report pages fit narrow, tablet and desktop viewports with localized porta
       await expect(dialog).toBeHidden();
       await expect(control).toBeFocused();
 
+      if (feature === 'burndown' && fa && theme === 'dark') {
+        const dateFilter = page.getByRole('button', { name: 'همه تاریخ‌ها' });
+        await dateFilter.focus();
+        await page.keyboard.press('Enter');
+        const filter = page.getByRole('dialog', { name: 'فیلتر تاریخ‌ها' });
+        await expect(filter).toBeVisible();
+        await filter.getByRole('button', { name: /^از تاریخ ·/ }).click();
+        const calendar = filter.getByRole('dialog', { name: 'از تاریخ', exact: true });
+        await expect(calendar).toHaveCSS('direction', 'rtl');
+        await page.keyboard.press('Escape');
+        await expect(calendar).toBeHidden();
+        await expect(filter).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(filter).toBeHidden();
+        await expect(dateFilter).toBeFocused();
+      }
+
       if (isMobile) {
         await page.setViewportSize({ width: 320, height: pixel?.height ?? 780 });
         const end =

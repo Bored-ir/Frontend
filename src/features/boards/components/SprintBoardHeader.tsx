@@ -1,5 +1,6 @@
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { useId, type ReactNode, type Ref } from 'react';
+import { formatDateOnlyRange } from '../../../shared/config/locale';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
 import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
@@ -25,10 +26,10 @@ import type { BoardFilterOptions } from '../api/board-schemas';
 import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
 import {
-  formatSprintDateRange,
   formatSprintElapsed,
   formatSprintRemaining,
   formatSprintStart,
+  sprintCalendar,
   type SprintTiming,
 } from '../lib/sprint-timing';
 import type { BoardLocale } from '../types/board-types';
@@ -353,16 +354,15 @@ export function SprintBoardHeader({
 }: HeaderProps) {
   const copy = boardCopy[locale];
   const fa = locale === 'fa';
-  const current = !apiMode || sprintNumber === currentSprintNumber;
+  const current = !apiMode || (sprintNumber !== undefined && sprintNumber === currentSprintNumber);
   const { priority, setPriority, sort, setSort, myWork, setMyWork } = filters;
   const priorities = apiMode
     ? (options?.priorities.map((entry) => entry.value) ?? [])
     : taskPriorityValues;
   const dateRange = apiMode
-    ? timing?.sprint_start_at &&
-      formatSprintDateRange(timing.sprint_start_at, timing.sprint_duration_days, locale)
+    ? sprintCalendar(timing, locale)?.dateRange
     : fa
-      ? formatSprintDateRange('2024-10-14T00:00:00Z', 14, locale)
+      ? formatDateOnlyRange('2024-10-14', '2024-10-28', locale)
       : 'Oct 14 – Oct 28, 2024';
   const remaining = apiMode ? timing && formatSprintRemaining(timing, locale) : copy.remaining;
   const sortLabels = fa
@@ -416,7 +416,7 @@ export function SprintBoardHeader({
             {dateRange && (
               <span className="sprint-heading-dates">
                 <CalendarIcon />
-                <bdi>{dateRange}</bdi>
+                <bdi className="sprint-calendar-range">{dateRange}</bdi>
               </span>
             )}
             {remaining && <strong className="sprint-heading-remaining">{remaining}</strong>}

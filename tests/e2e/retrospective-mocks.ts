@@ -101,6 +101,7 @@ export async function installRetroMocks(
   const state = {
     requests: [] as string[],
     writes: [] as Array<{ request: string; body: unknown }>,
+    defaultSprintDates: new Map<number, string>(),
     nextId: 9000,
     failWrite: 0,
     failDetail: 0,
@@ -209,7 +210,10 @@ export async function installRetroMocks(
           is_visible: settings.is_visible ?? false,
           is_editable: settings.is_editable ?? true,
           list_manager_ids: settings.list_manager_ids ?? [],
-          sprint_date: settings.sprint_date === undefined ? '2026-11-25' : settings.sprint_date,
+          sprint_date:
+            settings.sprint_date === undefined
+              ? (state.defaultSprintDates.get(settings.sprint_number) ?? '2026-11-25')
+              : settings.sprint_date,
         };
         retros.push(retro);
         return respond(readRetro(retro), 201);

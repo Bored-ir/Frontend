@@ -1,8 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
-import { formatDateOnly, type Language } from '../../../shared/config/locale';
+import { formatDateOnly, tr, type Language } from '../../../shared/config/locale';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
-import { SprintCalendarChip } from '../../../shared/ui/navigation/SprintCalendarChip';
+import {
+  SprintCalendarChip,
+  type SprintCalendar,
+} from '../../../shared/ui/navigation/SprintCalendarChip';
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -23,6 +26,7 @@ export function ApiRetrospectivePage({
   isAdmin,
   sprint,
   onSprintChange,
+  calendar,
   people,
   rosterError,
   retryRoster,
@@ -34,6 +38,7 @@ export function ApiRetrospectivePage({
   isAdmin: boolean;
   sprint: number | undefined;
   onSprintChange: (number: number) => void;
+  calendar: SprintCalendar | undefined;
   people: RetroPerson[];
   rosterError: unknown;
   retryRoster: () => void;
@@ -53,10 +58,16 @@ export function ApiRetrospectivePage({
     null,
   );
   const [selected, setSelected] = useState<number>();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(clock);
+  }, []);
   const lanesRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const copy = translations[language];
   const apiCopy = retroApiCopy[language];
+  const number = new Intl.NumberFormat(language);
   const lanes = [...(retro?.lists ?? [])].sort((a, b) => a.position - b.position);
   const activeList = lanes.find((lane) => lane.id === selected) ?? lanes[0];
   const error = collection.error ?? detail.error;
@@ -88,7 +99,7 @@ export function ApiRetrospectivePage({
     <RetrospectiveShell language={language} theme={theme} embedded>
       <section className="retro-main retro-api px-4 py-5 text-text sm:px-6 sm:py-7 lg:px-8">
         <div className="mx-auto w-full max-w-360">
-          <header className="retro-page-heading mb-6 flex flex-wrap items-center justify-between gap-4">
+          <header className="retro-page-heading mb-3 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <h1
               ref={titleRef}
               tabIndex={-1}
@@ -99,35 +110,61 @@ export function ApiRetrospectivePage({
               <span aria-hidden="true">{copy.titleLine2}</span>
               <span aria-hidden="true">{copy.titleLine3}</span>
             </h1>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {retro && !denied && (
-                <>
-                  {retro.sprint_date && (
-                    <SprintCalendarChip>
-                      <time dateTime={retro.sprint_date}>
-                        {formatDateOnly(retro.sprint_date, language)}
-                      </time>
-                    </SprintCalendarChip>
-                  )}
-                  <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
-                    {retro.is_visible ? apiCopy.published : apiCopy.hidden}
-                  </span>
-                  <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
-                    {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
-                  </span>
-                  {isAdmin && (
-                    <Button
-                      variant="outline"
-                      surface="glass"
-                      onClick={() => open({ kind: 'settings', retro })}
-                      disabled={writer.busy}
-                    >
-                      {apiCopy.settings}
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
+            {!denied && (retro || calendar) && (
+              <div className="retro-sprint-controls retro-api-header-controls">
+                {retro && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
+                      {retro.is_visible ? apiCopy.published : apiCopy.hidden}
+                    </span>
+                    <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
+                      {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
+                    </span>
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        surface="glass"
+                        className="min-h-button-md"
+                        onClick={() => open({ kind: 'settings', retro })}
+                        disabled={writer.busy}
+                      >
+                        {apiCopy.settings}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {calendar && (
+                  <SprintCalendarChip
+                    className="retro-sprint-date"
+                    iconClassName="retro-field-icon retro-sprint-date__icon"
+                  >
+                    <span className="sprint-calendar-range">{calendar.dateRange}</span>
+                    {calendar.day !== null && (
+                      <>
+                        <span aria-hidden="true">{' · '}</span>
+                        <span>
+                          {tr(language, 'Day', 'روز')} {number.format(calendar.day)}{' '}
+                          {tr(language, 'of', 'از')} {number.format(calendar.duration)}
+                        </span>
+                      </>
+                    )}
+                  </SprintCalendarChip>
+                )}
+                {retro?.sprint_date && retro.sprint_date !== calendar?.dates.start_date && (
+                  <SprintCalendarChip
+                    className="retro-sprint-date"
+                    iconClassName="retro-field-icon retro-sprint-date__icon"
+                  >
+                    {apiCopy.sprintDate}
+                    {' · '}
+                    <time dateTime={retro.sprint_date}>
+                      {formatDateOnly(retro.sprint_date, language)}
+                    </time>
+                  </SprintCalendarChip>
+                )}
+              </div>
+            )}
           </header>
           <SprintRequestError
             error={error}
@@ -267,6 +304,7 @@ export function ApiRetrospectivePage({
                             <RetrospectiveEntryCard
                               key={entry.id}
                               entry={entry}
+                              now={now}
                               isAdmin={isAdmin}
                               accountId={accountId}
                               language={language}

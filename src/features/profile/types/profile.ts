@@ -1,5 +1,5 @@
 export type UserProfile = {
-  id: string;
+  id?: string;
   fullName: string;
   avatarUrl?: string;
   bio: string;
@@ -14,17 +14,15 @@ export type UserProfile = {
   } | null;
 };
 
-/**
- * Values submitted by the Edit Profile form.
- * Files are passed separately for future multipart API integration.
- */
+/** Values submitted by the profile editor; files use separate multipart endpoints. */
 export type ProfileEditValues = {
   fullName: string;
   bio: string;
   skills: string;
   avatarFile: File | null;
   resumeFile: File | null;
-  removeResume: boolean;
+  avatarRemoved: boolean;
+  resumeRemoved: boolean;
 };
 
 export type ProfileDialog = 'edit-profile' | 'change-password' | null;
@@ -32,5 +30,6 @@ export type ProfileDialog = 'edit-profile' | 'change-password' | null;
 export type SharedBoard = {
   id: string;
   name: string;
+  iconId: number;
   sprintNumber: number;
 };

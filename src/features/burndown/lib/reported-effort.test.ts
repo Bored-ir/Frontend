@@ -66,7 +66,7 @@ test('sums available reports and preserves dates, zero and gaps', () => {
 });
 
 test('keeps localized date labels separate from inclusive API dates', () => {
-  const id = '2026-11-21';
+  const id = '2026-11-23';
   const member = rows.filter((entry) => entry.member_id === 11 && entry.report_date === id);
   const observations = reportedEffort(
     sprint,
@@ -75,7 +75,14 @@ test('keeps localized date labels separate from inclusive API dates', () => {
     'fa',
   );
   expect(observations).toEqual([
-    { id, label: expect.stringMatching(/۱۴۰۵/), actual: 0, estimated: 0, ideal: null },
+    {
+      id,
+      label: expect.stringMatching(/۱۴۰۵/),
+      axisLabel: expect.stringMatching(/^روز ۳ · /),
+      actual: null,
+      estimated: null,
+      ideal: null,
+    },
   ]);
 });
 
