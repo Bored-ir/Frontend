@@ -44,8 +44,44 @@ test('shows validation errors for empty signup fields', async () => {
   expect(screen.getByText('Enter the 6-digit SMS code.')).toBeVisible();
 });
 
+test('shows password rule errors on the password field while typing', async () => {
+  renderSignupForm();
+  await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password1' } });
+  expect(
+    await screen.findByText(
+      'Password must contain at least 8 characters including uppercase, lowercase, number, and special character.',
+    ),
+  ).toBeVisible();
+});
+
+test('clamps phone input to 11 digits', async () => {
+  renderSignupForm();
+  await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  const phone = screen.getByLabelText('Phone number');
+  fireEvent.change(phone, { target: { value: '091234567890123' } });
+  expect(phone).toHaveValue('09123456789');
+});
+
 test('links to the login page', async () => {
   renderSignupForm();
   await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+});
+
+test('renders Persian copy and Persian phone digits when language is fa', async () => {
+  render(
+    <ToastProvider>
+      <SignupForm authApi={mockAuthApi} language="fa" />
+    </ToastProvider>,
+  );
+  await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  expect(screen.getByRole('heading', { name: 'ساخت حساب کاربری' })).toBeVisible();
+  expect(screen.getByText('کاربورد')).toBeVisible();
+  const phone = screen.getByLabelText('شماره موبایل');
+  fireEvent.change(phone, { target: { value: '09123456789' } });
+  expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
+  expect(phone).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByLabelText('رمز عبور')).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByRole('button', { name: 'ساخت حساب' })).toBeVisible();
 });

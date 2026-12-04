@@ -1,36 +1,44 @@
-import { normalizePhoneDigits } from './validate-login';
-import { normalizeOtpDigits, validateCaptchaInput, validateSignupPhone } from './validate-signup';
+import type { Language } from '../../../shared/config/locale';
 import type { ResetPasswordCredentials, ResetPasswordFormErrors } from '../types/auth';
-
-const MIN_RESET_PASSWORD_LENGTH = 8;
+import { authCopy } from './auth-copy';
+import { normalizePhoneDigits } from './validate-login';
+import {
+  normalizeOtpDigits,
+  validateCaptchaInput,
+  validateSignupPassword,
+  validateSignupPhone,
+} from './validate-signup';
 
 export function validateResetPasswordCredentials(
   credentials: ResetPasswordCredentials & { captchaInput: string; otp: string },
+  language: Language = 'en',
 ): ResetPasswordFormErrors {
   const errors: ResetPasswordFormErrors = {};
-  const phoneError = validateSignupPhone(credentials.phone);
-  const captchaError = validateCaptchaInput(credentials.captchaInput);
+  const copy = authCopy(language);
+  const phoneError = validateSignupPhone(credentials.phone, language);
+  const captchaError = validateCaptchaInput(credentials.captchaInput, language);
   const otp = normalizeOtpDigits(credentials.otp);
 
   if (phoneError) errors.phone = phoneError;
   if (captchaError) errors.captcha = captchaError;
 
   if (!otp) {
-    errors.otp = 'Enter the 6-digit SMS code.';
+    errors.otp = copy.enterOtp;
   } else if (otp.length !== 6) {
-    errors.otp = 'Enter all 6 digits of the SMS code.';
+    errors.otp = copy.enterAllOtp;
   }
 
   if (!credentials.password) {
-    errors.password = 'Enter your new password.';
-  } else if (credentials.password.length < MIN_RESET_PASSWORD_LENGTH) {
-    errors.password = `Password must be at least ${MIN_RESET_PASSWORD_LENGTH} characters.`;
+    errors.password = copy.enterNewPassword;
+  } else {
+    const passwordError = validateSignupPassword(credentials.password, language);
+    if (passwordError) errors.password = passwordError;
   }
 
   if (!credentials.passwordConfirm) {
-    errors.passwordConfirm = 'Confirm your new password.';
+    errors.passwordConfirm = copy.confirmYourNewPassword;
   } else if (credentials.passwordConfirm !== credentials.password) {
-    errors.passwordConfirm = 'Passwords do not match.';
+    errors.passwordConfirm = copy.passwordsDoNotMatch;
   }
 
   return errors;
@@ -39,10 +47,11 @@ export function validateResetPasswordCredentials(
 export function validateResetSendOtp(
   phone: string,
   captchaInput: string,
+  language: Language = 'en',
 ): Pick<ResetPasswordFormErrors, 'phone' | 'captcha'> {
   const errors: Pick<ResetPasswordFormErrors, 'phone' | 'captcha'> = {};
-  const phoneError = validateSignupPhone(phone);
-  const captchaError = validateCaptchaInput(captchaInput);
+  const phoneError = validateSignupPhone(phone, language);
+  const captchaError = validateCaptchaInput(captchaInput, language);
   if (phoneError) errors.phone = phoneError;
   if (captchaError) errors.captcha = captchaError;
   return errors;
@@ -51,11 +60,11 @@ export function validateResetSendOtp(
 export function hasResetPasswordErrors(errors: ResetPasswordFormErrors): boolean {
   return Boolean(
     errors.phone ||
-    errors.captcha ||
-    errors.otp ||
-    errors.password ||
-    errors.passwordConfirm ||
-    errors.form,
+      errors.captcha ||
+      errors.otp ||
+      errors.password ||
+      errors.passwordConfirm ||
+      errors.form,
   );
 }
 

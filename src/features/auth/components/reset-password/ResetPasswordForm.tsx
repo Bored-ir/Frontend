@@ -1,6 +1,8 @@
 import { useEffect, useRef, type SVGProps } from 'react';
 
+import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
+import { toPersianDigits } from '../../../../shared/lib/normalize-digits';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { glassPanelClass } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
@@ -8,7 +10,10 @@ import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primi
 import { PasswordInput, PhoneInput, TextInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
 import { useResetPasswordForm } from '../../hooks/useResetPasswordForm';
-import { formatOtpExpiry } from '../../lib/validate-reset-password';
+import { authCopy } from '../../lib/auth-copy';
+import { localizeAuthMessage } from '../../lib/localize-auth-message';
+import { formatOtpExpiry } from '../../lib/otp-expiry';
+import { formatPhoneForDisplay } from '../../lib/validate-login';
 import type { AuthApi } from '../../types/auth';
 import { KarBoardLogo } from '../login/KarBoardLogo';
 import { CaptchaChallenge } from '../signup/CaptchaChallenge';
@@ -16,6 +21,7 @@ import { CaptchaChallenge } from '../signup/CaptchaChallenge';
 type ResetPasswordFormProps = {
   className?: string;
   authApi?: AuthApi;
+  language?: Language;
   onSuccessNavigate?: () => void;
 };
 
@@ -65,37 +71,45 @@ const fieldLabelClass =
 export function ResetPasswordForm({
   className,
   authApi,
+  language = 'en',
   onSuccessNavigate,
 }: ResetPasswordFormProps) {
+  const copy = authCopy(language);
   const toast = useToast();
   const toastRef = useRef(toast);
-  useEffect(() => {
-    toastRef.current = toast;
-  }, [toast]);
+  const copyRef = useRef(copy);
+  const languageRef = useRef(language);
   const lastFormErrorKey = useRef<string | null>(null);
   const suppressNextFormErrorToast = useRef(false);
 
+  useEffect(() => {
+    toastRef.current = toast;
+    copyRef.current = copy;
+    languageRef.current = language;
+  }, [toast, copy, language]);
+
   const form = useResetPasswordForm({
     ...(authApi ? { authApi } : {}),
+    language,
     onOtpSent: () => {
       toastRef.current.push({
-        title: 'SMS sent',
-        description: 'Enter the 6-digit verification code we sent to your phone.',
+        title: copyRef.current.smsSentTitle,
+        description: copyRef.current.smsSentBody,
         tone: 'success',
       });
     },
     onOtpError: (message) => {
       suppressNextFormErrorToast.current = true;
       toastRef.current.push({
-        title: 'Could not send SMS',
-        description: message,
+        title: copyRef.current.smsFailedTitle,
+        description: localizeAuthMessage(message, languageRef.current),
         tone: 'error',
       });
     },
     onSuccess: () => {
       toastRef.current.push({
-        title: 'Password reset',
-        description: 'Your password was updated. You can sign in now.',
+        title: copyRef.current.passwordResetTitle,
+        description: copyRef.current.passwordResetBody,
         tone: 'success',
       });
       window.setTimeout(() => onSuccessNavigate?.(), 900);
@@ -106,18 +120,19 @@ export function ResetPasswordForm({
     if (!form.errors.form) return;
     if (suppressNextFormErrorToast.current) {
       suppressNextFormErrorToast.current = false;
-      lastFormErrorKey.current = `error:${form.errors.form}`;
+      lastFormErrorKey.current = `error:${language}:${form.errors.form}`;
       return;
     }
-    const key = `error:${form.errors.form}`;
+    const description = localizeAuthMessage(form.errors.form, language);
+    const key = `error:${language}:${description}`;
     if (lastFormErrorKey.current === key) return;
     lastFormErrorKey.current = key;
     toastRef.current.push({
-      title: 'Password reset failed',
-      description: form.errors.form,
+      title: copy.resetFailed,
+      description,
       tone: 'error',
     });
-  }, [form.errors.form]);
+  }, [copy.resetFailed, form.errors.form, language]);
 
   const showExpiry = form.otpSent && form.otpSecondsLeft > 0;
 
@@ -130,31 +145,34 @@ export function ResetPasswordForm({
       )}
       aria-labelledby="reset-password-heading"
     >
-      <KarBoardLogo className="mb-4 sm:mb-5" />
+      <KarBoardLogo className="mb-4 sm:mb-5" language={language} />
 
-      <div className="mb-4 space-y-1 sm:mb-5">
+      <div className="mb-4 sm:mb-5">
         <h1
           id="reset-password-heading"
           className="text-[1.45rem] font-bold tracking-tight text-text sm:text-[1.6rem]"
         >
-          Reset your password
+          {copy.resetHeading}
         </h1>
-        <p className="text-sm text-text-muted">
-          Follow the steps below to verify your phone and configure your credentials.
-        </p>
       </div>
 
       <form className="space-y-3.5 sm:space-y-4" onSubmit={form.handleSubmit} noValidate>
         <PhoneInput
-          label="Phone number"
+          label={copy.signupPhone}
           surface="glass"
           density="auth"
           name="phone"
-          value={form.phone}
+          value={formatPhoneForDisplay(form.phone, language)}
           onChange={(event) => form.setPhone(event.target.value)}
-          placeholder="Enter your phone number"
+          placeholder={copy.signupPhonePlaceholder}
           autoComplete="tel"
-          {...(form.errors.phone ? { error: form.errors.phone } : {})}
+          maxLength={11}
+          dir={language === 'fa' ? 'rtl' : 'ltr'}
+          lang={language === 'fa' ? 'fa' : 'en'}
+          inputMode="numeric"
+          {...(form.errors.phone
+            ? { error: localizeAuthMessage(form.errors.phone, language) }
+            : {})}
           disabled={form.isSubmitting || form.isSendingOtp}
           leading={<PhoneIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
@@ -162,7 +180,7 @@ export function ResetPasswordForm({
 
         <div className="space-y-1.5">
           <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
-            Captcha verification
+            {copy.captchaVerification}
           </p>
           <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
             <CaptchaChallenge
@@ -172,15 +190,18 @@ export function ResetPasswordForm({
               disabled={form.isSubmitting || form.isSendingOtp}
             />
             <TextInput
-              label="Captcha code"
+              label={copy.captchaCode}
               surface="glass"
               density="auth"
               name="captcha"
               value={form.captchaInput}
               onChange={(event) => form.setCaptchaInput(event.target.value)}
-              placeholder="ENTER CODE ABOVE"
+              placeholder={copy.resetCaptchaPlaceholder}
               autoComplete="off"
-              {...(form.errors.captcha ? { error: form.errors.captcha } : {})}
+              dir={language === 'fa' ? 'rtl' : 'ltr'}
+              {...(form.errors.captcha
+                ? { error: localizeAuthMessage(form.errors.captcha, language) }
+                : {})}
               disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha}
               leading={<ShieldIcon className="size-4 text-text-muted" />}
               containerClassName={cn(fieldLabelClass, '[&_label]:sr-only')}
@@ -194,15 +215,21 @@ export function ResetPasswordForm({
               className="text-end text-xs font-semibold text-warning-foreground"
               aria-live="polite"
             >
-              Expires in {formatOtpExpiry(form.otpSecondsLeft)}
+              {copy.expiresIn}{' '}
+              <bdi dir="ltr">
+                {language === 'fa'
+                  ? toPersianDigits(formatOtpExpiry(form.otpSecondsLeft))
+                  : formatOtpExpiry(form.otpSecondsLeft)}
+              </bdi>
             </p>
           ) : null}
           <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-start">
             <OtpInput
-              label="SMS verification code"
+              label={copy.smsCode}
               surface="glass"
               value={form.otp}
               onChange={form.setOtp}
+              language={language}
               disabled={form.isSubmitting || form.isSendingOtp}
               className="min-w-0 flex-1 [&_legend]:sr-only"
             />
@@ -214,41 +241,47 @@ export function ResetPasswordForm({
                 form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha || !form.captcha
               }
             >
-              {form.isSendingOtp ? 'Sending…' : 'Send SMS'}
+              {form.isSendingOtp ? copy.sending : copy.sendSms}
             </button>
           </div>
           {form.errors.otp ? (
             <p className="text-xs text-danger-foreground" role="alert">
-              {form.errors.otp}
+              {localizeAuthMessage(form.errors.otp, language)}
             </p>
           ) : null}
         </div>
 
         <PasswordInput
-          label="New password"
+          label={copy.newPassword}
           surface="glass"
           density="auth"
           name="password"
           value={form.password}
           onChange={(event) => form.setPassword(event.target.value)}
-          placeholder="Enter your new password"
+          placeholder={copy.newPasswordPlaceholder}
           autoComplete="new-password"
-          {...(form.errors.password ? { error: form.errors.password } : {})}
+          dir={language === 'fa' && !form.password ? 'rtl' : 'ltr'}
+          {...(form.errors.password
+            ? { error: localizeAuthMessage(form.errors.password, language) }
+            : {})}
           disabled={form.isSubmitting || form.isSendingOtp}
           leading={<LockIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
         />
 
         <PasswordInput
-          label="Confirm new password"
+          label={copy.confirmNewPasswordLabel}
           surface="glass"
           density="auth"
           name="passwordConfirm"
           value={form.passwordConfirm}
           onChange={(event) => form.setPasswordConfirm(event.target.value)}
-          placeholder="Confirm your new password"
+          placeholder={copy.confirmNewPasswordPlaceholder}
           autoComplete="new-password"
-          {...(form.errors.passwordConfirm ? { error: form.errors.passwordConfirm } : {})}
+          dir={language === 'fa' && !form.passwordConfirm ? 'rtl' : 'ltr'}
+          {...(form.errors.passwordConfirm
+            ? { error: localizeAuthMessage(form.errors.passwordConfirm, language) }
+            : {})}
           disabled={form.isSubmitting || form.isSendingOtp}
           leading={<RefreshIcon className="size-4 text-text-muted" />}
           containerClassName={fieldLabelClass}
@@ -259,10 +292,12 @@ export function ResetPasswordForm({
           variant="primary"
           size="auth"
           loading={form.isSubmitting}
-          trailingIcon={<ArrowRightIcon className="size-4" />}
+          trailingIcon={
+            <ArrowRightIcon className={cn('size-4', language === 'fa' && 'rotate-180')} />
+          }
           className="mt-1 max-w-none"
         >
-          Reset password
+          {copy.resetPassword}
         </Button>
       </form>
 
@@ -271,7 +306,7 @@ export function ResetPasswordForm({
           href="/login"
           className="font-semibold text-primary-foreground underline-offset-2 hover:underline"
         >
-          ← Return to KarBoard Login
+          {copy.returnToLogin}
         </a>
       </p>
     </section>
