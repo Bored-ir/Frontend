@@ -1,9 +1,12 @@
 import type { SVGProps } from 'react';
 
+import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
+import { authCopy } from '../../lib/auth-copy';
 
 type SignupHeroProps = {
   className?: string;
+  language?: Language;
 };
 
 type FeatureIconProps = SVGProps<SVGSVGElement>;
@@ -48,49 +51,34 @@ function ChartIcon(props: FeatureIconProps) {
   );
 }
 
-const FEATURES = [
-  {
-    title: 'Organize your work',
-    body: 'Turn ideas into clear plans and actionable tasks effortlessly.',
-    Icon: BoltIcon,
-  },
-  {
-    title: 'Keep your team aligned',
-    body: 'Share progress, set priorities, and stay in sync across workspaces.',
-    Icon: TeamIcon,
-  },
-  {
-    title: 'Deliver results faster',
-    body: 'Track milestones, reduce bottlenecks, and hit your target goals.',
-    Icon: ChartIcon,
-  },
-] as const;
+export function SignupHero({ className, language = 'en' }: SignupHeroProps) {
+  const copy = authCopy(language);
+  const features = [
+    { title: copy.featureOrganizeTitle, body: copy.featureOrganizeBody, Icon: BoltIcon },
+    { title: copy.featureAlignedTitle, body: copy.featureAlignedBody, Icon: TeamIcon },
+    { title: copy.featureDeliverTitle, body: copy.featureDeliverBody, Icon: ChartIcon },
+  ] as const;
 
-export function SignupHero({ className }: SignupHeroProps) {
   return (
     <div
       className={cn(
         'login-panel-enter flex w-full min-w-0 flex-col gap-6',
-        'text-center sm:gap-8 sm:text-start',
+        'text-center sm:gap-8 lg:text-start',
         className,
       )}
     >
-      <div className="mx-auto w-full max-w-xl space-y-3 sm:mx-0 sm:space-y-4 md:space-y-5">
-        <p className="inline-flex max-w-full items-center gap-2 rounded-full bg-primary-soft px-2.5 py-1 text-[0.62rem] font-semibold tracking-[0.06em] text-primary-foreground sm:px-3 sm:py-1.5 sm:text-[0.7rem] sm:tracking-[0.08em]">
-          <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-          <span className="truncate">PROJECT MANAGEMENT FOR MODERN TEAMS</span>
-        </p>
-        <h2 className="text-[1.85rem] font-bold leading-[1.12] tracking-tight text-text min-[400px]:text-3xl sm:text-4xl md:text-[2.75rem] lg:text-[3.1rem]">
-          Get started with <span className="text-primary">KarBoard</span>
+      <div className="mx-auto w-full max-w-xl space-y-3 sm:space-y-4 md:space-y-5 lg:mx-0 lg:pt-1">
+        <h2 className="max-w-full text-balance text-[1.65rem] font-bold leading-[1.2] tracking-tight text-text min-[400px]:text-[1.85rem] sm:text-4xl sm:leading-[1.15] md:text-[2.75rem] lg:text-[3rem]">
+          {copy.signupHeroLead} <span className="text-primary">{copy.brandName}</span>
+          {copy.signupHeroTrail}
         </h2>
-        <p className="mx-auto max-w-md text-sm leading-relaxed text-text-muted sm:mx-0 sm:text-base md:text-lg">
-          Plan, track, and deliver work with a modern project management platform built for teams
-          that move fast.
+        <p className="mx-auto max-w-md text-pretty text-sm leading-relaxed text-text-muted sm:text-base md:text-lg lg:mx-0 lg:max-w-xl">
+          {copy.signupHeroBody}
         </p>
       </div>
 
-      <ul className="mx-auto flex w-full max-w-xl flex-col gap-4 text-start sm:mx-0 sm:gap-5">
-        {FEATURES.map(({ title, body, Icon }) => (
+      <ul className="mx-auto flex w-full max-w-xl flex-col gap-4 text-start sm:gap-5 lg:mx-0">
+        {features.map(({ title, body, Icon }) => (
           <li key={title} className="flex gap-3 sm:gap-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/35 text-text sm:size-11">
               <Icon className="size-5" />

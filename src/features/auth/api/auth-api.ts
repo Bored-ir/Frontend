@@ -77,17 +77,26 @@ export function clearAuthTokens(): void {
   memoryRefreshToken = null;
 }
 
-/** Prefer same-origin `/captcha/...` so the Vite proxy can serve the image in local dev. */
+/**
+ * Prefer same-origin `/captcha/...` so the Vite proxy can serve the image in local
+ * development (API returns absolute `http://…/captcha/image/<key>/` URLs).
+ */
 export function toCaptchaImageUrl(imageUrl: string): string {
+  const trimmed = imageUrl.trim();
   try {
-    const parsed = new URL(imageUrl, window.location.origin);
+    const parsed = new URL(
+      trimmed,
+      typeof window !== 'undefined' ? window.location.origin : 'http://localhost',
+    );
     if (parsed.pathname.startsWith('/captcha/')) {
-      return `${parsed.pathname}${parsed.search}`;
+      // Drop host so mixed-content http:// API hosts never load in https pages;
+      // Vite proxies `/captcha` to the API in local development.
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch {
-    // Keep absolute URL if parsing fails.
+    // Fall through to https upgrade.
   }
-  return imageUrl.replace(/^http:\/\//i, 'https://');
+  return trimmed.replace(/^http:\/\//i, 'https://');
 }
 
 function toLoginUser(dto: LoginResponseDto, fallbackPhone: string): AuthUser {
@@ -177,27 +186,31 @@ export const authApi: AuthApi = {
   },
 
   async fetchCaptcha(): Promise<FetchCaptchaResult> {
+    const captchaUnavailable = 'Could not load captcha. Please try again.';
     try {
       const dto = await apiRequest<CaptchaResponseDto>('/api/accounts/captcha/', {
         method: 'GET',
       });
-      if (!dto.captcha_key || !dto.captcha_image) {
+      if (!dto?.captcha_key || !dto?.captcha_image) {
         return {
           ok: false,
           code: 'network',
-          message: 'Could not load captcha. Please try again.',
+          message: captchaUnavailable,
         };
       }
       return { ok: true, challenge: toChallenge(dto) };
     } catch (error) {
-      const mapped = mapHttpFailure(error, 'Could not load captcha. Please try again.');
-      if (mapped) {
-        return { ok: false, code: 'network', message: mapped.message };
+      if (error instanceof ApiHttpError && error.status === 0) {
+        return {
+          ok: false,
+          code: 'network',
+          message: 'Could not reach the server. Check your connection and try again.',
+        };
       }
       return {
         ok: false,
         code: 'network',
-        message: 'Could not load captcha. Please try again.',
+        message: captchaUnavailable,
       };
     }
   },
@@ -244,6 +257,25 @@ export const authApi: AuthApi = {
       });
       return { ok: true, user: toRegisterUser(dto) };
     } catch (error) {
+      if (error instanceof ApiHttpError && error.body) {
+        const field = firstFieldError(error.body, [
+          'password',
+          'confirm_password',
+          'otp',
+          'phone',
+        ] as const);
+        if (field) {
+          return {
+            ok: false,
+            code: 'invalid_input',
+            message: field.message,
+            field:
+              field.name === 'confirm_password'
+                ? 'confirmPassword'
+                : (field.name as 'password' | 'otp' | 'phone'),
+          };
+        }
+      }
       const mapped = mapHttpFailure(
         error,
         'Could not create your account. Check the details and try again.',
@@ -257,3 +289,17 @@ export const authApi: AuthApi = {
     }
   },
 };
+
+function firstFieldError(
+  body: Record<string, unknown>,
+  fields: readonly string[],
+): { name: string; message: string } | null {
+  for (const name of fields) {
+    const value = body[name];
+    if (typeof value === 'string' && value.trim()) return { name, message: value };
+    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) {
+      return { name, message: value[0] };
+    }
+  }
+  return null;
+}

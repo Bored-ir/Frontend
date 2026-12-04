@@ -51,6 +51,8 @@ export type RegisterFailure = {
   ok: false;
   code: 'invalid_input' | 'validation' | 'network';
   message: string;
+  /** When set, show the message on that field instead of the form toast. */
+  field?: 'password' | 'confirmPassword' | 'otp' | 'phone';
 };
 
 export type RegisterResult = RegisterSuccess | RegisterFailure;
@@ -101,9 +103,4 @@ export type SignupFormErrors = {
 };
 
 export type SignupFormStatus =
-  | 'idle'
-  | 'loading_captcha'
-  | 'submitting'
-  | 'sending_otp'
-  | 'success'
-  | 'error';
+  'idle' | 'loading_captcha' | 'submitting' | 'sending_otp' | 'success' | 'error';

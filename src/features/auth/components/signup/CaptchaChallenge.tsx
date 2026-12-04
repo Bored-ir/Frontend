@@ -23,13 +23,19 @@ function RefreshIcon(props: MiniIconProps) {
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <path d="M18 3v5h-5M6 21v-5h5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path
+        d="M18 3v5h-5M6 21v-5h5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 /**
- * One rounded field: captcha fills edge-to-edge, refresh sits inside on the right.
+ * Captcha image from the API with an in-field refresh control.
+ * Do not overlay decorative noise — it hides the real challenge text.
  */
 export function CaptchaChallenge({
   challenge,
@@ -52,7 +58,7 @@ export function CaptchaChallenge({
           src={challenge.captchaImageUrl}
           alt="Captcha challenge"
           className={cn(
-            'signup-captcha-image absolute inset-y-0 start-0 end-10 object-cover object-center',
+            'signup-captcha-image absolute inset-y-0 start-0 end-10 object-contain object-center',
             loading && 'opacity-50',
           )}
           draggable={false}
@@ -62,23 +68,6 @@ export function CaptchaChallenge({
           {loading ? 'Loading captcha…' : 'Captcha unavailable'}
         </span>
       )}
-
-      <span className="signup-captcha-noise" aria-hidden />
-      <svg
-        className="signup-captcha-scribbles"
-        viewBox="0 0 160 46"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path d="M2 14 C36 2, 70 36, 104 12 S148 8, 158 22" />
-        <path d="M4 32 C40 40, 68 6, 100 30 S140 42, 158 24" />
-        <path d="M8 22 H152" />
-        <circle cx="22" cy="10" r="1.3" />
-        <circle cx="54" cy="34" r="1.1" />
-        <circle cx="88" cy="8" r="1.4" />
-        <circle cx="118" cy="30" r="1.2" />
-        <circle cx="142" cy="16" r="1.3" />
-      </svg>
 
       <button
         type="button"

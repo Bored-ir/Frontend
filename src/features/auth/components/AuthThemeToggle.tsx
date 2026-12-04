@@ -1,18 +1,27 @@
 import { cn } from '../../../shared/lib/cn';
+import type { Language } from '../../../shared/config/locale';
 import type { Theme } from '../../../shared/config/theme';
 import { MoonIcon, SunIcon } from '../../../shared/ui/primitives/icons';
+import { authCopy } from '../lib/auth-copy';
 
 type AuthThemeToggleProps = {
   theme: Theme;
   onToggle: () => void;
+  language?: Language;
   className?: string;
 };
 
 /**
  * Light/dark control for auth marketing pages. Uses kit tokens; does not change the UI kit.
  */
-export function AuthThemeToggle({ theme, onToggle, className }: AuthThemeToggleProps) {
-  const nextLabel = theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
+export function AuthThemeToggle({
+  theme,
+  onToggle,
+  language = 'en',
+  className,
+}: AuthThemeToggleProps) {
+  const copy = authCopy(language);
+  const nextLabel = theme === 'light' ? copy.switchToDark : copy.switchToLight;
 
   return (
     <button

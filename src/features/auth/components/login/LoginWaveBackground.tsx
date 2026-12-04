@@ -23,9 +23,8 @@ function WaveSlide({ imageSrc }: { imageSrc: string }) {
 }
 
 /**
- * Continuous RTL drift using two copies, but:
- * - a soft static base fills any transparency
- * - wide edge masks dissolve the join instead of a hard line
+ * Continuous drift using two copies.
+ * `dir="ltr"` keeps the track/animation stable under Persian page RTL.
  */
 export function LoginWaveBackground({
   className,
@@ -33,6 +32,7 @@ export function LoginWaveBackground({
 }: LoginWaveBackgroundProps) {
   return (
     <div
+      dir="ltr"
       className={cn('pointer-events-none absolute inset-0 overflow-hidden bg-bg', className)}
       aria-hidden
     >
@@ -44,7 +44,7 @@ export function LoginWaveBackground({
         width={1920}
         height={1080}
       />
-      <div className="login-wave-track absolute inset-y-0 start-0 flex h-full">
+      <div className="login-wave-track absolute inset-y-0 left-0 flex h-full">
         <WaveSlide imageSrc={imageSrc} />
         <WaveSlide imageSrc={imageSrc} />
       </div>
