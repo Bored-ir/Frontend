@@ -37,10 +37,12 @@ function renderAuthenticatedProfileApp(pathname: string, response: unknown) {
   );
 }
 
-test('renders the UI kit showcase for peer review', () => {
+test('renders the internal UI kit showcase in development', async () => {
   window.history.pushState({}, '', '/ui-kit');
   renderApp();
 
+  expect(screen.getByRole('status')).toHaveTextContent('Loading KarBoard…');
+  await screen.findByRole('heading', { level: 1, name: 'UI kit showcase' }, { timeout: 4_000 });
   const main = screen.getByRole('main');
   expect(within(main).getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
   expect(within(main).getByRole('heading', { name: '2. Buttons and variants' })).toBeVisible();

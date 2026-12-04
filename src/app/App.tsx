@@ -6,21 +6,40 @@ import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
-import { GlassKitDemoPage } from './pages/GlassKitDemoPage';
-import { UiKitDemoPage } from './pages/UiKitDemoPage';
-import { SprintBoardLoading } from './pages/SprintBoardLoading';
+import { useSession } from '../shared/api/session';
+import { AppLoading } from './layouts/AppLoading';
+import { ProfilePage } from '../features/profile/components/ProfilePage';
+import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
+
 const CatalogApp = lazy(() =>
   import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
 );
-import { ProfilePage } from '../features/profile/components/ProfilePage';
-import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
-import { HeaderPreviewPage } from './pages/header-preview/HeaderPreviewPage';
-
-const SidebarPreviewPage = lazy(() =>
-  import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
-    default: module.SidebarPreviewPage,
-  })),
-);
+const uiKitPreviews = import.meta.env.DEV
+  ? (() => {
+      const UiKitDemoPage = lazy(() =>
+        import('./pages/UiKitDemoPage').then((module) => ({ default: module.UiKitDemoPage })),
+      );
+      const GlassKitDemoPage = lazy(() =>
+        import('./pages/GlassKitDemoPage').then((module) => ({ default: module.GlassKitDemoPage })),
+      );
+      const HeaderPreviewPage = lazy(() =>
+        import('./pages/header-preview/HeaderPreviewPage').then((module) => ({
+          default: module.HeaderPreviewPage,
+        })),
+      );
+      const SidebarPreviewPage = lazy(() =>
+        import('./pages/sidebar-preview/SidebarPreviewPage').then((module) => ({
+          default: module.SidebarPreviewPage,
+        })),
+      );
+      return new Map([
+        ['/ui-kit', <UiKitDemoPage />],
+        ['/ui-kit-glass', <GlassKitDemoPage />],
+        ['/ui-kit-header', <HeaderPreviewPage />],
+        ['/ui-kit-sidebars', <SidebarPreviewPage />],
+      ]);
+    })()
+  : undefined;
 
 const SprintBoardPage = lazy(() =>
   import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
@@ -31,6 +50,7 @@ const SprintBoardPage = lazy(() =>
  */
 export function App() {
   const pathname = usePathname();
+  const session = useSession();
 
   useEffect(() => {
     if (pathname === '/' || pathname === '') {
@@ -50,14 +70,10 @@ export function App() {
     return <ResetPasswordPage />;
   }
 
-  if (pathname === '/ui-kit') {
-    return <UiKitDemoPage />;
-  }
-
   const sprintWorkspace = parseSprintWorkspacePath(pathname);
   if (pathname === '/sprint-board' || sprintWorkspace) {
     return (
-      <Suspense fallback={<SprintBoardLoading />}>
+      <Suspense fallback={<AppLoading board />}>
         <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
       </Suspense>
     );
@@ -72,47 +88,28 @@ export function App() {
     pathname === '/notifications'
   ) {
     return (
-      <Suspense
-        fallback={
-          <main role="status" className="p-6 text-text">
-            Loading…
-          </main>
-        }
-      >
+      <Suspense fallback={<AppLoading />}>
         <CatalogApp />
       </Suspense>
     );
   }
 
   if (pathname === '/profile') {
-    return <ProfilePage />;
+    return session.status === 'restoring' ? <AppLoading /> : <ProfilePage />;
   }
 
   const otherUserProfileMatch = pathname.match(/^\/users\/([^/]+)$/);
   if (otherUserProfileMatch?.[1]) {
-    return <OtherUserProfilePage userId={otherUserProfileMatch[1]} />;
-  }
-
-  if (pathname === '/ui-kit-glass') {
-    return <GlassKitDemoPage />;
-  }
-
-  if (pathname === '/ui-kit-header') {
-    return <HeaderPreviewPage />;
-  }
-
-  if (pathname === '/ui-kit-sidebars') {
-    return (
-      <Suspense
-        fallback={
-          <main className="p-6 text-text" role="status">
-            Loading sidebar designs…
-          </main>
-        }
-      >
-        <SidebarPreviewPage />
-      </Suspense>
+    return session.status === 'restoring' ? (
+      <AppLoading />
+    ) : (
+      <OtherUserProfilePage userId={otherUserProfileMatch[1]} />
     );
+  }
+
+  const uiKitPreview = uiKitPreviews?.get(pathname);
+  if (uiKitPreview) {
+    return <Suspense fallback={<AppLoading />}>{uiKitPreview}</Suspense>;
   }
 
   if (import.meta.env.DEV && pathname === '/dev/retrospective') {
@@ -138,10 +135,6 @@ export function App() {
         ,{' '}
         <a className="text-primary underline" href="/reset-password">
           /reset-password
-        </a>{' '}
-        or the UI kit at{' '}
-        <a className="text-primary underline" href="/ui-kit">
-          /ui-kit
         </a>
         .
       </p>

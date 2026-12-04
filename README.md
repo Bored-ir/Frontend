@@ -90,7 +90,7 @@ Use `./scripts/dev.ps1 -Port 5174` when a second local preview is needed. HMR st
 | `bun run test:unit`                       | Non-watch Vitest component and hygiene tests.                          |
 | `bun run test:e2e:install`                | Download pinned Chromium and video helper.                             |
 | `bun run build`                           | Typecheck, production build and removal of output reservation markers. |
-| `bun run test:e2e`                        | Desktop/mobile browser checks against the production build.            |
+| `bun run test:e2e`                        | Desktop/mobile product and internal UI kit browser checks.             |
 | `bun run preview`                         | Local `dist/` preview on port 4173.                                    |
 | `bun run check:hygiene`                   | Dependency records, markers, ignores and candidate/artifact checks.    |
 | `bun run check`                           | Format, lint, unit, build (including types), E2E and hygiene.          |
@@ -104,8 +104,9 @@ the default remains pinned Playwright Chromium. Build before running standalone 
 The [frontend CI workflow](.github/workflows/frontend.yml) runs these gates with pinned runtimes,
 default Chromium and mandatory candidate/history hygiene. Hosted execution and required-check
 activation remain pending human integration; see [CI details](docs/ci-requirements.md).
-The E2E wrapper owns and closes Vite preview directly under Bun, including failed runner exits.
-Use `bun run test:e2e` so this lifecycle is active; invoking Playwright directly starts no server.
+The E2E wrapper serves the production build on port 4173 and builds a temporary preview with the
+development galleries enabled on port 4174 for the internal UI kit suites. Use `bun run test:e2e`
+to run the suites with both servers.
 
 App render failures show a focused English/Persian recovery state with retry. External error
 reporting still requires an agreed provider and sanitized payload; see

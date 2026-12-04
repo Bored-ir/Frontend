@@ -1,5 +1,4 @@
 .sprint-board {
-  --board-nav-width: 13rem;
   --board-text-xs: 0.75rem;
   --board-text-sm: 0.875rem;
   --board-text-base: 1rem;
@@ -41,19 +40,9 @@
   transform: none;
 }
 .sprint-navigation-slot {
-  --navigation-size: var(--board-nav-width);
-  position: relative;
-  flex: 0 0 var(--navigation-size);
-  inline-size: var(--navigation-size);
-  min-inline-size: 0;
-  overflow: hidden;
   transition:
     flex-basis 280ms var(--board-ease),
     inline-size 280ms var(--board-ease);
-}
-.sprint-navigation-slot > aside {
-  inline-size: 100%;
-  block-size: 100%;
 }
 .sprint-navigation-slot[data-open='false'] {
   --navigation-size: 4.75rem;
@@ -88,11 +77,6 @@
   line-height: 1.65;
   margin-block: 0.5rem;
 }
-.sprint-prototype-note a {
-  font-size: var(--board-text-xs, 0.75rem);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .sprint-app-main {
   min-inline-size: 0;
   flex: 1;
@@ -104,9 +88,9 @@
 }
 @media (min-width: 768px) {
   .sprint-board[data-navigation-open='true'] .sprint-topbar {
-    /* The sidebar and its toggle share the same space as the home sidebar. */
+    /* Keep the header panel aligned as the sidebar width changes. */
     column-gap: calc(
-      var(--kb-app-sidebar-width) - var(--board-nav-width) - var(--spacing-icon-button)
+      var(--kb-desktop-header-offset) - var(--kb-navigation-width) - var(--spacing-icon-button)
     );
   }
 }
@@ -660,9 +644,6 @@
   display: none;
 }
 @media (min-width: 768px) and (max-width: 1100px) {
-  .sprint-board {
-    --board-nav-width: 12rem;
-  }
   .sprint-board-workspace {
     padding: 0.875rem;
   }
@@ -680,7 +661,6 @@
 }
 @media (max-width: 767px) {
   .sprint-board {
-    --board-nav-width: 12rem;
     block-size: auto;
     min-block-size: 100dvh;
     overflow: clip;

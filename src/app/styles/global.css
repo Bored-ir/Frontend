@@ -86,10 +86,6 @@
 }
 
 @layer base {
-  :root {
-    --kb-app-sidebar-width: 17.5rem;
-  }
-
   :root,
   [data-theme='light'] {
     /* Warm Stone — Light (design sheet) */

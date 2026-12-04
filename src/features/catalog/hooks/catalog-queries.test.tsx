@@ -90,6 +90,43 @@ test('successful creations invalidate account lists, home counts, recents and wo
   });
   expect(client.getQueryState([...prefix, 'workspace', 10, 'boards'])?.isInvalidated).toBe(true);
 });
+test('workspace creation refreshes the directory even when its first read is pending', async () => {
+  let finishOriginalRead: ((value: Response) => void) | undefined;
+  const created = { ...workspaceDetail, id: 12, name: 'Research Lab' };
+  let originalSignal: AbortSignal | null | undefined;
+  let reads = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return Response.json(created, { status: 201 });
+      reads++;
+      if (reads === 1) {
+        originalSignal = init?.signal;
+        return new Promise<Response>((resolve) => {
+          finishOriginalRead = resolve;
+        });
+      }
+      return Response.json([workspaceList, { ...created, board_count: 0 }]);
+    }),
+  );
+
+  const hook = renderHook(() => ({ list: useWorkspaces(), create: useCreateWorkspace() }), {
+    wrapper: Wrapper,
+  });
+  await waitFor(() => expect(reads).toBe(1));
+  try {
+    await act(async () => {
+      await hook.result.current.create.mutateAsync({ name: created.name });
+    });
+    expect(originalSignal?.aborted).toBe(true);
+  } finally {
+    await act(async () => finishOriginalRead?.(Response.json([workspaceList])));
+  }
+  await waitFor(() =>
+    expect(hook.result.current.list.data?.map((workspace) => workspace.id)).toEqual([10, 12]),
+  );
+});
+
 test('denied mutations are not retried and do not invalidate a successful list', async () => {
   const fetch = vi.fn(async () =>
     Response.json({ detail: 'Workspace owner required' }, { status: 403 }),

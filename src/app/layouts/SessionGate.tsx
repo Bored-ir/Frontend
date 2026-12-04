@@ -4,7 +4,9 @@ import { tr, type Language } from '../../shared/config/locale';
 import { navigate, useLocation } from '../../shared/hooks/usePathname';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 
-export function SessionGate({ language }: { language: Language }) {
+import { AppLoading } from './AppLoading';
+
+export function SessionGate({ language, board }: { language: Language; board?: boolean }) {
   const { status } = useSession();
   const location = useLocation();
   const loginUrl = `/login?returnTo=${encodeURIComponent(location)}`;
@@ -15,16 +17,11 @@ export function SessionGate({ language }: { language: Language }) {
 
   if (status !== 'expired') {
     return (
-      <main
-        role="status"
-        lang={language}
-        dir={language === 'fa' ? 'rtl' : 'ltr'}
-        className="mx-auto max-w-lg px-6 py-20 text-text"
-      >
-        {status === 'signing-out'
-          ? tr(language, 'Signing out…', 'در حال خروج…')
-          : tr(language, 'Checking your session…', 'در حال بررسی نشست شما…')}
-      </main>
+      <AppLoading
+        language={language}
+        board={board ?? false}
+        signingOut={status === 'signing-out'}
+      />
     );
   }
 

@@ -723,13 +723,13 @@ also require browser system libraries; provision those through the documented
 supported machine/image. This scaffold does not silently install OS packages or change servers.
 
 `bun run check` runs format → lint → unit/tooling tests → build (which owns strict type checking) →
-production E2E → hygiene, stopping on the first failure. Build and type checking execute once each.
+browser E2E → hygiene, stopping on the first failure. The production build owns its type check.
 Run `bun run check:hygiene` separately if an earlier aggregate stage fails. Standalone
-`bun run test:e2e` requires a current `dist/`; it never quietly rebuilds or substitutes a mock server.
-The Bun wrapper starts Vite preview directly on 127.0.0.1:4173, rejects an occupied port and closes
-it in `finally` after success/failure. SIGINT/SIGTERM abort the owned runner before cleanup. Use
-`bun run test:e2e`; the bare Playwright CLI no longer starts preview. This avoids Windows shell-tree
-termination and accidental validation of a stale app.
+`bun run test:e2e` requires a current `dist/` for the product browser suites.
+The Bun wrapper serves production preview on 127.0.0.1:4173 and a temporary build with the internal
+UI kit galleries enabled on 127.0.0.1:4174. It rejects occupied ports, closes both servers, and
+removes the temporary gallery build when Playwright finishes. SIGINT and SIGTERM abort the runner
+before cleanup. Use `bun run test:e2e` to start both servers with the test suite.
 
 Individual commands are listed in the root README. Initial browser/package provisioning and an
 advisory check need network access. After provisioning, the shell and its tests use local services
