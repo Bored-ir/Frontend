@@ -1,0 +1,29 @@
+[Unit]
+Description=KarBoard Frontend Automatic GitHub Deployment
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=fpna
+Group=fpna
+WorkingDirectory=/home/fpna/KarBoard/Frontend
+EnvironmentFile=/etc/karboard/frontend-cd.env
+Environment=GITHUB_REPOSITORY=Bored-ir/Frontend
+Environment=DEPLOY_BRANCH=develop
+Environment=DEPLOY_WORKFLOW_FILE=frontend.yml
+Environment=POLL_INTERVAL=300
+Environment=STATE_DIR=/var/lib/karboard-frontend-cd
+StateDirectory=karboard-frontend-cd
+StateDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/bash /home/fpna/KarBoard/Frontend/deploy/poll-deploy.sh
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
