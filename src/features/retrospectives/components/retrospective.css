@@ -388,6 +388,24 @@
   block-size: 0.875rem;
 }
 
+.retro-review-action__icon {
+  color: #fff;
+  stroke: #fff;
+}
+
+[data-theme='dark'] .retro-review-action__icon {
+  color: #000;
+  stroke: #000;
+}
+
+[data-theme='dark'] .retro-review-action:first-child {
+  background: #22c55e;
+}
+
+[data-theme='dark'] .retro-review-action:last-child {
+  background: #dc2626;
+}
+
 .retro-visibility-action[aria-pressed='true'] {
   color: var(--kb-primary);
 }

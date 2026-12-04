@@ -133,6 +133,39 @@ describe('Retrospective reaction users', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('outlines inactive reactions and fills the selected Like or Dislike icon', () => {
+    renderCard({ ...sampleCard, reactions: {} });
+    const like = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
+    const dislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+
+    expect(like).toHaveAttribute('fill', 'none');
+    expect(like).toHaveAttribute('stroke', 'currentColor');
+    expect(dislike).toHaveAttribute('fill', 'none');
+    expect(dislike).toHaveAttribute('stroke', 'currentColor');
+    expect(dislike?.querySelector('path')?.getAttribute('d')).toBe(
+      like?.querySelector('path')?.getAttribute('d'),
+    );
+    expect(dislike?.querySelector('path')).toHaveAttribute('transform', 'rotate(180 12 12)');
+
+    cleanup();
+    renderCard({ ...sampleCard, reactions: { owner: 'like' } });
+    const selectedLike = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
+    const inactiveDislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+
+    expect(selectedLike).toHaveAttribute('fill', 'currentColor');
+    expect(selectedLike).toHaveAttribute('stroke', 'currentColor');
+    expect(inactiveDislike).toHaveAttribute('fill', 'none');
+
+    cleanup();
+    renderCard({ ...sampleCard, reactions: { owner: 'dislike' } });
+    const inactiveLike = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
+    const selectedDislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+
+    expect(inactiveLike).toHaveAttribute('fill', 'none');
+    expect(selectedDislike).toHaveAttribute('fill', 'currentColor');
+    expect(selectedDislike).toHaveAttribute('stroke', 'currentColor');
+  });
+
   it('renders moderation only for an Owner and keeps pending and rejected entries hidden from Developers', () => {
     const pending = { ...sampleCard, approval: 'pending' as const, visibleToDevelopers: false };
     const onApproval = vi.fn();
