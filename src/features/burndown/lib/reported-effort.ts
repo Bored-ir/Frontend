@@ -1,4 +1,4 @@
-import { formatDateOnly, type Language } from '../../../shared/config/locale';
+import { formatDateOnly, tr, type Language } from '../../../shared/config/locale';
 import type { BurndownObservation } from '../../../shared/ui/charts/BurndownChart';
 import type {
   Burndown,
@@ -10,7 +10,7 @@ import { normalizeDigits } from '../../../shared/lib/normalize-digits';
 import type { DailyEffortForm } from '../types/burndown';
 
 export function reportedEffort(
-  sprint: Burndown['sprint'],
+  sprint: Pick<Burndown['sprint'], 'start_date' | 'end_date'>,
   entries: BurndownReport[],
   filters: BurndownFilters,
   language: Language,
@@ -30,6 +30,13 @@ export function reportedEffort(
   const to =
     filters.date_to && filters.date_to < sprint.end_date ? filters.date_to : sprint.end_date;
   const observations: BurndownObservation[] = [];
+  const sprintStart = Date.parse(`${sprint.start_date}T00:00:00Z`);
+  const dayNumber = new Intl.NumberFormat(language);
+  const shortDate = new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian' : 'en', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
   const day = new Date(`${from}T00:00:00Z`);
   const end = new Date(`${to}T00:00:00Z`);
   for (; day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
@@ -38,6 +45,7 @@ export function reportedEffort(
     observations.push({
       id,
       label: formatDateOnly(id, language),
+      axisLabel: `${tr(language, 'Day', 'روز')} ${dayNumber.format(1 + (day.getTime() - sprintStart) / 86_400_000)} · ${shortDate.format(day)}`,
       ideal: null,
       actual: values?.actual ?? null,
       estimated: values?.estimated ?? null,

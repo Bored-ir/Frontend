@@ -7,8 +7,16 @@ import {
   type BurndownAccess,
   type BurndownReport,
 } from '../../src/features/burndown/api/burndown-schemas';
+import { testStatus } from '../../src/features/boards/api/board-test-fixtures';
 
 export const months = { start: '2026-11-21', today: '2026-11-25', end: '2026-11-28' };
+const defaultPeriod = {
+  start_date: months.start,
+  end_date: months.end,
+  start_at: `${months.start}T00:00:00Z`,
+  end_at: '2026-11-29T00:00:00Z',
+  duration_days: 8,
+};
 const members = [
   { id: 1, display_name: 'Board owner' },
   { id: 700, display_name: 'Unassigned member' },
@@ -44,6 +52,8 @@ export async function installBurndownMocks(page: Page, catalog: { access: string
     access: new Map<number, BurndownAccess>(),
     readFailures: new Map<number, number>(),
     delays: new Map<number, Promise<void>>(),
+    periods: new Map<number, typeof defaultPeriod>(),
+    currentSprint: 3,
     badResponse: false,
     deniedExport: false,
     expireNext: false,
@@ -54,6 +64,27 @@ export async function installBurndownMocks(page: Page, catalog: { access: string
   };
   const admin = account === 1 || account === 701;
   let id = 100;
+  await page.route('**/api/boards/21/status/**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const sprint = Number(query.get('sprint_number') ?? state.currentSprint);
+    const period = state.periods.get(sprint) ?? defaultPeriod;
+    return route.fulfill({
+      json: {
+        ...testStatus,
+        board_id: 21,
+        sprint_number: sprint,
+        calculated_current_sprint_number: state.currentSprint,
+        sprint_start_at: period.start_at,
+        sprint_duration_days: period.duration_days,
+        sprint_day:
+          sprint === state.currentSprint
+            ? 5
+            : sprint > state.currentSprint
+              ? 0
+              : period.duration_days,
+      },
+    });
+  });
   await page.route('**/api/burndown/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -81,6 +112,7 @@ export async function installBurndownMocks(page: Page, catalog: { access: string
 
     const sprint = Number(query.sprint_number);
     expect(Number.isSafeInteger(sprint) && sprint > 0).toBe(true);
+    const period = state.periods.get(sprint) ?? defaultPeriod;
     const access = state.access.get(sprint) ?? 'editable';
     const canEdit = admin || access === 'editable';
     if (!admin && access === 'disabled') return denied();
@@ -95,7 +127,9 @@ export async function installBurndownMocks(page: Page, catalog: { access: string
         return respond({ description: ['Please try again.'] }, 400);
       }
       const payload = reportInput.parse(body);
-      expect(payload.report_date >= months.start && payload.report_date <= months.end).toBe(true);
+      expect(
+        payload.report_date >= period.start_date && payload.report_date <= period.end_date,
+      ).toBe(true);
       const previous = rows.find(
         (row) => row.member_id === account && row.report_date === payload.report_date,
       );
@@ -142,15 +176,11 @@ export async function installBurndownMocks(page: Page, catalog: { access: string
         can_edit: canEdit,
         access_state: access,
         today: state.serverToday,
-        day_number: state.serverToday < months.start ? 0 : 5,
+        day_number: state.serverToday < period.start_date ? 0 : 5,
         sprint: {
           number: sprint,
-          is_current: sprint === 3,
-          start_date: months.start,
-          end_date: months.end,
-          start_at: months.start + 'T00:00:00+03:30',
-          end_at: '2026-11-29T00:00:00+03:30',
-          duration_days: 8,
+          is_current: sprint === state.currentSprint,
+          ...period,
         },
         summary: {
           total_cards: 8,

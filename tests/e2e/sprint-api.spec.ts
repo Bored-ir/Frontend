@@ -30,6 +30,7 @@ function holdResponse() {
 
 type MockOptions = {
   failCreate?: boolean;
+  failDelete?: boolean;
   rejectReorder?: boolean;
   allowRefresh?: boolean;
   status?: number;
@@ -39,6 +40,8 @@ type MockOptions = {
   sprintStatus?: Partial<typeof testStatus>;
   cards?: typeof testList.cards;
   positions?: number[];
+  accountId?: number;
+  rosterUnavailable?: boolean;
 };
 async function mockBoard(page: Page, options: MockOptions = {}) {
   const board = { ...testBoard, description: options.description ?? testBoard.description };
@@ -52,7 +55,9 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
   }));
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   let failCreate = options.failCreate ?? false;
-  await installCatalogMocks(page);
+  let failDelete = options.failDelete ?? false;
+  const accountId = options.accountId ?? (options.viewOnly ? 700 : board.owner);
+  await installCatalogMocks(page, accountId);
   await loginToCatalog(page, '/workspaces');
   if (!options.allowRefresh)
     await page.route('**/api/accounts/refresh/', (route) =>
@@ -113,7 +118,11 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       return;
     }
     if (url.pathname.endsWith('/members/')) {
-      await route.fulfill({ json: testMembers });
+      await route.fulfill(
+        options.rosterUnavailable
+          ? { status: 403, json: { detail: 'Roster unavailable' } }
+          : { json: testMembers },
+      );
       return;
     }
     if (url.pathname.endsWith('/comments/') || url.pathname.endsWith('/attachments/')) {
@@ -184,6 +193,11 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
     if (match) {
       const id = Number(match[1]);
       if (method === 'DELETE') {
+        if (failDelete) {
+          failDelete = false;
+          await route.fulfill({ status: 403, json: { detail: 'Delete denied' } });
+          return;
+        }
         lists = lists.filter((l) => l.id !== id);
         await route.fulfill({ status: 204 });
         return;
@@ -260,8 +274,8 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   const header = page.locator('.sprint-board-heading');
   await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
   await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
-  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 12.*26, 2026/);
-  await expect(header.locator('time')).toHaveText('Nov 12, 2026, 12:15 AM');
+  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 11.*24, 2026/);
+  await expect(header.locator('time')).toHaveText('Nov 11, 2026, 8:45 PM');
   await expect(header.locator('time')).toHaveAttribute(
     'datetime',
     testStatus.sprint_start_at ?? '',
@@ -287,7 +301,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   if (!isMobile) {
     await expect(
       page.locator('.sprint-sidebar').getByRole('button', {
-        name: 'Select sprint · API board · Sprint 3',
+        name: 'Select sprint · API board · Sprint 3 · Current sprint',
         exact: true,
       }),
     ).toBeVisible();
@@ -468,7 +482,7 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
   page,
   isMobile,
 }) => {
-  const requests = await mockBoard(page, { failCreate: true });
+  const requests = await mockBoard(page, { failCreate: true, failDelete: true });
   await navigateToBoard(page, '/sprint-board?board=42');
   await page.locator('.sprint-add-list').click();
   const dialog = page.getByRole('dialog', { name: 'Add list', exact: true });
@@ -510,14 +524,53 @@ test('mocked API list create preserves failed draft, then rename, reorder and co
   await expect(confirm).toContainText('All cards');
   expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
   await confirm.getByRole('button', { name: 'Delete list and cards', exact: true }).click();
+  await expect(confirm.getByRole('alert')).toBeVisible();
+  await expect(page.locator('[data-column-id="8"]')).toHaveCount(1);
+  await confirm.getByRole('button', { name: 'Delete list and cards', exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(page.locator('[data-column-id="8"]')).toHaveCount(0);
-  expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(1);
+  expect(requests.filter((r) => r.method === 'DELETE').map(({ path }) => path)).toEqual([
+    '/api/boards/42/lists/8/',
+    '/api/boards/42/lists/8/',
+  ]);
+  expect(requests.slice(requests.findLastIndex((r) => r.method === 'DELETE') + 1)).toContainEqual({
+    method: 'GET',
+    path: '/api/boards/42/lists/',
+    body: null,
+  });
   expect(requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
     { name: 'Release' },
     { name: 'Release' },
   ]);
 });
+
+for (const { name, accountId, rosterUnavailable } of [
+  { name: 'owner without a roster result', accountId: testBoard.owner, rosterUnavailable: true },
+  { name: 'ADMIN with a view-only dashboard label', accountId: 701, rosterUnavailable: false },
+]) {
+  test(`mocked ${name} creates and deletes the first list on an empty board`, async ({ page }) => {
+    const requests = await mockBoard(page, {
+      viewOnly: true,
+      empty: true,
+      accountId,
+      rosterUnavailable,
+    });
+    await navigateToBoard(page, '/boards/42?sprint=3');
+    await expect(page.getByText('This board has no lists.')).toBeVisible();
+    await page.locator('.sprint-add-list').click();
+    const dialog = page.getByRole('dialog', { name: 'Add list', exact: true });
+    await dialog.getByLabel('List name').fill('First list');
+    await dialog.getByRole('button', { name: 'Add list', exact: true }).click();
+    const actions = page.getByRole('button', { name: 'First list actions' });
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Delete list', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete list and cards', exact: true }).click();
+    await expect(page.getByText('This board has no lists.')).toBeVisible();
+    await expect(actions).toHaveCount(0);
+    const listReads = requests.filter(({ path }) => path === '/api/boards/42/lists/');
+    expect(listReads.map(({ method }) => method)).toEqual(['GET', 'POST', 'GET', 'GET']);
+  });
+}
 
 test('mocked API pointer reorder moves a sparse list to the first index and survives reload', async ({
   page,
@@ -659,7 +712,7 @@ test('mocked empty board and Persian RTL render without fabricated columns or pr
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const header = page.locator('.sprint-board-heading');
-  await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۸:۴۸');
+  await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۵:۱۸');
   await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -870,6 +923,10 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await navigateToBoard(page, '/sprint-board?board=42');
   const task = page.getByRole('button', { name: 'Server task', exact: true });
   await task.waitFor();
+  await expect(page.getByRole('button', { name: 'Add list', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'In progress actions', exact: true })).toHaveCount(
+    0,
+  );
   const create = page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create');
   await expect(create).toBeDisabled();
   await create.click({ force: true });

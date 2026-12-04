@@ -75,6 +75,13 @@ additive response fields are ignored and unsupported write fields rejected.
 | DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                           |
 | GET    | `/api/boards/workspaces/{workspace_id}/`  | Actual workspace name; ID from board metadata                                                        |
 
+`KarBoard API (7).yaml` restricts list creation (`201`) and deletion (`204`) to the board owner or
+a roster member with role `admin`. The frontend checks the authenticated account against `Board.owner`
+and the board roster. The owner can manage an empty board and retains access when the roster
+is unavailable. An `observer` or a viewer without board membership cannot manage lists. The server
+authorizes every write. A rejected create preserves the draft. A rejected delete leaves the list
+visible. A `403` on either action refreshes the roster.
+
 List names/colors/order carry no completion semantics. List creates and renames update matching
 cache fields while retaining each filtered card subset, then refetch the board. Pointer, keyboard
 and menu moves PATCH the moved list with `{"position": destinationIndex}`, using the zero-based
@@ -390,9 +397,15 @@ lists, filters, status and workspace adapters. `/sprint-board?board=<id>` remain
 point. The board path takes precedence over legacy query IDs and cannot enable demo fixtures.
 
 The Sprint Workspace uses `?sprint=N` for the board, retrospective and burndown routes. The Kanban
-filters the lists response by each card's `sprint_number`. The board status request passes the
-selected sprint explicitly. The Retrospective and Burndown routes use the selected positive sprint
-and the authenticated board. The standalone development previews use local fixtures.
+filters the lists response by each card's `sprint_number`. All three pages use the board status
+endpoint for the selected sprint and prefer its calculated current sprint. Board metadata supplies
+the default if status is unavailable. The backend calculates the selected start from the fixed
+Sprint 1 `sprint_started_at` plus `(N - 1) * sprint_duration_days`. The frontend converts the
+selected start timestamp to a UTC calendar day and adds `duration - 1` calendar days for the
+inclusive end. The exclusive next-sprint boundary previously displayed in Kanban was one day later.
+The standalone development previews use local fixtures.
+[Board status calculation](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/boards/services/board_list_service.py#L294-L367)
+[Burndown reporting period](https://github.com/Bored-ir/Backend/blob/86cb447a4ab9ec30702b44a3f170ff0b86faba0d/burndown/services/burndown_service.py#L24-L42)
 
 The Activity Logs route loads all activity for its board in pages of 50. The workspace overview
 keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
@@ -455,8 +468,8 @@ concurrency verification remain pending. The report pages have separate owner-ro
 
 ## Sprint Retrospective and Burndown
 
-These routes use `KarBoard API (6).yaml` (SHA-256
-`250d606fd5c1c895af8ba6d3aa464bbbb0ffd802c813a351a18a29cf28e96413`),
+These routes use `KarBoard API (7).yaml` (SHA-256
+`6b3310839c985e2f2e7a92881bf8e9937f7ae1d1839cc4134ced02d882bd0fcd`),
 `retrospectives-api.md`, and pages 2–9 of the Burndown API guide. Browser fixtures derived from
 the guides cover the frontend contract. On 2026-12-02, the production frontend build exercised
 owner workflows on the authorized test backend with a disposable workspace, board and sprint.
@@ -469,6 +482,10 @@ by the member filter. The editor verifies the account in the sprint members arra
 a write. Activity Logs retain their existing dashboard policy.
 
 ### Retrospective
+
+The header shows the selected sprint range and preserves a saved retrospective `sprint_date` when
+it differs from the range start. The settings form displays the saved value. Creation sends the
+selected sprint number and omits an unset date so the backend can calculate its default.
 
 | Method | Path under `/api/retrospectives/`     | Contract                                                                                                                                                   |
 | ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -519,6 +536,11 @@ and omission preserves the saved field. Server date-only fields retain their cal
 including inclusive sprint bounds, and `day_number` can be zero. Access changes affect only the
 selected sprint. Report authoring follows `can_edit`, which may remain true for admins when access
 is `disabled` or `view_only`.
+
+The date filter limits choices to the report's inclusive sprint period. The chart and header
+use the shared board status dates when available. If status is unavailable, Burndown uses the
+report's date-only bounds. If both responses are available and their bounds disagree, the chart
+shows an error and the contribution log and CSV remain available.
 
 The live owner smoke confirmed the sprint read (`200`), report creation (`201`), same-day update
 (`200`), numeric and description clearing, and owner reads and writes after setting access to

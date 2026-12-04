@@ -7,6 +7,7 @@ import { Button } from '../primitives/Button';
 export type BurndownObservation = {
   id: string;
   label: string;
+  axisLabel?: string;
   ideal: number | null;
   actual: number | null;
   estimated?: number | null;
@@ -107,6 +108,8 @@ export function BurndownChart({
   labels: labelOverrides,
 }: BurndownChartProps) {
   const titleId = useId();
+  const tableId = useId();
+  const [tableOpen, setTableOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const inspectors = useRef<HTMLDivElement>(null);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -118,6 +121,13 @@ export function BurndownChart({
     ? ['ideal', 'actual', 'estimated']
     : ['ideal', 'actual'];
   const series = configuredSeries ?? defaultSeries;
+  const tableInHeader = compactInteraction && Boolean(configuredSeries);
+  const seriesColor = (key: BurndownSeries) =>
+    configuredSeries
+      ? key === 'estimated'
+        ? 'var(--kb-chart-estimate, currentColor)'
+        : 'currentColor'
+      : (seriesStyles[key].color ?? 'currentColor');
   const columns: ('observation' | BurndownSeries)[] = ['observation', ...series];
   const observationValues = (point: BurndownObservation | undefined) =>
     series.map((key) => labels[key] + ' ' + format(point?.[key])).join(' · ');
@@ -125,6 +135,7 @@ export function BurndownChart({
     observations.find((point) => point.id === selected) ??
     (compactInteraction && !configuredSeries ? undefined : observations[0]);
   const tooltipPoint = observations.find((point) => point.id === selected);
+  const axisLabel = (point: BurndownObservation | undefined) => point?.axisLabel ?? point?.label;
   const highlighted = compactInteraction ? tooltipPoint : active;
   const format = (value: number | null | undefined) =>
     valid(value) ? number.format(value) : labels.missing;
@@ -172,6 +183,45 @@ export function BurndownChart({
     if (run.length) result.push(run);
     return result;
   }
+  function renderTable() {
+    return (
+      <div id={tableId} className="mt-3 overflow-x-auto">
+        <table className="w-full text-start text-xs">
+          <caption className="sr-only">
+            {title} ({unit})
+          </caption>
+          <thead>
+            <tr>
+              {columns.map((key) => (
+                <th
+                  key={key}
+                  scope="col"
+                  className="border-b border-border px-2 py-2 text-start font-medium"
+                >
+                  {labels[key]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {observations.map((point) => (
+              <tr key={point.id}>
+                <th scope="row" className="border-b border-border px-2 py-2 text-start font-medium">
+                  {point.label}
+                </th>
+                {series.map((key) => (
+                  <td key={key} className="border-b border-border px-2 py-2">
+                    {format(point[key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
   return (
     <figure
       aria-labelledby={titleId}
@@ -182,9 +232,23 @@ export function BurndownChart({
       )}
     >
       <figcaption>
-        <h3 id={titleId} className="font-semibold text-text">
-          {title}
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h3 id={titleId} className="font-semibold text-text">
+            {title}
+          </h3>
+          {tableInHeader && observations.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-primary-foreground"
+              aria-expanded={tableOpen}
+              aria-controls={tableOpen ? tableId : undefined}
+              onClick={() => setTableOpen(!tableOpen)}
+            >
+              {labels.table}
+            </Button>
+          )}
+        </div>
         {description ? <p className="mt-1 text-sm text-text-muted">{description}</p> : null}
       </figcaption>
       {data.state === 'loading' ? (
@@ -231,9 +295,7 @@ export function BurndownChart({
                       y2="4"
                       strokeWidth="2"
                       strokeDasharray={seriesStyles[key].dash}
-                      stroke={
-                        (configuredSeries ? undefined : seriesStyles[key].color) ?? 'currentColor'
-                      }
+                      stroke={seriesColor(key)}
                     />
                   </svg>
                   {labels[key]}
@@ -305,16 +367,7 @@ export function BurndownChart({
                     );
                   })}
                   {series.map((key) => (
-                    <g
-                      key={key}
-                      data-series={key}
-                      className={seriesStyles[key].className}
-                      style={
-                        !configuredSeries && seriesStyles[key].color
-                          ? { color: seriesStyles[key].color }
-                          : undefined
-                      }
-                    >
+                    <g key={key} data-series={key} className={seriesStyles[key].className}>
                       {segments(key).map((segment, index) => (
                         <polyline
                           key={index}
@@ -322,7 +375,7 @@ export function BurndownChart({
                           fill="none"
                           strokeWidth="2"
                           strokeDasharray={seriesStyles[key].dash}
-                          stroke="currentColor"
+                          stroke={seriesColor(key)}
                           vectorEffect="non-scaling-stroke"
                         />
                       ))}
@@ -336,7 +389,7 @@ export function BurndownChart({
                             y2={y(point[key])}
                             strokeWidth="6"
                             strokeLinecap="round"
-                            stroke="currentColor"
+                            stroke={seriesColor(key)}
                             vectorEffect="non-scaling-stroke"
                             onPointerEnter={() => setSelected(point.id)}
                           />
@@ -431,11 +484,11 @@ export function BurndownChart({
                   aria-hidden="true"
                   className="mt-2 flex justify-between gap-2 text-xs text-text-muted"
                 >
-                  <bdi>{observations[0]?.label}</bdi>
+                  <bdi>{axisLabel(observations[0])}</bdi>
                   {observations.length > 2 ? (
-                    <bdi>{observations[Math.floor((observations.length - 1) / 2)]?.label}</bdi>
+                    <bdi>{axisLabel(observations[Math.floor((observations.length - 1) / 2)])}</bdi>
                   ) : null}
-                  <bdi>{observations.length > 1 ? observations.at(-1)?.label : ''}</bdi>
+                  <bdi>{observations.length > 1 ? axisLabel(observations.at(-1)) : ''}</bdi>
                 </div>
               </div>
             </div>
@@ -490,48 +543,13 @@ export function BurndownChart({
               </p>
             </>
           ) : null}
-          {(!compactInteraction || configuredSeries) && (
+          {tableInHeader && tableOpen && renderTable()}
+          {!compactInteraction && (
             <details className="text-sm text-text-muted">
               <summary className="w-fit cursor-pointer rounded-control py-1 text-primary-foreground focus-visible:shadow-focus">
                 {labels.table}
               </summary>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-start text-xs">
-                  <caption className="sr-only">
-                    {title} ({unit})
-                  </caption>
-                  <thead>
-                    <tr>
-                      {columns.map((key) => (
-                        <th
-                          key={key}
-                          scope="col"
-                          className="border-b border-border px-2 py-2 text-start font-medium"
-                        >
-                          {labels[key]}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {observations.map((point) => (
-                      <tr key={point.id}>
-                        <th
-                          scope="row"
-                          className="border-b border-border px-2 py-2 text-start font-medium"
-                        >
-                          {point.label}
-                        </th>
-                        {series.map((key) => (
-                          <td key={key} className="border-b border-border px-2 py-2">
-                            {format(point[key])}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              {renderTable()}
             </details>
           )}
         </>
