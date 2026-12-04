@@ -58,24 +58,14 @@ export function useBoard(id: number, enabled = true) {
   }, [client, revision, query.dataUpdatedAt]);
   return query;
 }
-export function useBoardMembers(id: number, enabled = true) {
-  const session = useApiSession();
-  return useQuery({
-    queryKey: [...boardKeys.detail(session.scope, id), 'members'],
-    queryFn: ({ signal }) => boardApi.members(id, signal),
-    enabled: enabled && Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
-    // Keep prior members only for the same board/account; never reuse another board's roster.
-    placeholderData: (previous, query) =>
-      query?.queryKey[1] === session.scope && query.queryKey[2] === id ? previous : undefined,
-    meta: { private: true },
-  });
-}
-export function useBoardStatus(id: number, sprintNumber?: number) {
+export const useBoardMembers = (id: number, enabled = true) =>
+  useBoardQuery(id, 'members', boardApi.members, enabled);
+export function useBoardStatus(id: number, sprintNumber?: number, enabled = true) {
   const session = useApiSession();
   return useQuery({
     queryKey: [...boardKeys.detail(session.scope, id), 'status', sprintNumber],
     queryFn: ({ signal }) => boardApi.status(id, signal, sprintNumber),
-    enabled: Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
+    enabled: enabled && Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
     meta: { private: true },
   });
 }
@@ -130,8 +120,9 @@ export function useListMutations(boardId: number) {
   const update = useMutation({
     mutationFn: ({ listId, changes }: { listId: number; changes: UpdateListDto }) =>
       boardApi.updateList(boardId, listId, changes),
-    onSuccess: async (list) => {
-      reconcileList(list);
+    onSuccess: async (list, { changes }) => {
+      // A move can renumber every list. Only the board query returns their full order.
+      if (changes.position === undefined) reconcileList(list);
       await reconcile();
     },
   });

@@ -1,28 +1,418 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useSyncExternalStore } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { apiRequest } from '../../../shared/api/http';
-import { privateKey, useSession } from '../../../shared/api/session';
+import { getApiBaseUrl } from '../../../shared/config/env';
+import {
+  ApiError,
+  apiRequest,
+  messageFromApiBody,
+  type ApiErrorBody,
+} from '../../../shared/api/http';
+import { getAccessToken, getSession, privateKey, useSession } from '../../../shared/api/session';
+import type { ProfileEditValues, SharedBoard, UserProfile } from '../types/profile';
+
 const profileSchema = z.object({
   display_name: z.string(),
   user_display_name: z.string(),
   user_phone_number: z.string(),
   member_since: z.iso.datetime({ offset: true }),
-  avatar: z.url().nullable(),
+  avatar: z.url({ protocol: /^https?$/ }).nullable(),
   bio: z.string(),
   skills: z.string(),
-  resume: z.url().nullable(),
+  resume: z.url({ protocol: /^https?$/ }).nullable(),
 });
+const memberProfileSchema = profileSchema.extend({
+  user_phone_number: z.string().optional().default(''),
+});
+const memberBoardSchema = z.object({
+  id: z.number().int().nonnegative().safe(),
+  name: z.string(),
+  icon_id: z.number().int(),
+  current_sprint_number: z.number().int().nonnegative(),
+});
+const memberProfileResponseSchema = z.object({
+  profile: memberProfileSchema,
+  shared_boards: z.array(memberBoardSchema),
+  public_boards: z.array(memberBoardSchema).optional().default([]),
+});
+const memberIdSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().positive().safe());
+const profileUpdateSchema = z.object({
+  display_name: z.string().trim().min(1).optional(),
+  bio: z.string().optional(),
+  skills: z.string().optional(),
+});
+const uploadResponseSchema = z.object({
+  detail: z.string(),
+  filename: z.string(),
+});
+
+export type ProfileDto = z.infer<typeof profileSchema>;
+export type MemberProfileDto = z.infer<typeof memberProfileResponseSchema>;
+type ProfileDetailsUpdate = z.infer<typeof profileUpdateSchema>;
+type ProfileSaveVariables = {
+  values: ProfileEditValues;
+  profile: UserProfile;
+  revision: number;
+};
+type BlobUrlStore = {
+  url: string;
+  listeners: Set<() => void>;
+};
+
+const blobUrlStores = new WeakMap<Blob, BlobUrlStore>();
+
+function subscribeToBlobUrl(blob: Blob, listener: () => void) {
+  let store = blobUrlStores.get(blob);
+  if (!store) {
+    store = { url: URL.createObjectURL(blob), listeners: new Set() };
+    blobUrlStores.set(blob, store);
+  }
+  store.listeners.add(listener);
+  listener();
+
+  return () => {
+    const currentStore = blobUrlStores.get(blob);
+    if (!currentStore) return;
+    currentStore.listeners.delete(listener);
+    if (currentStore.listeners.size === 0) {
+      URL.revokeObjectURL(currentStore.url);
+      blobUrlStores.delete(blob);
+    }
+  };
+}
+
+function parseMemberProfile(value: unknown): MemberProfileDto {
+  const result = memberProfileResponseSchema.safeParse(value);
+  if (!result.success) throw new ProfileContractError();
+  return result.data;
+}
+
+function getBlobUrl(blob: Blob) {
+  return blobUrlStores.get(blob)?.url ?? null;
+}
+
+function decodeFileName(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function profileQueryKey(revision: number) {
+  return [...privateKey(revision), 'profile'] as const;
+}
+
+function parseProfile(value: unknown): ProfileDto {
+  const result = profileSchema.safeParse(value);
+  if (!result.success) throw new ProfileContractError();
+  return result.data;
+}
+
+function parseUploadResponse(value: unknown) {
+  const result = uploadResponseSchema.safeParse(value);
+  if (!result.success) throw new ProfileContractError();
+  return result.data;
+}
+
+function profileFilePath(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ProfileContractError();
+  }
+
+  const allowedPath =
+    url.pathname === '/api/accounts/profile/avatar/file/' ||
+    url.pathname === '/api/accounts/profile/resume/file/' ||
+    /^\/api\/accounts\/profile\/members\/\d+\/(?:avatar|resume)\/$/.test(url.pathname);
+  const apiBaseUrl = getApiBaseUrl();
+  const apiBase = apiBaseUrl ? new URL(apiBaseUrl) : null;
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    (apiBase && (url.hostname !== apiBase.hostname || url.port !== apiBase.port)) ||
+    !allowedPath
+  ) {
+    throw new ProfileContractError();
+  }
+
+  return `${url.pathname}${url.search}`;
+}
+
+export function mapProfile(dto: ProfileDto): UserProfile {
+  const resumePath = dto.resume ? new URL(dto.resume).pathname : '';
+  const encodedFileName = resumePath.split('/').pop() ?? '';
+  const decodedFileName = decodeFileName(encodedFileName);
+  const fileName = /\.(pdf|doc|docx)$/i.test(decodedFileName) ? decodedFileName : 'Resume.pdf';
+
+  return {
+    fullName: dto.display_name.trim() || dto.user_display_name.trim() || 'Account',
+    ...(dto.avatar ? { avatarUrl: dto.avatar } : {}),
+    bio: dto.bio,
+    skills: dto.skills
+      .split(',')
+      .map((skill) => skill.trim())
+      .filter(Boolean),
+    memberSince: new Date(dto.member_since).toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'long',
+    }),
+    phoneNumber: dto.user_phone_number,
+    resume: dto.resume
+      ? {
+          fileName,
+          uploaded: true,
+          downloadUrl: dto.resume,
+        }
+      : null,
+  };
+}
+
+export function mapSharedMemberProfile(dto: MemberProfileDto): {
+  profile: UserProfile;
+  sharedBoards: SharedBoard[];
+  publicBoards: SharedBoard[];
+} {
+  const mapBoard = (board: MemberProfileDto['shared_boards'][number]): SharedBoard => ({
+    id: String(board.id),
+    name: board.name,
+    iconId: board.icon_id,
+    sprintNumber: board.current_sprint_number,
+  });
+
+  return {
+    profile: mapProfile({ ...dto.profile, user_phone_number: '' }),
+    sharedBoards: dto.shared_boards.map(mapBoard),
+    publicBoards: dto.public_boards.map(mapBoard),
+  };
+}
+
+export class ProfileContractError extends Error {
+  constructor() {
+    super('The profile response does not match the API contract.');
+    this.name = 'ProfileContractError';
+  }
+}
+
+export const profileApi = {
+  async current(signal?: AbortSignal): Promise<ProfileDto> {
+    return parseProfile(
+      await apiRequest('/api/accounts/profile/', {
+        auth: 'protected',
+        ...(signal ? { signal } : {}),
+      }),
+    );
+  },
+  async member(userId: string, signal?: AbortSignal): Promise<MemberProfileDto> {
+    const parsedId = memberIdSchema.safeParse(userId);
+    if (!parsedId.success) throw new ProfileContractError();
+    return parseMemberProfile(
+      await apiRequest(`/api/accounts/profile/members/${parsedId.data}/`, {
+        auth: 'protected',
+        ...(signal ? { signal } : {}),
+      }),
+    );
+  },
+  async updateDetails(changes: ProfileDetailsUpdate): Promise<ProfileDto> {
+    const body = profileUpdateSchema.parse(changes);
+    if (Object.keys(body).length === 0) throw new ProfileContractError();
+    return parseProfile(
+      await apiRequest('/api/accounts/profile/update/', {
+        method: 'PATCH',
+        body,
+        auth: 'protected',
+      }),
+    );
+  },
+  async updateAvatar(file: File) {
+    const body = new FormData();
+    body.append('image', file);
+    return parseUploadResponse(
+      await apiRequest('/api/accounts/profile/avatar/', {
+        method: 'PUT',
+        body,
+        auth: 'protected',
+      }),
+    );
+  },
+  async deleteAvatar(): Promise<void> {
+    await apiRequest('/api/accounts/profile/avatar/', {
+      method: 'DELETE',
+      auth: 'protected',
+    });
+  },
+  async updateResume(file: File) {
+    const body = new FormData();
+    body.append('resume', file);
+    return parseUploadResponse(
+      await apiRequest('/api/accounts/profile/resume/', {
+        method: 'PUT',
+        body,
+        auth: 'protected',
+      }),
+    );
+  },
+  async deleteResume(): Promise<void> {
+    await apiRequest('/api/accounts/profile/resume/', {
+      method: 'DELETE',
+      auth: 'protected',
+    });
+  },
+  async file(url: string, signal?: AbortSignal): Promise<Blob> {
+    const path = profileFilePath(url);
+    const token = getAccessToken();
+    if (!token) throw new ApiError('Please log in to continue.', 401);
+
+    const revision = getSession().revision;
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      credentials: 'include',
+      headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
+      ...(signal ? { signal } : {}),
+    });
+    if (getSession().revision !== revision) throw new DOMException('Session changed', 'AbortError');
+
+    if (!response.ok) {
+      const raw = await response.text();
+      let body: ApiErrorBody | null = null;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+          body = parsed as ApiErrorBody;
+      } catch {
+        // Keep the status-based message when the API returns a non-JSON error body.
+      }
+      throw new ApiError(
+        messageFromApiBody(body, `Request failed (${response.status}).`),
+        response.status,
+        'http',
+        body,
+      );
+    }
+
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    if (!contentType || contentType === 'application/json' || contentType.endsWith('+json'))
+      throw new ApiError(
+        'The server returned an invalid file response.',
+        response.status,
+        'invalid-response',
+      );
+
+    return response.blob();
+  },
+};
+
 export function useProfile() {
   const session = useSession();
   return useQuery({
-    queryKey: [...privateKey(session.revision), 'profile'],
-    queryFn: async ({ signal }) => {
-      const result = profileSchema.safeParse(
-        await apiRequest('/api/accounts/profile/', { auth: 'protected', signal }),
-      );
-      if (!result.success) throw new Error('The profile response does not match the API contract.');
-      return result.data;
-    },
+    queryKey: profileQueryKey(session.revision),
+    queryFn: ({ signal }) => profileApi.current(signal),
     enabled: session.status === 'authenticated',
   });
+}
+
+export function useSharedMemberProfile(userId: string) {
+  const session = useSession();
+  return useQuery({
+    queryKey: [...privateKey(session.revision), 'member-profile', userId],
+    queryFn: ({ signal }) => profileApi.member(userId, signal),
+    enabled: session.status === 'authenticated',
+  });
+}
+
+export function useProfileFile(url: string | undefined) {
+  const session = useSession();
+  const query = useQuery({
+    queryKey: [...privateKey(session.revision), 'profile-file', url],
+    queryFn: ({ signal }) => {
+      if (!url) throw new ProfileContractError();
+      return profileApi.file(url, signal);
+    },
+    enabled: session.status === 'authenticated' && Boolean(url),
+  });
+  const blob = query.data;
+  const subscribe = useCallback(
+    (listener: () => void) => (blob ? subscribeToBlobUrl(blob, listener) : () => {}),
+    [blob],
+  );
+  const getSnapshot = useCallback(() => (blob ? getBlobUrl(blob) : null), [blob]);
+  const fileUrl = useSyncExternalStore(subscribe, getSnapshot, () => null);
+
+  return {
+    ...query,
+    fileUrl: fileUrl ?? undefined,
+  };
+}
+
+export function useUpdateProfile(profile: UserProfile) {
+  const session = useSession();
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: async ({ values, profile: originalProfile, revision }: ProfileSaveVariables) => {
+      function ensureSameSession() {
+        const currentSession = getSession();
+        if (currentSession.revision !== revision || currentSession.status !== 'authenticated') {
+          throw new DOMException('Session changed', 'AbortError');
+        }
+      }
+
+      ensureSameSession();
+      const skills = values.skills
+        .split(',')
+        .map((skill) => skill.trim())
+        .filter(Boolean)
+        .join(', ');
+      const changes: ProfileDetailsUpdate = {};
+
+      if (values.fullName.trim() !== originalProfile.fullName.trim())
+        changes.display_name = values.fullName.trim();
+      if (values.bio.trim() !== originalProfile.bio.trim()) changes.bio = values.bio.trim();
+      if (skills !== originalProfile.skills.join(', ')) changes.skills = skills;
+
+      if (Object.keys(changes).length > 0) {
+        ensureSameSession();
+        await profileApi.updateDetails(changes);
+      }
+      if (values.avatarFile) {
+        ensureSameSession();
+        await profileApi.updateAvatar(values.avatarFile);
+      } else if (values.avatarRemoved && originalProfile.avatarUrl) {
+        ensureSameSession();
+        await profileApi.deleteAvatar();
+      }
+      if (values.resumeFile) {
+        ensureSameSession();
+        await profileApi.updateResume(values.resumeFile);
+      } else if (values.resumeRemoved && originalProfile.resume) {
+        ensureSameSession();
+        await profileApi.deleteResume();
+      }
+      ensureSameSession();
+    },
+    onSettled: async (_data, error, variables) => {
+      if (getSession().revision !== variables.revision) return;
+      await queryClient.invalidateQueries(
+        { queryKey: profileQueryKey(variables.revision), exact: true },
+        { throwOnError: !error },
+      );
+      if (getSession().revision !== variables.revision) return;
+      await queryClient.invalidateQueries(
+        { queryKey: [...privateKey(variables.revision), 'profile-file'] },
+        { throwOnError: !error },
+      );
+    },
+  });
+
+  function save(values: ProfileEditValues) {
+    return mutation.mutateAsync({ values, profile, revision: session.revision });
+  }
+
+  return { save };
 }

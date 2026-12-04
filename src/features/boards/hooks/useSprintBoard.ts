@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useApiSession } from '../../../shared/api/session';
 import { ApiError } from '../../../shared/api/http';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { boardCapabilities } from '../lib/board-capabilities';
+import { boardCapabilities, isBoardAdmin } from '../lib/board-capabilities';
 import { mapBoard } from '../api/board-adapters';
 import type { KanbanDto } from '../api/board-schemas';
 import type { BoardFilters } from '../api/board-api';
@@ -77,7 +77,16 @@ export function useSprintBoard(
   const manageable =
     !data?.isArchived &&
     (metadata.data?.owner === Number(identity.accountId) || dashboardManageable === true);
-  const capabilities = boardCapabilities('api', manageable, data?.isArchived);
+  const capabilities = {
+    ...boardCapabilities('api', manageable, data?.isArchived),
+    listWrites:
+      !data?.isArchived &&
+      isBoardAdmin(
+        identity.accountId === null ? null : Number(identity.accountId),
+        metadata.data?.owner,
+        members.isSuccess ? members.data : undefined,
+      ),
+  };
   const taskMutations = useTaskOperations(boardId, async (change: TaskChange) => {
     if (session.scope !== getSessionSnapshot()) return;
     if (change.type === 'saved')
@@ -163,15 +172,29 @@ export function useSprintBoard(
       throw error;
     }
   }
+
+  async function writeList<T>(operation: () => Promise<T>): Promise<T> {
+    if (!capabilities.listWrites) throw new ApiError('You cannot manage this board.', 403);
+    try {
+      return await write(operation);
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 403 &&
+        session.scope === getSessionSnapshot()
+      )
+        void members.refetch();
+      throw error;
+    }
+  }
   async function moveColumn(id: string, index: number) {
     if (!capabilities.listWrites) throw new ApiError('You cannot manage this board.', 403);
     const currentIndex = columns.findIndex((c) => c.id === id);
     const column = columns[currentIndex];
-    const target = columns[index];
-    if (!column || !target || currentIndex === index) return;
-    // Only the moved list is patched. Server response/refetch decides all canonical positions.
+    if (!column || !columns[index] || currentIndex === index) return;
+    // The API inserts at the destination index in the ordered active lists.
     await write(() =>
-      mutations.update.mutateAsync({ listId: Number(id), changes: { position: target.order } }),
+      mutations.update.mutateAsync({ listId: column.backendId, changes: { position: index } }),
     );
   }
   const controller: SprintBoardController | undefined = data
@@ -189,18 +212,15 @@ export function useSprintBoard(
               },
         columns,
         addColumn: async (name) => {
-          if (!capabilities.listWrites) throw new ApiError('Permission denied.', 403);
-          return String((await write(() => mutations.create.mutateAsync({ name }))).id);
+          return String((await writeList(() => mutations.create.mutateAsync({ name }))).id);
         },
         renameColumn: async (id, name) => {
-          if (!capabilities.listWrites) throw new ApiError('Permission denied.', 403);
-          await write(() =>
+          await writeList(() =>
             mutations.update.mutateAsync({ listId: Number(id), changes: { name } }),
           );
         },
         deleteColumn: async (id) => {
-          if (!capabilities.listWrites) throw new ApiError('Permission denied.', 403);
-          await write(() => mutations.remove.mutateAsync(Number(id)));
+          await writeList(() => mutations.remove.mutateAsync(Number(id)));
         },
         moveColumn,
         reorderColumn: (id, direction) =>

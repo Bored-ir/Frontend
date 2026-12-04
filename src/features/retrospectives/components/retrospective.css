@@ -738,6 +738,16 @@
   flex-shrink: 1;
 }
 
+.retro-api-header-controls .retro-sprint-date {
+  block-size: auto;
+  padding-inline: 2rem;
+}
+
+.retro-api-header-controls .sprint-calendar-chip-label {
+  overflow: visible;
+  white-space: normal;
+}
+
 .retro-card-details[open] {
   flex-basis: 100%;
 }
@@ -748,7 +758,7 @@
 
 @media (min-width: 651px) {
   .retro-api .retro-column {
-    flex-basis: 14.75rem;
+    flex-basis: 14.5rem;
   }
 }
 

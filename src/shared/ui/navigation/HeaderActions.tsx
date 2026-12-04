@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
@@ -25,7 +26,6 @@ export function HeaderActions({
   user,
   onThemeToggle,
   onLanguageToggle,
-  onProfile,
   onLogout,
   showNotifications = true,
 }: HeaderActionsProps) {
@@ -37,7 +37,7 @@ export function HeaderActions({
         id: 'profile',
         label: fa ? 'مشاهدهٔ پروفایل' : 'View profile',
         icon: <UserIcon className="size-4" />,
-        ...(onProfile ? { onSelect: onProfile } : {}),
+        onSelect: () => navigate('/profile'),
       },
       {
         id: 'logout',
@@ -46,7 +46,7 @@ export function HeaderActions({
         ...(onLogout ? { onSelect: onLogout } : {}),
       },
     ],
-    [fa, onProfile, onLogout],
+    [fa, onLogout],
   );
   const mobileAccountItems = useMemo<DropdownItem[]>(
     () => [

@@ -29,6 +29,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   const catalog = await installCatalogMocks(page);
   const retros: ReturnType<typeof retroFixture>[] = [];
   const fixture = await installRetroMocks(page, catalog, retros);
+  fixture.defaultSprintDates.set(24, '2026-11-11');
   await loginToCatalog(page, '/boards/21/retrospective?sprint=24&lang=en&theme=light');
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
   await page.getByRole('button', { name: 'Create retrospective' }).click();
@@ -42,6 +43,8 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(dialog.getByRole('checkbox', { name: 'Test Member', exact: true })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Unassigned member' }).check();
   await dialog.getByRole('button', { name: 'Create retrospective' }).click();
+  await expect(page.getByText('Day 2 of 14', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Nov 11\s*–\s*24, 2026/)).toBeVisible();
   const title = page.getByRole('heading', { name: /Sprint 24 feedback/ });
   await expect(title).toBeVisible();
   const description = title.getByRole('button');
@@ -70,6 +73,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Retrospective settings' }).click();
+  await expect(dialog.getByRole('button', { name: 'Sprint date · Nov 11, 2026' })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Published for board members' }).check();
   await dialog.getByRole('checkbox', { name: 'Allow member contributions' }).uncheck();
   await dialog.getByRole('checkbox', { name: 'Unassigned member' }).uncheck();
@@ -107,6 +111,8 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await calendar.getByRole('button', { name: 'Apply', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL('/boards/21/retrospective?sprint=25&lang=en&theme=light');
+  await expect(page.locator('time[datetime="2026-11-26"]')).toBeVisible();
+  catalog.statusFailures.push(21);
   await page.reload();
   await expect(page.getByRole('heading', { name: /Sprint 25 feedback/ })).toBeVisible();
   await expect(page.locator('time[datetime="2026-11-26"]')).toBeVisible();

@@ -1,4 +1,5 @@
 import { formatTimestamp, type Language } from '../../../shared/config/locale';
+import { formatRelativeTime } from '../../../shared/lib/format-relative-time';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { ChevronDownIcon, GripIcon } from '../../../shared/ui/primitives/icons';
 import type { RetroEntry } from '../api/retrospective-schemas';
@@ -11,6 +12,7 @@ const dragType = 'application/x-karboard-retro-entry';
 
 export function RetrospectiveEntryCard({
   entry,
+  now,
   author,
   isAdmin,
   accountId,
@@ -23,6 +25,7 @@ export function RetrospectiveEntryCard({
   later,
 }: {
   entry: RetroEntry;
+  now: Date;
   author: string | undefined;
   isAdmin: boolean;
   accountId: number | null;
@@ -108,7 +111,11 @@ export function RetrospectiveEntryCard({
         onDelete={onDelete}
         server={{
           canDelete: entry.can_delete,
-          dateLabel: formatTimestamp(entry.created_at, language),
+          dateLabel: (
+            <time dateTime={entry.created_at} title={formatTimestamp(entry.created_at, language)}>
+              {formatRelativeTime(entry.created_at, now, language === 'fa' ? 'fa-IR' : 'en-US')}
+            </time>
+          ),
           statusLabel: status,
           detailsLabel: apiCopy.entryDetails,
           reactionsLabel: apiCopy.reactions,

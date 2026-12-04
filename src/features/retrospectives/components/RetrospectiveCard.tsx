@@ -195,7 +195,7 @@ type Props = {
   onDelete: () => void;
   server?: {
     canDelete: boolean;
-    dateLabel: string;
+    dateLabel: ReactNode;
     statusLabel: string;
     published?: ReactNode;
     detailsLabel: string;
@@ -229,6 +229,7 @@ export function RetrospectiveCard({
     isOwner && (server || !card.isListCreatorComment) && card.approval === 'accepted';
   return (
     <article
+      lang={language}
       className={`retro-thought-card${card.isListCreatorComment ? ' retro-thought-card--pinned' : canDelete ? ' retro-thought-card--has-delete-action' : ''} space-y-1.5 rounded-card border border-border bg-surface p-2.5 shadow-sm`}
     >
       {card.isListCreatorComment ? (
@@ -259,13 +260,14 @@ export function RetrospectiveCard({
             <bdi>{authorName}</bdi>
           </p>
           <p className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
-            <span className="min-w-0 truncate">
-              {card.anonymous ? (
-                copy.verifiedContributor
-              ) : (
-                <bdi dir={language === 'fa' ? 'ltr' : undefined}>{card.author.jobTitle}</bdi>
-              )}
-            </span>
+            {(card.anonymous || card.author.jobTitle) && (
+              <>
+                <bdi className="min-w-0 truncate">
+                  {card.anonymous ? copy.verifiedContributor : card.author.jobTitle}
+                </bdi>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span className="shrink-0">{server?.dateLabel ?? copy[card.createdLabel]}</span>
           </p>
         </div>
@@ -273,7 +275,7 @@ export function RetrospectiveCard({
       <p dir="auto" className="whitespace-pre-wrap text-xs leading-[1.55] text-text wrap-anywhere">
         {card.content}
       </p>
-      <footer className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border pt-1.5">
+      <footer className="flex flex-wrap items-center justify-between gap-1 border-t border-border pt-1.5">
         <div className="flex gap-1.5">
           {(['like', 'dislike'] as const).map((kind) => {
             const label = kind === 'like' ? copy.like : copy.dislike;

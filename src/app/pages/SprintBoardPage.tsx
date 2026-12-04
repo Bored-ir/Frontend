@@ -373,7 +373,7 @@ export function SprintBoardView({
           backgroundColor={board.data.backgroundColor}
           sprintDurationDays={board.data.sprintDurationDays}
           sprintNumber={sprintNumber ?? board.data.sprintNumber}
-          currentSprintNumber={board.data.sprintNumber}
+          currentSprintNumber={chrome.sprint.currentNumber}
           isArchived={board.data.isArchived}
           timing={api?.status.data}
           options={api?.options.data}

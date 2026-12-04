@@ -10,9 +10,12 @@ import type { UserProfile } from '../types/profile';
 type ResumeFieldProps = {
   resume: UserProfile['resume'];
   selectedFile: File | null;
+  isRemoved?: boolean;
   error: string | null;
+  restoreLabel?: string;
   onSelect: (file: File | null) => void;
   onRemove: () => void;
+  onRestore?: () => void;
   className?: string;
 };
 
@@ -29,14 +32,17 @@ function formatFileSize(bytes: number) {
 export function ResumeField({
   resume,
   selectedFile,
+  isRemoved = false,
   error,
+  restoreLabel = 'Restore',
   onSelect,
   onRemove,
+  onRestore,
   className,
 }: ResumeFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const fileName = selectedFile?.name ?? resume?.fileName;
+  const fileName = isRemoved ? undefined : (selectedFile?.name ?? resume?.fileName);
   const fileSize = selectedFile?.size ?? resume?.sizeBytes;
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -83,32 +89,41 @@ export function ResumeField({
                 Replace
               </Button>
 
-              <Button
-                type="button"
-                variant="ghost"
-                surface="glass"
-                size="sm"
-                leadingIcon={<TrashIcon className="size-3.5" />}
-                onClick={onRemove}
-              >
-                Remove
-              </Button>
+              {selectedFile || resume ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  surface="glass"
+                  size="sm"
+                  leadingIcon={<TrashIcon className="size-3.5" />}
+                  onClick={onRemove}
+                >
+                  Remove
+                </Button>
+              ) : null}
             </div>
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-between gap-2">
             <span className="text-xs text-text-muted">No resume attached</span>
 
-            <Button
-              type="button"
-              variant="secondary"
-              surface="glass"
-              size="sm"
-              leadingIcon={<UploadIcon className="size-3.5" />}
-              onClick={() => inputRef.current?.click()}
-            >
-              Upload Resume
-            </Button>
+            <div className="flex items-center gap-1">
+              {isRemoved && resume && onRestore ? (
+                <Button type="button" variant="ghost" surface="glass" size="sm" onClick={onRestore}>
+                  {restoreLabel}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="secondary"
+                surface="glass"
+                size="sm"
+                leadingIcon={<UploadIcon className="size-3.5" />}
+                onClick={() => inputRef.current?.click()}
+              >
+                Upload Resume
+              </Button>
+            </div>
           </div>
         )}
       </div>
