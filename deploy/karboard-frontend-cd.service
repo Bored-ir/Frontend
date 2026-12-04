@@ -8,7 +8,7 @@ Requires=docker.service
 Type=simple
 User=fpna
 Group=fpna
-WorkingDirectory=/home/fpna/KarBoard/Frontend
+WorkingDirectory=/home/fpna/KarBoard/Frontend-cd
 EnvironmentFile=/etc/karboard/frontend-cd.env
 Environment=GITHUB_REPOSITORY=Bored-ir/Frontend
 Environment=DEPLOY_BRANCH=production
@@ -18,7 +18,7 @@ Environment=STATE_DIR=/var/lib/karboard-frontend-cd
 StateDirectory=karboard-frontend-cd
 StateDirectoryMode=0750
 UMask=0077
-ExecStart=/usr/bin/bash /home/fpna/KarBoard/Frontend/deploy/poll-deploy.sh
+ExecStart=/usr/bin/bash /home/fpna/KarBoard/Frontend-cd/deploy/poll-deploy.sh
 Restart=always
 RestartSec=10
 TimeoutStopSec=30
