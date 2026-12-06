@@ -70,8 +70,8 @@ test('signup page posts register after send-otp and links to login', async ({ pa
   await expect(page.getByRole('img', { name: 'Captcha challenge' })).toBeVisible();
 
   await page.getByLabel('Phone number').fill('09123334444');
-  await page.getByLabel('Password', { exact: true }).fill('secret12');
-  await page.getByLabel('Confirm password').fill('secret12');
+  await page.getByLabel('Password', { exact: true }).fill('Secret12!');
+  await page.getByLabel('Confirm password').fill('Secret12!');
   await page.getByPlaceholder('Enter captcha code').fill('TEST');
 
   await page.getByRole('button', { name: 'Send SMS' }).click();

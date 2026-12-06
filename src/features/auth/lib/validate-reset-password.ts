@@ -60,11 +60,11 @@ export function validateResetSendOtp(
 export function hasResetPasswordErrors(errors: ResetPasswordFormErrors): boolean {
   return Boolean(
     errors.phone ||
-      errors.captcha ||
-      errors.otp ||
-      errors.password ||
-      errors.passwordConfirm ||
-      errors.form,
+    errors.captcha ||
+    errors.otp ||
+    errors.password ||
+    errors.passwordConfirm ||
+    errors.form,
   );
 }
 

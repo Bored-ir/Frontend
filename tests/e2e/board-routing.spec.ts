@@ -60,7 +60,9 @@ test('mocked sprint board opens notifications and shares read state with the not
     await expect(popup.getByRole('button', { name: /The sprint review is ready/ })).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
-    await expect(popup.getByRole('button', { name: 'Accept invitation', exact: true })).toBeFocused();
+    await expect(
+      popup.getByRole('button', { name: 'Accept invitation', exact: true }),
+    ).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
     await expect(bell).toBeFocused();
