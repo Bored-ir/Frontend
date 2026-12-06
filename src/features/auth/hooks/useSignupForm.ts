@@ -88,24 +88,23 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     });
   }
 
-  // Keep field errors in the active language while the user is still typing.
-  useEffect(() => {
-    setErrors((current) => {
-      if (!current.password && !current.confirmPassword) return current;
-      const next = { ...current };
-      if (password) {
-        const passwordError = validateSignupPassword(password, language);
-        if (passwordError) next.password = passwordError;
-        else delete next.password;
-      }
-      if (confirmPassword) {
-        if (confirmPassword !== password)
-          next.confirmPassword = authCopy(language).passwordsDoNotMatch;
-        else delete next.confirmPassword;
-      }
-      return next;
-    });
-  }, [confirmPassword, language, password]);
+  // Derived while rendering so visible field errors always match the active language and the
+  // current input, without storing a second copy of them in state.
+  const displayErrors = ((): SignupFormErrors => {
+    if (!errors.password && !errors.confirmPassword) return errors;
+    const next = { ...errors };
+    if (password) {
+      const passwordError = validateSignupPassword(password, language);
+      if (passwordError) next.password = passwordError;
+      else delete next.password;
+    }
+    if (confirmPassword) {
+      if (confirmPassword !== password)
+        next.confirmPassword = authCopy(language).passwordsDoNotMatch;
+      else delete next.confirmPassword;
+    }
+    return next;
+  })();
 
   async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
     const requestId = captchaRequestId.current + 1;
@@ -271,7 +270,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     setOtp,
     otpSent,
     otpSecondsLeft,
-    errors,
+    errors: displayErrors,
     status,
     user,
     isSubmitting: status === 'submitting',
