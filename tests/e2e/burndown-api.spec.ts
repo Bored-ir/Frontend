@@ -89,8 +89,21 @@ test('workspace pages share inclusive dates and the server current sprint across
   await open('/boards/21/retrospective', 2);
   await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
   await expect(page.locator('time[datetime="2026-01-03"]')).toHaveText('Jan 3, 2026');
+  const retrospectiveDate = await page
+    .locator('.retro-sprint-date')
+    .filter({ has: range })
+    .boundingBox();
   await open('/boards/21/burndown', 2);
-  await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
+  const burndownDateChip = page.locator('.burndown-api-sprint-details .burndown-date-field');
+  await expect(burndownDateChip.locator('.sprint-calendar-range')).toHaveText(
+    /Jan 1\s*–\s*2, 2026/,
+  );
+  const burndownDate = await burndownDateChip.boundingBox();
+  if (!retrospectiveDate || !burndownDate) throw new Error('Expected both sprint date rectangles');
+  expect(retrospectiveDate.x + retrospectiveDate.width).toBeCloseTo(
+    burndownDate.x + burndownDate.width,
+  );
+  expect(retrospectiveDate.y).toBeCloseTo(burndownDate.y);
   const chart = page.getByRole('figure', { name: 'Reported daily effort' });
   await expect(chart.getByText('Day 2 · Jan 2', { exact: true })).toBeVisible();
   await expect(
@@ -232,14 +245,26 @@ test('burndown shows authoritative totals, filters reported effort, edits own re
       date_to: '2026-11-24',
     });
   await expect(log.getByText('صفر').filter({ visible: true })).toBeVisible();
+  const downloadCsv = page.getByRole('button', { name: 'Download CSV' });
+  const downloadTooltip = page.getByRole('tooltip').filter({ hasText: 'Download CSV' });
+  if (!isMobile) {
+    await downloadCsv.hover();
+    await expect(downloadTooltip).toBeVisible();
+    await log.getByRole('heading').hover();
+    await expect(downloadTooltip).toBeHidden();
+  }
+  await downloadCsv.focus();
+  await expect(downloadTooltip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(downloadTooltip).toBeHidden();
   fixture.deniedExport = true;
-  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await downloadCsv.click();
   await expect(page.getByRole('alert')).toContainText('CSV download failed.');
   fixture.deniedExport = false;
   fixture.expireNext = true;
   const previousToken = catalog.access;
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await downloadCsv.click();
   const file = await downloaded;
   expect(file.suggestedFilename()).toBe('burndown-21-sprint-3.csv');
   expect(await readFile(await file.path())).toEqual(csvBytes);
@@ -313,7 +338,7 @@ test('member reads view-only, sees denial when disabled, and can recover from ma
   await selectWorkspaceSprint(page, 2);
   await expect(page.getByRole('alert')).toContainText('You don’t have permission');
   await expect(page.getByRole('figure')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
 
   fixture.access.set(2, 'editable');
   fixture.badResponse = true;

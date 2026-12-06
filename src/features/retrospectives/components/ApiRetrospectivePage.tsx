@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
 import { formatDateOnly, tr, type Language } from '../../../shared/config/locale';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
+import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import {
   SprintCalendarChip,
   type SprintCalendar,
@@ -9,7 +10,15 @@ import {
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { PlusIcon, TrashIcon } from '../../../shared/ui/primitives/icons';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  PlusIcon,
+  SettingsIcon,
+  TrashIcon,
+  UnlockIcon,
+} from '../../../shared/ui/primitives/icons';
 import { orderedEntries, useRetrospectiveQueries } from '../hooks/useRetrospectiveQueries';
 import { retroApiCopy, translations } from '../lib/translations';
 import { RetrospectiveAddListLane } from './RetrospectiveAddListLane';
@@ -22,6 +31,7 @@ import type { Retro } from '../api/retrospective-schemas';
 
 export function ApiRetrospectivePage({
   board,
+  boardHref,
   accountId,
   isAdmin,
   sprint,
@@ -34,6 +44,7 @@ export function ApiRetrospectivePage({
   theme,
 }: {
   board: number;
+  boardHref: string;
   accountId: number | null;
   isAdmin: boolean;
   sprint: number | undefined;
@@ -71,9 +82,16 @@ export function ApiRetrospectivePage({
   const lanes = [...(retro?.lists ?? [])].sort((a, b) => a.position - b.position);
   const activeList = lanes.find((lane) => lane.id === selected) ?? lanes[0];
   const error = collection.error ?? detail.error;
-  const denied = error instanceof ApiError && [401, 403, 404].includes(error.status);
+  const status = error instanceof ApiError ? error.status : null;
+  const denied = status === 401 || status === 403 || status === 404;
   const pending =
-    sprint !== undefined && (collection.isPending || (discovered && detail.isPending));
+    !denied && sprint !== undefined && (collection.isPending || (discovered && detail.isPending));
+  const accessError = status === 403 || status === 404;
+  const unavailable =
+    accessError || (!isAdmin && sprint !== undefined && !pending && !retro && !error);
+  const customDate = retro?.sprint_date !== calendar?.dates.start_date ? retro?.sprint_date : null;
+  const VisibilityIcon = retro?.is_visible ? EyeIcon : EyeOffIcon;
+  const LockStateIcon = retro?.is_editable ? UnlockIcon : LockIcon;
 
   function open(next: NonNullable<typeof dialog>) {
     writer.reset();
@@ -97,9 +115,9 @@ export function ApiRetrospectivePage({
 
   return (
     <RetrospectiveShell language={language} theme={theme} embedded>
-      <section className="retro-main retro-api px-4 py-5 text-text sm:px-6 sm:py-7 lg:px-8">
-        <div className="mx-auto w-full max-w-360">
-          <header className="retro-page-heading mb-3 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="retro-main retro-api text-text">
+        <div className="mx-auto w-full max-w-360 px-3 pt-4 pb-5 sm:px-5 sm:pt-6 sm:pb-7 lg:px-7">
+          <header className="retro-page-heading mb-3 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <h1
               ref={titleRef}
               tabIndex={-1}
@@ -112,68 +130,96 @@ export function ApiRetrospectivePage({
             </h1>
             {!denied && (retro || calendar) && (
               <div className="retro-sprint-controls retro-api-header-controls">
-                {retro && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
-                      {retro.is_visible ? apiCopy.published : apiCopy.hidden}
-                    </span>
-                    <span className="rounded-control bg-surface-2 px-3 py-2 text-xs">
-                      {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
-                    </span>
-                    {isAdmin && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        surface="glass"
-                        className="min-h-button-md"
-                        onClick={() => open({ kind: 'settings', retro })}
-                        disabled={writer.busy}
-                      >
-                        {apiCopy.settings}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {calendar && (
+                {(calendar || customDate) && (
                   <SprintCalendarChip
                     className="retro-sprint-date"
                     iconClassName="retro-field-icon retro-sprint-date__icon"
                   >
-                    <span className="sprint-calendar-range">{calendar.dateRange}</span>
-                    {calendar.day !== null && (
+                    {calendar && (
                       <>
-                        <span aria-hidden="true">{' · '}</span>
-                        <span>
-                          {tr(language, 'Day', 'روز')} {number.format(calendar.day)}{' '}
-                          {tr(language, 'of', 'از')} {number.format(calendar.duration)}
-                        </span>
+                        <span className="sprint-calendar-range">{calendar.dateRange}</span>
+                        {calendar.day !== null && (
+                          <>
+                            <span aria-hidden="true">{' · '}</span>
+                            <span>
+                              {tr(language, 'Day', 'روز')} {number.format(calendar.day)}{' '}
+                              {tr(language, 'of', 'از')} {number.format(calendar.duration)}
+                            </span>
+                          </>
+                        )}
                       </>
                     )}
+                    {customDate && (
+                      <span className={calendar ? 'block' : undefined}>
+                        {apiCopy.sprintDate}
+                        {' · '}
+                        <time dateTime={customDate}>{formatDateOnly(customDate, language)}</time>
+                      </span>
+                    )}
                   </SprintCalendarChip>
                 )}
-                {retro?.sprint_date && retro.sprint_date !== calendar?.dates.start_date && (
-                  <SprintCalendarChip
-                    className="retro-sprint-date"
-                    iconClassName="retro-field-icon retro-sprint-date__icon"
+                {retro && isAdmin && (
+                  <Button
+                    variant="ghost"
+                    className="retro-sprint-date retro-api-settings-trigger"
+                    aria-haspopup="dialog"
+                    leadingIcon={
+                      <SettingsIcon className="retro-field-icon retro-sprint-date__icon" />
+                    }
+                    onClick={() => open({ kind: 'settings', retro })}
+                    disabled={writer.busy}
                   >
-                    {apiCopy.sprintDate}
-                    {' · '}
-                    <time dateTime={retro.sprint_date}>
-                      {formatDateOnly(retro.sprint_date, language)}
-                    </time>
-                  </SprintCalendarChip>
+                    {apiCopy.settings}
+                  </Button>
+                )}
+                {retro && (
+                  <div className="retro-api-statuses grid grid-cols-2 gap-2">
+                    <span className="inline-flex items-center justify-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-xs">
+                      <VisibilityIcon className="retro-field-icon" />
+                      {retro.is_visible ? apiCopy.published : apiCopy.hidden}
+                    </span>
+                    <span className="inline-flex items-center justify-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-xs">
+                      <LockStateIcon className="retro-field-icon" />
+                      {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
+                    </span>
+                  </div>
                 )}
               </div>
             )}
           </header>
-          <SprintRequestError
-            error={error}
-            language={language}
-            onRetry={() => {
-              void refresh();
-            }}
-            {...(writer.saved && error ? { message: apiCopy.refreshFailed } : {})}
-          />
+          {unavailable ? (
+            <div className={`${glassPanelClass} max-w-lg space-y-4 rounded-card p-5 sm:p-6`}>
+              <div className="space-y-2" role={accessError ? 'alert' : 'status'}>
+                <h2 className="text-lg font-semibold">
+                  {accessError && (
+                    <>
+                      {number.format(status)}
+                      {' · '}
+                    </>
+                  )}
+                  {status === 403 ? apiCopy.accessDenied : apiCopy.unavailable}
+                </h2>
+                <p className="text-sm text-text-muted">
+                  {status === 403 ? apiCopy.accessDeniedMessage : apiCopy.absent}
+                </p>
+              </div>
+              <AppLink
+                href={boardHref}
+                className="inline-flex min-h-button-md items-center rounded-control border border-border px-3 text-sm font-medium hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-focus"
+              >
+                {apiCopy.backToBoard}
+              </AppLink>
+            </div>
+          ) : (
+            <SprintRequestError
+              error={error}
+              language={language}
+              onRetry={() => {
+                void refresh();
+              }}
+              {...(writer.saved && error ? { message: apiCopy.refreshFailed } : {})}
+            />
+          )}
           <p
             role="status"
             className={
@@ -182,12 +228,14 @@ export function ApiRetrospectivePage({
           >
             {writer.saved ? apiCopy.saved : ''}
           </p>
-          {dialog === null && <SprintRequestError error={writer.error} language={language} />}
+          {!unavailable && dialog === null && (
+            <SprintRequestError error={writer.error} language={language} />
+          )}
           {sprint === undefined ? (
             <p role="status">{apiCopy.noSprint}</p>
           ) : pending ? (
             <p role="status">{copy.loading}</p>
-          ) : !retro && !denied ? (
+          ) : !retro && !denied && !unavailable ? (
             <div className="retro-state-area grid justify-items-start gap-3">
               {!error && <p role="status">{apiCopy.absent}</p>}
               {!error && discovered && (
@@ -267,7 +315,18 @@ export function ApiRetrospectivePage({
                           data-retro-focus={activeList?.id === list.id ? '' : undefined}
                           className="min-w-0 flex-1 text-sm font-semibold wrap-anywhere"
                         >
-                          <bdi>{list.name}</bdi>
+                          {list.description.trim() ? (
+                            <Tooltip content={list.description} className="max-w-full" touch>
+                              <button
+                                type="button"
+                                className="min-h-8 max-w-full cursor-pointer rounded-control text-start focus-visible:outline-none focus-visible:shadow-focus"
+                              >
+                                <bdi>{list.name}</bdi>
+                              </button>
+                            </Tooltip>
+                          ) : (
+                            <bdi>{list.name}</bdi>
+                          )}
                         </h3>
                         {permissions?.canManageLists && (
                           <div className="retro-column__actions">
@@ -292,11 +351,6 @@ export function ApiRetrospectivePage({
                           </div>
                         )}
                       </header>
-                      {list.description && (
-                        <p className="mb-2 text-sm wrap-anywhere" dir="auto">
-                          {list.description}
-                        </p>
-                      )}
                       <div className="retro-column__cards">
                         {entries.map((entry) => {
                           const index = permitted.indexOf(entry);
@@ -309,6 +363,7 @@ export function ApiRetrospectivePage({
                               accountId={accountId}
                               language={language}
                               controller={controller}
+                              canDelete={Boolean(permissions?.canDeleteEntry(list, entry))}
                               author={people.find((person) => person.id === entry.created_by)?.name}
                               earlier={index > 0}
                               later={index >= 0 && index < permitted.length - 1}

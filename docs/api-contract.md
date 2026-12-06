@@ -470,6 +470,11 @@ selected sprint number and omits an unset date so the backend can calculate its 
 | POST   | `entries/{entry_id}/reaction/`        | Add/replace `like` or `dislike`. Returns `{entry_id, reaction}`; reload detail for counts and admin identities.                                            |
 | DELETE | `entries/{entry_id}/reaction/`        | Remove viewer reaction, empty `204`.                                                                                                                       |
 
+The frontend requires a nonblank first comment, shows validation beside the field, and omits blank
+list descriptions. The client allows individual deletion only when `can_delete` is true, the entry
+is not the initial comment, and another visible entry remains in the list. The server still
+authorizes each request.
+
 The focused guide allows admins to manage lists on locked or hidden retrospectives. Generated
 rename prose requires editability. The live board-owner check returned `200` for list rename on a
 published retrospective with `is_editable: false`. A subsequent detail read confirmed the renamed
