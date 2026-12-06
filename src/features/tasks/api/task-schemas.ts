@@ -79,7 +79,7 @@ export const taskChecklistSchema = z.object({
   items: z.array(checklistItemSchema),
   created_at: timestamp,
 });
-export const taskDetailSchema = z.object({
+const cardResponseSchema = z.object({
   id: taskEntityId,
   board_id: taskEntityId,
   board_list_id: taskEntityId,
@@ -96,13 +96,23 @@ export const taskDetailSchema = z.object({
   completed_at: z.nullable(timestamp),
   is_completed: z.optional(z.boolean()),
   is_archived: z.optional(z.boolean()),
-  // The checklist endpoint explicitly documents null for cards without a checklist.
-  checklist: z.nullable(taskChecklistSchema),
+  checklist: z.optional(z.nullable(taskChecklistSchema)),
+  checklists: z.optional(z.array(taskChecklistSchema)),
   attachments: z.optional(z.array(taskAttachmentSchema)),
   // The published detail and write examples omit these timestamps.
   created_at: z.optional(timestamp),
   updated_at: z.optional(timestamp),
 });
+export const taskDetailSchema = z.pipe(
+  cardResponseSchema.check(
+    z.refine((card) => card.checklists !== undefined || card.checklist !== undefined),
+  ),
+  z.transform(({ checklists, checklist, ...card }: z.output<typeof cardResponseSchema>) => ({
+    ...card,
+    // The current card view displays one checklist. Accept legacy singular responses as well.
+    checklist: checklists === undefined ? (checklist ?? null) : (checklists[0] ?? null),
+  })),
+);
 const writableCard = {
   board_list_id: taskEntityId,
   title: z.string().check(z.trim(), z.minLength(1), z.maxLength(255)),
