@@ -55,7 +55,7 @@ export function AppSidebar({
   ];
   return (
     <FloatingSidebar
-      className="app-sidebar"
+      className="app-sidebar catalog-sidebar"
       variant="glass"
       brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
       groups={groups}
