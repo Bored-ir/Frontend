@@ -1,5 +1,8 @@
 .retro-app-shell {
   --retro-control-height: 2.375rem;
+  --retro-control-gap: 0.5rem;
+  --retro-title-size: clamp(1.5rem, 3vw, 2rem);
+  --retro-title-line-height: 1.18;
 
   position: relative;
   isolation: isolate;
@@ -37,10 +40,10 @@
   max-inline-size: 15ch;
   flex-direction: column;
   color: var(--kb-text);
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: var(--retro-title-size);
   font-weight: 750;
   letter-spacing: -0.035em;
-  line-height: 1.18;
+  line-height: var(--retro-title-line-height);
 }
 
 .retro-page-heading {
@@ -52,7 +55,7 @@
   max-inline-size: 15ch;
   flex-direction: column;
   white-space: normal;
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: var(--retro-title-size);
   letter-spacing: 0;
 }
 
@@ -66,7 +69,7 @@
   display: flex;
   flex: 0 0 min(19.6rem, 100%);
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--retro-control-gap);
   min-inline-size: 0;
 }
 
@@ -766,6 +769,32 @@
   white-space: normal;
 }
 
+.retro-api-settings-trigger:not(:disabled):hover {
+  background: color-mix(in srgb, var(--kb-primary) 12%, var(--kb-surface-2));
+}
+
+@media (max-width: 650px) {
+  .retro-api .retro-page-title {
+    font-size: clamp(1.25rem, 5vw, 1.5rem);
+  }
+}
+
+@media (min-width: 1041px) {
+  .retro-api-header-controls {
+    /* Match Burndown, which centers its two-row control stack against a three-line title. */
+    margin-block-start: max(
+      0px,
+      calc(
+        (
+            3 * var(--retro-title-size) * var(--retro-title-line-height) - 2 *
+              var(--retro-control-height) - var(--retro-control-gap)
+          ) /
+          2
+      )
+    );
+  }
+}
+
 .retro-card-details[open] {
   flex-basis: 100%;
 }
@@ -775,6 +804,10 @@
 }
 
 @media (min-width: 651px) {
+  .retro-api-header-controls {
+    flex-basis: min(315px, 100%);
+  }
+
   .retro-api .retro-column {
     flex-basis: 14.5rem;
   }

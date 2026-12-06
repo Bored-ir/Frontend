@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
 import type { Language } from '../../../shared/config/locale';
 import { parseEntityId } from '../../../shared/hooks/usePathname';
@@ -43,6 +43,7 @@ export function RetrospectiveSettingsDialog({
 }) {
   const copy = retroApiCopy[language];
   const common = translations[language];
+  const formId = useId();
   const [title, setTitle] = useState(retro?.title ?? '');
   const [summary, setSummary] = useState(retro?.summary ?? '');
   const [date, setDate] = useState(retro?.sprint_date ?? '');
@@ -84,8 +85,21 @@ export function RetrospectiveSettingsDialog({
       title={retro ? copy.settings : copy.create}
       onClose={onClose}
       closeLabel={common.close}
+      footer={
+        <div className="flex w-full flex-wrap justify-end gap-2">
+          {onDelete && (
+            <Button variant="danger" className="me-auto" disabled={busy} onClick={onDelete}>
+              {copy.deleteRetro}
+            </Button>
+          )}
+          <Button type="submit" form={formId} disabled={busy || !canSave}>
+            {retro ? common.save : copy.create}
+          </Button>
+        </div>
+      }
     >
       <form
+        id={formId}
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -95,6 +109,7 @@ export function RetrospectiveSettingsDialog({
         <fieldset className="grid min-w-0 gap-3" disabled={busy}>
           <TextInput
             label={copy.title}
+            containerClassName="max-w-none"
             dir="auto"
             maxLength={255}
             value={title}
@@ -102,29 +117,34 @@ export function RetrospectiveSettingsDialog({
           />
           <Textarea
             label={copy.summary}
+            containerClassName="max-w-none"
             dir="auto"
             rows={3}
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
           />
-          <TextInput
-            label={copy.sprintNumber}
-            dir="ltr"
-            inputMode="numeric"
-            value={number}
-            disabled={!retro}
-            onChange={(event) => {
-              setInvalid(false);
-              setNumber(event.target.value);
-            }}
-          />
-          <DateOnlyPicker
-            language={language}
-            label={copy.sprintDate}
-            value={date}
-            onChange={setDate}
-            disabled={busy}
-          />
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <TextInput
+              label={copy.sprintNumber}
+              containerClassName="max-w-none"
+              dir="ltr"
+              inputMode="numeric"
+              value={number}
+              disabled={!retro}
+              onChange={(event) => {
+                setInvalid(false);
+                setNumber(event.target.value);
+              }}
+            />
+            <DateOnlyPicker
+              language={language}
+              label={copy.sprintDate}
+              value={date}
+              onChange={setDate}
+              disabled={busy}
+              labelAbove
+            />
+          </div>
           <Checkbox
             label={copy.visible}
             checked={published}
@@ -138,13 +158,12 @@ export function RetrospectiveSettingsDialog({
           <fieldset className="min-w-0 rounded-control border border-border p-2">
             <legend className="px-1 text-sm font-medium">{copy.managers}</legend>
             <SprintRequestError language={language} error={rosterError} onRetry={retryRoster} />
-            <div className="max-h-36 overflow-auto">
+            <div className="grid grid-cols-1 items-start gap-x-2 sm:grid-cols-2">
               {managerIds.map((id) => (
                 <Checkbox
                   key={id}
                   label={people.find((person) => person.id === id)?.name ?? String(id)}
-                  dir="auto"
-                  className="flex min-h-10 wrap-anywhere"
+                  className="min-h-10 min-w-0 rounded-control px-2 py-1.5 wrap-anywhere hover:bg-surface-2"
                   checked={managers.includes(id)}
                   onChange={(event) =>
                     setManagers((previous) =>
@@ -170,16 +189,6 @@ export function RetrospectiveSettingsDialog({
               ? { message: copy.duplicateRetro }
               : {})}
         />
-        <div className="flex flex-wrap justify-between gap-2">
-          {onDelete && (
-            <Button variant="danger" disabled={busy} onClick={onDelete}>
-              {copy.deleteRetro}
-            </Button>
-          )}
-          <Button type="submit" disabled={busy || !canSave}>
-            {retro ? common.save : copy.create}
-          </Button>
-        </div>
       </form>
     </RetrospectiveModal>
   );

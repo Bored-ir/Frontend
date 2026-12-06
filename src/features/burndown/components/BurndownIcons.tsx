@@ -19,7 +19,7 @@ export function CsvIcon() {
       aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
-      className="burndown-export-icon"
+      className="size-4"
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"

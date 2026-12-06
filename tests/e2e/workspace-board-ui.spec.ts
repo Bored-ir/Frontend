@@ -20,6 +20,24 @@ async function readSidebar(sidebar: Locator) {
   });
 }
 
+test('All Workspaces fits the compact desktop sidebar and mobile navigation', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 360 : 768, height: 800 });
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces');
+  if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click();
+  const switcher = page.getByRole('button', { name: 'Workspace: All Workspaces' });
+  await expect(switcher).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const name = switcher.getByText('All Workspaces', { exact: true });
+  expect(await name.evaluate((element) => element.getClientRects().length)).toBe(1);
+  await switcher.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'All Workspaces' })).toBeFocused();
+});
+
 test('mocked workspace navigation uses the Board sidebar geometry and keeps its mobile menu', async ({
   page,
   isMobile,

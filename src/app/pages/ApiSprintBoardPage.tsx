@@ -202,6 +202,7 @@ function ApiBoard({
               key={sprintNumber ?? 'no-sprint'}
               page={page}
               boardId={boardId}
+              boardHref={sprintWorkspaceHref(boardId, 'board', search)}
               ownerId={board.owner}
               ownerName={
                 profile.data?.display_name ||
@@ -243,6 +244,7 @@ function ApiBoard({
 function SprintReports({
   page,
   boardId,
+  boardHref,
   ownerId,
   ownerName,
   sprint,
@@ -253,6 +255,7 @@ function SprintReports({
 }: {
   page: 'retrospective' | 'burndown';
   boardId: number;
+  boardHref: string;
   ownerId: number;
   ownerName: string;
   sprint: number | undefined;
@@ -290,6 +293,7 @@ function SprintReports({
       {page === 'retrospective' ? (
         <ApiRetrospectivePage
           {...scope}
+          boardHref={boardHref}
           onSprintChange={onSprintChange}
           people={people}
           rosterError={roster.error}

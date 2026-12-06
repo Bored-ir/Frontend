@@ -249,8 +249,7 @@
 
 .burndown-static-access-icon,
 .burndown-filter-icon,
-.burndown-date-icon,
-.burndown-export-icon {
+.burndown-date-icon {
   inline-size: 1rem;
   block-size: 1rem;
   flex: 0 0 auto;
@@ -285,8 +284,7 @@
 }
 
 .burndown-date-icon,
-.burndown-filter-icon,
-.burndown-export-icon {
+.burndown-filter-icon {
   position: absolute;
   inset-inline-start: 0.65rem;
   inset-block-start: 50%;
@@ -342,6 +340,7 @@
   inset-inline-start: 0.65rem;
   inset-block-start: 50%;
   transform: translateY(-50%);
+  color: #7c5ce6;
 }
 
 .burndown-log-table th,
@@ -533,6 +532,12 @@
   inline-size: 100%;
 }
 
+.burndown-api-sprint-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+
 .burndown-api-header-controls .burndown-date-field {
   block-size: auto;
   padding-inline: 2rem;
@@ -543,12 +548,24 @@
 }
 
 .burndown-api-export {
+  display: grid;
   min-inline-size: 0;
+  justify-items: center;
 }
 
 @media (min-width: 1041px) {
+  .burndown-api-header-controls {
+    grid-template-areas: 'export sprint';
+  }
+
+  .burndown-api-sprint-details {
+    grid-area: sprint;
+  }
+
   .burndown-api-export {
-    grid-column: 2;
+    grid-area: export;
+    align-self: center;
+    justify-items: end;
   }
 }
 

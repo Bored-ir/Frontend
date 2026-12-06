@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/http';
 import type { Language } from '../../../shared/config/locale';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
@@ -38,14 +38,20 @@ export function RetrospectiveActionDialog({
   const [content, setContent] = useState('');
   const [anonymous, setAnonymous] = useState(false);
   const [invalid, setInvalid] = useState(false);
-  const editingList = action.kind === 'renameList' || action.kind === 'addList';
-  const list =
-    'list' in action ? retro?.lists.find((item) => item.id === action.list.id) : undefined;
+  const nameField = useRef<HTMLInputElement>(null);
+  const commentField = useRef<HTMLTextAreaElement>(null);
+  const addingList = action.kind === 'addList';
+  const editingList = action.kind === 'renameList' || addingList;
+  const listId =
+    'list' in action
+      ? action.list.id
+      : action.kind === 'deleteEntry'
+        ? action.entry.retrospective_list
+        : undefined;
+  const list = retro?.lists.find((item) => item.id === listId);
   const entry =
     action.kind === 'deleteEntry'
-      ? retro?.lists
-          .find((lane) => lane.id === action.entry.retrospective_list)
-          ?.entries.find((item) => item.id === action.entry.id)
+      ? list?.entries.find((item) => item.id === action.entry.id)
       : undefined;
   const duplicate =
     editingList &&
@@ -72,7 +78,7 @@ export function RetrospectiveActionDialog({
     (action.kind === 'deleteRetro'
       ? isAdmin
       : action.kind === 'deleteEntry'
-        ? entry?.can_delete
+        ? list && entry && permissions?.canDeleteEntry(list, entry)
         : action.kind === 'comment'
           ? list && permissions?.canComment
           : (action.kind === 'addList' || list) && permissions?.canManageLists),
@@ -82,7 +88,7 @@ export function RetrospectiveActionDialog({
     if (!allowed || writer.busy) return;
     if (
       (editingList && !name.trim()) ||
-      ((action.kind === 'comment' || action.kind === 'addList') && !content.trim())
+      ((addingList || action.kind === 'comment') && !content.trim())
     ) {
       setInvalid(true);
       return;
@@ -91,7 +97,11 @@ export function RetrospectiveActionDialog({
     let saved = false;
     switch (action.kind) {
       case 'addList':
-        saved = await actions.addList({ name, description, initial_comment: content });
+        saved = await actions.addList({
+          name,
+          ...(description.trim() ? { description } : {}),
+          initial_comment: content,
+        });
         break;
       case 'renameList':
         if (list) saved = name.trim() === list.name || (await actions.renameList(list, name));
@@ -117,10 +127,17 @@ export function RetrospectiveActionDialog({
     writer.error instanceof ApiError &&
     writer.error.status === 400 &&
     'name' in (writer.error.body ?? {});
+  const nameRequired = addingList && invalid && !name.trim();
+  const firstCommentRequired = addingList && invalid && !content.trim();
+  useEffect(() => {
+    if (nameRequired) nameField.current?.focus();
+    else if (firstCommentRequired) commentField.current?.focus();
+  }, [nameRequired, firstCommentRequired]);
+
   const errorMessage =
     duplicate || listError
       ? apiCopy.duplicateList
-      : invalid
+      : invalid && !addingList
         ? copy.required
         : !allowed && !writer.busy && !writer.error
           ? apiCopy.permissionChanged
@@ -130,6 +147,7 @@ export function RetrospectiveActionDialog({
     <RetrospectiveModal open title={titles[action.kind]} onClose={onClose} closeLabel={copy.close}>
       <form
         className="grid gap-3"
+        noValidate={addingList}
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -150,15 +168,17 @@ export function RetrospectiveActionDialog({
           ) : null}
           {editingList && (
             <TextInput
+              ref={nameField}
               label={copy.columnName}
               maxLength={100}
               value={name}
               dir="auto"
               required
+              {...(nameRequired ? { error: copy.required } : {})}
               onChange={(event) => setName(event.target.value)}
             />
           )}
-          {action.kind === 'addList' && (
+          {addingList && (
             <Textarea
               label={apiCopy.listDescription}
               rows={2}
@@ -167,13 +187,16 @@ export function RetrospectiveActionDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           )}
-          {(action.kind === 'comment' || action.kind === 'addList') && (
+          {(action.kind === 'comment' || addingList) && (
             <Textarea
+              ref={commentField}
               label={action.kind === 'comment' ? copy.comment : copy.firstComment}
               rows={4}
               value={content}
               required
               dir="auto"
+              {...(addingList ? { hint: apiCopy.firstCommentHint } : {})}
+              {...(firstCommentRequired ? { error: apiCopy.firstCommentRequired } : {})}
               onChange={(event) => setContent(event.target.value)}
             />
           )}
