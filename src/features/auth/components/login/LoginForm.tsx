@@ -107,7 +107,7 @@ export function LoginForm({ className, authApi, language = 'en', onSuccess }: Lo
           placeholder={copy.phonePlaceholder}
           autoComplete="tel"
           maxLength={11}
-          dir={language === 'fa' ? 'rtl' : 'ltr'}
+          dir={language === 'fa' && !form.phone ? 'rtl' : 'ltr'}
           lang={language === 'fa' ? 'fa' : 'en'}
           inputMode="numeric"
           {...(phoneError ? { error: phoneError } : {})}

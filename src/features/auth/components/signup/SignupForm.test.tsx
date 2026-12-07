@@ -79,9 +79,15 @@ test('renders Persian copy and Persian phone digits when language is fa', async 
   expect(screen.getByRole('heading', { name: 'ساخت حساب کاربری' })).toBeVisible();
   expect(screen.getByText('کاربورد')).toBeVisible();
   const phone = screen.getByLabelText('شماره موبایل');
-  fireEvent.change(phone, { target: { value: '09123456789' } });
-  expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
+  const captcha = screen.getByLabelText('کد امنیتی');
+  // Persian placeholders read right to left, but typed digits and codes run left to right.
   expect(phone).toHaveAttribute('dir', 'rtl');
+  expect(captcha).toHaveAttribute('dir', 'rtl');
+  fireEvent.change(phone, { target: { value: '09123456789' } });
+  fireEvent.change(captcha, { target: { value: 'AB12' } });
+  expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
+  expect(phone).toHaveAttribute('dir', 'ltr');
+  expect(captcha).toHaveAttribute('dir', 'ltr');
   expect(screen.getByLabelText('رمز عبور')).toHaveAttribute('dir', 'rtl');
   expect(screen.getByRole('button', { name: 'ساخت حساب' })).toBeVisible();
 });

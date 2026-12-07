@@ -38,12 +38,6 @@ export function ApiSprintSummary({
       value: status.board_progress.percentage,
     },
     {
-      label: fa ? 'ظرفیت' : 'Capacity',
-      text: `${status.capacity.cards_in_sprint} / ${status.capacity.capacity ?? '∞'}`,
-      detail: fa ? 'کارت در اسپرینت' : 'cards in sprint',
-      value: status.capacity.percentage,
-    },
-    {
       label: fa ? 'زمان‌بندی' : 'Timeline',
       text: `${status.sprint_day ?? '—'} / ${status.sprint_duration_days}`,
       detail: formatSprintRemaining(status, locale) ?? '—',

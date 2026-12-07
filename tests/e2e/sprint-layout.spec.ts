@@ -1,5 +1,28 @@
 import { expect, test, type Locator } from '@playwright/test';
 
+async function expectHeaderAlignment(columns: Locator) {
+  const alignment = await columns.evaluate((node) => {
+    const panel = node.closest('.sprint-app-main')?.querySelector('.sprint-topbar-panel');
+    const firstList = [...node.querySelectorAll('.sprint-column')].find(
+      (list) => list.getClientRects().length,
+    );
+    const content = node.closest('.sprint-board-content');
+    if (!panel || !firstList || !content) throw new Error('Missing Sprint Board layout.');
+    const header = panel.getBoundingClientRect();
+    const list = firstList.getBoundingClientRect();
+    const viewport = content.getBoundingClientRect();
+    const rtl = getComputedStyle(node).direction === 'rtl';
+    return {
+      integratedToggle: Boolean(panel.querySelector('.sprint-navigation-toggle')),
+      listOffset: rtl ? header.right - list.right : header.left - list.left,
+      scrollEdgeOffset: rtl ? header.left - viewport.left : header.right - viewport.right,
+    };
+  });
+  expect(alignment.integratedToggle).toBe(true);
+  expect(alignment.listOffset).toBeCloseTo(0, 0);
+  expect(alignment.scrollEdgeOffset).toBeCloseTo(0, 0);
+}
+
 async function sidebarAppearance(sidebar: Locator) {
   return sidebar.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -30,12 +53,14 @@ for (const theme of ['light', 'dark']) {
       const sidebar = navigation.locator('.floating-sidebar');
       const opener = page.locator('.sprint-navigation-toggle');
       await expect(sidebar).toBeVisible();
+      await expectHeaderAlignment(page.locator('.sprint-columns'));
       const initial = await sidebarAppearance(sidebar);
       await page.locator('.sprint-navigation-close').click();
       await expect(opener).toBeFocused();
       await expect(opener).toHaveAttribute('aria-expanded', 'false');
       await expect(sidebar).toHaveAttribute('data-collapsed', 'true');
       await expect.poll(() => navigation.evaluate((node) => node.clientWidth)).toBe(76);
+      await expectHeaderAlignment(page.locator('.sprint-columns'));
       await expect(navigation).not.toHaveAttribute('inert');
       const active = navigation.getByRole('link', {
         name: locale === 'fa' ? 'برد اسپرینت' : 'Sprint Board',
@@ -143,6 +168,7 @@ test('columns share space up to their maximum width with or without the card mod
     await page.goto(`/sprint-board?mode=demo&lang=${locale}&theme=dark`);
     for (const width of [1920, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 });
+      await expectHeaderAlignment(page.locator('.sprint-columns'));
       const details = page.getByRole('dialog', {
         name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
         exact: true,
@@ -214,6 +240,7 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   const opener = page.locator('.sprint-navigation-toggle');
   const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
   await expect(navigation).toBeHidden();
+  await expectHeaderAlignment(page.locator('.sprint-columns'));
   await opener.click();
   await expect(drawer.locator('.sidebar-link__label')).toHaveText([
     'Sprint Board',
@@ -272,9 +299,9 @@ test('tablet overview text stays inside its surfaces behind the card modal', asy
           }),
         );
       expect(overflow).toEqual([]);
-      await expect(
-        page.locator('.sprint-metrics bdi[dir="ltr"]').filter({ hasText: /^45 \/ 56$/ }),
-      ).toHaveCount(1);
+      const summary = page.locator('.sprint-metrics');
+      await expect(summary.getByText('45 / 56', { exact: true })).toHaveCount(0);
+      await expect(summary.locator('[role="progressbar"]')).toHaveCount(3);
     }
   }
 });

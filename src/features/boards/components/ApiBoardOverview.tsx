@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { ApiBoardState } from './ApiBoardState';
+import { SprintOverviewFold } from './SprintOverviewFold';
 import { ApiSprintSummary } from './ApiSprintSummary';
 import type { useSprintBoard } from '../hooks/useSprintBoard';
 import type { BoardLocale } from '../types/board-types';
@@ -8,10 +9,12 @@ export function ApiBoardOverview({
   api,
   locale,
   summaryRef,
+  overviewCollapsed,
 }: {
   api: ReturnType<typeof useSprintBoard>;
   locale: BoardLocale;
   summaryRef: Ref<HTMLDivElement>;
+  overviewCollapsed: boolean;
 }) {
   const fa = locale === 'fa';
   const searchError = api.semanticSearchUnavailable
@@ -58,7 +61,9 @@ export function ApiBoardOverview({
       )}
       {Boolean(api.mutationError) && <ApiBoardState locale={locale} error={api.mutationError} />}
       {api.status.data ? (
-        <ApiSprintSummary status={api.status.data} locale={locale} mobileRef={summaryRef} />
+        <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
+          <ApiSprintSummary status={api.status.data} locale={locale} mobileRef={summaryRef} />
+        </SprintOverviewFold>
       ) : (
         <ApiBoardState
           locale={locale}

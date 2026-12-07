@@ -49,9 +49,11 @@ test('renders Persian copy and Persian phone digits when language is fa', () => 
   expect(screen.getByRole('heading', { name: 'خوش آمدید' })).toBeVisible();
   expect(screen.getByText('کاربورد')).toBeVisible();
   const phone = screen.getByLabelText('شماره موبایل');
+  // The Persian placeholder reads right to left, but typed digits run left to right.
+  expect(phone).toHaveAttribute('dir', 'rtl');
   fireEvent.change(phone, { target: { value: '09123456789' } });
   expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
-  expect(phone).toHaveAttribute('dir', 'rtl');
+  expect(phone).toHaveAttribute('dir', 'ltr');
   expect(screen.getByLabelText('رمز عبور')).toHaveAttribute('dir', 'rtl');
   expect(screen.getByRole('button', { name: 'ورود' })).toBeVisible();
 });

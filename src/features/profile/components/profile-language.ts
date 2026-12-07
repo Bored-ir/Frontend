@@ -36,6 +36,10 @@ const translations: Record<string, string> = {
   'Try again': 'تلاش دوباره',
   'This user profile is not available.': 'این پروفایل کاربری در دسترس نیست.',
   'Edit Profile': 'ویرایش پروفایل',
+  'Profile Photo': 'تصویر پروفایل',
+  'Change Photo': 'تغییر تصویر',
+  'JPG, PNG, GIF or WEBP. Max 5 MB.': 'JPG، PNG، GIF یا WEBP. حداکثر ۵ مگابایت.',
+  'Choose profile photo': 'انتخاب تصویر پروفایل',
   'Account & Security': 'حساب کاربری و امنیت',
   'Change Password': 'تغییر گذرواژه',
   'This action will be implemented in a later development step.':
@@ -74,6 +78,7 @@ const translations: Record<string, string> = {
   'Save Changes': 'ذخیره تغییرات',
   'Unable to save profile changes.': 'ذخیره تغییرات پروفایل انجام نشد.',
   'Update your personal information.': 'اطلاعات شخصی خود را به‌روز کنید.',
+  'PDF / Word file': 'فایل PDF / Word',
   'Choose a JPG, PNG, GIF or WEBP image.': 'یک تصویر JPG، PNG، GIF یا WEBP انتخاب کنید.',
   'Maximum image size is 5 MB.': 'حداکثر حجم تصویر ۵ مگابایت است.',
   'Choose a PDF, DOC or DOCX file.': 'یک فایل PDF، DOC یا DOCX انتخاب کنید.',
@@ -82,7 +87,6 @@ const translations: Record<string, string> = {
   'No shared boards yet.': 'هنوز برد مشترکی وجود ندارد.',
   Sprint: 'اسپرینت',
   Ready: 'آماده',
-  'PDF / Word document': 'سند PDF / Word',
   Replace: 'جایگزینی',
   Remove: 'حذف',
   'Remove Photo': 'حذف تصویر',
@@ -143,6 +147,10 @@ export function useProfileText() {
     translateProfileText(language, text, values);
 }
 
+export function useProfileLanguage() {
+  return useContext(ProfileLanguageContext);
+}
+
 export function translateProfileText(
   language: ProfileLanguage,
   text: string,
@@ -151,5 +159,7 @@ export function translateProfileText(
   let result = language === 'fa' ? (translations[text] ?? text) : text;
   for (const [key, value] of Object.entries(values ?? {}))
     result = result.replace(`{${key}}`, value);
-  return result;
+  return language === 'fa'
+    ? result.replace(/[0-9]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) + 1728))
+    : result;
 }

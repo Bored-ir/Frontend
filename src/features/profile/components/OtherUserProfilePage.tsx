@@ -8,11 +8,15 @@ import type { UserProfile } from '../types/profile';
 import { ProfileDetailsCard } from './ProfileDetailsCard';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfilePageLayout } from './ProfilePageLayout';
+import { ProfileLanguageProvider } from './ProfileLanguageProvider';
 import { SharedBoardsCard } from './SharedBoardsCard';
 import { useProfileText } from './profile-language';
+import type { ProfileLanguage } from './profile-language-context';
 
 type OtherUserProfilePageProps = {
   userId: string;
+  embedded?: boolean;
+  language?: ProfileLanguage;
 };
 
 const emptyCurrentProfile: UserProfile = {
@@ -24,7 +28,11 @@ const emptyCurrentProfile: UserProfile = {
   resume: null,
 };
 
-export function OtherUserProfilePage({ userId }: OtherUserProfilePageProps) {
+export function OtherUserProfilePage({
+  userId,
+  embedded = false,
+  language = 'en',
+}: OtherUserProfilePageProps) {
   const session = useSession();
   const currentProfileQuery = useProfile();
   const memberQuery = useSharedMemberProfile(userId);
@@ -32,8 +40,8 @@ export function OtherUserProfilePage({ userId }: OtherUserProfilePageProps) {
   const currentProfile = currentProfileQuery.data
     ? mapProfile(currentProfileQuery.data)
     : emptyCurrentProfile;
-  return (
-    <ProfilePageLayout sidebarProfile={currentProfile}>
+  const content = (
+    <>
       <OtherProfileContent
         sessionStatus={session.status}
         isPending={memberQuery.isPending}
@@ -41,7 +49,15 @@ export function OtherUserProfilePage({ userId }: OtherUserProfilePageProps) {
         member={member}
         onRetry={() => void memberQuery.refetch()}
       />
-    </ProfilePageLayout>
+    </>
+  );
+
+  return embedded ? (
+    <ProfileLanguageProvider language={language}>
+      <div className="flex flex-col gap-5 sm:gap-6">{content}</div>
+    </ProfileLanguageProvider>
+  ) : (
+    <ProfilePageLayout sidebarProfile={currentProfile}>{content}</ProfilePageLayout>
   );
 }
 

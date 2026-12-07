@@ -23,7 +23,6 @@ export function Header({
   language,
   onLanguageToggle,
   user = { name: 'Sarah Chen' },
-  onProfile,
   onLogout,
   onSearch,
   showNotifications = true,
@@ -85,7 +84,6 @@ export function Header({
         showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
         onLanguageToggle={toggleLanguage}
-        {...(onProfile ? { onProfile } : {})}
         {...(onLogout ? { onLogout } : {})}
       />
     </header>

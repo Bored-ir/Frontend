@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { glassPanelClass } from '../../../shared/ui/glass';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { ArrowRightIcon, PaperclipIcon } from '../../../shared/ui/primitives/icons';
+import { PaperclipIcon } from '../../../shared/ui/primitives/icons';
 import { useProfileFile } from '../profile';
 import type { UserProfile } from '../types/profile';
-import { useProfileText } from './profile-language';
+import { useProfileLanguage, useProfileText } from './profile-language';
 
 type ProfileDetailsCardProps = {
   profile: UserProfile;
@@ -36,6 +36,21 @@ export function ProfileDetailsCard({
   authenticatedFiles = false,
 }: ProfileDetailsCardProps) {
   const t = useProfileText();
+  const language = useProfileLanguage();
+  const memberSinceParts = profile.memberSince
+    ? new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US', {
+        month: 'long',
+        year: 'numeric',
+      }).formatToParts(new Date(profile.memberSince))
+    : [];
+  const memberSinceMonth = memberSinceParts.find((part) => part.type === 'month')?.value ?? '';
+  const memberSinceYear = memberSinceParts.find((part) => part.type === 'year')?.value ?? '';
+  const phoneNumber =
+    language === 'fa'
+      ? profile.phoneNumber.replace(/[0-9]/g, (digit) =>
+          String.fromCharCode(digit.charCodeAt(0) + 1728),
+        )
+      : profile.phoneNumber;
   const resumeFile = useProfileFile(authenticatedFiles ? profile.resume?.downloadUrl : undefined);
   return (
     <div className={`${glassPanelClass} divide-y divide-glass-border rounded-glass px-4 sm:px-5`}>
@@ -48,13 +63,17 @@ export function ProfileDetailsCard({
       </DetailRow>
 
       <DetailRow label={t('Member Since')} className="py-2">
-        <p className="font-semibold">{profile.memberSince}</p>
+        <p className="font-semibold">
+          <span dir="ltr">
+            {memberSinceMonth} {memberSinceYear}
+          </span>
+        </p>
       </DetailRow>
 
       {profile.phoneNumber ? (
         <DetailRow label={t('Phone Number')} className="py-2">
-          <p className="font-semibold" dir="ltr">
-            {profile.phoneNumber}
+          <p className="font-semibold" dir={language === 'fa' ? 'rtl' : 'ltr'}>
+            {phoneNumber}
           </p>
         </DetailRow>
       ) : null}
@@ -103,7 +122,6 @@ export function ProfileDetailsCard({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline sm:text-sm"
                 >
                   {t('View Resume')}
-                  <ArrowRightIcon className="size-3" />
                 </a>
                 <a
                   href={resumeFile.fileUrl}
@@ -122,7 +140,6 @@ export function ProfileDetailsCard({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline sm:text-sm"
                 >
                   {t('View Resume')}
-                  <ArrowRightIcon className="size-3" />
                 </a>
                 <a
                   href={profile.resume.downloadUrl}
