@@ -1,4 +1,6 @@
 import type { UiSurface } from '../glass';
+import { getApiBaseUrl } from '../../config/env';
+import { useProfileFile } from '../../../features/profile/profile';
 import { DropdownMenu } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
@@ -56,28 +58,57 @@ export function SidebarProfile({
   collapsed: boolean;
   surface?: UiSurface;
 }) {
-  return (
-    <DropdownMenu
-      label={profile.menuLabel}
-      className="sidebar-profile-menu"
-      align="start"
-      items={profile.items}
-      trigger={
-        <Button variant="ghost" surface={surface} className="sidebar-profile">
-          <Avatar name={profile.name} className="sidebar-profile__avatar" />
-          {!collapsed && (
-            <>
-              <span className="sidebar-profile__copy">
-                <span className="sidebar-profile__name">
-                  <bdi>{profile.name}</bdi>
-                </span>
-                <span className="sidebar-profile__description">{profile.description}</span>
-              </span>
-              <MoreIcon className="size-4 shrink-0 text-text-muted" />
-            </>
+  const avatarFile = useProfileFile(
+    `${getApiBaseUrl() || window.location.origin}/api/accounts/profile/avatar/file/`,
+  );
+  const profileContent = (
+    <>
+      <Avatar
+        name={profile.name}
+        {...(avatarFile.fileUrl ? { src: avatarFile.fileUrl } : {})}
+        className="sidebar-profile__avatar"
+      />
+      {!collapsed && (
+        <>
+          <span className="sidebar-profile__copy">
+            <span className="sidebar-profile__name">
+              <bdi>{profile.name}</bdi>
+            </span>
+            <span className="sidebar-profile__description">{profile.description}</span>
+          </span>
+          {profile.menuEnabled !== false && (
+            <MoreIcon className="size-4 shrink-0 text-text-muted" />
           )}
-        </Button>
-      }
-    />
+        </>
+      )}
+    </>
+  );
+  const trigger =
+    profile.menuEnabled === false ? (
+      <div
+        className="sidebar-profile flex items-center bg-glass-field/70 text-text transition-colors"
+        role="group"
+        aria-label={profile.menuLabel}
+      >
+        {profileContent}
+      </div>
+    ) : (
+      <Button variant="ghost" surface={surface} className="sidebar-profile">
+        {profileContent}
+      </Button>
+    );
+
+  return (
+    profile.menuEnabled === false ? (
+      trigger
+    ) : (
+      <DropdownMenu
+        label={profile.menuLabel}
+        className="sidebar-profile-menu"
+        align="start"
+        items={profile.items}
+        trigger={trigger}
+      />
+    )
   );
 }

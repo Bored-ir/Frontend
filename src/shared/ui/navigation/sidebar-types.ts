@@ -30,7 +30,13 @@ export type FloatingSidebarProps = {
     icon: ReactNode;
     items: DropdownItem[];
   };
-  profile: { name: string; description: string; menuLabel: string; items: DropdownItem[] };
+  profile: {
+    name: string;
+    description: string;
+    menuLabel: string;
+    items: DropdownItem[];
+    menuEnabled?: boolean;
+  };
   context?: {
     eyebrow: string;
     title: string;

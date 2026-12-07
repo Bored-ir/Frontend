@@ -19,7 +19,6 @@ import {
   BoardIcon,
   DashboardIcon,
   FolderIcon,
-  LockIcon,
   SettingsIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { UserProfile } from '../types/profile';
@@ -88,11 +87,8 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
         name: sidebarProfile.fullName,
         description: t('Personal account'),
         menuLabel: t('Account menu'),
-        items: [
-          { id: 'profile', label: t('View Profile') },
-          { id: 'settings', label: t('Settings'), icon: <SettingsIcon /> },
-          { id: 'security', label: t('Security'), icon: <LockIcon /> },
-        ],
+        items: [],
+        menuEnabled: false,
       }}
       labels={{
         navigation: t('Main navigation'),

@@ -17,6 +17,7 @@
   }
 }
 .app-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -47,6 +48,25 @@
 }
 .header-search__input {
   text-align: start;
+}
+.header-search__close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--kb-text-muted);
+  cursor: pointer;
+}
+.header-search__close:hover {
+  color: var(--kb-text);
+}
+.header-search__close:focus-visible {
+  outline: 2px solid var(--kb-focus-ring);
+  outline-offset: 1px;
 }
 .header-actions {
   display: flex;
@@ -129,14 +149,13 @@
   }
   .app-header {
     min-block-size: auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 0.5rem 0.625rem;
   }
   .header-search {
     display: flex;
-    flex: 0 0 auto;
-    order: 1;
+    flex: 1 1 auto;
     max-inline-size: none;
   }
   .header-search__field {
@@ -144,21 +163,24 @@
   }
   .header-search__toggle {
     display: inline-flex;
-  }
-  .header-search[data-open='true'] {
-    flex: 1 0 100%;
-    order: 2;
+    flex: 0 0 auto;
   }
   .header-search__mobile-panel:not([hidden]) {
     display: block;
-    flex: 1;
+    flex: 1 1 auto;
     min-inline-size: 0;
+  }
+  .header-search[data-open='true'] .header-search__toggle {
+    display: none;
+  }
+  .header-search__mobile-panel:not([hidden]) > div {
+    inline-size: 100%;
   }
   .header-search__mobile-panel:not([hidden]) > div {
     max-inline-size: none;
   }
   .header-actions {
-    order: 1;
+    flex: 0 0 auto;
     inline-size: auto;
     gap: 0.25rem;
   }
@@ -177,14 +199,13 @@
 @container sidebar-stage (max-width: 720px) {
   .app-header {
     min-block-size: auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 0.5rem 0.625rem;
   }
   .header-search {
     display: flex;
-    flex: 0 0 auto;
-    order: 1;
+    flex: 1 1 auto;
     max-inline-size: none;
   }
   .header-search__field {
@@ -192,21 +213,24 @@
   }
   .header-search__toggle {
     display: inline-flex;
-  }
-  .header-search[data-open='true'] {
-    flex: 1 0 100%;
-    order: 2;
+    flex: 0 0 auto;
   }
   .header-search__mobile-panel:not([hidden]) {
     display: block;
-    flex: 1;
+    flex: 1 1 auto;
     min-inline-size: 0;
+  }
+  .header-search[data-open='true'] .header-search__toggle {
+    display: none;
+  }
+  .header-search__mobile-panel:not([hidden]) > div {
+    inline-size: 100%;
   }
   .header-search__mobile-panel:not([hidden]) > div {
     max-inline-size: none;
   }
   .header-actions {
-    order: 1;
+    flex: 0 0 auto;
     inline-size: auto;
     gap: 0.25rem;
   }

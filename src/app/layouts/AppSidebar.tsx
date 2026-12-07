@@ -89,11 +89,41 @@ export function AppSidebar({
           {
             id: 'profile',
             label: copy('View profile', 'مشاهدهٔ پروفایل'),
+            icon: (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="size-4"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+            ),
             onSelect: () => onProfile(),
           },
           {
             id: 'logout',
             label: copy('Log out', 'خروج'),
+            icon: (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="size-4"
+              >
+                <path d="M10 17l5-5-5-5m5 5H3" />
+                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+              </svg>
+            ),
             disabled: loggingOut,
             onSelect: onLogout,
           },

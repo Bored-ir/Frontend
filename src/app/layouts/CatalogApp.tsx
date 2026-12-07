@@ -127,7 +127,7 @@ function AuthenticatedShell() {
       }}
       onProfile={() => {
         setMobileOpen(false);
-        setProfileOpen(true);
+        go('/profile');
       }}
       onLogout={() => {
         void signOut();
