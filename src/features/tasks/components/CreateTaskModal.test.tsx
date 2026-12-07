@@ -1,7 +1,13 @@
+import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import { CreateTaskModal } from './CreateTaskModal';
 import { makeTaskDraft, validateTaskDraft, taskInputFromDraft } from '../lib/task-form';
+
+function renderModal(ui: ReactElement) {
+  return render(<ToastProvider>{ui}</ToastProvider>);
+}
 
 const columns = [
   { id: 'todo', name: 'To Do' },
@@ -18,13 +24,21 @@ test('the extracted gallery form retains a cancelled draft and resets a successf
     onCreate: create,
     onClose: close,
   };
-  const { rerender } = render(<CreateTaskModal {...props} open />);
+  const { rerender } = renderModal(<CreateTaskModal {...props} open />);
   fireEvent.change(screen.getByLabelText('Example task title'), {
     target: { value: 'Keep cancelled draft' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel example' }));
-  rerender(<CreateTaskModal {...props} open={false} />);
-  rerender(<CreateTaskModal {...props} open />);
+  rerender(
+    <ToastProvider>
+      <CreateTaskModal {...props} open={false} />
+    </ToastProvider>,
+  );
+  rerender(
+    <ToastProvider>
+      <CreateTaskModal {...props} open />
+    </ToastProvider>,
+  );
   expect(screen.getByLabelText('Example task title')).toHaveValue('Keep cancelled draft');
   fireEvent.click(screen.getByRole('button', { name: 'Add example' }));
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -34,7 +48,7 @@ test('the extracted gallery form retains a cancelled draft and resets a successf
 test('retains gallery validation and uses the same submission contract', async () => {
   const create = vi.fn();
   const close = vi.fn();
-  render(
+  renderModal(
     <CreateTaskModal
       open
       presentation="example"
@@ -66,7 +80,7 @@ test('preselects a dynamic destination, prevents duplicate writes and preserves 
       }),
   );
   const close = vi.fn();
-  render(
+  renderModal(
     <CreateTaskModal
       open
       columns={columns}
@@ -87,7 +101,7 @@ test('preselects a dynamic destination, prevents duplicate writes and preserves 
   expect(submit).toBeDisabled();
   rejectSubmission?.(new Error('Synthetic failure'));
   await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent('Your draft is preserved.'),
+    expect(screen.getByRole('status')).toHaveTextContent('Your draft is preserved.'),
   );
   expect(screen.getByLabelText('Task summary')).toHaveValue('Draft survives failure');
   expect(close).not.toHaveBeenCalled();
@@ -114,7 +128,7 @@ test('validates malformed points, missing destinations and blank subtasks withou
 
 test('submits one category, an exact backend priority and the unchanged offset timestamp', async () => {
   const create = vi.fn();
-  render(
+  renderModal(
     <CreateTaskModal
       open
       columns={columns}

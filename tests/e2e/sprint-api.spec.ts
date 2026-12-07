@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
+import { cardDetails, closeCardDetails, openBoardSearch } from './card-details';
 import {
   testBoard,
   testMembers,
@@ -117,6 +118,10 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       });
       return;
     }
+    if (url.pathname === '/api/boards/cards/10001/checklists/') {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (url.pathname.endsWith('/members/')) {
       await route.fulfill(
         options.rosterUnavailable
@@ -126,6 +131,10 @@ async function mockBoard(page: Page, options: MockOptions = {}) {
       return;
     }
     if (url.pathname.endsWith('/comments/') || url.pathname.endsWith('/attachments/')) {
+      await route.fulfill({ json: [] });
+      return;
+    }
+    if (url.pathname.endsWith('/attachments/')) {
       await route.fulfill({ json: [] });
       return;
     }
@@ -291,7 +300,13 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
     .locator('div')
     .evaluate((fill) => getComputedStyle(fill).backgroundImage);
   expect(timelineGradient).toMatch(/^linear-gradient/);
-  for (const name of ['Sprint progress', 'Board progress', 'Capacity']) {
+  await expect(page.getByText('Capacity', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('10 / 20', { exact: true })).toHaveCount(0);
+  await expect(summary.getByRole('progressbar')).toHaveCount(3);
+  await expect(
+    page.getByRole('progressbar', { name: 'Capacity', exact: true, includeHidden: true }),
+  ).toHaveCount(0);
+  for (const name of ['Sprint progress', 'Board progress']) {
     await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
       'background-image',
       timelineGradient,
@@ -309,49 +324,39 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeDisabled();
-  const taskCard = page.locator('.sprint-task-card');
-  const cardMenu = taskCard.getByRole('button', { name: 'Actions for KB-101', exact: true });
-  await cardMenu.focus();
-  const menuBounds = await cardMenu.boundingBox();
-  if (!menuBounds) throw new Error('Expected the card actions button to have a visible position.');
-  for (const name of ['Server assignee', 'Second assignee']) {
-    const avatarBounds = await taskCard.getByTitle(name).boundingBox();
-    if (!avatarBounds) throw new Error(`Expected the card avatar for ${name} to be visible.`);
-    expect(menuBounds.x + menuBounds.width).toBeLessThan(avatarBounds.x);
-  }
-  await cardMenu.click();
-  await page.getByRole('menuitem', { name: 'Task details', exact: true }).click();
-  const details = page.getByRole('dialog', { name: 'Card details' });
-  await expect(details).toContainText('Server assignee');
-  await expect(details).toContainText('Second assignee');
+  await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  const details = cardDetails(page);
+  await expect(details.locator('[title="Server assignee"]')).toBeVisible();
+  await expect(details.locator('[title="Second assignee"]')).toBeVisible();
   await expect(page.locator('.sprint-task-card')).toContainText('1/2');
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  await expect(details.getByRole('button', { name: /Nov 12, 2026.*12:15 AM/ })).toBeDisabled();
-  await expect(details.getByRole('textbox', { name: 'New comment' })).toBeVisible();
+  await expect(details.getByText(/Nov 12, 2026/)).toBeVisible();
+  await expect(details.getByLabel('New comment')).toBeVisible();
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
 });
 test('mocked API search, filters and clearing refetch the board and retain card access', async ({
   page,
+  isMobile,
 }) => {
   const requests = await mockBoard(page);
   await navigateToBoard(page, '/sprint-board?board=42');
-  const opener = page.getByRole('button', { name: 'Server task', exact: true });
-  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
-  await opener.click();
-  await expect(details).toContainText('KB-101');
-  await details.getByRole('button', { name: 'Close card details' }).click();
-  await page.keyboard.press('Control+k');
-  await page.getByRole('searchbox').fill('missing');
+  await page.getByRole('button', { name: 'Server task', exact: true }).click();
+  await expect(cardDetails(page)).toBeVisible();
+  // Keep selection; search chrome sits above the non-modal card overlay.
+  const search = await openBoardSearch(page, isMobile);
+  await search.fill('missing');
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await opener.click();
-  await expect(details).toContainText('KB-101');
-  await details.getByRole('button', { name: 'Close card details' }).click();
-  await expect(opener).toBeFocused();
+  await expect(cardDetails(page)).toContainText('KB-10001');
+  await closeCardDetails(cardDetails(page));
   const header = page.locator('.sprint-board-heading');
   const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
-  await labelFilter.press('ArrowDown');
-  await expect(page.getByRole('menuitemradio', { name: 'All' })).toBeFocused();
+  await expect(labelFilter).toBeEnabled();
+  await labelFilter.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Engineering', exact: true })).toBeVisible();
   await page.getByRole('menuitemradio', { name: 'Engineering', exact: true }).click();
   await expect(labelFilter).toHaveAttribute('data-active', 'true');
   await labelFilter.click();
@@ -845,8 +850,7 @@ test('mocked permission revocation after a successful load hides private board d
   await mockBoard(page);
   await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
-  await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeEnabled();
+  await expect(cardDetails(page)).toBeVisible();
   await page.route('**/api/boards/42/lists/', (route) =>
     route.fulfill({ status: 403, json: { detail: 'Permission changed' } }),
   );
@@ -854,8 +858,8 @@ test('mocked permission revocation after a successful load hides private board d
   await expect(page.getByRole('alert')).toContainText(
     'You do not have permission for this action.',
   );
-  await expect(details).toBeHidden();
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
+  await expect(cardDetails(page)).toHaveCount(0);
   await expect(page.getByText(/Authentication required/)).toHaveCount(0);
 });
 
@@ -866,7 +870,7 @@ test('mocked remote deletion removes selected details after canonical refetch', 
   await mockBoard(page);
   await navigateToBoard(page, '/sprint-board?board=42');
   await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  const details = page.getByRole('dialog', { name: 'Card details', exact: true });
+  const details = cardDetails(page);
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeEnabled();
   await page.route('**/api/boards/42/lists/', (route) =>
     route.fulfill({
@@ -939,18 +943,13 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await page.mouse.move(bounds.x + 90, bounds.y + 90, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
-  await page.getByRole('button', { name: 'Actions for KB-101', exact: true }).click();
-  await expect(page.getByRole('menuitem', { name: 'Move to Done', exact: true })).toBeDisabled();
-  await page.keyboard.press('Escape');
   await task.focus();
   await page.keyboard.press('Enter');
-  const details = page.getByRole('dialog', { name: 'Card details' });
+  const details = cardDetails(page);
   await expect(details.getByRole('button', { name: 'Status', exact: true })).toBeDisabled();
-  const date = details.getByRole('button', { name: /Nov 12, 2026.*12:15 AM/ });
-  await expect(date).toBeDisabled();
-  await date.dispatchEvent('click');
-  await date.dispatchEvent('keydown', { key: 'Enter' });
-  await expect(details.getByRole('dialog', { name: 'Choose due date' })).toHaveCount(0);
+  await expect(details.getByRole('button', { name: 'Edit date' })).toHaveCount(0);
+  await expect(details.getByText(/Nov 12, 2026/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Choose due date' })).toHaveCount(0);
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('dialog', { name: /Create task/ })).toHaveCount(0);

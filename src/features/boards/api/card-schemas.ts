@@ -68,7 +68,9 @@ export const detailCardSchema = z.object({
   due_date: z.nullable(dateTime),
   completed_at: z.nullable(dateTime),
   is_archived: z.boolean(),
+  // Live Card embeds `checklists`; keep singular optional for older fixtures.
   checklist: z.optional(z.nullable(cardChecklistSchema)),
+  checklists: z.optional(z.array(cardChecklistSchema)),
   created_at: dateTime,
   updated_at: dateTime,
 });

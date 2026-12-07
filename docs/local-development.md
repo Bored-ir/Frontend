@@ -21,6 +21,8 @@ the toolchain and starts Vite in one command; `-Port 5174` selects another stric
 Open <http://127.0.0.1:5173/ui-kit> or <http://127.0.0.1:5173/ui-kit-glass>. Keep the terminal running;
 press Ctrl+C to stop. Root opens login; the UI-kit routes need no backend or environment file.
 For the authenticated home/workspace/board walkthrough, see [presentation](presentation.md).
+Local Vite rewrites upstream auth `Set-Cookie` headers (strips `Secure`/`Domain`, keeps
+`SameSite=Lax`) so the HttpOnly refresh cookie works on `http://127.0.0.1` through the `/api` proxy.
 
 Before full checks:
 
@@ -29,9 +31,9 @@ bun run test:e2e:install
 bun run check
 ```
 
-E2E checks use their own production preview on port 4173. The Bun wrapper starts Vite directly and
-closes it after success/failure; use `bun run test:e2e`, not the bare Playwright CLI. Stop any preview
-occupying that port first; tests never reuse it.
+`bun run test:e2e` rebuilds the app for the preview on port 4173 and builds the internal UI kit
+in a temporary directory for port 4174. The wrapper closes both previews and removes the temporary
+directory after the run. Both ports must be free before starting the suite.
 To use an installed supported browser explicitly, set `$env:PLAYWRIGHT_CHROMIUM_CHANNEL='msedge'`
 or `'chrome'`; unset it with `Remove-Item Env:PLAYWRIGHT_CHROMIUM_CHANNEL` for pinned Chromium.
 The standard setup does not download browsers automatically.

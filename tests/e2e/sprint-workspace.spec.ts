@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { selectHeaderSetting } from './header-settings';
 import { installBurndownMocks } from './burndown-mocks';
 import { installRetroMocks, retroFixture } from './retrospective-mocks';
 import { selectWorkspaceSprint, workspaceSprintPicker } from './sprint-selector';
@@ -223,7 +224,7 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
   const bottomBar = page.locator('.sprint-bottom-navigation');
   for (const language of ['en', 'fa']) {
     if (language === 'fa') {
-      await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+      await selectHeaderSetting(page, 'language');
       await expect(bottomBar).toHaveAttribute('dir', 'rtl');
       await expect(bottomBar.locator(':scope > *')).toHaveText([
         'بیشتر',
@@ -509,9 +510,9 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   await show('Access check error');
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+  await selectHeaderSetting(page, 'theme');
   await expect(page.locator('.sprint-board')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+  await selectHeaderSetting(page, 'language');
   await expect(page.getByRole('main')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'گزارش فعالیت‌ها' })).toBeVisible();
   const move = page.getByRole('listitem').filter({ hasText: 'بازبینی طراحی API' });

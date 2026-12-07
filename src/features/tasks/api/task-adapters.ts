@@ -1,14 +1,29 @@
 import type { SprintTask, TaskComment, TaskInput } from '../types/task-types';
 import { hexToLabelColor } from '../lib/label-colors';
 import type { CardAttachment } from '../lib/card-defaults';
-import { taskPrioritySchema } from './task-schemas';
+import { normalizeTaskChecklists, taskPrioritySchema } from './task-schemas';
 import type {
   TaskDetailDto,
   TaskCommentDto,
   TaskAttachmentDto,
   TaskLabelDto,
+  TaskChecklistDto,
   UpdateTaskDto,
 } from './task-schemas';
+
+function mapChecklistGroup(checklist: TaskChecklistDto) {
+  return {
+    id: String(checklist.id),
+    title: checklist.title,
+    items: [...checklist.items]
+      .sort((a, b) => a.position - b.position)
+      .map((item) => ({
+        id: String(item.id),
+        label: item.content,
+        completed: item.is_completed ?? false,
+      })),
+  };
+}
 
 export function mapTaskLabel(label: TaskLabelDto) {
   return {
@@ -39,7 +54,7 @@ export function mapTaskDetail(card: TaskDetailDto, previous: SprintTask): Sprint
     cardNumber: card.card_number,
     columnId: String(card.board_list_id),
     title: card.title,
-    description: card.description ?? previous.description,
+    description: card.description === undefined ? previous.description : (card.description ?? ''),
     priority: card.priority ?? previous.priority,
     assigneeId: card.assignees[0] ? String(card.assignees[0].id) : '',
     assigneeIds: card.assignees.map((person) => String(person.id)),
@@ -51,17 +66,18 @@ export function mapTaskDetail(card: TaskDetailDto, previous: SprintTask): Sprint
     ...(card.sprint_number !== undefined ? { sprintNumber: card.sprint_number } : {}),
     ...(card.created_at === undefined ? {} : { createdAt: card.created_at }),
     ...(card.updated_at === undefined ? {} : { updatedAt: card.updated_at }),
-    completedAt: card.completed_at,
+    ...(card.completed_at === undefined ? {} : { completedAt: card.completed_at }),
     ...(card.is_completed !== undefined ? { isCompleted: card.is_completed } : {}),
-    checklistId: card.checklist?.id,
-    checklistTitle: card.checklist?.title,
-    checklist: [...(card.checklist?.items ?? [])]
-      .sort((a, b) => a.position - b.position)
-      .map((item) => ({
-        id: String(item.id),
-        label: item.content,
-        completed: item.is_completed ?? false,
-      })),
+    ...(() => {
+      const groups = normalizeTaskChecklists(card).map(mapChecklistGroup);
+      const primary = groups[0];
+      return {
+        checklistId: primary ? Number(primary.id) : undefined,
+        checklistTitle: primary?.title,
+        checklists: groups,
+        checklist: groups.flatMap((group) => group.items),
+      };
+    })(),
   };
 }
 export function mapTaskComment(comment: TaskCommentDto): TaskComment {

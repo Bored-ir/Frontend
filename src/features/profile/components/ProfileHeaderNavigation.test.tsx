@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { ToastProvider } from '../../../shared/ui/feedback/Toast';
-import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
+import { Header } from '../../../shared/ui/navigation/Header';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -20,7 +20,7 @@ test('the header profile menu navigates to the profile route', () => {
   render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <HeaderActions
+        <Header
           language="en"
           theme="light"
           surface="solid"

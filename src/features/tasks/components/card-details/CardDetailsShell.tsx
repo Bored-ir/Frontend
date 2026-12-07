@@ -1,4 +1,4 @@
-import { useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { XIcon } from '../../../../shared/ui/primitives/icons';
@@ -6,6 +6,7 @@ import { OverlayContainer } from '../../../../shared/ui/overlays/overlay-context
 import './card-details.css';
 
 type Props = {
+  open: boolean;
   title: string;
   onClose: () => void;
   getReturnFocus?: (() => HTMLElement | undefined) | undefined;
@@ -19,6 +20,7 @@ type Props = {
 
 /** Card-only overlay. Not the shared UI-kit Modal/SidePanel. */
 export function CardDetailsShell({
+  open,
   title,
   onClose,
   getReturnFocus,
@@ -31,24 +33,48 @@ export function CardDetailsShell({
 }: Props) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const opener = document.activeElement;
-    dialog.showModal();
-    closeRef.current?.focus({ preventScroll: true });
+    if (lang) dialog.lang = lang;
+    if (dir) dialog.dir = dir;
+    // Non-modal: board search/filters must stay usable while a card is open.
+    if (!dialog.open) dialog.show();
+    const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    focusables?.[0]?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      dialog.close();
-      const target = getReturnFocus?.() ?? opener;
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = previousOverflow;
+      const target = getReturnFocus?.() ?? previouslyFocused.current;
       if (target instanceof HTMLElement) target.focus({ preventScroll: true });
     };
-  }, [getReturnFocus]);
+  }, [open, lang, dir, getReturnFocus]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
+      // Nested popovers own Escape (including portaled pickers still mounted this tick).
+      const nested =
+        event.target instanceof Element
+          ? event.target.closest(
+              '.card-dates-popover, .card-picker, [role="listbox"], [role="menu"], [role="dialog"]',
+            )
+          : null;
+      if (
+        (nested && nested !== event.currentTarget) ||
+        document.querySelector('.card-dates-popover, .card-picker, [role="listbox"], [role="menu"]')
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -72,17 +98,17 @@ export function CardDetailsShell({
     }
   }
 
+  if (!open || typeof document === 'undefined') return null;
+
   return createPortal(
     <dialog
       ref={dialogRef}
       className="card-details-dialog"
       aria-labelledby={titleId}
-      lang={lang}
-      dir={dir}
       onKeyDown={onKeyDown}
       onCancel={(event) => {
+        // Non-modal shell: Escape is handled in onKeyDown so nested popovers can dismiss first.
         event.preventDefault();
-        onClose();
       }}
     >
       <button
@@ -92,7 +118,7 @@ export function CardDetailsShell({
         tabIndex={-1}
         onClick={onClose}
       />
-      <div className="card-details-panel">
+      <div ref={panelRef} className="card-details-panel" tabIndex={-1}>
         <OverlayContainer.Provider value={dialogRef}>
           {cover}
           <header className="card-details-topbar">
@@ -101,7 +127,6 @@ export function CardDetailsShell({
             </h2>
             <div className="card-details-topbar-actions">{headerActions}</div>
             <Button
-              ref={closeRef}
               variant="ghost"
               size="icon"
               aria-label={closeLabel}

@@ -15,6 +15,7 @@ import {
 } from '../../features/tasks/public-api';
 import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
+import { useSprintOverview } from '../../features/boards/hooks/useSprintOverview';
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import {
   selectBoardTasks,
@@ -28,6 +29,7 @@ import {
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
 import { SprintBoardHeader } from '../../features/boards/components/SprintBoardHeader';
+import { SprintOverviewFold } from '../../features/boards/components/SprintOverviewFold';
 import { SprintSummary } from '../../features/boards/components/SprintSummary';
 import { boardCopy } from '../../features/boards/lib/board-copy';
 import { tr } from '../../shared/config/locale';
@@ -50,16 +52,20 @@ export function SprintBoardView({
   sprintNumber?: number | undefined;
 }) {
   const { locale } = chrome;
+  const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
-        members:
-          api.members.data?.map((member) => ({
-            id: String(member.member_id),
-            name: member.display_name,
-            role: member.role_display,
-            ...(member.avatar ? { src: member.avatar } : {}),
-          })) ?? [],
-        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'ready',
+        members: (rosterMembers ?? []).map((member) => ({
+          id: String(member.member_id),
+          name: member.display_name,
+          role: member.role_display,
+          ...(member.avatar ? { src: member.avatar } : {}),
+        })),
+        status: api.members.isError
+          ? 'error'
+          : api.members.isPending && !rosterMembers
+            ? 'loading'
+            : 'ready',
         onRetry: () => {
           void api.members.refetch();
         },
@@ -104,6 +110,11 @@ export function SprintBoardView({
     focusSearch,
   } = useBoardFocus();
   const draggingRef = useRef(false);
+  const {
+    contentRef,
+    collapsed: overviewCollapsed,
+    expand: expandOverview,
+  } = useSprintOverview(draggingRef);
   const copy = boardCopy[locale];
   const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
   const visibleColumnId = board.columns.some((column) => column.id === activeColumn)
@@ -346,20 +357,28 @@ export function SprintBoardView({
           demo: {
             onSprints: () => {
               setSelectedId(null);
-              window.scrollTo({ top: 0, behavior: 'instant' });
+              expandOverview();
             },
             onBoard: () => {
               setSelectedId(null);
               statusRef.current?.scrollIntoView({ block: 'start' });
             },
-            onProgress: () => summaryRef.current?.scrollIntoView({ block: 'start' }),
+            onProgress: () => {
+              if (overviewCollapsed) expandOverview();
+              else summaryRef.current?.scrollIntoView({ block: 'start' });
+            },
           },
         }),
       }}
       overlays={overlays}
     >
-      <div className="sprint-board-content">
+      <div
+        ref={contentRef}
+        className="sprint-board-content"
+        data-overview-collapsed={overviewCollapsed}
+      >
         <SprintBoardHeader
+          overviewCollapsed={overviewCollapsed}
           locale={locale}
           apiMode={apiMode}
           boardName={board.data.name}
@@ -387,17 +406,22 @@ export function SprintBoardView({
             )
           }
         />
-        {!apiMode && (
-          <p className="sprint-order-hint" role="status">
-            {locale === 'fa'
-              ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
-              : 'Demo mode · Changes are local to this session.'}
-          </p>
-        )}
         {apiMode && api ? (
-          <ApiBoardOverview api={api} locale={locale} summaryRef={summaryRef} />
+          <ApiBoardOverview
+            api={api}
+            locale={locale}
+            summaryRef={summaryRef}
+            overviewCollapsed={overviewCollapsed}
+          />
         ) : (
-          <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
+          <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
+            <p className="sprint-order-hint" role="status">
+              {locale === 'fa'
+                ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
+                : 'Demo mode · Changes are local to this session.'}
+            </p>
+            <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
+          </SprintOverviewFold>
         )}
         {board.columns.length === 0 && (
           <p role="status">
@@ -479,6 +503,14 @@ export function SprintBoardView({
               canManageTasks={capabilities.taskWrites}
               mutationPending={api?.pending ?? false}
               onDelete={setDeleteTarget}
+              {...(board.deleteTask
+                ? {
+                    onDeleteTask: (task: SprintTask) => {
+                      setDeleteError('');
+                      setDeleteTask(task);
+                    },
+                  }
+                : {})}
               onMoveTask={(id, columnId, index) => {
                 void Promise.resolve(board.moveTask(id, columnId, index))
                   .then(() => {

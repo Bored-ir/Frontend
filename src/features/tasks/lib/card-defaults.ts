@@ -1,11 +1,11 @@
 import type { ChecklistItem } from '../../../shared/ui/compositions/Checklist';
-import type { SprintTask } from '../types/task-types';
+import type { SprintTask, TaskChecklistGroup } from '../types/task-types';
 
 export type TaskLabelColor =
   'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'blue' | 'sky' | 'lime' | 'pink' | 'black';
 
 export type CardLabel = { id: string; name: string; color?: TaskLabelColor };
-export type CardChecklistGroup = { id: string; title: string; items: ChecklistItem[] };
+export type CardChecklistGroup = TaskChecklistGroup;
 export type CardAttachment = {
   id: string;
   name: string;
@@ -48,11 +48,11 @@ export const TASK_LABEL_COLORS: readonly TaskLabelColor[] = [
   'black',
 ] as const;
 
-export function syncChecklistFields(input: {
+function syncChecklistFields(input: {
   checklist?: ChecklistItem[];
   checklists?: CardChecklistGroup[];
 }): { checklist: ChecklistItem[]; checklists: CardChecklistGroup[] } {
-  if (input.checklists && input.checklists.length > 0) {
+  if (input.checklists !== undefined) {
     return {
       checklists: input.checklists,
       checklist: input.checklists.flatMap((group) => group.items),
@@ -75,17 +75,19 @@ export function asCardTask(task: SprintTask): CardTaskView {
       : [];
   const synced = syncChecklistFields({
     checklist: task.checklist,
-    ...(task.checklistId !== undefined
-      ? {
-          checklists: [
-            {
-              id: String(task.checklistId),
-              title: task.checklistTitle ?? 'Checklist',
-              items: task.checklist,
-            },
-          ],
-        }
-      : {}),
+    ...(task.checklists !== undefined
+      ? { checklists: task.checklists }
+      : task.checklistId !== undefined
+        ? {
+            checklists: [
+              {
+                id: String(task.checklistId),
+                title: task.checklistTitle ?? 'Checklist',
+                items: task.checklist,
+              },
+            ],
+          }
+        : {}),
   });
   return {
     ...task,
@@ -102,7 +104,7 @@ export function asCardTask(task: SprintTask): CardTaskView {
     ...synced,
     attachments: [],
     coverAttachmentId: null,
-    completed: Boolean(task.isCompleted) || Boolean(task.completedAt),
+    completed: task.isCompleted ?? Boolean(task.completedAt),
     activity: [],
     comments: task.comments ?? [],
   };

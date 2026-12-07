@@ -24,7 +24,7 @@ type Props = {
   people: Array<{ name: string }>;
   commentCount?: number;
   progress?: { value: number; max: number; label: string };
-  actions: ReactNode;
+  actions?: ReactNode;
   metadata: ReactNode;
 };
 
@@ -55,13 +55,16 @@ export function SprintTaskCard({
     >
       <div className="sprint-task-card__top">
         <bdi className="sprint-task-card__key">{taskId}</bdi>
-        {priority && (
-          <PriorityChip
-            priority={priority.value}
-            label={priority.label}
-            className="sprint-priority"
-          />
-        )}
+        <div className="sprint-task-card__top-end">
+          {priority && (
+            <PriorityChip
+              priority={priority.value}
+              label={priority.label}
+              className="sprint-priority"
+            />
+          )}
+          {actions ? <div className="sprint-task-card__actions">{actions}</div> : null}
+        </div>
       </div>
       <div className="sprint-task-card__heading">
         <Checkbox
@@ -124,12 +127,7 @@ export function SprintTaskCard({
             </span>
           )}
         </div>
-        {(actions || people.length > 0) && (
-          <div className="sprint-task-card__end">
-            {actions && <div className="sprint-task-card__actions">{actions}</div>}
-            {people.length > 0 && <AvatarGroup people={people} max={2} />}
-          </div>
-        )}
+        {people && people.length > 0 && <AvatarGroup people={people} max={2} />}
       </div>
     </article>
   );

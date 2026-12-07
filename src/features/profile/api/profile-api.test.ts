@@ -103,12 +103,7 @@ test('maps optional media URLs, comma-separated skills and API names for the pro
     resume: null,
   });
   expect(profile).not.toHaveProperty('avatarUrl');
-  expect(profile.memberSince).toBe(
-    new Date(profileDto.member_since).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'long',
-    }),
-  );
+  expect(profile.memberSince).toBe(profileDto.member_since);
 });
 
 test('maps the resume URL to a display filename and download URL', () => {

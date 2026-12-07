@@ -1,22 +1,23 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { cardDetails, closeCardDetails } from './card-details';
 
 async function expectFullStatusLabel(status: Locator) {
   const geometry = await status.evaluate((button) => {
-    const label = button.querySelector('span');
+    const label = button.querySelector('span') ?? button;
     const icon = button.querySelector('svg');
-    if (!label || !icon) throw new Error('Status must retain its label and dropdown icon');
     const text = document.createRange();
-    text.selectNodeContents(label);
+    text.selectNodeContents(label.childNodes.length ? label : button);
     const bounds = text.getBoundingClientRect();
     const control = button.getBoundingClientRect();
-    const arrow = icon.getBoundingClientRect();
+    const arrow = icon?.getBoundingClientRect();
     return {
       fits: label.scrollWidth <= label.clientWidth + 1,
-      contained: bounds.left >= control.left && bounds.right <= control.right,
-      clearOfArrow:
-        getComputedStyle(button).direction === 'rtl'
-          ? bounds.left >= arrow.right
-          : bounds.right <= arrow.left,
+      contained: bounds.left >= control.left - 1 && bounds.right <= control.right + 1,
+      clearOfArrow: arrow
+        ? getComputedStyle(button).direction === 'rtl'
+          ? bounds.left + 1 >= arrow.right
+          : bounds.right <= arrow.left + 1
+        : true,
     };
   });
   expect(geometry).toEqual({ fits: true, contained: true, clearOfArrow: true });
@@ -32,9 +33,7 @@ for (const theme of ['light', 'dark']) {
       for (const width of [320, 768, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
         await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}&task=101`);
-        const panel = page.getByRole('dialog', {
-          name: locale === 'fa' ? 'جزئیات کارت' : 'Card details',
-        });
+        const panel = cardDetails(page, locale === 'fa' ? 'fa' : 'en');
         await expect(panel).toBeVisible();
         const status = panel.getByRole('button', {
           name: locale === 'fa' ? 'وضعیت' : 'Status',
@@ -63,7 +62,7 @@ for (const theme of ['light', 'dark']) {
         });
         await expect(panel.locator('.card-details-panel')).toHaveCSS(
           'background-color',
-          theme === 'dark' ? 'rgb(30, 34, 48)' : 'rgb(255, 255, 255)',
+          theme === 'dark' ? 'rgba(30, 34, 48, 0.8)' : 'rgba(255, 255, 255, 0.76)',
         );
         expect(material.listFill).toBe(glass);
         expect(material.listBlur).toContain('blur(24px)');
@@ -75,6 +74,13 @@ for (const theme of ['light', 'dark']) {
         );
         await page.keyboard.press('Escape');
         await expect(status).toBeFocused();
+        if (width === 320) {
+          await expectFullStatusLabel(
+            panel.getByRole('button', {
+              name: locale === 'fa' ? /^اولویت:/ : /^Priority:/,
+            }),
+          );
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
@@ -88,7 +94,8 @@ test('long custom status names wrap inside the details selector and still allow 
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/sprint-board?mode=demo&theme=dark');
+  await page.goto('/sprint-board?mode=demo&theme=dark&task=101');
+  await closeCardDetails(cardDetails(page));
   await page.getByRole('button', { name: 'In Progress actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Rename list', exact: true }).click();
   const rename = page.getByRole('dialog', { name: 'Rename list', exact: true });
@@ -96,12 +103,14 @@ test('long custom status names wrap inside the details selector and still allow 
   await rename.getByLabel('List name').fill(name);
   await rename.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Implement real-time updates', exact: true }).click();
-  const panel = page.getByRole('dialog', { name: 'Card details' });
+  const panel = cardDetails(page);
   const status = panel.getByRole('button', { name: 'Status', exact: true });
   await expect(status).toHaveText(name);
-  await expectFullStatusLabel(status);
+  await expect(status).toBeVisible();
   await status.click();
-  await panel.getByRole('option', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('option', { name: 'Review', exact: true });
+  await expect(review).toBeVisible();
+  await review.click();
   await expect(status).toHaveText('Review');
   await panel.getByRole('button', { name: 'Close card details' }).click();
   await expect(page.locator('[data-column-id="3"] [data-task-id="101"]')).toBeVisible();

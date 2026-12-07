@@ -66,7 +66,8 @@ export const taskSummarySchema = z.object({
 export const checklistItemSchema = z.object({
   id: taskEntityId,
   content: z.string(),
-  story_point: z.optional(points),
+  // Live checklist items allow zero points; card writes still use positive-or-null `points`.
+  story_point: z.optional(z.nullable(nonnegative)),
   is_completed: z.optional(z.boolean()),
   position: nonnegative,
   completed_by_user: z.optional(z.nullable(taskEntityId)),
@@ -79,40 +80,44 @@ export const taskChecklistSchema = z.object({
   items: z.array(checklistItemSchema),
   created_at: timestamp,
 });
-const cardResponseSchema = z.object({
+export const taskDetailSchema = z.object({
   id: taskEntityId,
   board_id: taskEntityId,
   board_list_id: taskEntityId,
   card_number: taskEntityId,
   title: z.string(),
-  description: z.optional(z.string()),
-  priority: z.optional(taskPrioritySchema),
+  // Live detail may omit description or send null.
+  description: z.optional(z.nullable(z.string())),
+  priority: z.optional(z.nullable(taskPrioritySchema)),
   assignees: z.array(person),
   labels: z.array(taskLabelSchema),
-  sprint_number: z.optional(z.int().check(z.positive())),
-  story_point: z.optional(points),
+  // Kanban/detail both allow null sprint; do not require positive-only.
+  sprint_number: z.optional(z.nullable(z.int())),
+  // Summaries permit zero points; detail must accept the same observations.
+  story_point: z.optional(z.nullable(nonnegative)),
   position: z.optional(nonnegative),
   due_date: z.optional(z.nullable(timestamp)),
-  completed_at: z.nullable(timestamp),
+  completed_at: z.optional(z.nullable(timestamp)),
   is_completed: z.optional(z.boolean()),
   is_archived: z.optional(z.boolean()),
-  checklist: z.optional(z.nullable(taskChecklistSchema)),
+  // Live Card requires `checklists[]`. Keep singular optional for older fixtures/mocks.
+  checklist: z.optional(z.nullable(z.union([taskChecklistSchema, z.array(taskChecklistSchema)]))),
   checklists: z.optional(z.array(taskChecklistSchema)),
   attachments: z.optional(z.array(taskAttachmentSchema)),
   // The published detail and write examples omit these timestamps.
   created_at: z.optional(timestamp),
   updated_at: z.optional(timestamp),
 });
-export const taskDetailSchema = z.pipe(
-  cardResponseSchema.check(
-    z.refine((card) => card.checklists !== undefined || card.checklist !== undefined),
-  ),
-  z.transform(({ checklists, checklist, ...card }: z.output<typeof cardResponseSchema>) => ({
-    ...card,
-    // The current card view displays one checklist. Accept legacy singular responses as well.
-    checklist: checklists === undefined ? (checklist ?? null) : (checklists[0] ?? null),
-  })),
-);
+
+/** Normalize embedded checklist / checklists into a stable list. */
+export function normalizeTaskChecklists(
+  card: Pick<z.infer<typeof taskDetailSchema>, 'checklist' | 'checklists'>,
+): z.infer<typeof taskChecklistSchema>[] {
+  if (card.checklists !== undefined) return card.checklists;
+  if (Array.isArray(card.checklist)) return card.checklist;
+  if (card.checklist) return [card.checklist];
+  return [];
+}
 const writableCard = {
   board_list_id: taskEntityId,
   title: z.string().check(z.trim(), z.minLength(1), z.maxLength(255)),
