@@ -72,16 +72,24 @@ api_get() {
 download_artifact() {
   local api_url="$1"
   local destination="$2"
-  local headers_file http_code redirect_url
+  local headers_file http_code redirect_url existing_bytes
+
+  mkdir -p "$(dirname "$destination")"
+  touch "$destination"
+
+  existing_bytes="$(stat -c '%s' "$destination" 2>/dev/null || printf '0')"
+  log "Requesting a fresh artifact download URL (partial file: $existing_bytes bytes)."
 
   headers_file="$(mktemp "$STATE_DIR/response-headers.XXXXXX")" || return 1
 
+  # Do not follow this redirect here: its signed URL is short-lived. Fetch a
+  # fresh one on every polling cycle, then use it only for this download attempt.
   if ! http_code="$(github_headers | curl \
     --config - \
     --silent \
     --show-error \
     --dump-header "$headers_file" \
-    --output "$destination" \
+    --output /dev/null \
     --write-out '%{http_code}' \
     --connect-timeout 10 \
     --max-time 60 \
@@ -93,30 +101,51 @@ download_artifact() {
   case "$http_code" in
     200)
       rm -f "$headers_file"
-      return 0
-      ;;
-    3??)
-      # HTTP/2 header names are lowercase; HTTP header names are case-insensitive.
-      redirect_url="$(awk 'tolower($1) == "location:" { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value = $0 } END { print value }' "$headers_file")"
-      rm -f "$headers_file"
-      if [[ "$redirect_url" != https://* ]]; then
-        log_error 'GitHub returned an invalid artifact download redirect.'
-        return 1
-      fi
-      curl \
+      # GitHub normally responds with a redirect. Keep a direct-response
+      # fallback for API behavior changes; restart because this path may not
+      # support byte ranges.
+      rm -f "$destination"
+      github_headers | curl \
+        --config - \
         --fail \
         --silent \
         --show-error \
         --location \
         --proto '=https' \
         --proto-redir '=https' \
-        --retry 2 \
-        --retry-delay 2 \
-        --retry-all-errors \
         --connect-timeout 10 \
         --max-time 300 \
         --output "$destination" \
-        "$redirect_url"
+        "$api_url"
+      ;;
+    3??)
+      # HTTP header names are case-insensitive; take the final Location header.
+      redirect_url="$(awk 'tolower($1) == "location:" { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value = $0 } END { print value }' "$headers_file")"
+      rm -f "$headers_file"
+      if [[ "$redirect_url" != https://* ]]; then
+        log_error 'GitHub returned an invalid artifact download redirect.'
+        return 1
+      fi
+
+      # Resume the existing partial ZIP. A failed/expired signed URL is not
+      # retried: the next poll requests a new signed URL from GitHub.
+      if curl \
+        --fail \
+        --silent \
+        --show-error \
+        --location \
+        --proto '=https' \
+        --proto-redir '=https' \
+        --connect-timeout 10 \
+        --max-time 300 \
+        --continue-at - \
+        --output "$destination" \
+        "$redirect_url"; then
+        return 0
+      fi
+
+      log_error 'Artifact download was interrupted; partial data has been retained for the next poll.'
+      return 1
       ;;
     *)
       rm -f "$headers_file"
@@ -133,33 +162,48 @@ process_artifact() (
   local run_id="$2"
   local run_attempt="$3"
   local artifact_url="$4"
-  local image_tag="${remote_sha}-${run_attempt}"
-  local temp_dir unpack_dir
+  local image_tag="$remote_sha-$run_attempt"
+  local artifact_dir="$STATE_DIR/artifact-$run_id-$run_attempt"
+  local archive_path="$artifact_dir/artifact.zip"
+  local unpack_dir
 
-  temp_dir="$(mktemp -d "$STATE_DIR/artifact.XXXXXX")" || return 1
-  trap 'rm -rf -- "$temp_dir"' EXIT
-  unpack_dir="$temp_dir/unpacked"
-  mkdir -p "$unpack_dir" || return 1
+  mkdir -p "$artifact_dir" || return 1
+  unpack_dir="$(mktemp -d "$STATE_DIR/unpacked.XXXXXX")" || return 1
+  trap 'rm -rf -- "$unpack_dir"' EXIT
 
-  log "Downloading image artifact for run $run_id (attempt $run_attempt)."
-  download_artifact "$artifact_url" "$temp_dir/artifact.zip" || return 1
-  unzip -tq "$temp_dir/artifact.zip" >/dev/null || return 1
-  unzip -q "$temp_dir/artifact.zip" -d "$unpack_dir" || return 1
+  if [[ -s "$archive_path" ]] && unzip -tq "$archive_path" >/dev/null 2>&1; then
+    log "Reusing the complete artifact archive for run $run_id."
+  else
+    log "Downloading/resuming image artifact for run $run_id (attempt $run_attempt)."
+    download_artifact "$artifact_url" "$archive_path" || return 1
+
+    if ! unzip -tq "$archive_path" >/dev/null; then
+      log_error 'Artifact ZIP is not complete yet; keeping the partial download for the next poll.'
+      return 1
+    fi
+  fi
+
+  unzip -q "$archive_path" -d "$unpack_dir" || return 1
 
   if [[ ! -s "$unpack_dir/frontend-image.tar.gz" || ! -s "$unpack_dir/frontend-image.tar.gz.sha256" ]]; then
-    log_error 'Image artifact is missing the image archive or its checksum.'
+    log_error 'Image artifact is missing the image archive or its checksum; discarding the invalid ZIP.'
+    rm -f "$archive_path"
     return 1
   fi
 
-  (cd "$unpack_dir" && sha256sum --check frontend-image.tar.gz.sha256) || return 1
+  if ! (cd "$unpack_dir" && sha256sum --check frontend-image.tar.gz.sha256); then
+    log_error 'Image archive checksum verification failed; discarding the invalid ZIP.'
+    rm -f "$archive_path"
+    return 1
+  fi
 
   log "Loading karboard-frontend:$image_tag."
   docker load --input "$unpack_dir/frontend-image.tar.gz" >/dev/null || return 1
   docker image inspect "karboard-frontend:$image_tag" >/dev/null || return 1
 
-  log "Deploying commit ${remote_sha:0:8}."
+  log "Deploying commit $remote_sha."
   if ! IMAGE_TAG="$image_tag" bash "$DEPLOY_SCRIPT"; then
-    log_error "Deployment failed for ${remote_sha:0:8}; the next poll will retry."
+    log_error "Deployment failed for $remote_sha; the next poll will retry."
     return 1
   fi
 
@@ -167,7 +211,9 @@ process_artifact() (
   mv -f "$STATE_DIR/deployed.sha.tmp" "$STATE_DIR/deployed.sha" || return 1
   printf '%s\n' "$image_tag" > "$STATE_DIR/deployed-image-tag.tmp" || return 1
   mv -f "$STATE_DIR/deployed-image-tag.tmp" "$STATE_DIR/deployed-image-tag" || return 1
-  log "Deployment recorded: ${remote_sha:0:8} ($image_tag)."
+
+  rm -rf -- "$artifact_dir"
+  log "Deployment recorded: $remote_sha ($image_tag)."
 )
 
 poll_once() {
@@ -198,7 +244,7 @@ poll_once() {
     return 0
   fi
 
-  log "New develop commit detected: ${remote_sha:0:8}. Checking its CI and image package."
+  log "New production commit detected: ${remote_sha:0:8}. Checking its CI and image package."
   runs_json="$(api_get "$GITHUB_API_URL/repos/$REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?branch=$DEPLOY_BRANCH&event=push&head_sha=$remote_sha&per_page=10")" || {
     log_error 'Could not query GitHub Actions workflow runs.'
     return 1
