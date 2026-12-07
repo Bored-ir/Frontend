@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, preview } from 'vite';
+import { build } from 'vite';
 
-import { uiKitPreviewOrigin } from '../tests/e2e/ui-kit-preview';
+import { removeBuildMarkers } from './build-markers.ts';
 import { assertRuntimes, localBinary, projectRoot, run } from './run.ts';
 
 assertRuntimes();
@@ -11,46 +11,73 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(projectRoot, '.local/browsers');
 const args = process.argv.slice(2);
 const command = ['node', localBinary('@playwright/test/cli.js'), ...args];
 
-function serveBuild(port: number, outDir: string) {
-  return preview({
-    root: projectRoot,
-    build: { outDir },
-    // Browser suites mock their APIs. Keep unhandled requests on the test server.
-    preview: { host: '127.0.0.1', port, strictPort: true, proxy: {} },
-  });
+async function runE2E() {
+  const controller = new AbortController();
+  const interrupt = () => controller.abort();
+  const onSigint = () => {
+    process.exitCode ??= 130;
+    interrupt();
+  };
+  const onSigterm = () => {
+    process.exitCode ??= 143;
+    interrupt();
+  };
+  process.on('SIGINT', onSigint);
+  process.on('SIGTERM', onSigterm);
+  let uiKitDist: string | undefined;
+  try {
+    await build({ root: projectRoot });
+    await removeBuildMarkers(join(projectRoot, 'dist'));
+    controller.signal.throwIfAborted();
+    uiKitDist = await mkdtemp(join(tmpdir(), 'karboard-ui-kit-'));
+    await build({
+      root: projectRoot,
+      define: { 'import.meta.env.DEV': 'true' },
+      build: { outDir: uiKitDist, emptyOutDir: true },
+      logLevel: 'warn',
+    });
+    await removeBuildMarkers(uiKitDist);
+    controller.signal.throwIfAborted();
+
+    // Vite owns its process signal handlers. Keep them out of the runner so cleanup can finish.
+    const { promise: ready, resolve } = Promise.withResolvers<void>();
+    const previews = Bun.spawn(
+      [process.execPath, join(projectRoot, 'scripts/playwright-preview.ts'), uiKitDist],
+      {
+        stdin: 'ignore',
+        stdout: 'inherit',
+        stderr: 'inherit',
+        ipc: (message) => {
+          if (message === 'ready') resolve();
+        },
+      },
+    );
+    try {
+      await Promise.race([
+        ready,
+        previews.exited.then((code) => {
+          throw new Error(`Vite previews exited before startup with status ${code}.`);
+        }),
+      ]);
+      controller.signal.throwIfAborted();
+      await run(command, controller.signal);
+    } finally {
+      previews.disconnect();
+      await previews.exited;
+    }
+    const code = await previews.exited;
+    if (code !== 0) throw new Error(`Vite previews exited with status ${code}.`);
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
+  } finally {
+    process.off('SIGINT', onSigint);
+    process.off('SIGTERM', onSigterm);
+    if (uiKitDist) await rm(uiKitDist, { recursive: true, force: true });
+  }
 }
 
 if (args[0] !== 'test' || args.some((arg) => ['--list', '--help', '-h'].includes(arg))) {
   await run(command);
 } else {
-  const uiKitDist = await mkdtemp(join(tmpdir(), 'karboard-ui-kit-'));
-  const controller = new AbortController();
-  const interrupt = () => controller.abort();
-  process.once('SIGINT', interrupt);
-  process.once('SIGTERM', interrupt);
-  try {
-    // Enable the internal routes only in the temporary gallery build.
-    await build({
-      root: projectRoot,
-      define: { 'import.meta.env.DEV': 'true' },
-      build: { outDir: uiKitDist },
-      logLevel: 'warn',
-    });
-    const uiKit = await serveBuild(Number(new URL(uiKitPreviewOrigin).port), uiKitDist);
-    try {
-      // Own Vite in this Bun process so both servers close on runner exit.
-      const app = await serveBuild(4173, join(projectRoot, 'dist'));
-      try {
-        await run(command, controller.signal);
-      } finally {
-        await app.close();
-      }
-    } finally {
-      await uiKit.close();
-    }
-  } finally {
-    process.removeListener('SIGINT', interrupt);
-    process.removeListener('SIGTERM', interrupt);
-    await rm(uiKitDist, { recursive: true, force: true });
-  }
+  await runE2E();
 }

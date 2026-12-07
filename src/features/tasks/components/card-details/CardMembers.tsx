@@ -1,8 +1,8 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type MouseEvent } from 'react';
+import { cn } from '../../../../shared/lib/cn';
 import { OverlayPortal } from '../../../../shared/ui/overlays/OverlayPortal';
 import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPanel';
 import { usePopup } from '../../../../shared/ui/overlays/usePopup';
-import { Button } from '../../../../shared/ui/primitives/Button';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { SearchInput } from '../../../../shared/ui/primitives/Input';
 import { CheckIcon, PlusIcon } from '../../../../shared/ui/primitives/icons';
@@ -13,60 +13,68 @@ export function CardMembers({
   memberIds,
   locale,
   readOnly,
-  roster,
-  pending = false,
+  mutationPending,
   onChange,
+  roster,
 }: {
   people: TaskPerson[];
   memberIds: string[];
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  roster?: TaskAssignmentRoster | undefined;
-  pending?: boolean;
+  mutationPending: boolean;
   onChange: (memberIds: string[]) => void | Promise<void>;
+  roster?: TaskAssignmentRoster;
 }) {
   const fa = locale === 'fa';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [selection, setSelection] = useState<string[]>([]);
-  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const busy = useRef(false);
+  const pending = saving || mutationPending;
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const panelStyle = useAnchoredPanel(open, rootRef, panelRef, 'start');
   const popup = usePopup(open, rootRef, panelRef, setOpen, 'input');
-  const available = new Map(
-    [...people, ...(roster?.members ?? [])].map((person) => [person.id, person]),
-  );
-  const selected = memberIds.flatMap((id) => available.get(id) ?? []);
-  // Existing assignments can outlive a membership in the current board roster.
-  const choices = roster
-    ? [...new Map([...roster.members, ...selected].map((person) => [person.id, person])).values()]
-    : people;
-  const filtered = choices.filter((person) =>
+  const directory = (() => {
+    const byId = new Map<string, TaskPerson>();
+    for (const person of people) byId.set(person.id, person);
+    for (const member of roster?.members ?? []) {
+      const existing = byId.get(member.id);
+      const src = member.src ?? existing?.src;
+      byId.set(member.id, {
+        id: member.id,
+        backendId: existing?.backendId ?? Number(member.id),
+        name: member.name,
+        ...(src ? { src } : {}),
+      });
+    }
+    return [...byId.values()];
+  })();
+  const selected = directory.filter((person) => memberIds.includes(person.id));
+  const filtered = directory.filter((person) =>
     person.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const rosterReady = !roster || roster.status === 'ready';
-  const changed =
-    selection.length !== memberIds.length || selection.some((id) => !memberIds.includes(id));
 
-  async function save() {
-    if (readOnly || pending || !rosterReady || !changed || busy.current) return;
+  async function toggle(event: MouseEvent<HTMLButtonElement>) {
+    if (readOnly || pending || busy.current) return;
+    const id = event.currentTarget.value;
     busy.current = true;
+    panelRef.current?.focus({ preventScroll: true });
     setSaving(true);
     setError('');
     try {
-      await onChange(selection);
-      popup.close();
-    } catch (failure) {
+      await onChange(
+        memberIds.includes(id) ? memberIds.filter((item) => item !== id) : [...memberIds, id],
+      );
+    } catch (cause) {
       setError(
-        failure instanceof Error
-          ? failure.message
+        cause instanceof Error
+          ? cause.message
           : fa
-            ? 'ذخیرهٔ مسئول‌ها انجام نشد.'
-            : 'Could not save assignees.',
+            ? 'ذخیرهٔ اعضا انجام نشد.'
+            : 'Could not save members.',
       );
     } finally {
       busy.current = false;
@@ -78,9 +86,6 @@ export function CardMembers({
     <div className="card-details-meta-block">
       <span>{fa ? 'اعضا' : 'Members'}</span>
       <div className="card-members-row">
-        {selected.length === 0 && (
-          <span className="sr-only">{fa ? 'بدون مسئول' : 'Unassigned'}</span>
-        )}
         {selected.map((person) => (
           <Avatar
             key={person.id}
@@ -94,18 +99,27 @@ export function CardMembers({
             <button
               type="button"
               className="card-meta-add"
+              aria-disabled={pending && !open}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
               aria-label={fa ? 'افزودن عضو' : 'Add member'}
               onClick={() => {
-                if (pending || saving) return;
-                if (!open) {
-                  setSelection(memberIds);
-                  setQuery('');
-                  setError('');
-                }
-                setOpen(!open);
+                if (pending && !open) return;
+                setQuery('');
+                setError('');
+                setOpen((value) => {
+                  const next = !value;
+                  if (
+                    next &&
+                    roster &&
+                    roster.members.length === 0 &&
+                    roster.status !== 'loading'
+                  ) {
+                    roster.onRetry();
+                  }
+                  return next;
+                });
               }}
             >
               <PlusIcon />
@@ -118,11 +132,9 @@ export function CardMembers({
                   role="dialog"
                   tabIndex={-1}
                   aria-label={fa ? 'انتخاب اعضا' : 'Select members'}
-                  className="card-picker"
+                  className={cn('card-picker')}
                   style={panelStyle}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') popup.onKeyDown(event);
-                  }}
+                  onKeyDown={popup.onKeyDown}
                 >
                   <SearchInput
                     value={query}
@@ -130,68 +142,56 @@ export function CardMembers({
                     placeholder={fa ? 'جست‌وجوی اعضا' : 'Search members'}
                     aria-label={fa ? 'جست‌وجوی اعضا' : 'Search members'}
                   />
-                  {roster?.status === 'loading' && (
-                    <p role="status">{fa ? 'در حال دریافت اعضا…' : 'Loading board members…'}</p>
-                  )}
-                  {roster?.status === 'error' && (
-                    <p role="alert">
-                      {fa ? 'دریافت اعضای برد انجام نشد.' : 'Could not load board members.'}{' '}
-                      <Button size="sm" onClick={roster.onRetry}>
-                        {fa ? 'تلاش دوباره' : 'Retry members'}
-                      </Button>
-                    </p>
-                  )}
-                  {rosterReady && (
-                    <ul className="card-picker-list">
-                      {filtered.length === 0 ? (
-                        <li className="px-2 py-3 text-sm text-text-muted">
-                          {fa ? 'موردی یافت نشد.' : 'No matches.'}
-                        </li>
-                      ) : (
-                        filtered.map((person) => {
-                          const pressed = selection.includes(person.id);
-                          return (
-                            <li key={person.id}>
-                              <button
-                                type="button"
-                                aria-pressed={pressed}
-                                aria-label={person.name}
-                                disabled={saving || pending}
-                                onClick={() =>
-                                  setSelection((ids) =>
-                                    pressed
-                                      ? ids.filter((id) => id !== person.id)
-                                      : [...ids, person.id],
-                                  )
-                                }
-                              >
-                                <Avatar
-                                  name={person.name}
-                                  size="sm"
-                                  {...(person.src ? { src: person.src } : {})}
-                                />
-                                <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                                {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
-                              </button>
-                            </li>
-                          );
-                        })
-                      )}
-                    </ul>
-                  )}
+                  <ul className="card-picker-list">
+                    {roster?.status === 'loading' && directory.length === 0 ? (
+                      <li className="px-2 py-3 text-sm text-text-muted">
+                        {fa ? 'در حال بارگذاری اعضا…' : 'Loading members…'}
+                      </li>
+                    ) : roster?.status === 'error' && directory.length === 0 ? (
+                      <li className="px-2 py-3 text-sm text-text-muted">
+                        {fa ? 'بارگذاری اعضا ممکن نشد.' : 'Could not load members.'}
+                        <button
+                          type="button"
+                          className="ms-2 underline"
+                          onClick={() => roster.onRetry()}
+                        >
+                          {fa ? 'تلاش دوباره' : 'Retry'}
+                        </button>
+                      </li>
+                    ) : filtered.length === 0 ? (
+                      <li className="px-2 py-3 text-sm text-text-muted">
+                        {fa ? 'موردی یافت نشد.' : 'No matches.'}
+                      </li>
+                    ) : (
+                      filtered.map((person) => {
+                        const pressed = memberIds.includes(person.id);
+                        return (
+                          <li key={person.id}>
+                            <button
+                              type="button"
+                              aria-pressed={pressed}
+                              disabled={pending}
+                              value={person.id}
+                              onClick={toggle}
+                            >
+                              <Avatar
+                                name={person.name}
+                                size="sm"
+                                {...(person.src ? { src: person.src } : {})}
+                              />
+                              <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                              {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
+                            </button>
+                          </li>
+                        );
+                      })
+                    )}
+                  </ul>
                   {error && (
-                    <p role="alert" className="text-sm text-danger-foreground">
+                    <p role="alert" className="mt-2 text-xs text-danger">
                       {error}
                     </p>
                   )}
-                  <Button
-                    size="sm"
-                    className="mt-2"
-                    disabled={!rosterReady || !changed || saving || pending}
-                    onClick={() => void save()}
-                  >
-                    {fa ? 'اعمال مسئول‌ها' : 'Apply assignees'}
-                  </Button>
                 </div>
               </OverlayPortal>
             ) : null}

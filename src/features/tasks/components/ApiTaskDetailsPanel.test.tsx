@@ -6,6 +6,7 @@ import { testCard, testTime } from '../../boards/api/board-test-fixtures';
 
 const queries = vi.hoisted(() => ({
   detail: { data: undefined as unknown, isPending: true, error: null, refetch: vi.fn() },
+  checklists: { data: undefined as unknown, isPending: false, error: null, refetch: vi.fn() },
   comments: { data: undefined as unknown, isPending: true, error: null, refetch: vi.fn() },
   attachments: { data: [] as unknown, isPending: false, error: null, refetch: vi.fn() },
 }));

@@ -878,18 +878,6 @@ export function MarkdownRichEditor({
           >
             {cancelLabel ?? (fa ? 'انصراف' : 'Cancel')}
           </Button>
-          {!value.trim() && toolbar === 'comment' && (
-            <span className="text-xs text-text-muted">
-              {fa ? 'برای ذخیره، متن نظر لازم است.' : 'Comment text is required to save.'}
-            </span>
-          )}
-          {toolbar === 'full' && (
-            <span className="ms-auto text-xs text-text-muted">
-              {fa
-                ? 'پیش‌نویس تا ذخیره یا انصراف نگه داشته می‌شود.'
-                : 'Draft kept until save or cancel.'}
-            </span>
-          )}
         </div>
       )}
     </div>

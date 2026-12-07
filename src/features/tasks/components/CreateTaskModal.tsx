@@ -3,6 +3,7 @@ import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
 import { InlineAlert } from '../../../shared/ui/feedback/InlineAlert';
+import { useToast } from '../../../shared/ui/feedback/toast-context';
 import type { UiSurface } from '../../../shared/ui/glass';
 import type {
   TaskColumnOption,
@@ -71,6 +72,7 @@ function TaskFormDialog({
   const example = presentation === 'example';
   const surface = requestedSurface ?? (example ? 'solid' : 'glass');
   const fa = locale === 'fa';
+  const toast = useToast();
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
@@ -112,14 +114,16 @@ function TaskFormDialog({
       setErrors({});
       onClose();
     } catch {
-      setErrors({
-        submit: editing
+      toast.push({
+        title: example ? 'Check the example form' : fa ? 'بررسی اطلاعات' : 'Action required',
+        description: editing
           ? fa
             ? 'ذخیرهٔ وظیفه انجام نشد. اطلاعات حفظ شده؛ دوباره تلاش کنید.'
             : 'The task could not be saved. Your draft is preserved. Please try again.'
           : fa
             ? 'ایجاد وظیفه انجام نشد. اطلاعات حفظ شده؛ دوباره تلاش کنید.'
             : 'The task could not be created. Your draft is preserved. Please try again.',
+        tone: 'error',
       });
     } finally {
       submitting.current = false;

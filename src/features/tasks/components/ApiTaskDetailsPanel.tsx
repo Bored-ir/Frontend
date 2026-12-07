@@ -2,17 +2,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { useApiSession, useSession } from '../../../shared/api/session';
 import { taskApi } from '../api/task-api';
+import type { TaskAttachmentDto } from '../api/task-schemas';
 import {
   mapTaskAttachment,
   mapTaskComment,
   mapTaskDetail,
   mapTaskLabel,
 } from '../api/task-adapters';
-import { asCardTask, type TaskLabelColor } from '../lib/card-defaults';
+import { asCardTask } from '../lib/card-defaults';
 import { labelColorToHex } from '../lib/label-colors';
 import { taskKeys, useTaskDetails, useTaskLabels } from '../hooks/useTaskApi';
 import { TaskDetailsPanel, type TaskDetailsPanelProps } from './TaskDetailsPanel';
-import type { TaskChecklistAction, TaskInput } from '../types/task-types';
+import type { TaskChecklistAction } from '../types/task-types';
 
 export function ApiTaskDetailsPanel({
   boardId,
@@ -47,9 +48,15 @@ export function ApiTaskDetailsPanel({
     queries.detail.error &&
     'status' in queries.detail.error &&
     [403, 404].includes(Number(queries.detail.error.status));
+  const detail = queries.detail.data;
   const detailTask =
-    props.task && queries.detail.data && !denied
-      ? mapTaskDetail(queries.detail.data, props.task)
+    props.task && detail && !denied
+      ? mapTaskDetail(
+          queries.checklists.data === undefined
+            ? detail
+            : { ...detail, checklists: queries.checklists.data },
+          props.task,
+        )
       : props.task;
   const ready = Boolean(queries.detail.data) && !denied;
   const canComment = Boolean(capabilities?.comments) && ready && !mutationPending;
@@ -63,15 +70,10 @@ export function ApiTaskDetailsPanel({
             : detailTask.comments,
         }
       : detailTask;
-  const boardLabels =
-    labelsQuery.data?.map(mapTaskLabel) ??
-    task?.labels?.map((label) => ({
-      id: label.id,
-      name: label.name,
-      color: (label.color as TaskLabelColor | undefined) ?? 'blue',
-    })) ??
-    [];
-  const attachments = (queries.attachments.data ?? []).map(mapTaskAttachment);
+  const boardLabels = labelsQuery.data?.map(mapTaskLabel) ?? (task ? asCardTask(task).labels : []);
+  const attachments = ready
+    ? (queries.attachments.data ?? detail?.attachments ?? []).map(mapTaskAttachment)
+    : [];
 
   async function invalidateLabels() {
     await client.invalidateQueries({ queryKey: taskKeys.labels(session.scope, boardId) });
@@ -84,83 +86,23 @@ export function ApiTaskDetailsPanel({
     });
   }
 
-  async function invalidateCardDetail() {
-    if (!cardId) return;
-    await client.invalidateQueries({
-      queryKey: taskKeys.detail(session.scope, boardId, cardId),
-    });
-  }
-
-  async function handleUpdate(id: string, changes: Partial<TaskInput>) {
-    const checklistChanged = Boolean(changes.checklist);
-    if (checklistChanged && task) {
-      const canToggle = Boolean(capabilities?.checklistToggle) && !mutationPending;
-      const canManage = Boolean(capabilities?.checklistManagement) && !mutationPending;
-      if (canToggle || canManage) {
-        const view = asCardTask(task);
-        const next = changes.checklist ?? [];
-        const prev = view.checklist;
-        const prevById = new Map(prev.map((item) => [item.id, item]));
-        const nextById = new Map(next.map((item) => [item.id, item]));
-        const checklistId = task.checklistId;
-        if (checklistId) {
-          for (const item of prev) {
-            if (!nextById.has(item.id) && canManage) {
-              await onChecklist(id, { type: 'remove-item', id: Number(item.id) });
-            }
-          }
-          for (const item of next) {
-            const prior = prevById.get(item.id);
-            if (!prior) {
-              if (canManage && item.label.trim()) {
-                await onChecklist(id, {
-                  type: 'add-item',
-                  id: checklistId,
-                  content: item.label.trim(),
-                });
-              }
-              continue;
-            }
-            if (prior.label !== item.label && canManage) {
-              await onChecklist(id, {
-                type: 'update-item',
-                id: Number(item.id),
-                content: item.label,
-              });
-            }
-            if (prior.completed !== item.completed && canToggle) {
-              await onChecklist(id, {
-                type: 'update-item',
-                id: Number(item.id),
-                is_completed: item.completed,
-              });
-            }
-          }
-        }
-      }
-    }
-    const rest = { ...changes };
-    delete rest.checklist;
-    if (Object.keys(rest).length === 0) return;
-    await props.onUpdate(id, rest);
-  }
-
   return (
     <TaskDetailsPanel
       {...props}
       task={task}
-      people={
-        ready && queries.detail.data
-          ? [
-              ...props.people,
-              ...queries.detail.data.assignees.map((person) => ({
-                id: String(person.id),
-                backendId: person.id,
-                name: person.display_name,
-              })),
-            ]
-          : props.people
-      }
+      people={(ready && queries.detail.data
+        ? [
+            ...props.people,
+            ...queries.detail.data.assignees.map((person) => ({
+              id: String(person.id),
+              backendId: person.id,
+              name: person.display_name,
+            })),
+          ]
+        : props.people
+      ).filter(
+        (person, index, list) => list.findIndex((entry) => entry.id === person.id) === index,
+      )}
       labels={boardLabels}
       attachments={attachments}
       readOnly={props.readOnly || !ready}
@@ -171,7 +113,6 @@ export function ApiTaskDetailsPanel({
         labelColors: true,
         ...props.features,
       }}
-      onUpdate={handleUpdate}
       canComment={canComment}
       canModerateComments={canModerateComments}
       accountId={accountId}
@@ -201,28 +142,18 @@ export function ApiTaskDetailsPanel({
         await taskApi.removeLabel(boardId, Number(id));
         await invalidateLabels();
       }}
-      onCreateChecklist={async (title) => {
-        if (!task || !capabilities?.checklistManagement || mutationPending) return;
-        await onChecklist(task.id, { type: 'create', title });
-        await invalidateCardDetail();
-      }}
-      onRenameChecklist={async (id, title) => {
-        if (!task || !capabilities?.checklistManagement || mutationPending) return;
-        await onChecklist(task.id, { type: 'rename', id: Number(id), title });
-        await invalidateCardDetail();
-      }}
-      onDeleteChecklist={async (id) => {
-        if (!task || !capabilities?.checklistManagement || mutationPending) return;
-        await onChecklist(task.id, { type: 'remove', id: Number(id) });
-        await invalidateCardDetail();
+      canManageChecklists={Boolean(capabilities?.checklistManagement) && ready}
+      onChecklistAction={async (action) => {
+        if (!task || !ready) throw new Error(fa ? 'کارت آماده نیست.' : 'Task is not ready.');
+        await onChecklist(task.id, action);
       }}
       onUploadAttachments={async (files) => {
         if (!cardId) return;
         const uploaded = await taskApi.uploadAttachments(cardId, files);
-        client.setQueryData(taskKeys.attachments(session.scope, boardId, cardId), (current) => [
-          ...((current as typeof uploaded | undefined) ?? []),
-          ...uploaded,
-        ]);
+        client.setQueryData<TaskAttachmentDto[]>(
+          taskKeys.attachments(session.scope, boardId, cardId),
+          (current) => [...(current ?? detail?.attachments ?? []), ...uploaded],
+        );
         await invalidateAttachments();
       }}
       onDeleteAttachment={async (id) => {
@@ -232,10 +163,10 @@ export function ApiTaskDetailsPanel({
           throw new Error('Invalid attachment id.');
         }
         await taskApi.removeAttachment(attachmentId);
-        client.setQueryData(
+        client.setQueryData<TaskAttachmentDto[]>(
           taskKeys.attachments(session.scope, boardId, cardId),
-          (current: { id: number }[] | undefined) =>
-            (current ?? []).filter((file) => file.id !== attachmentId),
+          (current) =>
+            (current ?? detail?.attachments ?? []).filter((file) => file.id !== attachmentId),
         );
         await invalidateAttachments();
       }}
@@ -253,6 +184,14 @@ export function ApiTaskDetailsPanel({
                 }}
               >
                 {fa ? 'تلاش دوباره' : 'Retry task details'}
+              </Button>
+            </p>
+          )}
+          {queries.checklists.error && ready && (
+            <p role="alert">
+              {queries.checklists.error.message}{' '}
+              <Button onClick={() => void queries.checklists.refetch()}>
+                {fa ? 'تلاش دوباره' : 'Retry checklists'}
               </Button>
             </p>
           )}

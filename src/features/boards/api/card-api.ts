@@ -56,11 +56,11 @@ export const cardApi = {
     await apiRequest(cardPath(cardId), { method: 'DELETE', auth: 'protected' });
   },
   listChecklists: async (cardId: number, signal?: AbortSignal) => {
-    const raw = await apiRequest(`${cardPath(cardId)}checklist/`, {
+    // Live contract: GET /api/boards/cards/{card_id}/checklists/ → CardChecklist[].
+    const raw = await apiRequest(`${cardPath(cardId)}checklists/`, {
       auth: 'protected',
       ...(signal ? { signal } : {}),
     });
-    // API may return one checklist object or a list depending on revision.
     if (Array.isArray(raw)) return parseResponse(z.array(cardChecklistSchema), raw);
     if (raw == null) return [];
     return [parseResponse(cardChecklistSchema, raw)];
@@ -68,7 +68,7 @@ export const cardApi = {
   createChecklist: async (cardId: number, title: string) =>
     parseResponse(
       cardChecklistSchema,
-      await apiRequest(`${cardPath(cardId)}checklist/`, {
+      await apiRequest(`${cardPath(cardId)}checklists/`, {
         method: 'POST',
         auth: 'protected',
         body: createChecklistSchema.parse({ title }),

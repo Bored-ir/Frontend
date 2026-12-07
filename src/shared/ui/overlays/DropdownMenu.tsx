@@ -138,7 +138,7 @@ export function DropdownMenu({
             aria-labelledby={triggerId}
             onKeyDown={onMenuKeyDown}
             style={panelStyle}
-            className="min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
+            className="z-[80] min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
           >
             {items.map((item) => (
               <button

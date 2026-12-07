@@ -169,7 +169,7 @@ export function CardActivityFeed({
                 </p>
                 <p className="card-activity-time m-0">{formatStamp(comment.createdAt, locale)}</p>
                 {editing ? (
-                  <div className="mt-2">
+                  <div className="card-comment-box mt-2" data-editing="true">
                     <MarkdownRichEditor
                       value={editDraft}
                       onChange={setEditDraft}
@@ -188,7 +188,16 @@ export function CardActivityFeed({
                     />
                   </div>
                 ) : (
-                  <MarkdownView value={comment.body} className="mt-1 text-sm" />
+                  <div
+                    className="card-comment-box mt-2"
+                    onDoubleClick={() => {
+                      if (!manage || !onEditComment || pending) return;
+                      setEditingId(comment.id);
+                      setEditDraft(comment.body);
+                    }}
+                  >
+                    <MarkdownView value={comment.body} className="text-sm" />
+                  </div>
                 )}
                 {manage && !editing && (
                   <div className="card-comment-actions">

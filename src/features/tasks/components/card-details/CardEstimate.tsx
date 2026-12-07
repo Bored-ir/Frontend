@@ -5,7 +5,7 @@ import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPane
 import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { PlusIcon, CheckIcon } from '../../../../shared/ui/primitives/icons';
 
-const CARD_ESTIMATE_OPTIONS = [1, 3, 5, 8] as const;
+const CARD_ESTIMATE_OPTIONS = [1, 2, 3, 5, 8] as const;
 
 export function CardEstimate({
   points,

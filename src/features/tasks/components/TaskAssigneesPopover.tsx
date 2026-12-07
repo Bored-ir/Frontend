@@ -130,8 +130,10 @@ export function TaskAssigneesPopover({
               </p>
             )}
             {editable && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex items-center gap-2">
                 <Button
+                  size="sm"
+                  className="min-w-0 flex-1"
                   disabled={disabled || pending || roster.status !== 'ready' || !changed}
                   surface={surface}
                   onClick={() => void save(selection)}
@@ -139,6 +141,8 @@ export function TaskAssigneesPopover({
                   {fa ? 'اعمال مسئول‌ها' : 'Apply assignees'}
                 </Button>
                 <Button
+                  size="sm"
+                  className="min-w-0 flex-1"
                   disabled={disabled || pending || assignees.length === 0}
                   variant="outline"
                   surface={surface}
