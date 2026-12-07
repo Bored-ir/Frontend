@@ -167,7 +167,7 @@ export function ResetPasswordForm({
           placeholder={copy.signupPhonePlaceholder}
           autoComplete="tel"
           maxLength={11}
-          dir={language === 'fa' ? 'rtl' : 'ltr'}
+          dir={language === 'fa' && !form.phone ? 'rtl' : 'ltr'}
           lang={language === 'fa' ? 'fa' : 'en'}
           inputMode="numeric"
           {...(form.errors.phone
@@ -182,7 +182,7 @@ export function ResetPasswordForm({
           <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
             {copy.captchaVerification}
           </p>
-          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
+          <div className="grid grid-cols-[10rem_minmax(0,1fr)] gap-2">
             <CaptchaChallenge
               challenge={form.captcha}
               loading={form.isLoadingCaptcha}
@@ -198,12 +198,12 @@ export function ResetPasswordForm({
               onChange={(event) => form.setCaptchaInput(event.target.value)}
               placeholder={copy.resetCaptchaPlaceholder}
               autoComplete="off"
-              dir={language === 'fa' ? 'rtl' : 'ltr'}
+              dir={language === 'fa' && !form.captchaInput ? 'rtl' : 'ltr'}
               {...(form.errors.captcha
                 ? { error: localizeAuthMessage(form.errors.captcha, language) }
                 : {})}
               disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha}
-              leading={<ShieldIcon className="size-4 text-text-muted" />}
+              leading={<ShieldIcon className="size-4 text-text-muted max-[360px]:hidden" />}
               containerClassName={cn(fieldLabelClass, '[&_label]:sr-only')}
             />
           </div>
