@@ -6,10 +6,7 @@ import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
 import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
-import { useSession } from '../shared/api/session';
 import { AppLoading } from './layouts/AppLoading';
-import { ProfilePage } from '../features/profile/components/ProfilePage';
-import { OtherUserProfilePage } from '../features/profile/components/OtherUserProfilePage';
 
 const CatalogApp = lazy(() =>
   import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
@@ -50,8 +47,6 @@ const SprintBoardPage = lazy(() =>
  */
 export function App() {
   const pathname = usePathname();
-  const session = useSession();
-
   useEffect(() => {
     if (pathname === '/' || pathname === '') {
       navigate('/login');
@@ -81,6 +76,8 @@ export function App() {
 
   if (
     pathname === '/home' ||
+    pathname === '/profile' ||
+    /^\/users\/[^/]+\/?$/.test(pathname) ||
     pathname === '/workspaces' ||
     pathname.startsWith('/workspaces/') ||
     pathname === '/boards' ||
@@ -91,19 +88,6 @@ export function App() {
       <Suspense fallback={<AppLoading />}>
         <CatalogApp />
       </Suspense>
-    );
-  }
-
-  if (pathname === '/profile') {
-    return session.status === 'restoring' ? <AppLoading /> : <ProfilePage />;
-  }
-
-  const otherUserProfileMatch = pathname.match(/^\/users\/([^/]+)$/);
-  if (otherUserProfileMatch?.[1]) {
-    return session.status === 'restoring' ? (
-      <AppLoading />
-    ) : (
-      <OtherUserProfilePage userId={otherUserProfileMatch[1]} />
     );
   }
 

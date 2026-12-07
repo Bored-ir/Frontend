@@ -63,8 +63,29 @@
  */
 
 .profile-main-scroll {
+  box-sizing: border-box;
+  display: block;
+  block-size: 0;
+  flex: 1 1 0%;
+  min-block-size: 0;
+  padding-block-end: 7rem;
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+.profile-page-main,
+.profile-page-main > div {
+  min-block-size: 0;
+}
+
+.profile-page-main {
+  overflow: hidden;
+}
+
+.profile-page-main > div {
+  block-size: 100%;
 }
 
 .profile-change-password-modal {
