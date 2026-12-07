@@ -4,11 +4,11 @@ import { useId, type ReactNode, type Ref } from 'react';
 import { formatDateOnlyRange } from '../../../shared/config/locale';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
-import { Avatar, AvatarGroup } from '../../../shared/ui/primitives/Avatar';
+import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
-import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
+import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
 import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
@@ -16,11 +16,9 @@ import {
   CalendarIcon,
   ChevronDownIcon,
   FilterIcon,
-  MoonIcon,
   PlusIcon,
   SearchIcon,
   SidebarIcon,
-  SunIcon,
 } from '../../../shared/ui/primitives/icons';
 import type { TaskPerson } from '../../tasks/public-api';
 import type { BoardFilterOptions } from '../api/board-schemas';
@@ -51,7 +49,6 @@ type TopbarProps = {
   userName?: string | undefined;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
-  notifications: ReactNode;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef?: Ref<HTMLInputElement> | undefined;
   locale: BoardLocale;
@@ -61,6 +58,7 @@ type TopbarProps = {
   onTheme: () => void;
   onLocale: () => void;
   onProfile: () => void;
+  onLogout?: (() => void) | undefined;
 };
 
 function SprintCycleSwitch({
@@ -96,7 +94,6 @@ export function SprintBoardTopbar(props: TopbarProps) {
   const {
     apiMode,
     boardControls,
-    notifications,
     navigationToggleRef,
     searchRef,
     locale,
@@ -106,6 +103,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
     onTheme,
     onLocale,
     onProfile,
+    onLogout,
   } = props;
   const copy = boardCopy[locale];
   const fa = locale === 'fa';
@@ -119,14 +117,6 @@ export function SprintBoardTopbar(props: TopbarProps) {
     : fa
       ? 'جست‌وجو…'
       : 'Search…';
-  const themeLabel =
-    locale === 'fa'
-      ? theme === 'dark'
-        ? 'حالت روشن'
-        : 'حالت تیره'
-      : theme === 'dark'
-        ? 'Light mode'
-        : 'Dark mode';
   const navigationToggle = (
     <Button
       variant="ghost"
@@ -194,7 +184,50 @@ export function SprintBoardTopbar(props: TopbarProps) {
             />
           </div>
         )}
-        <div className="header-actions">
+        {boardControls && (
+          <Button
+            className="sprint-mobile-search-toggle"
+            variant="ghost"
+            size="icon"
+            surface="glass"
+            aria-label={fa ? 'نمایش جست‌وجو' : 'Toggle search'}
+            aria-expanded={boardControls.searchOpen}
+            aria-controls={searchId}
+            onClick={boardControls.onSearchToggle}
+          >
+            <SearchIcon className="size-5" />
+          </Button>
+        )}
+        <HeaderActions
+          language={locale}
+          theme={theme}
+          surface="glass"
+          user={{ name: props.userName ?? 'Aria Chen' }}
+          onThemeToggle={onTheme}
+          onLanguageToggle={onLocale}
+          onViewProfile={onProfile}
+          showLogout={Boolean(onLogout)}
+          {...(onLogout ? { onLogout } : {})}
+          notifications={
+            apiMode ? undefined : (
+              <DropdownMenu
+                label={fa ? 'اعلان‌ها' : 'Notifications'}
+                trigger={
+                  <Button variant="ghost" size="icon" surface="glass">
+                    <BellIcon className="size-5" />
+                  </Button>
+                }
+                items={[
+                  {
+                    id: 'empty',
+                    label: fa ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
+                    disabled: true,
+                  },
+                ]}
+              />
+            )
+          }
+        >
           {boardControls && (
             <>
               <SprintCycleSwitch
@@ -203,83 +236,17 @@ export function SprintBoardTopbar(props: TopbarProps) {
                 onChange={boardControls.onMyWorkChange}
               />
               <Button
-                className="sprint-mobile-search-toggle"
-                variant="ghost"
-                size="icon"
-                surface="glass"
-                aria-label={fa ? 'نمایش جست‌وجو' : 'Toggle search'}
-                aria-expanded={boardControls.searchOpen}
-                aria-controls={searchId}
-                onClick={boardControls.onSearchToggle}
+                className="sprint-topbar-create board-gradient-button"
+                leadingIcon={<PlusIcon className="size-4" />}
+                aria-label={copy.create}
+                onClick={boardControls.onCreate}
+                disabled={!boardControls.canCreate}
               >
-                <SearchIcon className="size-5" />
+                <span>{copy.create}</span>
               </Button>
             </>
           )}
-          <Tooltip
-            content={
-              fa
-                ? themeLabel
-                : `${theme === 'dark' ? 'Warm Stone' : 'Graphite Sunset'} · ${themeLabel}`
-            }
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              surface="glass"
-              aria-label={themeLabel}
-              onClick={onTheme}
-            >
-              {theme === 'dark' ? <SunIcon className="size-5" /> : <MoonIcon className="size-5" />}
-            </Button>
-          </Tooltip>
-          <Button
-            variant="ghost"
-            size="icon"
-            surface="glass"
-            aria-label={fa ? 'Switch to English' : 'تغییر زبان به فارسی'}
-            onClick={onLocale}
-            className="text-xs"
-          >
-            {fa ? 'EN' : 'فا'}
-          </Button>
-          {notifications ?? (
-            <DropdownMenu
-              label={fa ? 'اعلان‌ها' : 'Notifications'}
-              trigger={
-                <Button variant="ghost" size="icon" surface="glass">
-                  <BellIcon className="size-5" />
-                </Button>
-              }
-              items={[
-                {
-                  id: 'empty',
-                  label: fa ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
-                  disabled: true,
-                },
-              ]}
-            />
-          )}
-          {boardControls && (
-            <Button
-              className="sprint-topbar-create board-gradient-button"
-              leadingIcon={<PlusIcon className="size-4" />}
-              aria-label={copy.create}
-              onClick={boardControls.onCreate}
-              disabled={!boardControls.canCreate}
-            >
-              <span>{copy.create}</span>
-            </Button>
-          )}
-          <button
-            type="button"
-            className="header-avatar-trigger sprint-topbar-profile"
-            aria-label={copy.profile}
-            onClick={onProfile}
-          >
-            <Avatar name={props.userName ?? 'Aria Chen'} size="md" />
-          </button>
-        </div>
+        </HeaderActions>
       </div>
     </header>
   );

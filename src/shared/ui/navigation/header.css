@@ -1,11 +1,12 @@
 .app-header-slot {
   --kb-desktop-header-offset: 17.5rem;
+  --app-header-slot-inset: 1rem;
   position: relative;
   z-index: 20;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem var(--app-header-slot-inset);
 }
 .app-header-slot > .app-header {
   flex: 1;
@@ -13,16 +14,18 @@
 }
 @media (max-width: 767px) {
   .app-header-slot {
-    padding: 0.5rem;
+    --app-header-slot-inset: 0.5rem;
+    padding-block: 0.5rem;
   }
 }
 .app-header {
+  --app-header-inset: 1.25rem;
   display: flex;
   align-items: center;
   gap: 1rem;
   inline-size: 100%;
   min-block-size: 4.75rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem var(--app-header-inset);
   color: var(--kb-text);
   background: var(--kb-surface);
   border: 1px solid var(--kb-border);
@@ -58,9 +61,6 @@
 .header-desktop-account {
   display: inline-flex;
 }
-.header-action-button {
-  position: relative;
-}
 .header-avatar-trigger {
   display: inline-flex;
   padding: 0.125rem;
@@ -72,16 +72,6 @@
 .header-avatar-trigger:focus-visible {
   outline: 2px solid var(--kb-focus-ring);
   outline-offset: 2px;
-}
-.header-notification-dot {
-  position: absolute;
-  inset-block-start: 0.5rem;
-  inset-inline-end: 0.5rem;
-  inline-size: 0.45rem;
-  block-size: 0.45rem;
-  border: 1px solid var(--kb-surface);
-  border-radius: 50%;
-  background: var(--kb-warning);
 }
 .app-header--minimal {
   border-block: 0;
@@ -131,7 +121,8 @@
     min-block-size: auto;
     flex-wrap: wrap;
     gap: 0.5rem;
-    padding: 0.5rem 0.625rem;
+    --app-header-inset: 0.625rem;
+    padding: 0.5rem var(--app-header-inset);
   }
   .header-search {
     display: flex;
@@ -179,7 +170,8 @@
     min-block-size: auto;
     flex-wrap: wrap;
     gap: 0.5rem;
-    padding: 0.5rem 0.625rem;
+    --app-header-inset: 0.625rem;
+    padding: 0.5rem var(--app-header-inset);
   }
   .header-search {
     display: flex;

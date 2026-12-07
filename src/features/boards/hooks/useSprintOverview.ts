@@ -115,15 +115,30 @@ export function useSprintOverview(dragging: RefObject<boolean>) {
       const columns = event.target;
       if (!(columns instanceof HTMLElement) || !columns.matches('.sprint-columns')) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === 'PageDown' || event.key === 'End') track(event, 1);
-      if (event.key === 'PageUp') track(event, -expandDistance);
-      if (event.key === 'Home' && collapsedRef.current && canTrack(event)) {
-        // The board scrolls internally on desktop and with the page on phones.
+      if (!['PageDown', 'PageUp', 'Home', 'End'].includes(event.key) || !canTrack(event)) return;
+
+      // Native keyboard scrolling can continue on the compositor after Home resets the page.
+      // Keep the board's vertical keyboard scrolls instant so successive commands share a position.
+      if (event.key === 'Home') {
         event.preventDefault();
-        returningToTop = true;
+        returningToTop = collapsedRef.current;
         scrollToTop(content);
         restoreAtTop();
+        return;
       }
+
+      const scroller =
+        getComputedStyle(columns).overflowY === 'visible' ? document.scrollingElement : columns;
+      if (!scroller) return;
+      const up = event.key === 'PageUp';
+      track(event, up ? -expandDistance : 1);
+      event.preventDefault();
+      const top =
+        event.key === 'End'
+          ? scroller.scrollHeight
+          : scroller.scrollTop + scroller.clientHeight * (up ? -0.875 : 0.875);
+      scroller.scrollTo({ top, behavior: 'instant' });
+      restoreAtTop();
     }
 
     // Listen to scroll intent so a short list can still collapse, and layout changes

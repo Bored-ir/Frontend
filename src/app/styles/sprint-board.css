@@ -92,6 +92,12 @@
   padding-inline: calc(var(--sprint-workspace-inset) + var(--sprint-column-inline-padding))
     var(--sprint-workspace-inset);
 }
+.sprint-topbar[data-board-controls] .sprint-topbar-panel {
+  /* The panel follows the columns, while its controls line up with the catalog header. */
+  padding-inline-end: calc(
+    var(--app-header-inset) + var(--app-header-slot-inset) - var(--sprint-workspace-inset)
+  );
+}
 .sprint-topbar[data-board-controls] .sprint-navigation-toggle {
   flex-shrink: 0;
 }
@@ -190,12 +196,12 @@
   display: none;
 }
 .sprint-topbar-create {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 @media (min-width: 768px) and (max-width: 900px) {
   .sprint-topbar-create {
     inline-size: var(--spacing-icon-button);
-    flex-shrink: 0;
     padding-inline: 0;
   }
   .sprint-topbar-create > span {
@@ -765,9 +771,12 @@
   }
   .sprint-topbar-panel .sprint-mobile-search-toggle {
     display: inline-flex;
+    order: 1;
   }
-  .sprint-topbar-create,
-  .sprint-topbar-profile {
+  .sprint-topbar-panel > .header-actions {
+    order: 1;
+  }
+  .sprint-topbar-create {
     display: none;
   }
   .sprint-topbar-panel > .sprint-global-search {

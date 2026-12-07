@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectHeaderSetting } from './header-settings';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { boardDetail } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
@@ -47,7 +48,7 @@ test('mocked sprint board opens notifications and shares read state with the not
     return route.fulfill({ status: 204 });
   });
   await loginToCatalog(page, '/boards/21');
-  if (isMobile) await page.getByRole('button', { name: 'تغییر زبان به فارسی' }).click();
+  if (isMobile) await selectHeaderSetting(page, 'language');
   const label = isMobile ? 'اعلان‌ها' : 'Notifications';
   const bell = page.locator('.sprint-topbar').getByRole('button', { name: label, exact: true });
   await expect(bell).toHaveAccessibleDescription(isMobile ? '2 خوانده‌نشده' : '2 unread');
@@ -327,7 +328,7 @@ test('mocked board locale survives navigation and failed logout reports local si
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await expect(sidebar).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+  await selectHeaderSetting(page, 'language');
   await expect(page).toHaveURL('/boards/21?sprint=3&lang=fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.route('**/api/accounts/logout/', (route) =>

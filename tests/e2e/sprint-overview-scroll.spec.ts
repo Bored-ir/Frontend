@@ -161,6 +161,17 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
 
+  async function swipeAndSettle(from: number, to: number) {
+    const scrollEnd = await page.evaluateHandle(() => ({
+      finished: new Promise<void>((resolve) => {
+        document.addEventListener('scrollend', () => resolve(), { once: true });
+      }),
+    }));
+    await swipe(from, to);
+    await scrollEnd.evaluate(({ finished }) => finished);
+    await scrollEnd.dispose();
+  }
+
   await swipe(540, 500);
   await expect(fold).toHaveCSS('height', '0px');
   const collapsed = await boardGeometry(page);
@@ -168,11 +179,11 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
   expect(collapsed.cardHeight).toBe(expanded.cardHeight);
   expect(collapsed.cardWidth).toBe(expanded.cardWidth);
   await expect(page.getByRole('navigation', { name: 'Task statuses' })).toBeInViewport();
-  await swipe(620, 400);
+  await swipeAndSettle(620, 400);
   const scrollTop = () => page.evaluate(() => window.scrollY);
   await expect.poll(scrollTop).toBeGreaterThan(120);
   const scrolled = await scrollTop();
-  await swipe(400, 440);
+  await swipeAndSettle(400, 440);
   await expect.poll(scrollTop).toBeLessThan(scrolled);
   expect(await scrollTop()).toBeGreaterThan(0);
   await expect(content).toHaveAttribute('data-overview-collapsed', 'true');
@@ -196,13 +207,13 @@ test('reduced motion folds and restores the overview with the board keyboard con
   await page.keyboard.press('PageDown');
   await expect(content).toHaveAttribute('data-overview-collapsed', 'true');
   await expect(fold).toHaveCSS('height', '0px');
-  if (await page.evaluate(() => window.matchMedia('(max-width: 767px)').matches)) {
-    await page.evaluate(() => window.scrollTo(0, 200));
-  }
+  const scrollPosition = () => columns.evaluate((node) => Math.max(window.scrollY, node.scrollTop));
+  await expect.poll(scrollPosition).toBeGreaterThan(0);
   await page.keyboard.press('Home');
   await expect(content).toHaveAttribute('data-overview-collapsed', 'false');
   await expect(
     page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true }),
   ).toBeInViewport();
+  await expect.poll(scrollPosition).toBe(0);
   await expect(columns).toBeFocused();
 });

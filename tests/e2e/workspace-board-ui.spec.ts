@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { catalogNavigate, installCatalogMocks, loginToCatalog } from './catalog-mocks';
+import { selectHeaderSetting } from './header-settings';
 
 async function readSidebar(sidebar: Locator) {
   await expect(sidebar).toBeVisible();
@@ -83,6 +84,72 @@ test('mocked workspace navigation uses the Board sidebar geometry and keeps its 
   await page.getByRole('link', { name: /Back to workspace/ }).click();
   await expect(page).toHaveURL('/workspaces/10');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('mocked Board and Workspace keep header controls in place in both directions', async ({
+  page,
+  isMobile,
+}) => {
+  const header = page.locator('.app-header');
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 850 });
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces/10');
+
+  for (const language of ['en', 'fa']) {
+    const fa = language === 'fa';
+    const languageButton = fa ? 'تغییر زبان به انگلیسی' : 'Switch language to Persian';
+    const themeButton = fa ? 'تغییر تم' : 'Toggle theme';
+    const notificationButton = fa ? 'اعلان‌ها' : 'Notifications';
+    const accountButton = fa ? 'منوی حساب کاربری' : 'Account menu';
+    const controls = isMobile
+      ? [notificationButton, accountButton]
+      : [themeButton, languageButton, notificationButton, accountButton];
+    const positions = async () =>
+      Promise.all(
+        controls.map((name) => header.getByRole('button', { name, exact: true }).boundingBox()),
+      );
+
+    if (fa) await selectHeaderSetting(page, 'language');
+    await expect(
+      header.getByRole('button', { name: notificationButton, exact: true }),
+    ).toBeVisible();
+    const workspacePositions = await positions();
+    await page
+      .getByRole('link', { name: /Software Engineering/ })
+      .first()
+      .click();
+    await expect(page.locator('.sprint-topbar')).toBeVisible();
+    await expect.poll(positions).toEqual(workspacePositions);
+    if (isMobile) {
+      await expect(header.getByRole('button', { name: themeButton, exact: true })).toBeHidden();
+      await header.getByRole('button', { name: accountButton, exact: true }).click();
+      await expect(page.getByRole('menuitem', { name: languageButton, exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('menuitem', { name: fa ? 'حالت تیره' : 'Dark mode' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+    } else {
+      const create = await header
+        .getByRole('button', { name: fa ? 'ایجاد وظیفه' : 'Create Task' })
+        .boundingBox();
+      const theme = await header
+        .getByRole('button', { name: themeButton, exact: true })
+        .boundingBox();
+      expect(create).not.toBeNull();
+      expect(theme).not.toBeNull();
+      if (create && theme) {
+        if (fa) expect(theme.x + theme.width).toBeLessThan(create.x);
+        else expect(create.x + create.width).toBeLessThan(theme.x);
+      }
+    }
+    await page
+      .getByRole('link', {
+        name: fa ? 'بازگشت به فضای کاری' : 'Back to workspace',
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL('/workspaces/10');
+  }
 });
 
 for (const theme of ['light', 'dark']) {
@@ -203,7 +270,10 @@ test('mocked Board account retains profile and sign-out while production UI kit 
       .getByRole('button', { name: 'More', exact: true })
       .click();
   }
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
+  await page
+    .locator('.sprint-sidebar')
+    .getByRole('button', { name: 'Account menu', exact: true })
+    .click();
   const menu = page.getByRole('menu', { name: 'Account menu', exact: true });
   await expect(menu.getByRole('menuitem')).toHaveText(['View profile', 'Sign out']);
   await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeEnabled();
