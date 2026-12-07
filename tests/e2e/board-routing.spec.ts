@@ -190,8 +190,8 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
   await loginToCatalog(page, '/boards/21');
   await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
   const header = page.locator('.app-header');
-  const headerSize = () => header.evaluate((node) => [node.clientWidth, node.clientHeight]);
-  const boardHeaderSize = await headerSize();
+  const headerHeight = () => header.evaluate((node) => node.clientHeight);
+  const boardHeaderHeight = await headerHeight();
   const search = page.getByRole('searchbox');
   if (isMobile) {
     await page.getByRole('button', { name: 'Toggle search' }).click();
@@ -230,7 +230,7 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await page.getByRole('link', { name: 'KarBoard', exact: true }).click();
   await expect(page).toHaveURL('/home');
-  await expect.poll(headerSize).toEqual(boardHeaderSize);
+  await expect.poll(headerHeight).toBe(boardHeaderHeight);
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {

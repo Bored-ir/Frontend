@@ -36,15 +36,6 @@ export function SprintSummary({
       detail: `${completed.length} / ${data.tasks.length} ${locale === 'fa' ? 'وظیفه' : 'tasks'}`,
     },
     {
-      id: 'capacity',
-      label: copy.capacity,
-      badge: locale === 'fa' ? 'برنامه‌ریزی‌شده' : 'Allocated',
-      value: points,
-      max: 56,
-      text: `${points} / 56`,
-      detail: locale === 'fa' ? 'امتیاز اختصاص‌یافته' : 'points assigned',
-    },
-    {
       id: 'completed',
       label: copy.velocity,
       badge: locale === 'fa' ? 'چرخهٔ جاری' : 'This cycle',
@@ -78,13 +69,6 @@ export function SprintSummary({
               <i className="sprint-status-dot tone-purple" />
               {copy.progress}
               <strong>{percent}%</strong>
-            </span>
-            <span>
-              <i className="sprint-status-dot tone-purple" />
-              {locale === 'fa' ? 'امتیازها' : 'Workload'}
-              <strong>
-                <bdi dir="ltr">{points} / 56</bdi>
-              </strong>
             </span>
             <span>
               <i className="sprint-status-dot tone-peach" />

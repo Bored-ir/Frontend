@@ -4,6 +4,11 @@ async function openBoard(page: Page) {
   await page.goto('/sprint-board?mode=demo&theme=dark');
   await expect(page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true })).toBeVisible();
 }
+async function collapseOverview(page: Page) {
+  const heading = page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true });
+  await heading.dispatchEvent('wheel', { deltaY: 65 });
+  await expect(page.locator('.sprint-summary-fold')).toHaveCSS('height', '0px');
+}
 async function addList(page: Page, name: string) {
   await page.locator('.sprint-add-list').click();
   const modal = page.getByRole('dialog', { name: 'Add list', exact: true });
@@ -158,6 +163,7 @@ test('pointer card drags reorder and change lists on an overflowing board withou
   page,
 }, info) => {
   await openOverflowingBoard(page);
+  await collapseOverview(page);
   await drag(
     page,
     page.getByRole('button', { name: 'Drag task: KB-104', exact: true }),
@@ -172,10 +178,15 @@ test('pointer card drags reorder and change lists on an overflowing board withou
   );
   await expect.poll(async () => (await taskIds(page, '2')).includes('104')).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
+  await expect(page.locator('.sprint-board-content')).toHaveAttribute(
+    'data-overview-collapsed',
+    'true',
+  );
 });
 
 test('pointer list drags reorder an overflowing board', async ({ page }, info) => {
   await openOverflowingBoard(page);
+  await collapseOverview(page);
   await drag(
     page,
     page.getByRole('button', { name: 'Drag list: To Do', exact: true }),
@@ -298,7 +309,8 @@ for (const theme of ['dark', 'light']) {
           ).toBeVisible();
           await expect(summary.getByText('10', { exact: true })).toBeVisible();
           await expect(summary.getByText('روز ۸ از ۱۴', { exact: true })).toBeVisible();
-          await expect(summary).toContainText('45 / 56');
+          await expect(summary.getByText('45 / 56', { exact: true })).toHaveCount(0);
+          await expect(summary.getByText('امتیاز و ظرفیت', { exact: true })).toHaveCount(0);
           await expect(summary).toContainText('25%');
           if (width === 393)
             await page.screenshot({
@@ -326,6 +338,7 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await openBoard(page);
+  await collapseOverview(page);
   async function touchDrag(handle: Locator, target: Locator) {
     await handle.scrollIntoViewIfNeeded();
     const from = await handle.boundingBox();
@@ -381,6 +394,10 @@ test('touch handles reorder cards and lists and move a card into an empty mobile
       .locator('[data-task-id="105"]'),
   ).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Card details' })).toBeHidden();
+  await expect(page.locator('.sprint-board-content')).toHaveAttribute(
+    'data-overview-collapsed',
+    'true',
+  );
   await session.detach();
 });
 

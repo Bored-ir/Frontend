@@ -78,6 +78,8 @@
   margin-block: 0.5rem;
 }
 .sprint-app-main {
+  --sprint-workspace-inset: 1.25rem;
+  --sprint-column-inline-padding: 0.25rem;
   min-inline-size: 0;
   flex: 1;
   display: flex;
@@ -86,8 +88,15 @@
 .sprint-topbar {
   flex-shrink: 0;
 }
+.sprint-topbar[data-board-controls] {
+  padding-inline: calc(var(--sprint-workspace-inset) + var(--sprint-column-inline-padding))
+    var(--sprint-workspace-inset);
+}
+.sprint-topbar[data-board-controls] .sprint-navigation-toggle {
+  flex-shrink: 0;
+}
 @media (min-width: 768px) {
-  .sprint-board[data-navigation-open='true'] .sprint-topbar {
+  .sprint-board[data-navigation-open='true'] .sprint-topbar:not([data-board-controls]) {
     /* Keep the header panel aligned as the sidebar width changes. */
     column-gap: calc(
       var(--kb-desktop-header-offset) - var(--kb-navigation-width) - var(--spacing-icon-button)
@@ -202,17 +211,19 @@
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-block-size: 0;
-  padding: 1.25rem;
+  padding: var(--sprint-workspace-inset);
   direction: ltr;
 }
 .sprint-board-content {
+  --sprint-content-gap: 0.5rem;
+  --sprint-overview-duration: 280ms;
   --sprint-progress-angle: 90deg;
   container: sprint-content / inline-size;
   min-inline-size: 0;
   min-block-size: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sprint-content-gap);
   direction: inherit;
 }
 .sprint-board-workspace[dir='rtl'] .sprint-board-content {
@@ -230,9 +241,53 @@
   border-radius: 0.75rem;
   background: var(--kb-surface);
   box-shadow: var(--kb-shadow-sm);
+  transition:
+    padding-block var(--sprint-overview-duration) var(--board-ease),
+    row-gap var(--sprint-overview-duration) var(--board-ease),
+    background-color var(--sprint-overview-duration) var(--board-ease),
+    border-color var(--sprint-overview-duration) var(--board-ease),
+    box-shadow var(--sprint-overview-duration) var(--board-ease);
+}
+.sprint-overview-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-inline-size: 0;
+  overflow: clip;
+  overflow-anchor: none;
+  transition: grid-template-rows var(--sprint-overview-duration) var(--board-ease);
+}
+.sprint-overview-fold-content {
+  /* Anchor the content to the shrinking track so clipping and board movement share one layout. */
+  align-self: end;
+  min-block-size: 0;
+}
+.sprint-summary-fold {
+  flex-shrink: 0;
+  overflow-clip-margin: 0.25rem;
+  transition:
+    grid-template-rows var(--sprint-overview-duration) var(--board-ease),
+    margin-block-start var(--sprint-overview-duration) var(--board-ease);
+}
+.sprint-summary-fold > .sprint-overview-fold-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sprint-content-gap);
+}
+.sprint-board-content[data-overview-collapsed='true'] .sprint-overview-fold {
+  grid-template-rows: 0fr;
+}
+.sprint-board-content[data-overview-collapsed='true'] .sprint-summary-fold {
+  margin-block-start: calc(-1 * var(--sprint-content-gap));
+  overflow-clip-margin: padding-box;
+}
+.sprint-board-content[data-overview-collapsed='true'] .sprint-board-heading {
+  padding-block: 0.5rem;
+  row-gap: 0;
+}
+.sprint-heading-copy-fold {
+  grid-area: 1 / 1;
 }
 .sprint-heading-copy {
-  grid-area: 1 / 1;
   min-inline-size: 0;
 }
 .sprint-heading-trail,
@@ -317,10 +372,11 @@
   background: var(--kb-border);
   margin-inline-end: 0.25rem;
 }
-.sprint-heading-description {
+.sprint-heading-description-fold {
   grid-area: 2 / 1 / auto / -1;
+}
+.sprint-heading-description {
   max-inline-size: 70ch;
-  justify-self: start;
   color: var(--kb-text-muted);
   font-size: var(--board-text-sm, 0.875rem);
   line-height: 1.6;
@@ -442,7 +498,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
-  .sprint-heading-description,
+  .sprint-heading-description-fold,
   .sprint-board-tools {
     grid-area: auto / 1;
   }
@@ -461,6 +517,11 @@
   }
 }
 @media (min-width: 768px) {
+  .sprint-board-content[data-overview-collapsed='true'] .sprint-board-heading {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
   .sprint-board-content {
     overflow-y: auto;
     scrollbar-width: thin;
@@ -514,7 +575,8 @@
   min-inline-size: 0;
   flex: 1;
   gap: 0.75rem;
-  padding: 0.25rem 0.25rem 1.5rem;
+  padding-block: 0.25rem 1.5rem;
+  padding-inline: var(--sprint-column-inline-padding);
   overflow: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
@@ -644,8 +706,8 @@
   display: none;
 }
 @media (min-width: 768px) and (max-width: 1100px) {
-  .sprint-board-workspace {
-    padding: 0.875rem;
+  .sprint-app-main {
+    --sprint-workspace-inset: 0.875rem;
   }
   .sprint-metric small {
     display: none;
@@ -660,6 +722,10 @@
   }
 }
 @media (max-width: 767px) {
+  .sprint-app-main {
+    --sprint-workspace-inset: 1rem;
+    --sprint-column-inline-padding: 0rem;
+  }
   .sprint-board {
     block-size: auto;
     min-block-size: 100dvh;
@@ -715,7 +781,6 @@
   }
   .sprint-board-workspace {
     display: block;
-    padding: 1rem;
     overflow: visible;
   }
   .sprint-board-heading {
@@ -805,9 +870,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
   }
-  .sprint-board[data-theme='light'] .sprint-mobile-grid > [data-metric='progress'],
-  .sprint-board[data-theme='light'] .sprint-mobile-grid > [data-metric='capacity'] {
+  .sprint-mobile-grid > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+  .sprint-board[data-theme='light'] .sprint-mobile-grid > [data-metric='progress'] {
     display: none;
+  }
+  .sprint-board[data-theme='light'] .sprint-mobile-grid > [data-metric='timeline'] {
+    grid-column: auto;
   }
   .sprint-board[data-theme='dark'] .sprint-mobile-summary {
     background: color-mix(in srgb, var(--kb-surface) 55%, var(--kb-bg));
@@ -887,7 +957,7 @@
     display: flex;
     flex-direction: column;
     overflow: visible;
-    padding: 0;
+    padding-block: 0;
     gap: 0.75rem;
   }
   .sprint-column-slot {
@@ -1023,8 +1093,8 @@
   }
 }
 @media (max-width: 359px) {
-  .sprint-board-workspace {
-    padding: 0.75rem;
+  .sprint-app-main {
+    --sprint-workspace-inset: 0.75rem;
   }
   .sprint-mobile-brand strong {
     display: none;
