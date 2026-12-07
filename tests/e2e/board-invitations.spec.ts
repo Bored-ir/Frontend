@@ -184,8 +184,8 @@ for (const outcome of ['accept', 'reject', 'expired'] as const) {
     await recipient.getByRole('button', { name: 'Invitations', exact: true }).click();
     const row = recipient.getByRole('article').filter({ hasText: notification.title });
     await expect(row).toContainText(`Alex Farrow invited you to join ${boardName}.`);
-    const accept = row.getByRole('button', { name: 'Accept', exact: true });
-    const reject = row.getByRole('button', { name: 'Reject', exact: true });
+    const accept = row.getByRole('button', { name: 'Accept invitation', exact: true });
+    const reject = row.getByRole('button', { name: 'Reject invitation', exact: true });
     if (isMobile) {
       await expectFitsViewport(accept);
       await expectFitsViewport(reject);

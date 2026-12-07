@@ -1,6 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { uiKitPreviewOrigin } from './ui-kit-preview';
 
 import { textContrast } from './contrast';
+
+test.use({ baseURL: uiKitPreviewOrigin });
 
 const numberedDay = (grid: Locator, number: string) =>
   grid.getByRole('button').filter({ hasText: new RegExp('^' + number + '$') });

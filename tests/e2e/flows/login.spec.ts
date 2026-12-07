@@ -57,7 +57,9 @@ test('mocked cookie restores a protected board on reload and logout clears that 
   await page.reload();
   try {
     await pending.promise;
-    await expect(page.getByText('Checking your session…')).toBeVisible();
+    const loading = page.getByRole('status');
+    await expect(loading).toHaveText('Loading board…');
+    await expect(loading).toBeInViewport();
     await expect(page).toHaveURL(destination);
     expect(state.requests).toHaveLength(sentBeforeReload);
   } finally {

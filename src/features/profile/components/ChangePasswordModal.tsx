@@ -6,7 +6,7 @@ import { Button } from '../../../shared/ui/primitives/Button';
 import { LockIcon, PhoneIcon } from '../../../shared/ui/primitives/icons';
 import { OtpInput } from '../../../shared/ui/primitives/OtpInput';
 import { PasswordInput, PhoneInput, TextInput } from '../../../shared/ui/primitives/Input';
-import { useProfileText } from './profile-language';
+import { useProfileLanguage, useProfileText } from './profile-language';
 
 type ChangePasswordModalProps = {
   onClose: () => void;
@@ -17,6 +17,7 @@ const fieldLabelClass =
 
 export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
   const t = useProfileText();
+  const language = useProfileLanguage();
   const formId = 'profile-change-password-form';
   const form = useResetPasswordForm();
   const busy = form.isSubmitting || form.isSendingOtp;
@@ -74,6 +75,8 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
           name="phone"
           value={form.phone}
           onChange={(event) => form.setPhone(event.target.value)}
+          dir={form.phone ? 'ltr' : language === 'fa' ? 'rtl' : 'ltr'}
+          className={language === 'fa' ? 'text-left placeholder:text-right' : undefined}
           placeholder={t('Enter your phone number')}
           autoComplete="tel"
           {...(form.errors.phone ? { error: t(form.errors.phone) } : {})}

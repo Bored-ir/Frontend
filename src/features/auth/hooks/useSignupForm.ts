@@ -88,7 +88,8 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     });
   }
 
-  // Derive password messages during render so they follow the active language while typing.
+  // Derived while rendering so visible field errors always match the active language and the
+  // current input, without storing a second copy of them in state.
   const displayErrors = ((): SignupFormErrors => {
     if (!errors.password && !errors.confirmPassword) return errors;
     const next = { ...errors };

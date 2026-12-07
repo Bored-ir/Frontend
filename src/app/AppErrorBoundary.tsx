@@ -11,15 +11,15 @@ type AppErrorBoundaryState = { hasError: boolean };
 const messages = {
   en: {
     title: 'This page could not be displayed',
-    description: 'Try again. If the problem continues, return to the UI kit.',
+    description: 'Try again. If the problem continues, return to the sign-in page.',
     retry: 'Try again',
-    home: 'Open UI kit',
+    home: 'Go to sign in',
   },
   fa: {
     title: 'نمایش این صفحه با مشکل روبه‌رو شد',
-    description: 'دوباره تلاش کنید. اگر مشکل ادامه داشت، به کتابخانهٔ رابط کاربری برگردید.',
+    description: 'دوباره تلاش کنید. اگر مشکل ادامه داشت، به صفحهٔ ورود برگردید.',
     retry: 'تلاش دوباره',
-    home: 'باز کردن کتابخانهٔ رابط کاربری',
+    home: 'رفتن به صفحهٔ ورود',
   },
 };
 
@@ -52,7 +52,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
         <p className="text-sm text-text-muted">{copy.description}</p>
         <div className="flex flex-wrap items-center gap-4">
           <Button onClick={() => this.setState({ hasError: false })}>{copy.retry}</Button>
-          <a href="/ui-kit" className="text-sm text-primary-foreground underline">
+          <a href="/login" className="text-sm text-primary-foreground underline">
             {copy.home}
           </a>
         </div>

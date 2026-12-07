@@ -214,6 +214,10 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
         <fieldset disabled={saving} className="contents">
           <div className="sm:col-start-1 sm:row-start-1">
             <ProfilePhotoField
+              title={t('Profile Photo')}
+              changeLabel={t('Change Photo')}
+              hint={t('JPG, PNG, GIF or WEBP. Max 5 MB.')}
+              chooseLabel={t('Choose profile photo')}
               name={fullName || profile.fullName}
               {...(photoPreviewUrl ? { previewUrl: photoPreviewUrl } : {})}
               error={photoError}
@@ -247,6 +251,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
               if (event.target.value.trim()) setNameError(null);
             }}
             autoComplete="name"
+            dir="auto"
             containerClassName="max-w-none sm:col-start-1 sm:row-start-2"
           />
 
@@ -260,6 +265,7 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               rows={4}
+              dir="auto"
               className="min-h-30 flex-1 resize-none"
               containerClassName="max-w-none flex flex-1 flex-col"
             />
@@ -271,6 +277,17 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
             isRemoved={resumeRemoved}
             error={resumeError}
             restoreLabel={t('Restore')}
+            labels={{
+              title: t('Resume'),
+              ready: t('Ready'),
+              uploaded: t('Uploaded'),
+              fileType: t('PDF / Word file'),
+              replace: t('Replace'),
+              remove: t('Remove'),
+              noFile: t('No resume attached'),
+              upload: t('Upload Resume'),
+              chooseFile: t('Choose resume file'),
+            }}
             onSelect={handleResumeSelect}
             onRemove={handleResumeRemove}
             {...(resumeRemoved && profile.resume ? { onRestore: handleResumeRestore } : {})}

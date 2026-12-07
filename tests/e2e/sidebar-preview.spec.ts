@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { uiKitPreviewOrigin } from './ui-kit-preview';
+
+test.use({ baseURL: uiKitPreviewOrigin });
 
 async function expectNoPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

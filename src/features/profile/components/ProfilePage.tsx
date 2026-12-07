@@ -14,7 +14,9 @@ import { EditProfileModal } from './EditProfileModal';
 import { ProfileDetailsCard } from './ProfileDetailsCard';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfilePageLayout } from './ProfilePageLayout';
+import { ProfileLanguageProvider } from './ProfileLanguageProvider';
 import { useProfileText } from './profile-language';
+import type { ProfileLanguage } from './profile-language-context';
 
 const emptyProfile: UserProfile = {
   fullName: 'Account',
@@ -25,7 +27,13 @@ const emptyProfile: UserProfile = {
   resume: null,
 };
 
-export function ProfilePage() {
+export function ProfilePage({
+  embedded = false,
+  language = 'en',
+}: {
+  embedded?: boolean;
+  language?: ProfileLanguage;
+} = {}) {
   const session = useSession();
   const profileQuery = useProfile();
   const profile = profileQuery.data ? mapProfile(profileQuery.data) : emptyProfile;
@@ -38,8 +46,8 @@ export function ProfilePage() {
     setEditProfileOpen(false);
   }
 
-  return (
-    <ProfilePageLayout sidebarProfile={profile}>
+  const content = (
+    <>
       <ProfileContent
         profile={profile}
         sessionStatus={session.status}
@@ -58,7 +66,15 @@ export function ProfilePage() {
           onSave={handleProfileSave}
         />
       ) : null}
-    </ProfilePageLayout>
+    </>
+  );
+
+  return embedded ? (
+    <ProfileLanguageProvider language={language}>
+      <div className="flex flex-col gap-5 sm:gap-6">{content}</div>
+    </ProfileLanguageProvider>
+  ) : (
+    <ProfilePageLayout sidebarProfile={profile}>{content}</ProfilePageLayout>
   );
 }
 
@@ -144,7 +160,7 @@ function ProfileContent({
           >
             {t('Profile')}
           </h2>
-          <Button size="sm" onClick={onEditProfileOpen}>
+          <Button size="sm" className="leading-none" onClick={onEditProfileOpen}>
             {t('Edit Profile')}
           </Button>
         </div>

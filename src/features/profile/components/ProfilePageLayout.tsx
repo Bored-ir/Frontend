@@ -156,7 +156,7 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
                 </div>
               </ToastProvider>
               <main className="profile-main-scroll mx-auto flex min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain py-1 sm:py-2 lg:py-3">
-                <div className="mx-auto flex w-[90%] flex-col gap-5 pb-20 sm:gap-6">{children}</div>
+                <div className="mx-auto flex w-[90%] flex-col gap-5 sm:gap-6">{children}</div>
               </main>
             </div>
           </div>
