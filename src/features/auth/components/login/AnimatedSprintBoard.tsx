@@ -1,17 +1,19 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { Avatar, AvatarGroup } from '../../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../../shared/ui/primitives/Badge';
 import { CheckIcon, ChecklistIcon } from '../../../../shared/ui/primitives/icons';
+import { authCopy } from '../../lib/auth-copy';
 
 type ColumnId = 'todo' | 'doing' | 'done';
 
 type DemoTask = {
   id: string;
   column: ColumnId;
-  tag: string;
+  tagKey: 'tagDesign' | 'tagCoreApi' | 'tagAuth';
   tagClass: string;
   meta: 'due' | 'checks' | 'shipped';
   metaLabel: string;
@@ -23,7 +25,7 @@ const INITIAL_TASKS: DemoTask[] = [
   {
     id: 'design',
     column: 'todo',
-    tag: 'DESIGN',
+    tagKey: 'tagDesign',
     tagClass: 'bg-accent/35 text-text',
     meta: 'due',
     metaLabel: '2d',
@@ -34,7 +36,7 @@ const INITIAL_TASKS: DemoTask[] = [
   {
     id: 'core-api',
     column: 'doing',
-    tag: 'CORE API',
+    tagKey: 'tagCoreApi',
     tagClass: 'bg-primary-soft text-primary-foreground',
     meta: 'checks',
     metaLabel: '7/8',
@@ -47,7 +49,7 @@ const INITIAL_TASKS: DemoTask[] = [
   {
     id: 'auth',
     column: 'done',
-    tag: 'AUTH',
+    tagKey: 'tagAuth',
     tagClass: 'bg-surface-2 text-text-muted',
     meta: 'shipped',
     metaLabel: 'Shipped',
@@ -56,31 +58,15 @@ const INITIAL_TASKS: DemoTask[] = [
   },
 ];
 
-const COLUMNS: Array<{
+const COLUMN_META: Array<{
   id: ColumnId;
-  title: string;
-  shortTitle: string;
   count: number;
   dotClass: string;
   ghosts: number;
 }> = [
-  {
-    id: 'todo',
-    title: 'To Do',
-    shortTitle: 'To Do',
-    count: 3,
-    dotClass: 'bg-text-muted/50',
-    ghosts: 1,
-  },
-  {
-    id: 'doing',
-    title: 'In Progress',
-    shortTitle: 'Doing',
-    count: 4,
-    dotClass: 'bg-primary',
-    ghosts: 2,
-  },
-  { id: 'done', title: 'Done', shortTitle: 'Done', count: 2, dotClass: 'bg-accent', ghosts: 1 },
+  { id: 'todo', count: 3, dotClass: 'bg-text-muted/50', ghosts: 1 },
+  { id: 'doing', count: 4, dotClass: 'bg-primary', ghosts: 2 },
+  { id: 'done', count: 2, dotClass: 'bg-accent', ghosts: 1 },
 ];
 
 const NEXT_COLUMN: Record<ColumnId, ColumnId> = {
@@ -136,7 +122,17 @@ function GhostSlot({ done = false }: { done?: boolean }) {
   );
 }
 
-function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
+function TaskCard({
+  task,
+  active,
+  tagLabel,
+  shippedLabel,
+}: {
+  task: DemoTask;
+  active?: boolean;
+  tagLabel: string;
+  shippedLabel: string;
+}) {
   return (
     <article
       className={cn(
@@ -148,11 +144,11 @@ function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
       <div className="mb-2 flex items-start justify-between gap-2">
         <span
           className={cn(
-            'inline-flex rounded-md px-1.5 py-0.5 text-[0.62rem] font-semibold tracking-wide',
+            'login-sprint-tag inline-flex items-center rounded-md px-1.5 text-[0.62rem] font-semibold leading-none tracking-wide',
             task.tagClass,
           )}
         >
-          {task.tag}
+          {tagLabel}
         </span>
         {task.accent === 'bolt' ? (
           <span className="text-primary" aria-hidden>
@@ -171,10 +167,12 @@ function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
       <SkeletonLines />
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 text-[0.68rem] font-medium text-text-muted">
+        <span className="inline-flex items-center gap-1 text-[0.68rem] font-medium leading-none text-text-muted">
           {task.meta === 'due' ? <ClockGlyph className="size-3.5" /> : null}
           {task.meta === 'checks' ? <ChecklistIcon className="size-3.5" /> : null}
-          {task.metaLabel}
+          <span className="login-sprint-meta-label">
+            {task.meta === 'shipped' ? shippedLabel : task.metaLabel}
+          </span>
         </span>
         {task.people.length > 1 ? (
           <AvatarGroup people={task.people.map((person) => ({ name: person.name }))} max={2} />
@@ -191,7 +189,14 @@ function TaskCard({ task, active }: { task: DemoTask; active?: boolean }) {
 }
 
 /** Reference-style sprint board with live card motion; footprint stays fixed. */
-export function AnimatedSprintBoard({ className }: { className?: string }) {
+export function AnimatedSprintBoard({
+  className,
+  language = 'en',
+}: {
+  className?: string;
+  language?: Language;
+}) {
+  const copy = authCopy(language);
   const reduceMotion = useReducedMotion();
   const [tasks, setTasks] = useState(INITIAL_TASKS);
   const [pulseId, setPulseId] = useState<string | null>(INITIAL_TASKS[1]?.id ?? null);
@@ -215,18 +220,22 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
     return () => window.clearInterval(timer);
   }, [reduceMotion]);
 
-  const columns = useMemo(
-    () =>
-      COLUMNS.map((column) => ({
-        ...column,
-        task: tasks.find((task) => task.column === column.id) ?? null,
-      })),
-    [tasks],
-  );
+  const columns = useMemo(() => {
+    const titles: Record<ColumnId, { title: string; shortTitle: string }> = {
+      todo: { title: copy.columnTodo, shortTitle: copy.columnTodo },
+      doing: { title: copy.columnDoing, shortTitle: copy.columnDoingShort },
+      done: { title: copy.columnDone, shortTitle: copy.columnDone },
+    };
+    return COLUMN_META.map((column) => ({
+      ...column,
+      ...titles[column.id],
+      task: tasks.find((task) => task.column === column.id) ?? null,
+    }));
+  }, [copy.columnDoing, copy.columnDoingShort, copy.columnDone, copy.columnTodo, tasks]);
 
   return (
     <section
-      aria-label="Sprint Q4 Execution preview"
+      aria-label={copy.boardAria}
       className={cn(
         'login-sprint-board login-float-delayed w-full rounded-[1.25rem] border border-glass-border',
         'bg-glass shadow-md backdrop-blur-sm',
@@ -240,10 +249,10 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
             <ChartGlyph className="size-3.5" />
           </span>
           <h2 className="truncate text-sm font-semibold text-text sm:text-base">
-            Sprint Q4 Execution
+            {copy.boardTitle}
           </h2>
           <Badge className="hidden h-5 bg-surface/80 px-2 text-[0.65rem] text-text-muted sm:inline-flex">
-            85% Complete
+            {copy.boardComplete}
           </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
@@ -268,8 +277,8 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
             </div>
 
             {/* Fixed column body: live card slot + ghost rows keep height stable */}
-            <div className="flex h-[10.5rem] flex-col gap-2 min-[400px]:h-[11rem] sm:h-[11.75rem]">
-              <div className="relative h-[6.75rem] shrink-0 min-[400px]:h-[7rem] sm:h-[7.5rem]">
+            <div className="flex h-[11rem] flex-col gap-2 min-[400px]:h-[11.5rem] sm:h-[12.25rem]">
+              <div className="relative h-[7.25rem] shrink-0 min-[400px]:h-[7.5rem] sm:h-[8rem]">
                 <AnimatePresence initial={false} mode="sync">
                   {column.task ? (
                     <motion.div
@@ -284,6 +293,8 @@ export function AnimatedSprintBoard({ className }: { className?: string }) {
                       <TaskCard
                         task={column.task}
                         active={!reduceMotion && pulseId === column.task.id}
+                        tagLabel={copy[column.task.tagKey]}
+                        shippedLabel={copy.metaShipped}
                       />
                     </motion.div>
                   ) : null}

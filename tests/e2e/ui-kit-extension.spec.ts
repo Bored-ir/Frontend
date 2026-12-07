@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { uiKitPreviewOrigin } from './ui-kit-preview';
 import { textContrast } from './contrast';
 
 for (const path of ['/ui-kit', '/ui-kit-glass']) {
   test(path + ' nested overlays, keyboard entry and viewport collisions', async ({ page }) => {
-    await page.goto(path);
+    await page.goto(new URL(path, uiKitPreviewOrigin).href);
     const settingsTrigger = page.getByRole('button', { name: 'Large settings', exact: true });
     await settingsTrigger.click();
     const dialog = page.getByRole('dialog', { name: 'Board settings', exact: true });
@@ -55,7 +56,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
   test(path + ' chart, voting, checklist, creation and detail interactions', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(path);
+    await page.goto(new URL(path, uiKitPreviewOrigin).href);
     const advanced = page.locator('[data-advanced-kit]');
     const chart = page.getByRole('figure', { name: 'Sprint burndown' });
     await expect(chart.locator('span').filter({ hasText: /^Estimated$/ })).toBeVisible();
@@ -124,7 +125,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
     }, testInfo) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(path);
+      await page.goto(new URL(path, uiKitPreviewOrigin).href);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const chart = page.getByRole('figure', { name: 'Sprint burndown' });
       const legend = chart.locator('span').filter({ hasText: /^Estimated$/ });
@@ -186,7 +187,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
   }
 
   test(path + ' theme, RTL, glass and responsive visual evidence', async ({ page }) => {
-    await page.goto(path);
+    await page.goto(new URL(path, uiKitPreviewOrigin).href);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const theme of ['light', 'dark']) {
       if (theme === 'dark')
@@ -229,7 +230,7 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
   });
 
   test(path + ' RTL, glass and responsive visual evidence', async ({ page }, testInfo) => {
-    await page.goto(path);
+    await page.goto(new URL(path, uiKitPreviewOrigin).href);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const theme of ['light', 'dark']) {
       if (theme === 'dark')

@@ -1,0 +1,42 @@
+:root {
+  --kb-navigation-width: 13rem;
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --kb-navigation-width: 12rem;
+  }
+}
+
+.app-sidebar-slot {
+  --navigation-size: var(--kb-navigation-width);
+  position: relative;
+  flex: 0 0 var(--navigation-size);
+  inline-size: var(--navigation-size);
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.app-sidebar-slot > aside {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.app-sidebar .sidebar-workspace {
+  gap: 0.5rem;
+}
+
+.app-sidebar .sidebar-link__label,
+.app-sidebar .sidebar-workspace__name,
+.app-sidebar .sidebar-profile__name {
+  font-size: 0.875rem;
+}
+
+.app-sidebar .sidebar-profile__description,
+.app-sidebar .sidebar-eyebrow {
+  font-size: 0.75rem;
+}
+
+.app-sidebar .sidebar-profile__description {
+  white-space: normal;
+}

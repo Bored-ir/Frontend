@@ -136,14 +136,13 @@ async function setup(
         id: nextId++,
         card_number: nextId,
         board_id: 42,
-        checklist: null,
         board_list_id: body.board_list_id,
         assignees: assignees ?? [],
         is_completed: body.is_completed ?? false,
         completed_at: null,
       };
-      cards.push(card);
-      return respond(card, 201);
+      cards.push({ ...card, checklist: null });
+      return respond({ ...card, checklists: [], attachments: [] }, 201);
     }
     const cardMatch = /\/cards\/(\d+)\/$/.exec(path);
     if (cardMatch) {
@@ -268,6 +267,7 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(form).toBeHidden();
   expect(state.writes.at(-1)?.body).toMatchObject({ story_point: 2 });
+  expect(state.writes.filter((write) => write.method === 'POST')).toHaveLength(1);
   await page.getByRole('button', { name: 'Persistent task', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Card details', exact: true });
   await details.getByRole('button', { name: 'Card actions', exact: true }).click();

@@ -1,4 +1,5 @@
 import { expect, test, type ConsoleMessage } from '@playwright/test';
+import { uiKitPreviewOrigin } from './ui-kit-preview';
 
 const refreshPath = '/api/accounts/refresh/';
 test.beforeEach(({ page }) =>
@@ -26,7 +27,7 @@ for (const demo of [
       if (isUnexpectedConsoleError(message)) errors.push(message.text());
     });
 
-    const response = await page.goto(demo.path);
+    const response = await page.goto(new URL(demo.path, uiKitPreviewOrigin).href);
     expect(response?.ok()).toBe(true);
     await expect(page).toHaveTitle('KarBoard');
     await expect(page.getByRole('heading', { level: 1, name: demo.heading })).toBeVisible();
@@ -99,13 +100,14 @@ test('render failures show safe focused recovery and can be retried', async ({ p
       { once: true },
     );
   });
-  await page.goto('/ui-kit');
+  await page.goto('/login');
   await expect(
     page.getByRole('heading', { name: 'This page could not be displayed' }),
   ).toBeFocused();
   await expect(page.getByRole('main')).not.toContainText('Synthetic sensitive storage failure');
+  await expect(page.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
   await page.evaluate(() => window.dispatchEvent(new Event('restore-demo-storage')));
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'UI kit showcase' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   expect(errors).toEqual([]);
 });

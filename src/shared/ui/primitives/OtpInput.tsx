@@ -1,7 +1,8 @@
 import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import type { Language } from '../../config/locale';
 import { uiKitSizes } from '../../config/ui-kit-sizes';
 import { cn } from '../../lib/cn';
-import { normalizeDigits } from '../../lib/normalize-digits';
+import { normalizeDigits, toPersianDigits } from '../../lib/normalize-digits';
 import { glassFieldClass, type UiSurface } from '../glass';
 
 export type OtpInputProps = {
@@ -12,6 +13,8 @@ export type OtpInputProps = {
   label?: string;
   disabled?: boolean;
   surface?: UiSurface;
+  /** When `fa`, slots show Persian numerals while the value stays ASCII. */
+  language?: Language;
   className?: string;
 };
 export function OtpInput({
@@ -21,12 +24,15 @@ export function OtpInput({
   label = 'One-time code',
   disabled,
   surface = 'solid',
+  language = 'en',
   className,
 }: OtpInputProps) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length }, (_, i) =>
     /\d/.test(value[i] ?? '') ? (value[i] ?? '') : '',
   );
+  const displayDigit = (digit: string) =>
+    digit && language === 'fa' ? toPersianDigits(digit) : digit;
   function write(index: number, text: string) {
     const next = digits.slice();
     if (!text) next[index] = '';
@@ -83,7 +89,8 @@ export function OtpInput({
             }}
             inputMode="numeric"
             autoComplete={index === 0 ? 'one-time-code' : 'off'}
-            value={digit}
+            value={displayDigit(digit)}
+            lang={language}
             disabled={disabled}
             aria-label={'Digit ' + (index + 1) + ' of ' + length}
             onFocus={(event) => event.currentTarget.select()}

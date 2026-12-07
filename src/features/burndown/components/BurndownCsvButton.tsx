@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Language } from '../../../shared/config/locale';
 import { SprintRequestError } from '../../../shared/ui/feedback/SprintRequestState';
+import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { burndownApi } from '../api/burndown-api';
 import type { BurndownFilters } from '../api/burndown-schemas';
-import { burndownApiCopy, burndownCopy } from '../lib/translations';
+import { burndownApiCopy } from '../lib/translations';
 import { CsvIcon } from './BurndownIcons';
 
 export function BurndownCsvButton({
@@ -24,6 +25,7 @@ export function BurndownCsvButton({
   const [error, setError] = useState<unknown>(null);
   const download = useRef<AbortController | null>(null);
   useEffect(() => () => download.current?.abort(), []);
+  const copy = burndownApiCopy[language];
 
   async function exportCsv() {
     if (download.current || disabled) return;
@@ -54,25 +56,23 @@ export function BurndownCsvButton({
   }
 
   return (
-    <div className="burndown-api-export" aria-busy={busy}>
-      <Button
-        variant="soft"
-        size="sm"
-        surface="glass"
-        className="burndown-export-button"
-        leadingIcon={<CsvIcon />}
-        disabled={disabled || busy}
-        onClick={() => {
-          void exportCsv();
-        }}
-      >
-        {burndownCopy[language].exportCsv}
-      </Button>
-      <SprintRequestError
-        language={language}
-        error={error}
-        prefix={burndownApiCopy[language].csvFailed}
-      />
+    <div className="burndown-api-export">
+      <Tooltip content={copy.downloadCsv}>
+        <Button
+          variant="secondary"
+          size="icon"
+          surface="glass"
+          className="rounded-full"
+          aria-label={copy.downloadCsv}
+          leadingIcon={<CsvIcon />}
+          loading={busy}
+          disabled={disabled}
+          onClick={() => {
+            void exportCsv();
+          }}
+        />
+      </Tooltip>
+      <SprintRequestError language={language} error={error} prefix={copy.csvFailed} />
     </div>
   );
 }

@@ -33,6 +33,58 @@ test('shows validation errors for empty credentials', async () => {
   expect(screen.getByText('Enter your password.')).toBeVisible();
 });
 
+test('clamps phone input to 11 digits', () => {
+  renderLoginForm();
+  const phone = screen.getByLabelText('PHONE NUMBER');
+  fireEvent.change(phone, { target: { value: '091234567890123' } });
+  expect(phone).toHaveValue('09123456789');
+});
+
+test('renders Persian copy and Persian phone digits when language is fa', () => {
+  render(
+    <ToastProvider>
+      <LoginForm authApi={mockAuthApi} language="fa" />
+    </ToastProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'خوش آمدید' })).toBeVisible();
+  expect(screen.getByText('کاربورد')).toBeVisible();
+  const phone = screen.getByLabelText('شماره موبایل');
+  fireEvent.change(phone, { target: { value: '09123456789' } });
+  expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
+  expect(phone).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByLabelText('رمز عبور')).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByRole('button', { name: 'ورود' })).toBeVisible();
+});
+
+test('shows Persian error toast when login fails in fa mode', async () => {
+  const failingApi: AuthApi = {
+    ...mockAuthApi,
+    login: vi.fn(async (): Promise<LoginResult> => ({
+      ok: false,
+      code: 'invalid_credentials',
+      message: 'Invalid phone number or password.',
+    })),
+  };
+  render(
+    <ToastProvider language="fa">
+      <LoginForm authApi={failingApi} language="fa" />
+    </ToastProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('شماره موبایل'), {
+    target: { value: '09120000000' },
+  });
+  fireEvent.change(screen.getByLabelText('رمز عبور'), {
+    target: { value: 'karboard' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'ورود' }));
+
+  await waitFor(() => {
+    expect(screen.getByText('ورود ناموفق بود')).toBeVisible();
+    expect(screen.getByText('شماره موبایل یا رمز عبور نادرست است.')).toBeVisible();
+  });
+  expect(screen.getByRole('button', { name: 'بستن اعلان' })).toBeVisible();
+});
+
 test('shows success toast after login adapter resolves', async () => {
   renderLoginForm();
   fireEvent.change(screen.getByLabelText('PHONE NUMBER'), {

@@ -296,7 +296,7 @@ export function RetrospectiveCard({
                   if (canReact && !server?.busy) onReaction(kind);
                 }}
               >
-                <Icon className="size-3" />
+                <Icon className="size-4" filled={myReaction === kind} />
                 <span>{count}</span>
               </Button>
             );
@@ -329,11 +329,7 @@ export function RetrospectiveCard({
               onClick={() => onApproval('accepted')}
               disabled={server?.busy}
             >
-              <CheckIcon
-                className="size-3.5"
-                stroke="#FFFFFF"
-                style={{ color: '#FFFFFF', stroke: '#FFFFFF' }}
-              />
+              <CheckIcon className="retro-review-action__icon size-3.5" />
             </Button>
             <Button
               size="sm"
@@ -344,7 +340,7 @@ export function RetrospectiveCard({
               onClick={() => onApproval('rejected')}
               disabled={server?.busy || Boolean(server && card.approval === 'rejected')}
             >
-              <XIcon className="size-3.5" />
+              <XIcon className="retro-review-action__icon size-3.5" />
             </Button>
           </div>
         ) : canChangeVisibility ? (

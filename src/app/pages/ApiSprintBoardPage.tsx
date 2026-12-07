@@ -36,7 +36,7 @@ import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import { isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { sprintCalendar } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
-import { SprintBoardLoading } from './SprintBoardLoading';
+import { AppLoading } from '../layouts/AppLoading';
 
 const ApiRetrospectivePage = lazy(() =>
   import('../../features/retrospectives/components/ApiRetrospectivePage').then((module) => ({
@@ -124,7 +124,7 @@ function ApiBoard({
     logoutBusy.current = false;
     setLoggingOut(false);
   }
-  if (metadata.isPending || findingCurrent) return <SprintBoardLoading />;
+  if (metadata.isPending || findingCurrent) return <AppLoading board />;
   if (
     !board ||
     (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
@@ -202,6 +202,7 @@ function ApiBoard({
               key={sprintNumber ?? 'no-sprint'}
               page={page}
               boardId={boardId}
+              boardHref={sprintWorkspaceHref(boardId, 'board', search)}
               ownerId={board.owner}
               ownerName={
                 profile.data?.display_name ||
@@ -243,6 +244,7 @@ function ApiBoard({
 function SprintReports({
   page,
   boardId,
+  boardHref,
   ownerId,
   ownerName,
   sprint,
@@ -253,6 +255,7 @@ function SprintReports({
 }: {
   page: 'retrospective' | 'burndown';
   boardId: number;
+  boardHref: string;
   ownerId: number;
   ownerName: string;
   sprint: number | undefined;
@@ -290,6 +293,7 @@ function SprintReports({
       {page === 'retrospective' ? (
         <ApiRetrospectivePage
           {...scope}
+          boardHref={boardHref}
           onSprintChange={onSprintChange}
           people={people}
           rosterError={roster.error}
@@ -321,7 +325,7 @@ function ApiKanban({
     myWork: filters.myWork,
   });
   if (api.loading && !api.controller && !api.authenticationRequired && !api.error)
-    return <SprintBoardLoading />;
+    return <AppLoading board />;
   if (
     api.authenticationRequired ||
     !api.controller ||

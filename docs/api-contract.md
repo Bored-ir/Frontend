@@ -112,16 +112,21 @@ Turning AI off reruns the current text query using regular search.
 | Method         | Path                                           | Request / response used                                                                                                                                                                  |
 | -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST           | `/api/boards/{board_id}/cards/`                | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
-| GET            | `/api/boards/cards/{card_id}/`                 | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded checklist                                                                                         |
+| GET            | `/api/boards/cards/{card_id}/`                 | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
 | PATCH          | `/api/boards/cards/{card_id}/`                 | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
 | DELETE         | `/api/boards/cards/{card_id}/`                 | Confirm per-card deletion; empty success                                                                                                                                                 |
 | GET            | `/api/boards/{board_id}/card-labels/`          | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
-| POST           | `/api/boards/cards/{card_id}/checklist/`       | Title; canonical checklist                                                                                                                                                               |
+| POST           | `/api/boards/cards/{card_id}/checklist/`       | Legacy path still used by the single-checklist editor                                                                                                                                    |
 | PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`       | Rename title / confirm delete                                                                                                                                                            |
 | POST           | `/api/boards/checklists/{checklist_id}/items/` | Content; canonical item                                                                                                                                                                  |
 | PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`       | Content or is_completed / confirm delete                                                                                                                                                 |
 | GET / POST     | `/api/boards/cards/{card_id}/comments/`        | Comment array / content; canonical comment                                                                                                                                               |
 | PATCH / DELETE | `/api/boards/comments/{comment_id}/`           | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+
+Card creation, detail and update responses from the current API include `checklists`, an empty array
+when the card has none. The single-checklist view uses the first entry and still accepts the legacy
+singular `checklist` response. The deployed API documents checklist creation at `…/checklists/`,
+while the existing checklist editor still sends `…/checklist/`. [Published API schema](https://api.karboard.fpna.ir/api/schema/)
 
 Card detail/update responses must match the requested board and card identities. Checklist/comment
 updates also check returned resource IDs. Points on card writes are positive integers or null;
@@ -187,12 +192,6 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 | Method / path            | `GET /api/accounts/captcha/`                                        |
 | Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
 | Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
-| Item                     | Contract                                                            |
-| ---                      | ---                                                                 |
-| Operation                | `accounts_captcha_retrieve`                                         |
-| Method / path            | `GET /api/accounts/captcha/`                                        |
-| Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
-| Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
 
 ### 4.2 Login
 
@@ -218,28 +217,18 @@ The client sends JSON with `credentials: 'include'` and validates the response a
 | Method / path                          | `POST /api/accounts/send-otp/`                                                                 |
 | Request (`SendOTPRequest`)             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`                          |
 | Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
-| Item                                   | Contract                                                                                       |
-| ---                                    | ---                                                                                            |
-| Operation                              | `accounts_send_otp_create`                                                                     |
-| Method / path                          | `POST /api/accounts/send-otp/`                                                                 |
-| Request (`SendOTPRequest`)             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`                          |
-| Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
 | Observed error `400` (missing captcha) | `{ "captcha_key": ["This field is required."], "captcha_value": ["This field is required."] }` |
 
 ### 4.4 Register
 
-| Item                        | Contract                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| Operation                   | `accounts_register_create`                                                           |
-| Method / path               | `POST /api/accounts/register/`                                                       |
-| Docs                        | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create>              |
-| Item                        | Contract                                                                             |
-| ---                         | ---                                                                                  |
-| Operation                   | `accounts_register_create`                                                           |
-| Method / path               | `POST /api/accounts/register/`                                                       |
-| Docs                        | https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create                |
-| Request (`RegisterRequest`) | `{ "phone": string, "otp": string, "password": string, "confirm_password": string }` |
-| Success `201` (`Register`)  | `{ "id": number, "phone_number": string, "created_at": string }`                     |
+| Item                             | Contract                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Operation                        | `accounts_register_create`                                                                                                       |
+| Method / path                    | `POST /api/accounts/register/`                                                                                                   |
+| Docs                             | <https://api.karboard.fpna.ir/api/docs/#/Auth/accounts_register_create>                                                          |
+| Request (`RegisterRequest`)      | `{ "phone": string, "otp": string, "password": string, "confirm_password": string }`                                             |
+| Password policy (observed `400`) | `{ "password": ["Password must contain at least 8 characters including uppercase, lowercase, number, and special character."] }` |
+| Success `201` (`Register`)       | `{ "id": number, "phone_number": string, "created_at": string }`                                                                 |
 
 ### 4.5 Forgot Password
 
@@ -251,13 +240,6 @@ The client sends JSON with `credentials: 'include'` and validates the response a
 | Success `201`        | `{ "phone": string }`                                                                                                                               |
 | Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
 | Gap                  | OpenAPI/live body is phone-only. The reset UI still requires captcha (same widget as signup) before Send SMS; captcha is not sent to this endpoint. |
-| Item                 | Contract                                                                                                                                            |
-| ---                  | ---                                                                                                                                                 |
-| Operation            | `accounts_password_forgot_create`                                                                                                                   |
-| Method / path        | `POST /api/accounts/password/forgot/`                                                                                                               |
-| Request              | `{ "phone": string }`                                                                                                                               |
-| Success `201`        | `{ "phone": string }`                                                                                                                               |
-| Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
 
 **Known gap:**
 
@@ -271,9 +253,6 @@ This means the frontend CAPTCHA requirement is not currently backed by a corresp
 
 | Item          | Contract                                  |
 | ------------- | ----------------------------------------- |
-| Operation     | `accounts_password_verify_otp_create`     |
-| Item          | Contract                                  |
-| ---           | ---                                       |
 | Operation     | `accounts_password_verify_otp_create`     |
 | Method / path | `POST /api/accounts/password/verify-otp/` |
 | Request       | `{ "phone": string, "otp": string }`      |
@@ -302,14 +281,6 @@ On startup, protected routes wait for one cookie refresh. Success keeps the curr
 parameters. On failure, protected routes redirect to login with `returnTo`, validated on use with
 `/home` as the fallback. Signup, reset and login stay accessible. Protected calls use the access
 bearer and only accept configured-origin root-relative `/api/` paths.
-
-| Item                  | Contract                                                              |
-| --------------------- | --------------------------------------------------------------------- |
-| Operation             | `accounts_password_reset_create`                                      |
-| Method / path         | `POST /api/accounts/password/reset/`                                  |
-| Request               | `{ "phone": string, "password": string, "password_confirm": string }` |
-| Password requirements | `password` / `password_confirm` minimum length 8                      |
-| Success `201`         | `{ "phone": string }`                                                 |
 
 ---
 
@@ -503,6 +474,11 @@ selected sprint number and omits an unset date so the backend can calculate its 
 | POST   | `lists/{list_id}/entries/reorder/`    | Unique `entry_ids` equal to the viewer's permitted set. Returns entries in canonical order.                                                                |
 | POST   | `entries/{entry_id}/reaction/`        | Add/replace `like` or `dislike`. Returns `{entry_id, reaction}`; reload detail for counts and admin identities.                                            |
 | DELETE | `entries/{entry_id}/reaction/`        | Remove viewer reaction, empty `204`.                                                                                                                       |
+
+The frontend requires a nonblank first comment, shows validation beside the field, and omits blank
+list descriptions. The client allows individual deletion only when `can_delete` is true, the entry
+is not the initial comment, and another visible entry remains in the list. The server still
+authorizes each request.
 
 The focused guide allows admins to manage lists on locked or hidden retrospectives. Generated
 rename prose requires editability. The live board-owner check returned `200` for list rename on a

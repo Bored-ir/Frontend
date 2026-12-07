@@ -65,3 +65,35 @@ test('links back to the login page', async () => {
     '/login',
   );
 });
+
+test('shows password rule errors on the new-password field while typing', async () => {
+  renderResetForm();
+  await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'Password1' } });
+  expect(
+    await screen.findByText(
+      'Password must contain at least 8 characters including uppercase, lowercase, number, and special character.',
+    ),
+  ).toBeVisible();
+});
+
+test('renders Persian copy and Persian phone digits when language is fa', async () => {
+  render(
+    <ToastProvider>
+      <ResetPasswordForm authApi={mockAuthApi} language="fa" />
+    </ToastProvider>,
+  );
+  await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  expect(screen.getByRole('heading', { name: 'بازیابی رمز عبور' })).toBeVisible();
+  expect(screen.getByText('کاربورد')).toBeVisible();
+  const phone = screen.getByLabelText('شماره موبایل');
+  fireEvent.change(phone, { target: { value: '09123456789' } });
+  expect(phone).toHaveValue('۰۹۱۲۳۴۵۶۷۸۹');
+  expect(phone).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByLabelText('رمز عبور جدید')).toHaveAttribute('dir', 'rtl');
+  expect(screen.getByRole('button', { name: 'بازیابی رمز عبور' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'بازگشت به ورود کاربورد' })).toHaveAttribute(
+    'href',
+    '/login',
+  );
+});

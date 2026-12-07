@@ -36,6 +36,7 @@ function usePrefersReducedMotion(): boolean {
 function StaticWaveImage({ imageSrc, className }: { imageSrc: string; className?: string }) {
   return (
     <div
+      dir="ltr"
       className={cn('pointer-events-none absolute inset-0 overflow-hidden bg-bg', className)}
       aria-hidden
     >
@@ -135,6 +136,7 @@ export function LoginWaveBackground({
 
   return (
     <div
+      dir="ltr"
       className={cn('pointer-events-none absolute inset-0 overflow-hidden bg-bg', className)}
       aria-hidden
     >

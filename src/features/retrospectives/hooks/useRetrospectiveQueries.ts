@@ -12,6 +12,8 @@ export function retroPermissions(retro: Retro, isAdmin: boolean, accountId: numb
   return {
     canManageLists: isAdmin || (open && manages),
     canComment: open,
+    canDeleteEntry: (list: RetroList, entry: RetroEntry) =>
+      entry.can_delete && !entry.is_initial && list.entries.length > 1,
     canReorder,
     reorderable: (entry: RetroEntry) =>
       canReorder && (isAdmin || (entry.status === 'accepted' && entry.is_visible)),
@@ -65,13 +67,7 @@ export function useRetrospectiveQueries({
     queryKey: detailKey,
     queryFn: async ({ signal }) => {
       if (sprint === undefined || id === undefined) return null;
-      try {
-        return await api.detail(board, sprint, id, signal);
-      } catch (error) {
-        // A successful discovery may have raced with an admin withdrawing publication.
-        if (error instanceof ApiError && error.status === 404) return null;
-        throw error;
-      }
+      return api.detail(board, sprint, id, signal);
     },
     enabled: enabled && id !== undefined,
     meta: { private: true },
@@ -207,17 +203,20 @@ export function useRetrospectiveQueries({
             (current, next) => changeEntry(current, entry, () => next),
           )
         : Promise.resolve(false),
-    removeEntry: (entry: RetroEntry) =>
-      retro && entry.can_delete
-        ? modify(
-            () => api.deleteEntry(entry.id),
-            (current) =>
-              changeList(current, entry.retrospective_list, (lane) => ({
-                ...lane,
-                entries: lane.entries.filter((item) => item.id !== entry.id),
-              })),
-          )
-        : Promise.resolve(false),
+    removeEntry(entry: RetroEntry) {
+      const list = retro?.lists.find((item) => item.id === entry.retrospective_list);
+      const currentEntry = list?.entries.find((item) => item.id === entry.id);
+      if (!list || !currentEntry || !permissions?.canDeleteEntry(list, currentEntry))
+        return Promise.resolve(false);
+      return modify(
+        () => api.deleteEntry(entry.id),
+        (current) =>
+          changeList(current, list.id, (lane) => ({
+            ...lane,
+            entries: lane.entries.filter((item) => item.id !== entry.id),
+          })),
+      );
+    },
     moveEntry(
       list: RetroList,
       entryId: number,

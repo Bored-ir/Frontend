@@ -1,6 +1,10 @@
 import type { SVGProps } from 'react';
 
 type Props = SVGProps<SVGSVGElement>;
+type ThumbProps = Props & { filled?: boolean };
+type ThumbIconProps = ThumbProps & { rotation?: 180 };
+const thumbPath =
+  'M3.7 10.2h3.6l3.5-5.3c.7-1 1.2-2.4 1.6-3.2.35-.7 1.05-1.1 1.85-1.1 1.35 0 2.3 1.25 2.02 2.57l-1.2 6.13h3.13c1.98 0 3.42 1.9 2.9 3.81l-1.58 5.8a3.03 3.03 0 0 1-2.92 2.24H7.3H3.7c-.94 0-1.7-.76-1.7-1.7v-7.55c0-.94.76-1.7 1.7-1.7Z';
 function base(props: Props) {
   return {
     viewBox: '0 0 24 24',
@@ -13,19 +17,25 @@ function base(props: Props) {
     ...props,
   };
 }
-export function ThumbsUpIcon(props: Props) {
+function ThumbIcon({ filled = false, rotation, ...props }: ThumbIconProps) {
   return (
-    <svg {...base(props)}>
-      <path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-8c2 0 3 1 2 4l-1 4h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7" />
+    <svg
+      {...base({
+        ...props,
+        fill: filled ? 'currentColor' : 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.6,
+      })}
+    >
+      <path d={thumbPath} transform={rotation ? `rotate(${rotation} 12 12)` : undefined} />
     </svg>
   );
 }
-export function ThumbsDownIcon(props: Props) {
-  return (
-    <svg {...base(props)}>
-      <path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3Zm0 0 5 8c2 0 3-1 2-4l-1-4h6a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H7" />
-    </svg>
-  );
+export function ThumbsUpIcon(props: ThumbProps) {
+  return <ThumbIcon {...props} />;
+}
+export function ThumbsDownIcon(props: ThumbProps) {
+  return <ThumbIcon {...props} rotation={180} />;
 }
 export function PinIcon(props: Props) {
   return (

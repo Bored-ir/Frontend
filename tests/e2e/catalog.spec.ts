@@ -2,15 +2,11 @@ import { expect, test } from '@playwright/test';
 import { installCatalogMocks, loginToCatalog, catalogNavigate } from './catalog-mocks';
 
 test.describe('Catalog flows (deterministic mocked API; not live integration)', () => {
-  test('login → Workspaces → create workspace → persisted workspace visible', async ({ page }) => {
+  test('login → Home → create workspace → All Workspaces shows the persisted result', async ({
+    page,
+  }) => {
     const state = await installCatalogMocks(page);
     await loginToCatalog(page);
-    await catalogNavigate(page, 'Workspaces');
-    await expect(page.locator('.catalog-shell-sidebar a[href="/workspaces"]')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(page.getByRole('heading', { name: 'Workspaces', exact: true })).toBeVisible();
     expect(state.requests.some((path) => /^\/api\/boards\/\d+\//.test(path))).toBe(false);
     const trigger = page.getByRole('button', { name: /Create Workspace/, exact: false }).first();
     await trigger.click();
@@ -20,14 +16,25 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
     await trigger.click();
+    const submit = dialog.getByRole('button', { name: 'Create Workspace', exact: true });
+    await submit.click();
+    await expect(dialog.getByText('Enter a name of 1–150 characters.')).toBeVisible();
+    await expect(page).toHaveURL('/home');
+    expect(state.writes).toHaveLength(0);
     await dialog.getByLabel('Workspace Name').fill('Research Lab');
     state.rejectWorkspace = true;
     await dialog.getByRole('button', { name: 'Create Workspace', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('already in use');
     await expect(dialog.getByLabel('Workspace Name')).toHaveValue('Research Lab');
+    await expect(page).toHaveURL('/home');
     state.rejectWorkspace = false;
     await dialog.getByRole('button', { name: 'Create Workspace', exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL('/workspaces');
+    await expect(page.getByRole('heading', { name: 'Workspaces', exact: true })).toBeVisible();
+    await expect(page.getByText('Workspace created', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Research Lab/ })).toBeVisible();
+    await page.reload();
     await expect(page.getByRole('link', { name: /Research Lab/ })).toBeVisible();
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await expect(page).toHaveURL(/view=list/);
@@ -55,7 +62,7 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     await dialog.getByLabel('BOARD NAME', { exact: true }).fill('Research Sprint');
     await dialog.getByLabel('CATEGORY (optional)', { exact: true }).fill('Research');
     await dialog.getByRole('button', { name: 'Shield icon', exact: true }).click();
-    await dialog.getByText('Sprint settings · 14 days by default').click();
+    await dialog.locator('summary').filter({ hasText: 'Sprint settings' }).click();
     await dialog.getByLabel('SPRINT DURATION (days)').fill('۲۱');
     state.rejectBoard = true;
     await dialog.getByRole('button', { name: 'Create Board', exact: true }).click();
@@ -184,6 +191,7 @@ test.describe('Catalog edge cases (mocked API)', () => {
     const workspaceDialog = page.getByRole('dialog', { name: 'Create Workspace', exact: true });
     await workspaceDialog.getByLabel('Workspace Name', { exact: true }).fill('First Workspace');
     await workspaceDialog.getByRole('button', { name: 'Create Workspace', exact: true }).click();
+    await expect(page).toHaveURL('/workspaces');
     boardDialog = page.getByRole('dialog', { name: 'Create Board', exact: true });
     await expect(boardDialog.getByLabel('WORKSPACE', { exact: true })).toHaveValue('11');
     await boardDialog.getByLabel('BOARD NAME', { exact: true }).fill('First Board');

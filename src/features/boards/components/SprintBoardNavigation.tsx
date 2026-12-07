@@ -120,7 +120,7 @@ export function SprintBoardNavigation({
 
   const sidebar = (
     <FloatingSidebar
-      className="sprint-sidebar"
+      className="app-sidebar sprint-sidebar"
       variant="glass"
       collapsed={presentation === 'inline' && !open}
       brand={{ name: 'KarBoard', icon: <BoardIcon />, href: '/home' }}
@@ -162,11 +162,6 @@ export function SprintBoardNavigation({
         items: [
           { id: 'profile', label: copy.profile, onSelect: onProfile },
           {
-            id: 'settings',
-            label: locale === 'fa' ? 'کیت رابط کاربری' : 'UI kit settings',
-            onSelect: () => navigate('/ui-kit'),
-          },
-          {
             id: 'logout',
             label: locale === 'fa' ? 'خروج' : 'Sign out',
             disabled: !account || account.loggingOut,
@@ -188,7 +183,6 @@ export function SprintBoardNavigation({
                 {copy.local}
               </span>
               <p>{copy.localDescription}</p>
-              <a href="/ui-kit">{locale === 'fa' ? 'مشاهدهٔ کیت' : 'Explore UI kit'} ↗</a>
             </div>
           )
         ) : (
@@ -210,7 +204,7 @@ export function SprintBoardNavigation({
   );
   return (
     <div
-      className="sprint-navigation-slot"
+      className="app-sidebar-slot sprint-navigation-slot"
       data-open={open && presentation === 'inline'}
       inert={presentation === 'drawer'}
       aria-hidden={presentation === 'drawer'}
