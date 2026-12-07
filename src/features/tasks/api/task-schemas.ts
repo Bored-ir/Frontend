@@ -80,7 +80,7 @@ export const taskChecklistSchema = z.object({
   items: z.array(checklistItemSchema),
   created_at: timestamp,
 });
-export const taskDetailSchema = z.object({
+const cardResponseSchema = z.object({
   id: taskEntityId,
   board_id: taskEntityId,
   board_list_id: taskEntityId,

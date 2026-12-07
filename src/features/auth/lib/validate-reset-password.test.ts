@@ -7,7 +7,7 @@ import {
   validateResetSendOtp,
 } from './validate-reset-password';
 
-test('requires phone, captcha, otp, and matching passwords of at least 8 chars', () => {
+test('requires phone, captcha, otp, and a password that meets signup rules', () => {
   const errors = validateResetPasswordCredentials({
     phone: '',
     password: 'short',
@@ -19,7 +19,7 @@ test('requires phone, captcha, otp, and matching passwords of at least 8 chars',
   expect(errors.phone).toMatch(/phone/i);
   expect(errors.captcha).toMatch(/captcha/i);
   expect(errors.otp).toMatch(/sms/i);
-  expect(errors.password).toMatch(/8 characters/i);
+  expect(errors.password).toMatch(/uppercase, lowercase, number, and special/i);
   expect(errors.passwordConfirm).toMatch(/confirm/i);
   expect(hasResetPasswordErrors(errors)).toBe(true);
 });
@@ -27,8 +27,8 @@ test('requires phone, captcha, otp, and matching passwords of at least 8 chars',
 test('accepts a complete reset payload', () => {
   const errors = validateResetPasswordCredentials({
     phone: '09123334444',
-    password: 'secret123',
-    passwordConfirm: 'secret123',
+    password: 'Secret12!',
+    passwordConfirm: 'Secret12!',
     otp: '123456',
     captchaInput: 'ABCD',
   });
@@ -41,6 +41,25 @@ test('send-otp gate requires phone and captcha', () => {
     phone: 'Enter your phone number.',
     captcha: 'Enter the captcha code.',
   });
+});
+
+test('returns Persian validation messages when language is fa', () => {
+  const errors = validateResetPasswordCredentials(
+    {
+      phone: '',
+      password: '',
+      passwordConfirm: '',
+      otp: '',
+      captchaInput: '',
+    },
+    'fa',
+  );
+
+  expect(errors.phone).toBe('شماره موبایل خود را وارد کنید.');
+  expect(errors.captcha).toBe('کد تصویر را وارد کنید.');
+  expect(errors.otp).toBe('کد ۶ رقمی پیامک را وارد کنید.');
+  expect(errors.password).toBe('رمز عبور جدید را وارد کنید.');
+  expect(errors.passwordConfirm).toBe('رمز عبور جدید را تکرار کنید.');
 });
 
 test('formats otp expiry mm:ss', () => {

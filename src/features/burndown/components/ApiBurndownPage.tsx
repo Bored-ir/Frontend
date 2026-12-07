@@ -97,45 +97,47 @@ export function ApiBurndownPage({
         </h1>
         {data && !denied && sprint !== undefined && (
           <div className="burndown-header-controls burndown-api-header-controls">
-            {isAdmin ? (
-              <div className="burndown-sprint-select">
-                <SelectField
-                  label={apiCopy.currentAccess}
-                  containerClassName="burndown-sprint-select__field"
-                  surface="glass"
-                  value={data.access_state}
-                  disabled={writer.busy || base.isError}
-                  options={states.map((state) => ({ value: state, label: apiCopy[state] }))}
-                  onValueChange={(value) => {
-                    const state = states.find((option) => option === value);
-                    if (state) {
-                      setAction('access');
-                      void access(state);
-                    }
-                  }}
-                />
-                <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
-              </div>
-            ) : (
-              <div className={`${glassFieldClass} burndown-date-field`}>
-                <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
-                <span>{apiCopy[data.access_state]}</span>
-              </div>
-            )}
-            <SprintCalendarChip
-              className={`${glassFieldClass} burndown-date-field`}
-              iconClassName="burndown-date-icon"
-            >
-              <span className="sprint-calendar-range">
-                {calendar?.dateRange ??
-                  formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
-              </span>
-              <span aria-hidden="true"> · </span>
-              <span>
-                {copy.day} {number.format(data.day_number)} {copy.of}{' '}
-                {number.format(data.sprint.duration_days)}
-              </span>
-            </SprintCalendarChip>
+            <div className="burndown-api-sprint-details">
+              <SprintCalendarChip
+                className={`${glassFieldClass} burndown-date-field`}
+                iconClassName="burndown-date-icon"
+              >
+                <span className="sprint-calendar-range">
+                  {calendar?.dateRange ??
+                    formatDateOnlyRange(data.sprint.start_date, data.sprint.end_date, language)}
+                </span>
+                <span aria-hidden="true"> · </span>
+                <span>
+                  {copy.day} {number.format(data.day_number)} {copy.of}{' '}
+                  {number.format(data.sprint.duration_days)}
+                </span>
+              </SprintCalendarChip>
+              {isAdmin ? (
+                <div className="burndown-sprint-select">
+                  <SelectField
+                    label={apiCopy.currentAccess}
+                    containerClassName="burndown-sprint-select__field"
+                    surface="glass"
+                    value={data.access_state}
+                    disabled={writer.busy || base.isError}
+                    options={states.map((state) => ({ value: state, label: apiCopy[state] }))}
+                    onValueChange={(value) => {
+                      const state = states.find((option) => option === value);
+                      if (state) {
+                        setAction('access');
+                        void access(state);
+                      }
+                    }}
+                  />
+                  <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
+                </div>
+              ) : (
+                <div className={`${glassFieldClass} burndown-date-field`}>
+                  <AccessIcon aria-hidden="true" className="burndown-static-access-icon" />
+                  <span>{apiCopy[data.access_state]}</span>
+                </div>
+              )}
+            </div>
             <BurndownCsvButton
               key={filterKey}
               board={board}

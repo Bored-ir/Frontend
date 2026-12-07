@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
+import type { Language } from '../../../shared/config/locale';
 import { authApi } from '../api/auth-api';
+import { authCopy } from '../lib/auth-copy';
+import { clampPhoneInput } from '../lib/validate-login';
 import {
   hasResetPasswordErrors,
   validateResetPasswordCredentials,
   validateResetSendOtp,
 } from '../lib/validate-reset-password';
+import { validateSignupPassword } from '../lib/validate-signup';
 import type {
   AuthApi,
   CaptchaChallenge,
@@ -19,6 +23,7 @@ export const RESET_OTP_TTL_SECONDS = 5 * 60;
 
 export type UseResetPasswordFormOptions = {
   authApi?: AuthApi;
+  language?: Language;
   onSuccess?: (phone: string) => void;
   onOtpSent?: () => void;
   onOtpError?: (message: string) => void;
@@ -26,14 +31,15 @@ export type UseResetPasswordFormOptions = {
 
 export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) {
   const api = options.authApi ?? authApi;
+  const language = options.language ?? 'en';
   const optionsRef = useRef(options);
   useEffect(() => {
     optionsRef.current = options;
   }, [options]);
 
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [phone, setPhoneState] = useState('');
+  const [password, setPasswordState] = useState('');
+  const [passwordConfirm, setPasswordConfirmState] = useState('');
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
   const [captchaInput, setCaptchaInput] = useState('');
   const [otp, setOtp] = useState('');
@@ -44,12 +50,67 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const captchaRequestId = useRef(0);
 
+  function setPhone(value: string) {
+    setPhoneState(clampPhoneInput(value));
+  }
+
+  function setPassword(value: string) {
+    setPasswordState(value);
+    setErrors((current) => {
+      const next = { ...current };
+      const passwordError = validateSignupPassword(value, language);
+      if (passwordError) next.password = passwordError;
+      else delete next.password;
+
+      if (passwordConfirm) {
+        if (passwordConfirm !== value)
+          next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
+        else delete next.passwordConfirm;
+      }
+
+      return next;
+    });
+  }
+
+  function setPasswordConfirm(value: string) {
+    setPasswordConfirmState(value);
+    setErrors((current) => {
+      const next = { ...current };
+      if (!value) {
+        delete next.passwordConfirm;
+      } else if (value !== password) {
+        next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
+      } else {
+        delete next.passwordConfirm;
+      }
+      return next;
+    });
+  }
+
+  // Derived while rendering so visible field errors always match the active language and the
+  // current input, without storing a second copy of them in state.
+  const displayErrors = ((): ResetPasswordFormErrors => {
+    if (!errors.password && !errors.passwordConfirm) return errors;
+    const next = { ...errors };
+    if (password) {
+      const passwordError = validateSignupPassword(password, language);
+      if (passwordError) next.password = passwordError;
+      else delete next.password;
+    }
+    if (passwordConfirm) {
+      if (passwordConfirm !== password)
+        next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
+      else delete next.passwordConfirm;
+    }
+    return next;
+  })();
+
   const applyCaptcha = useCallback((result: FetchCaptchaResult, mode: 'blocking' | 'quiet') => {
     if (!result.ok) {
       setCaptcha(null);
       setCaptchaInput('');
       setStatus('error');
-      setErrors({ form: result.message });
+      // Avoid form toast for captcha load failures; the field shows unavailable state.
       return;
     }
     setCaptcha(result.challenge);
@@ -59,6 +120,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
 
   async function loadCaptcha(mode: 'blocking' | 'quiet' = 'blocking') {
     const requestId = ++captchaRequestId.current;
+    if (mode === 'blocking') setStatus('loading_captcha');
     const result = await api.fetchCaptcha();
     if (requestId === captchaRequestId.current) applyCaptcha(result, mode);
   }
@@ -94,11 +156,12 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   }
 
   async function handleSendOtp() {
-    const nextErrors = validateResetSendOtp(phone, captchaInput);
+    const copy = authCopy(language);
+    const nextErrors = validateResetSendOtp(phone, captchaInput, language);
     if (nextErrors.phone || nextErrors.captcha || !captcha) {
       setErrors({
         ...nextErrors,
-        ...(nextErrors.captcha || captcha ? {} : { captcha: 'Refresh the captcha and try again.' }),
+        ...(nextErrors.captcha || captcha ? {} : { captcha: copy.refreshCaptcha }),
       });
       setStatus('error');
       return;
@@ -131,13 +194,16 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateResetPasswordCredentials({
-      phone,
-      password,
-      passwordConfirm,
-      otp,
-      captchaInput,
-    });
+    const nextErrors = validateResetPasswordCredentials(
+      {
+        phone,
+        password,
+        passwordConfirm,
+        otp,
+        captchaInput,
+      },
+      language,
+    );
     if (hasResetPasswordErrors(nextErrors)) {
       setErrors(nextErrors);
       setStatus('error');
@@ -186,7 +252,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setOtp,
     otpSent,
     otpSecondsLeft: otpExpiresAt === null ? 0 : otpSecondsLeft,
-    errors,
+    errors: displayErrors,
     status,
     isSubmitting: status === 'submitting',
     isSendingOtp: status === 'sending_otp',

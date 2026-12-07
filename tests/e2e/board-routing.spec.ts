@@ -60,7 +60,9 @@ test('mocked sprint board opens notifications and shares read state with the not
     await expect(popup.getByRole('button', { name: /The sprint review is ready/ })).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
-    await expect(popup.getByRole('button', { name: 'Accept', exact: true })).toBeFocused();
+    await expect(
+      popup.getByRole('button', { name: 'Accept invitation', exact: true }),
+    ).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
     await expect(bell).toBeFocused();
@@ -68,7 +70,12 @@ test('mocked sprint board opens notifications and shares read state with the not
   }
   await popup.getByRole('button', { name: /The sprint review is ready/ }).click();
   await expect(bell).toHaveAccessibleDescription(isMobile ? '1 خوانده‌نشده' : '1 unread');
-  await popup.getByRole('button', { name: isMobile ? 'پذیرش' : 'Accept', exact: true }).click();
+  await popup
+    .getByRole('button', {
+      name: isMobile ? 'پذیرش دعوت' : 'Accept invitation',
+      exact: true,
+    })
+    .click();
   await expect(
     page.getByText(isMobile ? 'دعوت‌نامه پذیرفته شد' : 'Invitation accepted', { exact: true }),
   ).toBeVisible();

@@ -1,5 +1,14 @@
 @import 'tailwindcss' source('../../');
 
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../../assets/fonts/vazirmatn-variable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
+}
+
 @theme {
   --color-bg: var(--kb-bg);
   --color-surface: var(--kb-surface);
@@ -86,10 +95,6 @@
 }
 
 @layer base {
-  :root {
-    --kb-app-sidebar-width: 17.5rem;
-  }
-
   :root,
   [data-theme='light'] {
     /* Warm Stone — Light (design sheet) */
@@ -153,7 +158,8 @@
     --kb-shadow-lg: 0 12px 32px rgb(51 43 39 / 0.12);
     --kb-shadow-focus: 0 0 0 2px var(--kb-surface), 0 0 0 4px var(--kb-primary);
     --kb-font-sans:
-      'Segoe UI', 'Helvetica Neue', Arial, 'Noto Sans', 'Noto Sans Arabic', Tahoma, sans-serif;
+      'Vazirmatn', 'Segoe UI', 'Helvetica Neue', Arial, 'Noto Sans', 'Noto Sans Arabic', Tahoma,
+      sans-serif;
     color-scheme: light;
   }
 

@@ -1,16 +1,4 @@
 /* The board uses the gallery's glass material; only its application geometry differs. */
-.sprint-sidebar .sidebar-link__label,
-.sprint-sidebar .sidebar-workspace__name,
-.sprint-sidebar .sidebar-profile__name {
-  font-size: var(--board-text-sm, 0.875rem);
-}
-.sprint-sidebar .sidebar-profile__description,
-.sprint-sidebar .sidebar-eyebrow {
-  font-size: var(--board-text-xs, 0.75rem);
-}
-.sprint-sidebar .sidebar-profile__description {
-  white-space: normal;
-}
 .sprint-sidebar:not([data-collapsed='true']) .sidebar-brand {
   padding-inline-end: 2rem;
 }
@@ -58,10 +46,6 @@
 .sprint-navigation-expand svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
-}
-
-.sprint-sidebar .sidebar-workspace {
-  gap: 0.5rem;
 }
 
 .sprint-sidebar .sidebar-workspace .sidebar-eyebrow {

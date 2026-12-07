@@ -5,6 +5,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="$SCRIPT_DIR/compose.yaml"
+HEALTH_URL="${FRONTEND_HEALTH_URL:-http://${FRONTEND_BIND_IP:-192.168.6.212}:3000/healthz}"
 
 compose() {
   IMAGE_TAG="$IMAGE_TAG" docker compose \
@@ -46,6 +47,17 @@ wait_for_healthy() {
   return 1
 }
 
+wait_for_endpoint() {
+  for _ in $(seq 1 30); do
+    if curl --fail --silent --show-error --max-time 3 "$HEALTH_URL" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  return 1
+}
+
 rollback() {
   if [[ -z "$previous_tag" ]]; then
     echo "::error::No previous KarBoard frontend image is available for rollback."
@@ -55,7 +67,7 @@ rollback() {
   echo "Rolling back to karboard-frontend:$previous_tag"
   IMAGE_TAG="$previous_tag"
 
-  if compose up -d --no-build --pull never && wait_for_healthy; then
+  if compose up -d --no-build --pull never && wait_for_healthy && wait_for_endpoint; then
     echo "Rollback completed and the previous container is healthy."
     return 0
   fi
@@ -74,7 +86,14 @@ if ! compose up -d --no-build --pull never; then
 fi
 
 if ! wait_for_healthy; then
-  echo "::error::The new frontend did not become healthy."
+  echo "::error::The new frontend container did not become healthy."
+  compose logs --tail=100 frontend || true
+  rollback || true
+  exit 1
+fi
+
+if ! wait_for_endpoint; then
+  echo "::error::The frontend host endpoint did not become healthy: $HEALTH_URL"
   compose logs --tail=100 frontend || true
   rollback || true
   exit 1

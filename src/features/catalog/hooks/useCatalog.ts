@@ -36,10 +36,15 @@ export function useWorkspaceBoards(id: number) {
 export function useCreateWorkspace() {
   const session = useSession();
   const client = useQueryClient();
+  const scope = privateKey(session.revision);
   return useMutation({
     mutationFn: (input: CreateWorkspacePayload) => catalogApi.createWorkspace(input),
     retry: false,
-    onSuccess: () => client.invalidateQueries({ queryKey: privateKey(session.revision) }),
+    onSuccess: async () => {
+      // An initial read can still resolve with the list from before creation.
+      await client.cancelQueries({ queryKey: [...scope, 'workspaces'] });
+      await client.invalidateQueries({ queryKey: scope });
+    },
   });
 }
 export function useCreateBoard() {

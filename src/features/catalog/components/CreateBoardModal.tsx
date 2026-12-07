@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ToggleEvent } from 'react';
 import { getSession, useSession } from '../../../shared/api/session';
 import { tr, type Language } from '../../../shared/config/locale';
 import { normalizeDigits } from '../../../shared/lib/normalize-digits';
@@ -6,12 +6,24 @@ import { formErrors } from '../../../shared/lib/form-errors';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { TextInput, Textarea } from '../../../shared/ui/primitives/Input';
+import { ChevronDownIcon } from '../../../shared/ui/primitives/icons';
 import { EntityIconPicker } from '../../../shared/ui/entity-icons/EntityIconPicker';
 import type { EntityIconId } from '../../../shared/ui/entity-icons/entity-icon-registry';
 import { useCreateBoard, useWorkspaces } from '../hooks/useCatalog';
 import { boardCreateSchema } from '../api/catalog-schemas';
 import { CatalogState } from './CatalogState';
 import '../catalog.css';
+
+function revealSprintSettings(event: ToggleEvent<HTMLDetailsElement>) {
+  const settings = event.currentTarget;
+  if (!settings.open) return;
+  const body = settings.closest('.create-board-modal-body');
+  if (!body) return;
+
+  const hiddenHeight =
+    settings.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
+  if (hiddenHeight > 0) body.scrollBy({ top: Math.ceil(hiddenHeight) + 8 });
+}
 
 export function CreateBoardModal({
   open,
@@ -73,6 +85,7 @@ export function CreateBoardModal({
       title={tr(language, 'Create Board', 'ایجاد برد')}
       description={tr(language, 'A place for your next big idea.', 'فضایی برای ایدهٔ بعدی شما.')}
       surface="glass"
+      classNames={{ body: 'create-board-modal-body' }}
       footer={
         <>
           <Button variant="outline" disabled={mutation.isPending} onClick={close}>
@@ -179,13 +192,18 @@ export function CreateBoardModal({
               containerClassName="max-w-none"
             />
             <EntityIconPicker value={iconId} onChange={setIconId} language={language} />
-            <details>
-              <summary className="cursor-pointer text-xs text-text-muted">
-                {tr(
-                  language,
-                  'Sprint settings · 14 days by default',
-                  'تنظیمات اسپرینت · پیش‌فرض ۱۴ روز',
-                )}
+            <details className="group" onToggle={revealSprintSettings}>
+              <summary className="flex min-h-field items-center justify-between gap-3 rounded-control border border-glass-border bg-glass-field px-3 py-2 text-sm font-semibold text-text marker:content-none hover:bg-glass-strong focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
+                <span>
+                  {tr(language, 'Sprint settings', 'تنظیمات اسپرینت')}
+                  <span className="block text-xs font-normal text-text-muted">
+                    {tr(language, '14 days by default', 'پیش‌فرض ۱۴ روز')}
+                  </span>
+                </span>
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-text-muted group-open:rotate-180"
+                />
               </summary>
               <TextInput
                 label={tr(language, 'SPRINT DURATION (days)', 'مدت اسپرینت (روز)')}

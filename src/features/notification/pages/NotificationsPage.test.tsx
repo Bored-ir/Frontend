@@ -115,7 +115,8 @@ test('maps the title, inviter and board and preserves other notification cards a
   expect(screen.getByText('API board')).toBeVisible();
   expect(screen.getByText('Card Assigned')).toBeVisible();
   expect(screen.getByText(card.message)).toBeVisible();
-  expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Accept invitation' })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Accept invitation' })).toHaveTextContent('');
 
   const cardRow = screen.getByRole('button', { name: /A card needs your attention/ });
   fireEvent.click(cardRow);
@@ -138,12 +139,16 @@ test.each(['accept', 'reject'] as const)(
 
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     const popup = within(await screen.findByRole('dialog', { name: 'Notifications' }));
-    const accept = popup.getByRole('button', { name: 'Accept' });
-    const reject = popup.getByRole('button', { name: 'Reject' });
+    const accept = popup.getByRole('button', { name: 'Accept invitation' });
+    const reject = popup.getByRole('button', { name: 'Reject invitation' });
+    expect(accept).toHaveTextContent('');
+    expect(reject).toHaveTextContent('');
     fireEvent.click(action === 'accept' ? accept : reject);
     fireEvent.click(action === 'accept' ? reject : accept);
     await waitFor(() => expect(requests.writes).toEqual([`/api/boards/invitations/12/${action}/`]));
-    const actions = screen.getAllByRole('button', { name: /^(Accept|Reject)$/ });
+    const actions = screen.getAllByRole('button', {
+      name: /^(Accept invitation|Reject invitation)$/,
+    });
     expect(actions).toHaveLength(4);
     for (const button of actions) expect(button).toBeDisabled();
     await waitFor(() => expect(requests.listReads).toBe(2));
@@ -152,7 +157,7 @@ test.each(['accept', 'reject'] as const)(
     expect(
       await screen.findByText(action === 'accept' ? 'Invitation accepted' : 'Invitation rejected'),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Accept invitation' })).toBeNull();
     expect(screen.getByText(action === 'accept' ? 'Accepted' : 'Rejected')).toBeVisible();
     expect(requests.writes).toEqual([
       `/api/boards/invitations/12/${action}/`,
@@ -176,7 +181,7 @@ test('read invitations can still be answered without a second read POST', async 
   await screen.findByText(invitation.title);
   fireEvent.click(screen.getByRole('button', { name: /invited you to join/ }));
   await waitFor(() => expect(screen.getByText('1 unread')).toBeVisible());
-  fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
   await act(async () => resolveResponse(Response.json(response)));
   await screen.findByText('Invitation accepted');
   expect(requests.writes).toEqual([
@@ -192,25 +197,27 @@ test.each([
   'refreshes and removes stale actions for %s even if the server keeps the invitation ID',
   async (status, toast, state) => {
     const { resolveResponse, requests } = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
     await act(async () => resolveResponse(Response.json({}, { status })));
     await waitFor(() => expect(requests.listReads).toBe(2));
     expect(await screen.findByText(toast)).toBeVisible();
     expect(screen.getByText(state)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Accept invitation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject invitation' })).toBeNull();
     expect(requests.writes).toEqual(['/api/boards/invitations/12/accept/']);
   },
 );
 
 test('keeps the actions available after a server error', async () => {
   const { resolveResponse, requests } = setup();
-  fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reject invitation' }));
   await act(async () => resolveResponse(Response.json({}, { status: 503 })));
   expect(
     await screen.findByText('Could not update the invitation. Please try again.'),
   ).toBeVisible();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled());
-  expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Accept invitation' })).toBeEnabled(),
+  );
+  expect(screen.getByRole('button', { name: 'Reject invitation' })).toBeEnabled();
   expect(requests.writes).toEqual(['/api/boards/invitations/12/reject/']);
 });

@@ -5,7 +5,8 @@ import { createTaskSchema, updateTaskSchema, taskDetailSchema } from './task-sch
 import { taskChangesDto, mapTaskDetail } from './task-adapters';
 import { mapCard } from '../../boards/api/board-adapters';
 import { testCard, testTime } from '../../boards/api/board-test-fixtures';
-const detail = { ...testCard, board_id: 42, board_list_id: 6, checklist: null };
+const card = { ...testCard, board_id: 42, board_list_id: 6 };
+const detail = { ...card, checklist: null };
 afterEach(() => vi.restoreAllMocks());
 test('card writes use the card endpoint, validate inputs and preserve omitted assignments', async () => {
   const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(detail);
@@ -90,6 +91,23 @@ test('consumes documented card and checklist success shapes with omitted metadat
   await expect(taskApi.addItem(15, { content: item.content })).rejects.toThrow(
     'unexpected response',
   );
+});
+
+test('accepts card creation with the current checklist collection', async () => {
+  const request = vi
+    .spyOn(http, 'apiRequest')
+    .mockResolvedValue({ ...card, checklists: [], attachments: [] });
+  await expect(taskApi.create(42, { title: 'New', board_list_id: 6 })).resolves.toMatchObject({
+    id: card.id,
+    checklist: null,
+  });
+
+  const checklist = { id: 15, title: 'Steps', items: [], created_at: testTime };
+  request.mockResolvedValue({ ...card, checklists: [checklist] });
+  await expect(taskApi.detail(42, card.id)).resolves.toMatchObject({ checklist });
+
+  request.mockResolvedValue({ ...card, checklists: [{ ...checklist, id: '15' }] });
+  await expect(taskApi.detail(42, card.id)).rejects.toThrow('unexpected response');
 });
 
 test('completion and reopening write only the boolean and preserve canonical timestamps', async () => {

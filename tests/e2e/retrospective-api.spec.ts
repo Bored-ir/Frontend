@@ -21,6 +21,84 @@ async function addList(page: Page, name: string, initial: string) {
   await expect(dialog).toBeHidden();
 }
 
+test('new lists require a first comment and protect it from deletion', async ({
+  page,
+  isMobile,
+}) => {
+  const catalog = await installCatalogMocks(page);
+  const fixture = await installRetroMocks(page, catalog, [retroFixture()]);
+  await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
+  const existingFirst = card(page, 'Server comment');
+  await expect(existingFirst).toBeVisible();
+  await expect(existingFirst.getByRole('button', { name: 'Delete comment' })).toHaveCount(0);
+  await expect(
+    card(page, 'Second accepted comment').getByRole('button', { name: 'Delete comment' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Add New List' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add new retro list' });
+  const name = dialog.getByRole('textbox', { name: 'Column name' });
+  const comment = dialog.getByRole('textbox', { name: 'First comment' });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  await name.fill('Follow-up');
+  await save.click();
+  await expect(comment).toBeFocused();
+  await expect(comment).toHaveAccessibleDescription('Add a first comment to create this list.');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(name).toHaveValue('Follow-up');
+  expect(fixture.writes).toEqual([]);
+
+  await comment.fill('Keep the handoff up to date.');
+  await save.click();
+  await expect(dialog).toBeHidden();
+  if (isMobile) await page.getByRole('button', { name: 'Follow-up', exact: true }).click();
+  await expect(lane(page, 'Follow-up').getByRole('heading').getByRole('button')).toHaveCount(0);
+  const first = card(page, 'Keep the handoff up to date.');
+  await expect(first.getByLabel("List creator's first comment")).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Delete comment' })).toHaveCount(0);
+  expect(fixture.writes).toEqual([
+    {
+      request: 'POST 108/lists/',
+      body: { name: 'Follow-up', initial_comment: 'Keep the handoff up to date.' },
+    },
+  ]);
+});
+
+test('a list that lost its first comment retains its last card', async ({ page }) => {
+  const catalog = await installCatalogMocks(page);
+  const retro = retroFixture();
+  const list = retro.lists[0];
+  if (!list) throw new Error('Expected a retrospective list fixture');
+  list.entries = [
+    entryFixture(1082, list.id, 'Another comment', { position: 0 }),
+    entryFixture(1083, list.id, 'Keep this comment', { position: 1 }),
+  ];
+  const fixture = await installRetroMocks(page, catalog, [retro]);
+  await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
+
+  await card(page, 'Another comment').getByRole('button', { name: 'Delete comment' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(card(page, 'Another comment')).toHaveCount(0);
+  const remaining = card(page, 'Keep this comment');
+  await expect(remaining).toBeVisible();
+  await expect(remaining.getByRole('button', { name: 'Delete comment' })).toHaveCount(0);
+  expect(fixture.writes).toEqual([{ request: 'DELETE entries/1082/', body: undefined }]);
+});
+
+test('a member whose retrospective read is denied can return to the same sprint board', async ({
+  page,
+}) => {
+  const catalog = await installCatalogMocks(page, 700);
+  const fixture = await installRetroMocks(page, catalog, [retroFixture()], 700);
+  fixture.failDetail = 403;
+  await loginToCatalog(page, '/boards/21/retrospective?sprint=8&lang=en&theme=light');
+  const state = page.getByRole('alert').filter({ hasText: '403 · Access denied' });
+  await expect(state.getByRole('heading', { name: '403 · Access denied' })).toBeVisible();
+  await expect(card(page, 'Server comment')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add New List' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to sprint board' }).click();
+  await expect(page).toHaveURL('/boards/21?sprint=8&lang=en&theme=light');
+});
+
 test('owner creates, assigns, publishes, locks, renames, moves and deletes a retrospective', async ({
   page,
   isMobile,
@@ -44,6 +122,8 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await dialog.getByRole('checkbox', { name: 'Unassigned member' }).check();
   await dialog.getByRole('button', { name: 'Create retrospective' }).click();
   await expect(page.getByText('Day 2 of 14', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unpublished', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unlocked', { exact: true })).toBeVisible();
   await expect(page.getByText(/Nov 11\s*–\s*24, 2026/)).toBeVisible();
   const title = page.getByRole('heading', { name: /Sprint 24 feedback/ });
   await expect(title).toBeVisible();
@@ -67,18 +147,40 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
     },
   });
   await addList(page, 'Follow-up', 'First owner comment');
+  const listTitle = lane(page, 'Follow-up').getByRole('heading').getByRole('button', {
+    name: 'Follow-up',
+  });
+  await expect(listTitle).toHaveCSS('text-decoration-line', 'none');
+  await expect(page.getByText('Team follow-up', { exact: true })).toHaveCount(0);
+  if (isMobile) await listTitle.tap();
+  else await listTitle.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Team follow-up');
+  await expect(listTitle).toHaveAccessibleDescription('Team follow-up');
+  if (isMobile) await page.getByRole('heading', { level: 1 }).tap();
+  else await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  if (!isMobile) {
+    await listTitle.focus();
+    await expect(page.getByRole('tooltip')).toHaveText('Team follow-up');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  }
   await expect(card(page, 'First owner comment')).toContainText('Accepted');
   await expect(
     card(page, 'First owner comment').getByLabel("List creator's first comment"),
   ).toBeVisible();
+  await expect(
+    card(page, 'First owner comment').getByRole('button', { name: 'Delete comment' }),
+  ).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Retrospective settings' }).click();
-  await expect(dialog.getByRole('button', { name: 'Sprint date · Nov 11, 2026' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sprint date · 11/11/2026' })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Published for board members' }).check();
   await dialog.getByRole('checkbox', { name: 'Allow member contributions' }).uncheck();
   await dialog.getByRole('checkbox', { name: 'Unassigned member' }).uncheck();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Member contributions are locked')).toBeVisible();
+  await expect(page.getByText('Published', { exact: true })).toBeVisible();
+  await expect(page.getByText('Locked', { exact: true })).toBeVisible();
   expect(fixture.writes.at(-1)).toMatchObject({
     request: 'PATCH 9000/',
     body: { is_visible: true, is_editable: false, list_manager_ids: [] },
@@ -284,6 +386,9 @@ test('member sees published work and their anonymous draft, replaces reactions, 
     });
   });
   await page.reload();
+  await expect(
+    page.getByRole('heading', { name: '404 · Retrospective unavailable' }),
+  ).toBeVisible();
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
   await expect(first).toHaveCount(0);
 });
@@ -320,9 +425,14 @@ test('assigned list manager reorders accepted visible IDs and loses list control
       body: { entry_ids: [1083, 1081] },
     });
   await addList(page, 'Manager lane', 'Manager initial comment');
-  const mobileTab = page.getByRole('button', { name: 'Manager lane', exact: true });
+  const mobileTab = page
+    .getByRole('group', { name: 'Select column' })
+    .getByRole('button', { name: 'Manager lane', exact: true });
   if (await mobileTab.isVisible()) await mobileTab.click();
   await expect(card(page, 'Manager initial comment')).toContainText('Pending review');
+  await expect(
+    card(page, 'Manager initial comment').getByRole('button', { name: 'Delete comment' }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit list Manager lane' }).click();
   retro.is_editable = false;
   const dialog = page.getByRole('dialog');

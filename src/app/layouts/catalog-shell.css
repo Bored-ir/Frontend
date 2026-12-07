@@ -13,22 +13,24 @@
   min-block-size: 0;
 }
 
-.catalog-shell-sidebar {
-  position: sticky;
-  inset-block-start: 0;
-  block-size: 100dvh;
-  flex: none;
-  inline-size: var(--kb-app-sidebar-width);
-  padding-inline-start: 1rem;
-  padding-block: 0.75rem;
+.app-sidebar.catalog-sidebar .sidebar-workspace {
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
 }
 
-.catalog-shell-sidebar .floating-sidebar {
-  overflow: hidden;
-  border: 1px solid var(--kb-glass-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--kb-glass-shadow);
-  backdrop-filter: blur(24px) saturate(150%);
+.catalog-sidebar .sidebar-workspace__icon {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.app-sidebar.catalog-sidebar .sidebar-workspace__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .catalog-shell-main {
@@ -61,6 +63,12 @@
   min-block-size: min(65dvh, 38rem);
   border: 1px solid var(--kb-glass-border);
   border-radius: var(--radius-card);
+}
+
+@media (min-width: 768px) {
+  .catalog-shell-column > .app-header-slot {
+    margin-inline-start: calc(var(--kb-desktop-header-offset) - var(--kb-navigation-width));
+  }
 }
 
 @media (max-width: 767px) {

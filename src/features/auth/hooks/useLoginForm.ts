@@ -1,26 +1,33 @@
 import { useState, type FormEvent } from 'react';
 
+import type { Language } from '../../../shared/config/locale';
 import { authApi } from '../api/auth-api';
-import { hasLoginErrors, validateLoginCredentials } from '../lib/validate-login';
+import { clampPhoneInput, hasLoginErrors, validateLoginCredentials } from '../lib/validate-login';
 import type { AuthApi, AuthUser, LoginFormErrors, LoginFormStatus } from '../types/auth';
 
 export type UseLoginFormOptions = {
   authApi?: AuthApi;
+  language?: Language;
   onSuccess?: (user: AuthUser) => void;
 };
 
 export function useLoginForm(options: UseLoginFormOptions = {}) {
   const api = options.authApi ?? authApi;
-  const [phone, setPhone] = useState('');
+  const language = options.language ?? 'en';
+  const [phone, setPhoneState] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [errors, setErrors] = useState<LoginFormErrors>({});
   const [status, setStatus] = useState<LoginFormStatus>('idle');
   const [user, setUser] = useState<AuthUser | null>(null);
 
+  function setPhone(value: string) {
+    setPhoneState(clampPhoneInput(value));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateLoginCredentials({ phone, password });
+    const nextErrors = validateLoginCredentials({ phone, password }, language);
     if (hasLoginErrors(nextErrors)) {
       setErrors(nextErrors);
       setStatus('error');
@@ -44,6 +51,15 @@ export function useLoginForm(options: UseLoginFormOptions = {}) {
     options.onSuccess?.(result.user);
   }
 
+  // Re-validate in the active language when field errors are already showing.
+  const displayErrors: LoginFormErrors =
+    errors.phone || errors.password
+      ? {
+          ...validateLoginCredentials({ phone, password }, language),
+          ...(errors.form ? { form: errors.form } : {}),
+        }
+      : errors;
+
   return {
     phone,
     setPhone,
@@ -51,7 +67,7 @@ export function useLoginForm(options: UseLoginFormOptions = {}) {
     setPassword,
     rememberMe,
     setRememberMe,
-    errors,
+    errors: displayErrors,
     status,
     user,
     isSubmitting: status === 'submitting',

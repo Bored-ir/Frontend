@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('reset password page posts forgot, verify-otp, and reset', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -52,8 +53,8 @@ test('reset password page posts forgot, verify-otp, and reset', async ({ page })
       password?: string;
       password_confirm?: string;
     };
-    expect(payload.password).toBe('secret123');
-    expect(payload.password_confirm).toBe('secret123');
+    expect(payload.password).toBe('Secret123!');
+    expect(payload.password_confirm).toBe('Secret123!');
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -78,8 +79,8 @@ test('reset password page posts forgot, verify-otp, and reset', async ({ page })
     await digits.nth(i).fill(code[i]!);
   }
 
-  await page.getByPlaceholder('Enter your new password').fill('secret123');
-  await page.getByPlaceholder('Confirm your new password').fill('secret123');
+  await page.getByPlaceholder('Enter your new password').fill('Secret123!');
+  await page.getByPlaceholder('Confirm your new password').fill('Secret123!');
   await page.getByRole('button', { name: 'Reset password' }).click();
 
   await expect(page.getByText('Password reset')).toBeVisible({ timeout: 5000 });

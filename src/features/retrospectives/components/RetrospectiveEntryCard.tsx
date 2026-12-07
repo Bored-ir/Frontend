@@ -18,6 +18,7 @@ export function RetrospectiveEntryCard({
   accountId,
   language,
   controller,
+  canDelete,
   onDelete,
   onMove,
   onDropEntry,
@@ -31,6 +32,7 @@ export function RetrospectiveEntryCard({
   accountId: number | null;
   language: Language;
   controller: RetroController;
+  canDelete: boolean;
   onDelete: () => void;
   onMove: (step: -1 | 1) => void;
   onDropEntry: (id: number) => void;
@@ -110,7 +112,7 @@ export function RetrospectiveEntryCard({
         }}
         onDelete={onDelete}
         server={{
-          canDelete: entry.can_delete,
+          canDelete,
           dateLabel: (
             <time dateTime={entry.created_at} title={formatTimestamp(entry.created_at, language)}>
               {formatRelativeTime(entry.created_at, now, language === 'fa' ? 'fa-IR' : 'en-US')}

@@ -4,7 +4,7 @@ import { readPreferredLanguage } from '../../shared/config/locale';
 import { navigate, useLocation, type SprintPage } from '../../shared/hooks/usePathname';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { SessionGate } from '../layouts/SessionGate';
-import { SprintBoardLoading } from './SprintBoardLoading';
+import { AppLoading } from '../layouts/AppLoading';
 
 const ApiSprintBoardPage = lazy(() =>
   import('./ApiSprintBoardPage').then((module) => ({ default: module.ApiSprintBoardPage })),
@@ -35,7 +35,7 @@ export function SprintBoardPage({
     navigate(url.pathname + url.search + url.hash, { replace: true });
   };
   if ((route || params.get('mode') !== 'demo') && session.status !== 'authenticated')
-    return <SessionGate language={locale} />;
+    return <SessionGate language={locale} board />;
   return (
     <ToastProvider>
       <Suspense fallback={<SprintBoardLoading />}>
