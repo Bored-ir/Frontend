@@ -39,10 +39,7 @@ export function ResetPasswordPage() {
             )}
           >
             <div className="order-1 flex w-full min-w-0 justify-center lg:order-2 lg:w-auto lg:justify-end">
-              <ResetPasswordForm
-                language={language}
-                onSuccessNavigate={() => navigate('/login')}
-              />
+              <ResetPasswordForm language={language} onSuccessNavigate={() => navigate('/login')} />
             </div>
             <ResetPasswordHero
               className="order-2 w-full min-w-0 lg:order-1 lg:pt-2"

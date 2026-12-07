@@ -109,7 +109,7 @@ test('renders the signup page at /signup', () => {
   renderApp();
 
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: /Transform project management with/i })).toBeVisible();
+  expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   expect(

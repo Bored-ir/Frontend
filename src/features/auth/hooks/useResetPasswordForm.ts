@@ -63,7 +63,8 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
       else delete next.password;
 
       if (passwordConfirm) {
-        if (passwordConfirm !== value) next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
+        if (passwordConfirm !== value)
+          next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
         else delete next.passwordConfirm;
       }
 
@@ -86,24 +87,22 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     });
   }
 
-  // Keep field errors in the active language while the user is still typing.
-  useEffect(() => {
-    setErrors((current) => {
-      if (!current.password && !current.passwordConfirm) return current;
-      const next = { ...current };
-      if (password) {
-        const passwordError = validateSignupPassword(password, language);
-        if (passwordError) next.password = passwordError;
-        else delete next.password;
-      }
-      if (passwordConfirm) {
-        if (passwordConfirm !== password)
-          next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
-        else delete next.passwordConfirm;
-      }
-      return next;
-    });
-  }, [language, password, passwordConfirm]);
+  // Derive password messages during render so they follow the active language while typing.
+  const displayErrors = ((): ResetPasswordFormErrors => {
+    if (!errors.password && !errors.passwordConfirm) return errors;
+    const next = { ...errors };
+    if (password) {
+      const passwordError = validateSignupPassword(password, language);
+      if (passwordError) next.password = passwordError;
+      else delete next.password;
+    }
+    if (passwordConfirm) {
+      if (passwordConfirm !== password)
+        next.passwordConfirm = authCopy(language).passwordsDoNotMatch;
+      else delete next.passwordConfirm;
+    }
+    return next;
+  })();
 
   const applyCaptcha = useCallback((result: FetchCaptchaResult, mode: 'blocking' | 'quiet') => {
     if (!result.ok) {
@@ -252,7 +251,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setOtp,
     otpSent,
     otpSecondsLeft: otpExpiresAt === null ? 0 : otpSecondsLeft,
-    errors,
+    errors: displayErrors,
     status,
     isSubmitting: status === 'submitting',
     isSendingOtp: status === 'sending_otp',
