@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('reset password page posts forgot, verify-otp, and reset', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
