@@ -238,13 +238,27 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
       for (const width of [320, 393, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const rtl = page.locator('[data-advanced-kit] [dir="rtl"]');
-        const toggle = rtl.getByRole('switch');
-        const track = await toggle.boundingBox();
-        const thumb = await toggle.locator('span').boundingBox();
-        expect(thumb?.x).toBeGreaterThanOrEqual(track?.x ?? Infinity);
-        expect((thumb?.x ?? 0) + (thumb?.width ?? 0)).toBeLessThanOrEqual(
-          (track?.x ?? 0) + (track?.width ?? 0),
-        );
+        const thumb = rtl.getByRole('switch').locator('span');
+        await expect(thumb).toBeVisible();
+        // Read both rectangles together so viewport changes cannot shift one measurement.
+        const { leftInset, rightInset } = await thumb.evaluate((element) => {
+          const track = element.parentElement;
+          if (!track) throw new Error('Switch thumb has no track');
+          const thumbBounds = element.getBoundingClientRect();
+          const trackBounds = track.getBoundingClientRect();
+          return {
+            leftInset: thumbBounds.left - trackBounds.left,
+            rightInset: trackBounds.right - thumbBounds.right,
+          };
+        });
+        expect(
+          leftInset,
+          `Left switch inset at ${width}px in ${theme} mode`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          rightInset,
+          `Right switch inset at ${width}px in ${theme} mode`,
+        ).toBeGreaterThanOrEqual(0);
         await rtl.getByRole('tab', { name: 'نمای کلی' }).focus();
         await page.keyboard.press('ArrowLeft');
         await expect(rtl.getByRole('tab', { name: 'جزئیات' })).toBeFocused();
