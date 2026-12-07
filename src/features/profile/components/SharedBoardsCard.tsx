@@ -3,7 +3,7 @@ import { EntityAccentIcon } from '../../../shared/ui/entity-icons/EntityAccentIc
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import type { SharedBoard } from '../types/profile';
-import { useProfileText } from './profile-language';
+import { useProfileLanguage, useProfileText } from './profile-language';
 
 type SharedBoardsCardProps = {
   boards: SharedBoard[];
@@ -12,6 +12,7 @@ type SharedBoardsCardProps = {
 
 export function SharedBoardsCard({ boards, emptyMessage }: SharedBoardsCardProps) {
   const t = useProfileText();
+  const language = useProfileLanguage();
   return (
     <div
       className={`${glassPanelClass} divide-y divide-glass-border overflow-hidden rounded-glass`}
@@ -28,7 +29,10 @@ export function SharedBoardsCard({ boards, emptyMessage }: SharedBoardsCardProps
               {board.name}
             </span>
             <Badge tone="primary" className="shrink-0">
-              {t('Sprint')} {board.sprintNumber}
+              {t('Sprint')}{' '}
+              {language === 'fa'
+                ? new Intl.NumberFormat('fa-IR').format(board.sprintNumber)
+                : board.sprintNumber}
             </Badge>
           </AppLink>
         ))

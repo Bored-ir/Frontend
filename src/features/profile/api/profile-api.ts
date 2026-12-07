@@ -160,10 +160,7 @@ export function mapProfile(dto: ProfileDto): UserProfile {
       .split(',')
       .map((skill) => skill.trim())
       .filter(Boolean),
-    memberSince: new Date(dto.member_since).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'long',
-    }),
+    memberSince: dto.member_since,
     phoneNumber: dto.user_phone_number,
     resume: dto.resume
       ? {

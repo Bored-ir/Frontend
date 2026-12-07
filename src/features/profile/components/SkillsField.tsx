@@ -6,19 +6,20 @@ import { SelectField } from '../../../shared/ui/primitives/Input';
 import { XIcon } from '../../../shared/ui/primitives/icons';
 
 import { availableSkills } from '../lib/skills';
+import { useProfileText } from './profile-language';
 
 type SkillsFieldProps = {
   skills: string[];
   onChange: (skills: string[]) => void;
 };
 
-const skillOptions = [
-  { value: '', label: 'Select a skill to add' },
-  ...availableSkills.map((skill) => ({ value: skill, label: skill })),
-];
-
 export function SkillsField({ skills, onChange }: SkillsFieldProps) {
+  const t = useProfileText();
   const [skillToAdd, setSkillToAdd] = useState('');
+  const skillOptions = [
+    { value: '', label: t('Select a skill to add') },
+    ...availableSkills.map((skill) => ({ value: skill, label: skill })),
+  ];
   const availableOptions = skillOptions.filter(
     (option) => !option.value || !skills.includes(option.value),
   );
@@ -37,10 +38,13 @@ export function SkillsField({ skills, onChange }: SkillsFieldProps) {
   return (
     <div className="grid h-40 min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2 sm:h-full">
       <SelectField
-        label="Skills"
         surface="glass"
         value={skillToAdd}
-        options={availableOptions}
+        options={availableOptions.map((option) => ({
+          ...option,
+          label: option.value ? option.label : t('Select a skill to add'),
+        }))}
+        label={t('Skills')}
         onValueChange={addSkill}
         disabled={!hasAvailableSkills}
         containerClassName="max-w-none [&>div]:w-full [&>div]:max-w-none"
@@ -50,7 +54,7 @@ export function SkillsField({ skills, onChange }: SkillsFieldProps) {
         {skills.length ? (
           <ul
             className="absolute inset-0 flex flex-wrap content-start gap-2 overflow-y-auto overscroll-contain"
-            aria-label="Selected skills"
+            aria-label={t('Selected skills')}
           >
             {skills.map((skill) => (
               <li key={skill} className="inline-flex items-center gap-1">
@@ -61,7 +65,7 @@ export function SkillsField({ skills, onChange }: SkillsFieldProps) {
                   surface="glass"
                   size="icon"
                   className="!size-6"
-                  aria-label={`Remove ${skill}`}
+                  aria-label={t('Remove {name}', { name: skill })}
                   onClick={() => removeSkill(skill)}
                 >
                   <XIcon className="size-3" />
@@ -71,7 +75,7 @@ export function SkillsField({ skills, onChange }: SkillsFieldProps) {
           </ul>
         ) : (
           <p className="absolute inset-0 overflow-y-auto text-xs text-text-muted">
-            No skills selected yet.
+            {t('No skills selected yet.')}
           </p>
         )}
       </div>

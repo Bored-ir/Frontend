@@ -23,6 +23,8 @@ import { SessionGate } from './SessionGate';
 import { ProfileDialog } from './ProfileDialog';
 import { AppSidebar } from './AppSidebar';
 import { NotificationsPage } from '../../features/notification';
+import { ProfilePage } from '../../features/profile/components/ProfilePage';
+import { OtherUserProfilePage } from '../../features/profile/components/OtherUserProfilePage';
 
 function readLanguage(): Language {
   return localStorage.getItem('tak-ray-language') === 'fa' ? 'fa' : 'en';
@@ -57,6 +59,7 @@ function AuthenticatedShell() {
   const toast = useToast();
   const mainRef = useRef<HTMLElement>(null);
   const home = pathname === '/home';
+  const memberProfileMatch = /^\/users\/([^/]+)\/?$/.exec(pathname);
   const workspaceMatch = /^\/workspaces\/([^/]+)\/?$/.exec(pathname);
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
@@ -105,13 +108,16 @@ function AuthenticatedShell() {
     setBoardWorkspace(workspace);
     setBoardOpen(true);
   }
-  const activeId = home
-    ? '/home'
-    : pathname === '/boards/starred'
-      ? '/boards/starred'
-      : pathname.startsWith('/boards')
-        ? '/boards'
-        : '/workspaces';
+  const activeId =
+    pathname === '/profile' || memberProfileMatch
+      ? ''
+      : home
+        ? '/home'
+        : pathname === '/boards/starred'
+          ? '/boards/starred'
+          : pathname.startsWith('/boards')
+            ? '/boards'
+            : '/workspaces';
   const sidebar = (
     <AppSidebar
       language={language}
@@ -135,7 +141,10 @@ function AuthenticatedShell() {
     />
   );
   let content;
-  if (home)
+  if (pathname === '/profile') content = <ProfilePage embedded language={language} />;
+  else if (memberProfileMatch?.[1])
+    content = <OtherUserProfilePage embedded language={language} userId={memberProfileMatch[1]} />;
+  else if (home)
     content = (
       <HomePage
         language={language}

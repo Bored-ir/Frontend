@@ -2,10 +2,13 @@ import { useId, useRef, type ChangeEvent } from 'react';
 
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { TrashIcon } from '../../../shared/ui/primitives/icons';
 
 type ProfilePhotoFieldProps = {
   name: string;
+  title: string;
+  changeLabel: string;
+  hint: string;
+  chooseLabel: string;
   previewUrl?: string;
   error: string | null;
   isLoading?: boolean;
@@ -21,6 +24,10 @@ type ProfilePhotoFieldProps = {
 
 export function ProfilePhotoField({
   name,
+  title,
+  changeLabel,
+  hint,
+  chooseLabel,
   previewUrl,
   error,
   isLoading = false,
@@ -43,7 +50,7 @@ export function ProfilePhotoField({
 
   return (
     <div className="space-y-1.5">
-      <label className="block text-xs font-semibold text-text">Profile Photo</label>
+      <label className="block text-sm font-semibold text-text">{title}</label>
 
       <div className="flex items-center gap-3">
         <Avatar {...(previewUrl !== undefined ? { src: previewUrl } : {})} name={name} size="lg" />
@@ -57,17 +64,10 @@ export function ProfilePhotoField({
               surface="glass"
               onClick={() => inputRef.current?.click()}
             >
-              Change Photo
+              {changeLabel}
             </Button>
             {onRemove ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                surface="glass"
-                leadingIcon={<TrashIcon className="size-3.5" />}
-                onClick={onRemove}
-              >
+              <Button type="button" size="sm" variant="ghost" surface="glass" onClick={onRemove}>
                 {removeLabel}
               </Button>
             ) : null}
@@ -78,7 +78,7 @@ export function ProfilePhotoField({
             ) : null}
           </div>
 
-          <p className="text-[11px] text-text-muted">JPG, PNG, GIF or WEBP. Max 5 MB.</p>
+          <p className="text-[11px] text-text-muted">{hint}</p>
         </div>
       </div>
 
@@ -95,7 +95,7 @@ export function ProfilePhotoField({
         accept="image/jpeg,image/png,image/gif,image/webp"
         className="sr-only"
         onChange={handleChange}
-        aria-label="Choose profile photo"
+        aria-label={chooseLabel}
       />
 
       {error && (

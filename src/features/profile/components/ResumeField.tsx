@@ -2,10 +2,11 @@ import { useRef, type ChangeEvent } from 'react';
 
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { PaperclipIcon, TrashIcon, UploadIcon } from '../../../shared/ui/primitives/icons';
+import { PaperclipIcon, UploadIcon } from '../../../shared/ui/primitives/icons';
 import { cn } from '../../../shared/lib/cn';
 
 import type { UserProfile } from '../types/profile';
+import { useProfileLanguage } from './profile-language';
 
 type ResumeFieldProps = {
   resume: UserProfile['resume'];
@@ -17,16 +18,30 @@ type ResumeFieldProps = {
   onRemove: () => void;
   onRestore?: () => void;
   className?: string;
+  labels: {
+    title: string;
+    ready: string;
+    uploaded: string;
+    fileType: string;
+    replace: string;
+    remove: string;
+    noFile: string;
+    upload: string;
+    chooseFile: string;
+  };
 };
 
 const ACCEPT =
   '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-function formatFileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+function formatFileSize(bytes: number, language: 'en' | 'fa') {
+  const formatter = new Intl.NumberFormat(language === 'fa' ? 'fa-IR' : 'en-US', {
+    maximumFractionDigits: 1,
+  });
+  if (bytes < 1024) return `${formatter.format(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${formatter.format(Math.round(bytes / 1024))} KB`;
 
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatter.format(Number((bytes / (1024 * 1024)).toFixed(1)))} MB`;
 }
 
 export function ResumeField({
@@ -39,7 +54,9 @@ export function ResumeField({
   onRemove,
   onRestore,
   className,
+  labels,
 }: ResumeFieldProps) {
+  const language = useProfileLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const fileName = isRemoved ? undefined : (selectedFile?.name ?? resume?.fileName);
@@ -52,7 +69,7 @@ export function ResumeField({
 
   return (
     <div className={cn('flex min-h-0 flex-col gap-1.5', className)}>
-      <label className="block text-sm font-medium text-text">Resume</label>
+      <label className="block text-sm font-semibold text-text">{labels.title}</label>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-control border border-glass-border bg-glass-field/80 p-2.5">
         {fileName ? (
@@ -67,13 +84,13 @@ export function ResumeField({
                   <span className="break-all text-xs font-semibold text-text">{fileName}</span>
 
                   <Badge tone="primary" className="h-5 rounded px-2 text-[10px]">
-                    {selectedFile ? 'Ready' : 'Uploaded'}
+                    {selectedFile ? labels.ready : labels.uploaded}
                   </Badge>
                 </div>
 
                 <p className="mt-0.5 text-[11px] text-text-muted">
-                  {fileSize !== undefined ? `${formatFileSize(fileSize)} · ` : ''}
-                  PDF / Word document
+                  {fileSize !== undefined ? `${formatFileSize(fileSize, language)} · ` : ''}
+                  {labels.fileType}
                 </p>
               </div>
             </div>
@@ -86,26 +103,19 @@ export function ResumeField({
                 size="sm"
                 onClick={() => inputRef.current?.click()}
               >
-                Replace
+                {labels.replace}
               </Button>
 
               {selectedFile || resume ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  surface="glass"
-                  size="sm"
-                  leadingIcon={<TrashIcon className="size-3.5" />}
-                  onClick={onRemove}
-                >
-                  Remove
+                <Button type="button" variant="ghost" surface="glass" size="sm" onClick={onRemove}>
+                  {labels.remove}
                 </Button>
               ) : null}
             </div>
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-between gap-2">
-            <span className="text-xs text-text-muted">No resume attached</span>
+            <span className="text-xs text-text-muted">{labels.noFile}</span>
 
             <div className="flex items-center gap-1">
               {isRemoved && resume && onRestore ? (
@@ -121,7 +131,7 @@ export function ResumeField({
                 leadingIcon={<UploadIcon className="size-3.5" />}
                 onClick={() => inputRef.current?.click()}
               >
-                Upload Resume
+                {labels.upload}
               </Button>
             </div>
           </div>
@@ -134,7 +144,7 @@ export function ResumeField({
         accept={ACCEPT}
         className="sr-only"
         onChange={handleChange}
-        aria-label="Choose resume file"
+        aria-label={labels.chooseFile}
       />
 
       {error && (
