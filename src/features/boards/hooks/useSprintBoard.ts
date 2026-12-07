@@ -102,7 +102,8 @@ export function useSprintBoard(
           const updated = {
             ...existing,
             title: card.title,
-            description: card.description ?? existing.description,
+            description:
+              card.description === undefined ? existing.description : (card.description ?? ''),
             priority: card.priority ?? existing.priority,
             assignees: card.assignees,
             labels: card.labels,

@@ -45,6 +45,7 @@ export function CardDates({
   completed,
   locale,
   readOnly,
+  mutationPending,
   onChange,
   defaultOpen = false,
 }: {
@@ -52,6 +53,7 @@ export function CardDates({
   completed: boolean;
   locale: 'en' | 'fa';
   readOnly?: boolean;
+  mutationPending: boolean;
   onChange: (changes: { dueDate?: string | null }) => void | Promise<void>;
   defaultOpen?: boolean;
 }) {
@@ -60,6 +62,9 @@ export function CardDates({
   const [draftDue, setDraftDue] = useState<Date | null>(() => toDateOnly(dueDate));
   const [draftTime, setDraftTime] = useState(() => dueTime(dueDate));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const pending = saving || mutationPending;
   const [nowMs] = useState(() => Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -75,46 +80,40 @@ export function CardDates({
   const state = completed ? 'complete' : overdue ? 'overdue' : 'default';
 
   function openEditor() {
-    if (readOnly) return;
+    if (readOnly || pending) return;
     setDraftDue(toDateOnly(dueDate));
     setDraftTime(dueTime(dueDate));
     setError('');
     setOpen(true);
   }
 
-  function commit(nextDate: Date | null, time = draftTime) {
-    if (nextDate === null) {
-      setError('');
-      void Promise.resolve(onChange({ dueDate: null }))
-        .then(() => setOpen(false))
-        .catch((caught: unknown) => {
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : fa
-                ? 'ذخیرهٔ مهلت ممکن نشد.'
-                : 'Could not save the due date.',
-          );
-        });
-      return;
-    }
-    const nextDue = combineDue(nextDate, time, dueDate);
-    if (!nextDue) {
+  async function commit(nextDate: Date | null) {
+    if (readOnly || pending || busy.current) return;
+    const nextDue = combineDue(nextDate, draftTime, dueDate);
+    if (nextDate && !nextDue) {
       setError(fa ? 'زمان مهلت نامعتبر است.' : 'Due time is invalid.');
       return;
     }
+    busy.current = true;
+    panelRef.current?.focus({ preventScroll: true });
+    setSaving(true);
     setError('');
-    void Promise.resolve(onChange({ dueDate: nextDue }))
-      .then(() => setOpen(false))
-      .catch((caught: unknown) => {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : fa
-              ? 'ذخیرهٔ مهلت ممکن نشد.'
-              : 'Could not save the due date.',
-        );
-      });
+    setDraftDue(nextDate);
+    try {
+      await onChange({ dueDate: nextDue });
+      setOpen(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : fa
+            ? 'ذخیرهٔ مهلت ممکن نشد.'
+            : 'Could not save the due date.',
+      );
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -140,6 +139,7 @@ export function CardDates({
           <Button
             variant="outline"
             size="sm"
+            aria-disabled={pending && !open}
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-controls={open ? panelId : undefined}
@@ -168,10 +168,8 @@ export function CardDates({
             >
               <DatePicker
                 value={draftDue}
-                onChange={(next) => {
-                  setDraftDue(next);
-                  commit(next, draftTime);
-                }}
+                disabled={pending}
+                onChange={(next) => void commit(next)}
                 locale={fa ? 'fa-IR' : 'en-US'}
                 {...(fa ? { calendar: 'persian' as const } : {})}
                 labels={

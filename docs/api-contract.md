@@ -109,25 +109,28 @@ Turning AI off reruns the current text query using regular search.
 
 ## Card, checklist and comment endpoints
 
-| Method         | Path                                           | Request / response used                                                                                                                                                                  |
-| -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST           | `/api/boards/{board_id}/cards/`                | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
-| GET            | `/api/boards/cards/{card_id}/`                 | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
-| PATCH          | `/api/boards/cards/{card_id}/`                 | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
-| DELETE         | `/api/boards/cards/{card_id}/`                 | Confirm per-card deletion; empty success                                                                                                                                                 |
-| GET            | `/api/boards/{board_id}/card-labels/`          | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
-| GET            | `/api/boards/cards/{card_id}/checklists/`      | `CardChecklist[]` (empty array when none)                                                                                                                                                |
-| POST           | `/api/boards/cards/{card_id}/checklists/`      | Title only; creates another checklist (`201` `CardChecklist`)                                                                                                                            |
-| PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`       | Rename title / confirm delete                                                                                                                                                            |
-| GET / POST     | `/api/boards/checklists/{checklist_id}/items/` | Item array / content (+ optional story_point); canonical item                                                                                                                            |
-| PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`       | Content or is_completed / confirm delete                                                                                                                                                 |
-| GET / POST     | `/api/boards/cards/{card_id}/comments/`        | Comment array / content; canonical comment                                                                                                                                               |
-| PATCH / DELETE | `/api/boards/comments/{comment_id}/`           | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+| Method         | Path                                                | Request / response used                                                                                                                                                                  |
+| -------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST           | `/api/boards/{board_id}/cards/`                     | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
+| GET            | `/api/boards/cards/{card_id}/`                      | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
+| PATCH          | `/api/boards/cards/{card_id}/`                      | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
+| DELETE         | `/api/boards/cards/{card_id}/`                      | Confirm per-card deletion; empty success                                                                                                                                                 |
+| GET            | `/api/boards/{board_id}/card-labels/`               | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
+| GET            | `/api/boards/cards/{card_id}/checklists/`           | `CardChecklist[]` (empty array when none)                                                                                                                                                |
+| POST           | `/api/boards/cards/{card_id}/checklists/`           | Title only; creates another checklist (`201` `CardChecklist`)                                                                                                                            |
+| PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`            | Rename title / confirm delete                                                                                                                                                            |
+| GET / POST     | `/api/boards/checklists/{checklist_id}/items/`      | Item array / content (+ optional story_point); canonical item                                                                                                                            |
+| PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`            | Content or is_completed / confirm delete                                                                                                                                                 |
+| GET / POST     | `/api/boards/cards/{card_id}/comments/`             | Comment array / content; canonical comment                                                                                                                                               |
+| PATCH / DELETE | `/api/boards/comments/{comment_id}/`                | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+| GET / POST     | `/api/boards/cards/{card_id}/attachments/`          | Attachment metadata array; multipart upload with the repeated `files` field                                                                                                              |
+| GET            | `/api/boards/attachments/{attachment_id}/download/` | Authenticated binary download                                                                                                                                                            |
+| DELETE         | `/api/boards/attachments/{attachment_id}/`          | Remove an attachment                                                                                                                                                                     |
 
 Card creation, detail and update responses from the current API include `checklists`, an empty array
-when the card has none. The single-checklist view uses the first entry and still accepts the legacy
-singular `checklist` response. The deployed API documents checklist creation at `…/checklists/`,
-while the existing checklist editor still sends `…/checklist/`. [Published API schema](https://api.karboard.fpna.ir/api/schema/)
+when the card has none. The card editor can render and manage every group. It uses the response from
+`GET …/checklists/` when available and can show embedded checklists while that request is loading.
+The frontend also accepts the legacy singular `checklist` fixture. Creation uses `POST …/checklists/`. [Published API schema](https://api.karboard.fpna.ir/api/schema/)
 
 Card detail/update responses must match the requested board and card identities. Checklist/comment
 updates also check returned resource IDs. Points on card writes are positive integers or null;

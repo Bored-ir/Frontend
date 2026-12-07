@@ -12,7 +12,6 @@ import {
 } from '../../../shared/ui/primitives/icons';
 import {
   asCardTask,
-  syncChecklistFields,
   type CardAttachment,
   type CardChecklistGroup,
   type CardLabel,
@@ -23,6 +22,7 @@ import { formatTaskKey } from '../lib/task-key';
 import type {
   SprintTask,
   TaskAssignmentRoster,
+  TaskChecklistAction,
   TaskColumnOption,
   TaskInput,
   TaskPerson,
@@ -78,9 +78,8 @@ export type TaskDetailsPanelProps = {
   onDeleteLabel?: (id: string) => void | Promise<void>;
   onUploadAttachments?: (files: File[]) => void | Promise<void>;
   onDeleteAttachment?: (id: string) => void | Promise<void>;
-  onCreateChecklist?: (title: string) => void | Promise<void>;
-  onRenameChecklist?: (id: string, title: string) => void | Promise<void>;
-  onDeleteChecklist?: (id: string) => void | Promise<void>;
+  onChecklistAction?: (action: TaskChecklistAction) => Promise<void>;
+  canManageChecklists?: boolean;
   readOnly?: boolean;
   mutationPending?: boolean;
   /** When set, members may toggle checklist items independently of task writes. */
@@ -121,9 +120,8 @@ export function TaskDetailsPanel({
   onDeleteLabel,
   onUploadAttachments,
   onDeleteAttachment,
-  onCreateChecklist,
-  onRenameChecklist,
-  onDeleteChecklist,
+  onChecklistAction,
+  canManageChecklists,
   onDuplicate,
   onEdit,
   onDelete,
@@ -146,48 +144,22 @@ export function TaskDetailsPanel({
   const attachmentSectionRef = useRef<HTMLDivElement>(null);
   const datesSectionRef = useRef<HTMLDivElement>(null);
   const [localAttachments, setLocalAttachments] = useState<CardAttachment[]>([]);
-  const [localChecklists, setLocalChecklists] = useState<CardChecklistGroup[] | null>(null);
   const localScope = open && task ? task.id : null;
   const [scopedLocalState, setScopedLocalState] = useState(localScope);
   if (scopedLocalState !== localScope) {
     setScopedLocalState(localScope);
     setLocalAttachments([]);
-    setLocalChecklists(null);
     setCompleteOverride(null);
   }
   const fa = locale === 'fa';
   const readOnly = lacksWriteAccess || mutationPending;
-  const completedFromTask = task ? Boolean(task.isCompleted) || Boolean(task.completedAt) : false;
+  const completedFromTask = task ? (task.isCompleted ?? Boolean(task.completedAt)) : false;
   const completionScope = `${task?.id ?? ''}:${completedFromTask ? '1' : '0'}`;
   const [seenCompletionScope, setSeenCompletionScope] = useState(completionScope);
   if (seenCompletionScope !== completionScope) {
     setSeenCompletionScope(completionScope);
     setCompleteOverride(null);
   }
-  const serverChecklistKey = task
-    ? JSON.stringify(
-        task.checklists?.length
-          ? task.checklists.map((group) => ({
-              id: group.id,
-              title: group.title,
-              items: group.items,
-            }))
-          : {
-              id: task.checklistId,
-              title: task.checklistTitle,
-              items: task.checklist,
-            },
-      )
-    : '';
-  const [seenChecklistKey, setSeenChecklistKey] = useState(serverChecklistKey);
-  if (seenChecklistKey !== serverChecklistKey) {
-    setSeenChecklistKey(serverChecklistKey);
-    // Drop local drafts once the server list catches up; keep extras while it lags.
-    if (localChecklists && localChecklists.length <= (task?.checklists?.length ?? 0)) {
-      setLocalChecklists(null);
-    }
-  }
-
   if (!task || !open) return null;
   const current = asCardTask(task);
   const memberDirectory = (() => {
@@ -209,11 +181,6 @@ export function TaskDetailsPanel({
   })();
   const boardLabels = labels?.length ? labels : current.labels;
   const attachments = attachmentsProp ?? localAttachments;
-  // Prefer whichever list has more groups so Add checklist always shows a new box.
-  const checklists =
-    localChecklists && localChecklists.length >= current.checklists.length
-      ? localChecklists
-      : current.checklists;
   const descriptionDraft = descriptionDrafts[current.id];
   const editingDescription = descriptionDraft !== undefined;
   const allowAttachments = features?.attachments !== false;
@@ -248,41 +215,9 @@ export function TaskDetailsPanel({
     scrollToSection('dates');
   }
 
-  const update = (changes: Record<string, unknown>) => {
-    const checklistOnly = Object.keys(changes).every(
-      (key) => key === 'checklist' || key === 'checklists',
-    );
-    // Members may toggle checklist items while the rest of the card stays read-only.
-    if (readOnly && !checklistOnly) return;
-    const checklistChanges = changes as Partial<{
-      checklist: typeof current.checklist;
-      checklists: typeof current.checklists;
-    }>;
-    const synced =
-      checklistChanges.checklists || checklistChanges.checklist
-        ? syncChecklistFields({
-            checklist: checklistChanges.checklist ?? current.checklist,
-            checklists: checklistChanges.checklists ?? current.checklists,
-          })
-        : null;
-    const memberIds = changes.memberIds as string[] | undefined;
-    const patch: Partial<TaskInput> & { checklists?: CardChecklistGroup[] } = {
-      ...(changes as Partial<TaskInput>),
-      ...(synced ? { checklist: synced.checklist, checklists: synced.checklists } : {}),
-      ...(memberIds
-        ? {
-            assigneeIds: memberIds,
-            assigneeId: memberIds[0] ?? '',
-          }
-        : {}),
-    };
-    delete (patch as { memberIds?: unknown }).memberIds;
-    delete (patch as { attachments?: unknown }).attachments;
-    delete (patch as { coverAttachmentId?: unknown }).coverAttachmentId;
-    delete (patch as { startDate?: unknown }).startDate;
-    delete (patch as { completed?: unknown }).completed;
-    return onUpdate(current.id, patch);
-  };
+  function update(changes: Partial<TaskInput> & { checklists?: CardChecklistGroup[] }) {
+    if (!readOnly && task) return onUpdate(task.id, changes);
+  }
 
   function toggleComplete(next: boolean) {
     setCompleteOverride(next);
@@ -523,15 +458,19 @@ export function TaskDetailsPanel({
                     : []
               }
               locale={locale}
-              readOnly={readOnly}
-              onChange={(memberIds) => update({ memberIds })}
+              readOnly={lacksWriteAccess}
+              mutationPending={mutationPending}
+              onChange={(memberIds) =>
+                update({ assigneeIds: memberIds, assigneeId: memberIds[0] ?? '' })
+              }
               {...(assignmentRoster ? { roster: assignmentRoster } : {})}
             />
             <CardLabels
               labels={boardLabels}
               selectedIds={current.labelIds}
               locale={locale}
-              readOnly={readOnly}
+              readOnly={lacksWriteAccess}
+              mutationPending={mutationPending}
               allowColors={allowLabelColors}
               onSelectedChange={(labelIds) => update({ labelIds })}
               {...(onLabelsChange ? { onLabelsChange } : {})}
@@ -558,7 +497,8 @@ export function TaskDetailsPanel({
                   dueDate={current.dueDate}
                   completed={current.completed}
                   locale={locale}
-                  readOnly={readOnly}
+                  readOnly={lacksWriteAccess}
+                  mutationPending={mutationPending}
                   defaultOpen={false}
                   onChange={async (changes) => {
                     if (changes.dueDate !== undefined) {
@@ -646,26 +586,24 @@ export function TaskDetailsPanel({
               )}
             </div>
           </section>
-          {(section === 'checklist' || checklists.length > 0) && (
+          {(section === 'checklist' || current.checklists.length > 0) && (
             <div ref={checklistSectionRef}>
               <CardChecklists
-                checklists={checklists}
+                key={current.id}
+                checklists={current.checklists}
                 locale={locale}
-                readOnly={readOnly}
-                allowItemToggle={(canToggleChecklist ?? true) && !mutationPending}
-                allowMultiple
-                onChange={(next) => {
-                  setLocalChecklists(next);
-                  // Skip API item sync while any group is still a local-only optimistic id.
-                  const serverBacked = next.every((group) => {
-                    const id = Number(group.id);
-                    return Number.isSafeInteger(id) && id > 0;
-                  });
-                  if (serverBacked) void update({ checklists: next });
-                }}
-                {...(onCreateChecklist ? { onCreateChecklist } : {})}
-                {...(onRenameChecklist ? { onRenameChecklist } : {})}
-                {...(onDeleteChecklist ? { onDeleteChecklist } : {})}
+                readOnly={
+                  canManageChecklists === undefined ? lacksWriteAccess : !canManageChecklists
+                }
+                mutationPending={mutationPending}
+                allowItemToggle={canToggleChecklist ?? !lacksWriteAccess}
+                onChange={(checklists) =>
+                  update({
+                    checklists,
+                    checklist: checklists.flatMap((group) => group.items),
+                  })
+                }
+                {...(onChecklistAction ? { onAction: onChecklistAction } : {})}
               />
             </div>
           )}

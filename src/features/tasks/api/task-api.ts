@@ -28,6 +28,9 @@ import {
 const cardPath = (id: number) => `/api/boards/cards/${taskEntityId.parse(id)}/`;
 const checklistPath = (id: number) => `/api/boards/checklists/${taskEntityId.parse(id)}/`;
 const itemPath = (id: number) => `/api/boards/checklist-items/${taskEntityId.parse(id)}/`;
+const checklistCollectionSchema = z.nullable(
+  z.union([z.array(taskChecklistSchema), taskChecklistSchema]),
+);
 const commentPath = (id: number) => `/api/boards/comments/${taskEntityId.parse(id)}/`;
 const request = (
   path: string,
@@ -148,11 +151,12 @@ export const taskApi = {
     await request(`/api/boards/attachments/${taskEntityId.parse(attachmentId)}/`, 'DELETE');
   },
   listChecklists: async (cardId: number, signal?: AbortSignal): Promise<TaskChecklistDto[]> => {
-    // Live contract: GET /api/boards/cards/{card_id}/checklists/ → CardChecklist[].
-    const raw = await request(`${cardPath(cardId)}checklists/`, 'GET', undefined, signal);
-    if (Array.isArray(raw)) return parse(z.array(taskChecklistSchema), raw);
-    if (raw == null) return [];
-    return [parse(taskChecklistSchema, raw)];
+    const checklists = parse(
+      checklistCollectionSchema,
+      await request(`${cardPath(cardId)}checklists/`, 'GET', undefined, signal),
+    );
+    if (Array.isArray(checklists)) return checklists;
+    return checklists ? [checklists] : [];
   },
   createChecklist: async (cardId: number, title: string) =>
     parse(

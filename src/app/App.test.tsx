@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { ApiProvider } from './providers/ApiProvider';
 import { clearSession, establishSession } from '../shared/api/session';
@@ -15,6 +15,11 @@ function renderApp() {
     </ApiProvider>,
   );
 }
+
+beforeAll(async () => {
+  // Transform the gallery modules in setup. The lazy route still suspends on first render.
+  await import('./pages/UiKitDemoPage');
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

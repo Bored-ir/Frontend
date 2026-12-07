@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import type { ChecklistItem } from '../../../../shared/ui/compositions/Checklist';
@@ -7,11 +7,12 @@ import { Checkbox } from '../../../../shared/ui/primitives/Checkbox';
 import { TextInput } from '../../../../shared/ui/primitives/Input';
 import { ProgressBar } from '../../../../shared/ui/primitives/Progress';
 import { GripIcon, PlusIcon, XIcon } from '../../../../shared/ui/primitives/icons';
-import type { CardChecklistGroup as TaskChecklistGroup } from '../../lib/card-defaults';
+import type { TaskChecklistAction, TaskChecklistGroup } from '../../types/task-types';
 
 function ChecklistItemRow({
   item,
   readOnly,
+  pending,
   allowToggle,
   locale,
   dragRef,
@@ -23,13 +24,14 @@ function ChecklistItemRow({
 }: {
   item: ChecklistItem;
   readOnly?: boolean;
+  pending: boolean;
   allowToggle: boolean;
   locale: 'en' | 'fa';
   dragRef?: (node: HTMLElement | null) => void;
   handleRef?: (node: HTMLElement | null) => void;
   dragging?: boolean;
   onToggle: (completed: boolean) => void;
-  onRename: (label: string) => void;
+  onRename: (label: string) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const fa = locale === 'fa';
@@ -37,9 +39,10 @@ function ChecklistItemRow({
   const [draft, setDraft] = useState(item.label);
   return (
     <li ref={dragRef} className="card-checklist-item" data-dragging={dragging || undefined}>
-      {!readOnly && (
+      {handleRef && (
         <button
           type="button"
+          disabled={pending}
           ref={handleRef}
           className="card-checklist-grip"
           aria-label={fa ? 'جابه‌جایی' : 'Reorder item'}
@@ -59,18 +62,20 @@ function ChecklistItemRow({
           className="flex min-w-0 flex-1 items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!draft.trim()) return;
-            onRename(draft.trim());
-            setEditing(false);
+            if (!draft.trim() || pending) return;
+            void onRename(draft.trim()).then((saved) => {
+              if (saved) setEditing(false);
+            });
           }}
         >
           <TextInput
             aria-label={fa ? 'متن آیتم' : 'Item text'}
+            disabled={pending}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             containerClassName="min-w-0 flex-1"
           />
-          <Button type="submit" size="sm" className="shrink-0 self-center">
+          <Button type="submit" size="sm" className="shrink-0 self-center" disabled={pending}>
             {fa ? 'ذخیره' : 'Save'}
           </Button>
         </form>
@@ -80,6 +85,7 @@ function ChecklistItemRow({
             <Button
               variant="ghost"
               size="sm"
+              disabled={pending}
               onClick={() => {
                 setDraft(item.label);
                 setEditing(true);
@@ -90,6 +96,7 @@ function ChecklistItemRow({
             <Button
               variant="ghost"
               size="icon"
+              disabled={pending}
               aria-label={fa ? 'حذف آیتم' : 'Delete item'}
               onClick={onDelete}
             >
@@ -106,6 +113,7 @@ function SortableItem({
   item,
   index,
   groupId,
+  pending,
   allowToggle,
   locale,
   onToggle,
@@ -115,10 +123,11 @@ function SortableItem({
   item: ChecklistItem;
   index: number;
   groupId: string;
+  pending: boolean;
   allowToggle: boolean;
   locale: 'en' | 'fa';
   onToggle: (completed: boolean) => void;
-  onRename: (label: string) => void;
+  onRename: (label: string) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const { ref, handleRef, isDragSource } = useSortable({
@@ -131,6 +140,7 @@ function SortableItem({
   return (
     <ChecklistItemRow
       item={item}
+      pending={pending}
       allowToggle={allowToggle}
       locale={locale}
       dragRef={ref}
@@ -147,7 +157,9 @@ function ChecklistItemView({
   item,
   index,
   groupId,
+  sortable,
   readOnly,
+  pending,
   allowToggle,
   locale,
   onToggle,
@@ -157,19 +169,22 @@ function ChecklistItemView({
   item: ChecklistItem;
   index: number;
   groupId: string;
-  readOnly?: boolean;
+  sortable: boolean;
+  readOnly: boolean;
+  pending: boolean;
   allowToggle: boolean;
   locale: 'en' | 'fa';
   onToggle: (completed: boolean) => void;
-  onRename: (label: string) => void;
+  onRename: (label: string) => Promise<boolean>;
   onDelete: () => void;
 }) {
   // Disabled dnd-kit sortables become inert buttons and block member toggles.
-  if (readOnly) {
+  if (readOnly || !sortable) {
     return (
       <ChecklistItemRow
         item={item}
-        readOnly
+        readOnly={readOnly}
+        pending={pending}
         allowToggle={allowToggle}
         locale={locale}
         onToggle={onToggle}
@@ -183,6 +198,7 @@ function ChecklistItemView({
       item={item}
       index={index}
       groupId={groupId}
+      pending={pending}
       allowToggle={allowToggle}
       locale={locale}
       onToggle={onToggle}
@@ -197,71 +213,68 @@ export function CardChecklists({
   locale,
   readOnly,
   allowItemToggle,
+  mutationPending,
   onChange,
-  onCreateChecklist,
-  onRenameChecklist,
-  onDeleteChecklist,
-  allowMultiple = true,
+  onAction,
 }: {
   checklists: TaskChecklistGroup[];
   locale: 'en' | 'fa';
-  readOnly?: boolean;
-  /** Members may toggle items while the rest of the card stays read-only. */
-  allowItemToggle?: boolean;
-  onChange: (checklists: TaskChecklistGroup[]) => void;
-  onCreateChecklist?: (title: string) => void | Promise<void>;
-  onRenameChecklist?: (id: string, title: string) => void | Promise<void>;
-  onDeleteChecklist?: (id: string) => void | Promise<void>;
-  /** When false, only the first checklist may exist (demo-only constraint). */
-  allowMultiple?: boolean;
+  readOnly: boolean;
+  allowItemToggle: boolean;
+  mutationPending: boolean;
+  onChange: (checklists: TaskChecklistGroup[]) => void | Promise<void>;
+  onAction?: (action: TaskChecklistAction) => Promise<void>;
 }) {
   const fa = locale === 'fa';
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [titleDrafts, setTitleDrafts] = useState<Record<string, string>>({});
-  const [pending, setPending] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const canToggle = allowItemToggle !== false;
-  const canAdd = !readOnly && !pending && (allowMultiple || checklists.length === 0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const busy = useRef(false);
+  const pending = mutationPending || saving;
+  const canToggle = allowItemToggle && !pending;
 
   function updateGroup(id: string, updater: (group: TaskChecklistGroup) => TaskChecklistGroup) {
-    onChange(checklists.map((group) => (group.id === id ? updater(group) : group)));
+    return onChange(checklists.map((group) => (group.id === id ? updater(group) : group)));
   }
 
-  async function createChecklist() {
-    if (!canAdd) return;
-    const title =
-      checklists.length === 0 ? (fa ? 'چک‌لیست' : 'Checklist') : fa ? 'چک‌لیست جدید' : 'Checklist';
-    setCreateError(null);
-    if (!onCreateChecklist) {
-      onChange([...checklists, { id: crypto.randomUUID(), title, items: [] }]);
-      return;
-    }
-    // Show the new box immediately, then persist. Roll back if the API fails.
-    const previous = checklists;
-    const optimistic = { id: crypto.randomUUID(), title, items: [] as TaskChecklistGroup['items'] };
-    onChange([...previous, optimistic]);
-    setPending(true);
+  async function change(action: TaskChecklistAction, applyLocal: () => void | Promise<void>) {
+    if (pending || busy.current) return false;
+    busy.current = true;
+    setSaving(true);
+    setSaveError(null);
     try {
-      await onCreateChecklist(title);
+      if (onAction) await onAction(action);
+      else await applyLocal();
+      return true;
     } catch (error) {
-      onChange(previous);
-      setCreateError(
+      setSaveError(
         error instanceof Error && error.message
           ? error.message
           : fa
-            ? 'ذخیرهٔ چک‌لیست روی سرور انجام نشد.'
-            : 'Checklist was not saved on the server.',
+            ? 'ذخیرهٔ تغییر چک‌لیست انجام نشد.'
+            : 'Could not save the checklist change.',
       );
+      return false;
     } finally {
-      setPending(false);
+      busy.current = false;
+      setSaving(false);
     }
+  }
+
+  function createChecklist() {
+    const title =
+      checklists.length === 0 ? (fa ? 'چک‌لیست' : 'Checklist') : fa ? 'چک‌لیست جدید' : 'Checklist';
+    void change({ type: 'create', title }, () =>
+      onChange([...checklists, { id: crypto.randomUUID(), title, items: [] }]),
+    );
   }
 
   return (
     <section className="card-details-section" aria-label={fa ? 'چک‌لیست‌ها' : 'Checklists'}>
       <header>
         <h3>{fa ? 'چک‌لیست‌ها' : 'Checklists'}</h3>
-        {canAdd && (
+        {!readOnly && (
           <Button
             variant="outline"
             size="sm"
@@ -273,9 +286,9 @@ export function CardChecklists({
           </Button>
         )}
       </header>
-      {createError ? (
+      {saveError ? (
         <p role="alert" className="mb-2 text-sm text-danger">
-          {createError}
+          {saveError}
         </p>
       ) : null}
       {checklists.length === 0 ? (
@@ -296,27 +309,21 @@ export function CardChecklists({
                       event.preventDefault();
                       const title = titleDrafts[group.id]?.trim();
                       if (!title) return;
-                      void (async () => {
-                        if (onRenameChecklist) {
-                          setPending(true);
-                          try {
-                            await onRenameChecklist(group.id, title);
-                          } finally {
-                            setPending(false);
-                          }
-                        } else {
-                          updateGroup(group.id, (current) => ({ ...current, title }));
-                        }
+                      void change({ type: 'rename', id: Number(group.id), title }, () =>
+                        updateGroup(group.id, (current) => ({ ...current, title })),
+                      ).then((saved) => {
+                        if (!saved) return;
                         setTitleDrafts((current) => {
                           const next = { ...current };
                           delete next[group.id];
                           return next;
                         });
-                      })();
+                      });
                     }}
                   >
                     <TextInput
                       aria-label={fa ? 'عنوان چک‌لیست' : 'Checklist title'}
+                      disabled={pending}
                       value={titleDrafts[group.id] ?? ''}
                       onChange={(event) =>
                         setTitleDrafts((current) => ({
@@ -356,26 +363,9 @@ export function CardChecklists({
                           disabled={pending}
                           aria-label={fa ? 'حذف چک‌لیست' : 'Delete checklist'}
                           onClick={() => {
-                            void (async () => {
-                              const remaining = checklists.filter((item) => item.id !== group.id);
-                              onChange(remaining);
-                              const checklistId = Number(group.id);
-                              if (
-                                !onDeleteChecklist ||
-                                !Number.isSafeInteger(checklistId) ||
-                                checklistId <= 0
-                              ) {
-                                return;
-                              }
-                              setPending(true);
-                              try {
-                                await onDeleteChecklist(group.id);
-                              } catch {
-                                onChange(checklists);
-                              } finally {
-                                setPending(false);
-                              }
-                            })();
+                            void change({ type: 'remove', id: Number(group.id) }, () =>
+                              onChange(checklists.filter((item) => item.id !== group.id)),
+                            );
                           }}
                         >
                           <XIcon />
@@ -396,7 +386,7 @@ export function CardChecklists({
               </p>
               <DragDropProvider
                 onDragEnd={(event) => {
-                  if (readOnly || event.canceled) return;
+                  if (readOnly || pending || onAction || event.canceled) return;
                   const { source, target } = event.operation;
                   if (!isSortable(source) || !isSortable(target)) return;
                   if (String(source.group) !== group.id || source.index === target.index) return;
@@ -414,32 +404,42 @@ export function CardChecklists({
                       item={item}
                       index={index}
                       groupId={group.id}
-                      {...(readOnly !== undefined ? { readOnly } : {})}
+                      readOnly={readOnly}
+                      sortable={!onAction}
+                      pending={pending}
                       allowToggle={canToggle}
                       locale={locale}
                       onToggle={(completed) => {
                         if (!canToggle) return;
-                        updateGroup(group.id, (current) => ({
-                          ...current,
-                          items: current.items.map((entry) =>
-                            entry.id === item.id ? { ...entry, completed } : entry,
-                          ),
-                        }));
+                        void change(
+                          { type: 'update-item', id: Number(item.id), is_completed: completed },
+                          () =>
+                            updateGroup(group.id, (current) => ({
+                              ...current,
+                              items: current.items.map((entry) =>
+                                entry.id === item.id ? { ...entry, completed } : entry,
+                              ),
+                            })),
+                        );
                       }}
                       onRename={(label) =>
-                        updateGroup(group.id, (current) => ({
-                          ...current,
-                          items: current.items.map((entry) =>
-                            entry.id === item.id ? { ...entry, label } : entry,
-                          ),
-                        }))
+                        change({ type: 'update-item', id: Number(item.id), content: label }, () =>
+                          updateGroup(group.id, (current) => ({
+                            ...current,
+                            items: current.items.map((entry) =>
+                              entry.id === item.id ? { ...entry, label } : entry,
+                            ),
+                          })),
+                        )
                       }
-                      onDelete={() =>
-                        updateGroup(group.id, (current) => ({
-                          ...current,
-                          items: current.items.filter((entry) => entry.id !== item.id),
-                        }))
-                      }
+                      onDelete={() => {
+                        void change({ type: 'remove-item', id: Number(item.id) }, () =>
+                          updateGroup(group.id, (current) => ({
+                            ...current,
+                            items: current.items.filter((entry) => entry.id !== item.id),
+                          })),
+                        );
+                      }}
                     />
                   ))}
                 </ul>
@@ -451,14 +451,17 @@ export function CardChecklists({
                     event.preventDefault();
                     const label = drafts[group.id]?.trim();
                     if (!label) return;
-                    updateGroup(group.id, (current) => ({
-                      ...current,
-                      items: [
-                        ...current.items,
-                        { id: crypto.randomUUID(), label, completed: false },
-                      ],
-                    }));
-                    setDrafts((current) => ({ ...current, [group.id]: '' }));
+                    void change({ type: 'add-item', id: Number(group.id), content: label }, () =>
+                      updateGroup(group.id, (current) => ({
+                        ...current,
+                        items: [
+                          ...current.items,
+                          { id: crypto.randomUUID(), label, completed: false },
+                        ],
+                      })),
+                    ).then((saved) => {
+                      if (saved) setDrafts((current) => ({ ...current, [group.id]: '' }));
+                    });
                   }}
                 >
                   <span className="text-sm font-medium text-text">
@@ -467,6 +470,7 @@ export function CardChecklists({
                   <div className="flex min-w-0 items-center gap-2">
                     <TextInput
                       aria-label={fa ? 'آیتم جدید' : 'New item'}
+                      disabled={pending}
                       value={drafts[group.id] ?? ''}
                       onChange={(event) =>
                         setDrafts((current) => ({ ...current, [group.id]: event.target.value }))
@@ -477,7 +481,7 @@ export function CardChecklists({
                       type="submit"
                       size="sm"
                       className="shrink-0 self-center"
-                      disabled={!(drafts[group.id] ?? '').trim()}
+                      disabled={pending || !(drafts[group.id] ?? '').trim()}
                     >
                       {fa ? 'افزودن' : 'Add'}
                     </Button>

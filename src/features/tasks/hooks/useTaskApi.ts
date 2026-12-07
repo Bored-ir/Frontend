@@ -41,7 +41,6 @@ export function useTaskDetails(boardId: number, id: number | null) {
     queryKey: taskKeys.checklists(session.scope, boardId, id ?? 0),
     queryFn: ({ signal }) => taskApi.listChecklists(id ?? 0, signal),
     enabled,
-    placeholderData: (previous) => previous,
     retry: 1,
     meta: { private: true },
   });
@@ -90,21 +89,19 @@ export function useTaskOperations(
   const client = useQueryClient();
   const { scope } = useApiSession();
   const active = () => scope === getSessionSnapshot() && !isAuthenticationRequired();
-  function setChecklists(id: number, update: (list: TaskChecklistDto[]) => TaskChecklistDto[]) {
+  async function setChecklists(
+    id: number,
+    update: (list: TaskChecklistDto[]) => TaskChecklistDto[],
+  ) {
     if (!active()) return;
     const detailKey = taskKeys.detail(scope, boardId, id);
     const listKey = taskKeys.checklists(scope, boardId, id);
+    // A GET that started before the write must not overwrite the confirmed result.
+    await client.cancelQueries({ queryKey: listKey, exact: true });
+    if (!active()) return;
     const detail = client.getQueryData<TaskDetailDto>(detailKey);
     const cached = client.getQueryData<TaskChecklistDto[]>(listKey);
-    const fromDetail = detail ? normalizeTaskChecklists(detail) : [];
-    // Prefer the longer known list so a sparse GET cannot drop groups before create appends.
-    const baseline =
-      cached && cached.length >= fromDetail.length
-        ? cached
-        : fromDetail.length
-          ? fromDetail
-          : (cached ?? []);
-    const next = update(baseline);
+    const next = update(cached ?? (detail ? normalizeTaskChecklists(detail) : []));
     client.setQueryData<TaskDetailDto>(detailKey, (card) =>
       card ? { ...card, checklist: next[0] ?? null, checklists: next } : card,
     );
@@ -151,18 +148,22 @@ export function useTaskOperations(
           const action = operation.action;
           if (action.type === 'create') {
             const checklist = await taskApi.createChecklist(operation.id, action.title);
-            setChecklists(operation.id, (list) => [...list, checklist]);
+            await setChecklists(operation.id, (list) =>
+              list.some((entry) => entry.id === checklist.id) ? list : [...list, checklist],
+            );
           } else if (action.type === 'rename') {
             const checklist = await taskApi.renameChecklist(action.id, action.title);
-            setChecklists(operation.id, (list) =>
+            await setChecklists(operation.id, (list) =>
               list.map((entry) => (entry.id === checklist.id ? checklist : entry)),
             );
           } else if (action.type === 'remove') {
             await taskApi.removeChecklist(action.id);
-            setChecklists(operation.id, (list) => list.filter((entry) => entry.id !== action.id));
+            await setChecklists(operation.id, (list) =>
+              list.filter((entry) => entry.id !== action.id),
+            );
           } else if (action.type === 'add-item') {
             const item = await taskApi.addItem(action.id, { content: action.content });
-            setChecklists(operation.id, (list) =>
+            await setChecklists(operation.id, (list) =>
               list.map((entry) =>
                 entry.id === action.id ? { ...entry, items: [...entry.items, item] } : entry,
               ),
@@ -172,7 +173,7 @@ export function useTaskOperations(
               ...(action.content !== undefined ? { content: action.content } : {}),
               ...(action.is_completed !== undefined ? { is_completed: action.is_completed } : {}),
             });
-            setChecklists(operation.id, (list) =>
+            await setChecklists(operation.id, (list) =>
               list.map((entry) => ({
                 ...entry,
                 items: entry.items.map((row) => (row.id === item.id ? item : row)),
@@ -180,14 +181,13 @@ export function useTaskOperations(
             );
           } else {
             await taskApi.removeItem(action.id);
-            setChecklists(operation.id, (list) =>
+            await setChecklists(operation.id, (list) =>
               list.map((entry) => ({
                 ...entry,
                 items: entry.items.filter((row) => row.id !== action.id),
               })),
             );
           }
-          // Keep checklist cache authoritative — list GET often returns only one group.
           return { type: 'checklists', id: operation.id };
         }
       }
@@ -205,7 +205,6 @@ export function useTaskOperations(
           queryKey: [...taskKeys.board(scope, boardId), change.id],
         });
       }
-      // Checklist mutations already wrote the cache; do not refetch a partial list.
       if (active()) await onChanged(change);
     },
   });

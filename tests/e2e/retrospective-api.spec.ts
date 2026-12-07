@@ -199,10 +199,12 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(lane(page, 'Actions')).toHaveCount(0);
   await expect(lane(page, 'Second list')).toBeVisible();
   if (isMobile)
-    await expect(page.getByRole('button', { name: 'Second list', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(
+      page.getByRole('group', { name: 'Select column' }).getByRole('button', {
+        name: 'Second list',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Retrospective settings' }).click();
   await dialog.getByRole('textbox', { name: 'Sprint number' }).fill('25');

@@ -84,7 +84,8 @@ function AttachmentMediaPreview({
           if (!controller.signal.aborted) setPreviewUrl(file.url);
         } else {
           objectUrl = await fetchAttachmentObjectUrl(file.url, controller.signal);
-          if (!controller.signal.aborted) setPreviewUrl(objectUrl);
+          if (controller.signal.aborted) URL.revokeObjectURL(objectUrl);
+          else setPreviewUrl(objectUrl);
         }
         if (!controller.signal.aborted) setLoading(false);
       } catch {
@@ -181,6 +182,8 @@ export function CardAttachments({
 }) {
   const fa = locale === 'fa';
   const inputRef = useRef<HTMLInputElement>(null);
+  const download = useRef<AbortController | null>(null);
+  useEffect(() => () => download.current?.abort(), []);
   const [active, setActive] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -224,6 +227,31 @@ export function CardAttachments({
       onChange?.(attachments.filter((item) => item.id !== id));
     } catch {
       setError(fa ? 'حذف پیوست ناموفق بود.' : 'Could not delete attachment.');
+    }
+  }
+
+  async function downloadAttachment(file: TaskAttachment) {
+    if (download.current) return;
+    const controller = new AbortController();
+    download.current = controller;
+    setError('');
+    try {
+      const url = await fetchAttachmentObjectUrl(file.url, controller.signal);
+      try {
+        if (controller.signal.aborted) return;
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setError(fa ? 'دانلود پیوست ناموفق بود.' : 'Could not download attachment.');
+      }
+    } finally {
+      download.current = null;
     }
   }
 
@@ -293,7 +321,16 @@ export function CardAttachments({
                 </p>
                 <p className="m-0 text-text-muted">{formatSize(file.size)}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
-                  <a href={file.url} download={file.name} className="text-primary underline">
+                  <a
+                    href={file.url}
+                    download={file.name}
+                    className="text-primary underline"
+                    onClick={(event) => {
+                      if (!attachmentNeedsAuthFetch(file.url)) return;
+                      event.preventDefault();
+                      void downloadAttachment(file);
+                    }}
+                  >
                     {fa ? 'دانلود' : 'Download'}
                   </a>
                   {!readOnly && (

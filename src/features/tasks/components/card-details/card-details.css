@@ -515,6 +515,16 @@
   background: var(--kb-primary-soft);
 }
 
+.card-label-picker-row {
+  display: flex;
+  align-items: center;
+}
+
+.card-picker-list .card-label-picker-action {
+  width: auto;
+  flex-shrink: 0;
+}
+
 .card-color-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

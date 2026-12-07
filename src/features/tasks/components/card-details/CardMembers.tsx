@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '../../../../shared/lib/cn';
 import { OverlayPortal } from '../../../../shared/ui/overlays/OverlayPortal';
 import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPanel';
@@ -13,6 +13,7 @@ export function CardMembers({
   memberIds,
   locale,
   readOnly,
+  mutationPending,
   onChange,
   roster,
 }: {
@@ -20,12 +21,17 @@ export function CardMembers({
   memberIds: string[];
   locale: 'en' | 'fa';
   readOnly?: boolean;
-  onChange: (memberIds: string[]) => void;
+  mutationPending: boolean;
+  onChange: (memberIds: string[]) => void | Promise<void>;
   roster?: TaskAssignmentRoster;
 }) {
   const fa = locale === 'fa';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const busy = useRef(false);
+  const pending = saving || mutationPending;
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -51,9 +57,29 @@ export function CardMembers({
     person.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
-  function toggle(id: string) {
-    if (readOnly) return;
-    onChange(memberIds.includes(id) ? memberIds.filter((item) => item !== id) : [...memberIds, id]);
+  async function toggle(event: MouseEvent<HTMLButtonElement>) {
+    if (readOnly || pending || busy.current) return;
+    const id = event.currentTarget.value;
+    busy.current = true;
+    panelRef.current?.focus({ preventScroll: true });
+    setSaving(true);
+    setError('');
+    try {
+      await onChange(
+        memberIds.includes(id) ? memberIds.filter((item) => item !== id) : [...memberIds, id],
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : fa
+            ? 'ذخیرهٔ اعضا انجام نشد.'
+            : 'Could not save members.',
+      );
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -73,12 +99,15 @@ export function CardMembers({
             <button
               type="button"
               className="card-meta-add"
+              aria-disabled={pending && !open}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
               aria-label={fa ? 'افزودن عضو' : 'Add member'}
               onClick={() => {
+                if (pending && !open) return;
                 setQuery('');
+                setError('');
                 setOpen((value) => {
                   const next = !value;
                   if (
@@ -141,7 +170,9 @@ export function CardMembers({
                             <button
                               type="button"
                               aria-pressed={pressed}
-                              onClick={() => toggle(person.id)}
+                              disabled={pending}
+                              value={person.id}
+                              onClick={toggle}
                             >
                               <Avatar
                                 name={person.name}
@@ -156,6 +187,11 @@ export function CardMembers({
                       })
                     )}
                   </ul>
+                  {error && (
+                    <p role="alert" className="mt-2 text-xs text-danger">
+                      {error}
+                    </p>
+                  )}
                 </div>
               </OverlayPortal>
             ) : null}

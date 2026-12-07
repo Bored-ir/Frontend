@@ -7,10 +7,9 @@ export function cardDetails(page: Page, locale: 'en' | 'fa' = 'en') {
   });
 }
 
-export function closeCardDetails(panel: Locator) {
-  return panel
-    .getByRole('button', { name: /Close card details|بستن جزئیات کارت/ })
-    .click({ force: true });
+export async function closeCardDetails(panel: Locator) {
+  await panel.getByRole('button', { name: /Close card details|بستن جزئیات کارت/ }).click();
+  await expect(panel).toHaveCount(0);
 }
 
 export function boardTask(page: Page, name: string | RegExp) {
@@ -24,7 +23,6 @@ export async function openBoardTask(page: Page, name: string | RegExp) {
   const openDetails = cardDetails(page);
   if (await openDetails.isVisible().catch(() => false)) {
     await closeCardDetails(openDetails);
-    await expect(openDetails).toHaveCount(0);
   }
   // Mobile Ctrl+K leaves search expanded; Escape blurs the field but does not collapse it.
   const searchToggle = page.getByRole('button', { name: /Toggle search|نمایش جست‌وجو/ });

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, type KeyboardEvent, type RefObject } from 'react';
 
+const openPopupBoundaries = new WeakSet<EventTarget>();
+
 export function usePopup(
   open: boolean,
   root: RefObject<HTMLElement | null>,
@@ -17,19 +19,21 @@ export function usePopup(
 
   useEffect(() => {
     if (!open) return;
-    (panel.current?.querySelector<HTMLElement>(initialFocus) ?? panel.current)?.focus();
-    function isInsidePopup(event: Event) {
+    const triggerRoot = root.current;
+    const popupPanel = panel.current;
+    if (!triggerRoot || !popupPanel) return;
+    openPopupBoundaries.add(triggerRoot);
+    openPopupBoundaries.add(popupPanel);
+    (popupPanel.querySelector<HTMLElement>(initialFocus) ?? popupPanel).focus();
+    const outside = (event: Event) => {
       const path = event.composedPath();
-      return (
-        Boolean(root.current && path.includes(root.current)) ||
-        Boolean(panel.current && path.includes(panel.current))
-      );
-    }
-    function outside(event: Event) {
-      if (!isInsidePopup(event)) setOpen(false);
-    }
+      if (!path.includes(triggerRoot) && !path.includes(popupPanel)) setOpen(false);
+    };
     function onEscape(event: globalThis.KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      // Nested portals can live inside a parent popup. Escape belongs to the closest one.
+      const boundary = event.composedPath().find((target) => openPopupBoundaries.has(target));
+      if (boundary !== triggerRoot && boundary !== popupPanel) return;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -40,6 +44,8 @@ export function usePopup(
     // Capture so nested dialog shells do not close on the same Escape.
     document.addEventListener('keydown', onEscape, true);
     return () => {
+      openPopupBoundaries.delete(triggerRoot);
+      openPopupBoundaries.delete(popupPanel);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', onEscape, true);

@@ -80,7 +80,7 @@ export const taskChecklistSchema = z.object({
   items: z.array(checklistItemSchema),
   created_at: timestamp,
 });
-const cardResponseSchema = z.object({
+export const taskDetailSchema = z.object({
   id: taskEntityId,
   board_id: taskEntityId,
   board_list_id: taskEntityId,
@@ -113,7 +113,7 @@ const cardResponseSchema = z.object({
 export function normalizeTaskChecklists(
   card: Pick<z.infer<typeof taskDetailSchema>, 'checklist' | 'checklists'>,
 ): z.infer<typeof taskChecklistSchema>[] {
-  if (card.checklists?.length) return card.checklists;
+  if (card.checklists !== undefined) return card.checklists;
   if (Array.isArray(card.checklist)) return card.checklist;
   if (card.checklist) return [card.checklist];
   return [];
