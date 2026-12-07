@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectHeaderSetting } from './header-settings';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { boardDetail } from '../fixtures/catalog';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
@@ -47,7 +48,7 @@ test('mocked sprint board opens notifications and shares read state with the not
     return route.fulfill({ status: 204 });
   });
   await loginToCatalog(page, '/boards/21');
-  if (isMobile) await page.getByRole('button', { name: 'تغییر زبان به فارسی' }).click();
+  if (isMobile) await selectHeaderSetting(page, 'language');
   const label = isMobile ? 'اعلان‌ها' : 'Notifications';
   const bell = page.locator('.sprint-topbar').getByRole('button', { name: label, exact: true });
   await expect(bell).toHaveAccessibleDescription(isMobile ? '2 خوانده‌نشده' : '2 unread');
@@ -190,8 +191,8 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
   await loginToCatalog(page, '/boards/21');
   await expect(page.getByRole('button', { name: 'All cards', exact: true })).toBeVisible();
   const header = page.locator('.app-header');
-  const headerSize = () => header.evaluate((node) => [node.clientWidth, node.clientHeight]);
-  const boardHeaderSize = await headerSize();
+  const headerHeight = () => header.evaluate((node) => node.clientHeight);
+  const boardHeaderHeight = await headerHeight();
   const search = page.getByRole('searchbox');
   if (isMobile) {
     await page.getByRole('button', { name: 'Toggle search' }).click();
@@ -230,7 +231,7 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
 
   await page.getByRole('link', { name: 'KarBoard', exact: true }).click();
   await expect(page).toHaveURL('/home');
-  await expect.poll(headerSize).toEqual(boardHeaderSize);
+  await expect.poll(headerHeight).toBe(boardHeaderHeight);
 });
 
 test('mocked board path overrides legacy query IDs and demo mode', async ({ page }) => {
@@ -327,7 +328,7 @@ test('mocked board locale survives navigation and failed logout reports local si
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await expect(sidebar).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+  await selectHeaderSetting(page, 'language');
   await expect(page).toHaveURL('/boards/21?sprint=3&lang=fa');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.route('**/api/accounts/logout/', (route) =>

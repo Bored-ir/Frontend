@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { selectHeaderSetting } from './header-settings';
 
 async function openBoard(page: Page, theme = 'dark') {
   await page.goto(`/sprint-board?mode=demo&theme=${theme}`);
@@ -211,8 +212,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBoard(page, 'light');
   for (const theme of ['light', 'dark']) {
-    if (theme === 'dark')
-      await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    if (theme === 'dark') await selectHeaderSetting(page, 'theme');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const cardToHover = page.locator('[data-task-id="101"] .sprint-task-card');
     await cardToHover.hover();
@@ -245,7 +245,7 @@ test('both palettes, selected and hover states, narrow RTL layouts and reduced m
       .toBe(true);
   }
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.getByRole('button', { name: 'تغییر زبان به فارسی' }).click();
+  await selectHeaderSetting(page, 'language');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: /اسپرینت ۰۹/ })).toBeVisible();
   await page.locator('.sprint-mobile-create').click();

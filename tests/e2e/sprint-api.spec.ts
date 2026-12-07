@@ -291,7 +291,13 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
     .locator('div')
     .evaluate((fill) => getComputedStyle(fill).backgroundImage);
   expect(timelineGradient).toMatch(/^linear-gradient/);
-  for (const name of ['Sprint progress', 'Board progress', 'Capacity']) {
+  await expect(page.getByText('Capacity', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('10 / 20', { exact: true })).toHaveCount(0);
+  await expect(summary.getByRole('progressbar')).toHaveCount(3);
+  await expect(
+    page.getByRole('progressbar', { name: 'Capacity', exact: true, includeHidden: true }),
+  ).toHaveCount(0);
+  for (const name of ['Sprint progress', 'Board progress']) {
     await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
       'background-image',
       timelineGradient,

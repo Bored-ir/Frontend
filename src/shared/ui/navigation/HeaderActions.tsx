@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
 import type { HeaderLanguage } from './header-types';
-import { BellIcon, LanguageIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from './HeaderIcons';
+import { LanguageIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from './HeaderIcons';
 import { NotificationPopover } from '../../../features/notification';
 
 type HeaderActionsProps = {
@@ -14,8 +14,11 @@ type HeaderActionsProps = {
   user: { name: string; avatarUrl?: string };
   onThemeToggle: () => void;
   onLanguageToggle: () => void;
+  children?: ReactNode;
+  notifications?: ReactNode;
   showNotifications?: boolean;
-  onProfile?: () => void;
+  showLogout?: boolean;
+  onViewProfile?: () => void;
   onLogout?: () => void;
 };
 
@@ -26,27 +29,34 @@ export function HeaderActions({
   user,
   onThemeToggle,
   onLanguageToggle,
+  onViewProfile,
   onLogout,
+  children,
+  notifications,
   showNotifications = true,
+  showLogout = true,
 }: HeaderActionsProps) {
   const fa = language === 'fa';
-  const legacyNotificationMenu = false;
   const profileItems = useMemo<DropdownItem[]>(
     () => [
       {
         id: 'profile',
         label: fa ? 'مشاهدهٔ پروفایل' : 'View profile',
         icon: <UserIcon className="size-4" />,
-        onSelect: () => navigate('/profile'),
+        onSelect: onViewProfile ?? (() => navigate('/profile')),
       },
-      {
-        id: 'logout',
-        label: fa ? 'خروج از حساب کاربری' : 'Log out',
-        icon: <LogOutIcon className="size-4" />,
-        ...(onLogout ? { onSelect: onLogout } : {}),
-      },
+      ...(showLogout
+        ? [
+            {
+              id: 'logout',
+              label: fa ? 'خروج از حساب کاربری' : 'Log out',
+              icon: <LogOutIcon className="size-4" />,
+              ...(onLogout ? { onSelect: onLogout } : {}),
+            },
+          ]
+        : []),
     ],
-    [fa, onLogout],
+    [fa, onViewProfile, onLogout, showLogout],
   );
   const mobileAccountItems = useMemo<DropdownItem[]>(
     () => [
@@ -68,23 +78,13 @@ export function HeaderActions({
     ],
     [theme, fa, onThemeToggle, onLanguageToggle, profileItems],
   );
-  const notificationItems = useMemo<DropdownItem[]>(
-    () => [
-      {
-        id: 'empty',
-        label: fa ? 'اعلان‌ها بعداً اضافه می‌شوند' : 'Notifications are coming soon',
-        disabled: true,
-      },
-    ],
-    [fa],
-  );
-
   const avatar = (
     <Avatar name={user.name} {...(user.avatarUrl ? { src: user.avatarUrl } : {})} size="md" />
   );
 
   return (
     <div className="header-actions">
+      {children}
       <Button
         className="header-desktop-action"
         variant="ghost"
@@ -105,20 +105,7 @@ export function HeaderActions({
       >
         <LanguageIcon className="size-5" />
       </Button>
-      {showNotifications && <NotificationPopover language={language} />}
-      {/* notification menu replaced by feature popover */}
-      {legacyNotificationMenu && (
-        <DropdownMenu
-          label={fa ? 'اعلان‌ها' : 'Notifications'}
-          items={notificationItems}
-          trigger={
-            <Button variant="ghost" size="icon" surface={surface} className="header-action-button">
-              <BellIcon className="size-5" />
-              <span className="header-notification-dot" aria-hidden="true" />
-            </Button>
-          }
-        />
-      )}
+      {showNotifications && (notifications ?? <NotificationPopover language={language} />)}
       <DropdownMenu
         className="header-desktop-account"
         label={fa ? 'منوی حساب کاربری' : 'Account menu'}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { selectHeaderSetting } from './header-settings';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import {
   testBoard,
@@ -650,7 +651,7 @@ test.describe('mocked kit calendar and time integration', () => {
   }) => {
     await page.clock.install({ time: new Date('2026-11-12T09:00:00+03:30') });
     const state = await setup(page);
-    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await selectHeaderSetting(page, 'theme');
     await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
     const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
     await form.getByLabel('Task summary').fill('Calendar deadline');
@@ -719,7 +720,7 @@ test.describe('mocked kit calendar and time integration', () => {
     page,
   }) => {
     const state = await setup(page);
-    await page.getByRole('button', { name: 'تغییر زبان به فارسی', exact: true }).click();
+    await selectHeaderSetting(page, 'language');
     await page.getByRole('button', { name: 'Server task', exact: true }).click();
     const details = page.getByRole('dialog', { name: 'جزئیات کارت' });
     const trigger = details.getByRole('button', { name: 'ویرایش تاریخ', exact: true });
