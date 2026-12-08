@@ -4,6 +4,8 @@ export const headerVariants = ['minimal', 'layered', 'glass', 'compact', 'contex
 export type HeaderVariant = (typeof headerVariants)[number];
 export type HeaderLanguage = 'en' | 'fa';
 
+export type AccountIdentity = { name: string; avatarSrc?: string | undefined };
+
 export type HeaderProps = {
   variant?: HeaderVariant;
   surface?: 'solid' | 'glass';
@@ -11,8 +13,7 @@ export type HeaderProps = {
   onThemeToggle?: () => void;
   language?: HeaderLanguage;
   onLanguageToggle?: () => void;
-  user?: { name: string; avatarUrl?: string };
-  onProfile?: () => void;
+  user?: AccountIdentity;
   onLogout?: () => void;
   showNotifications?: boolean;
   onSearch?: (query: string) => void;

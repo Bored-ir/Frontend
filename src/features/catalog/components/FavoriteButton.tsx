@@ -46,17 +46,3 @@ export function FavoriteButton({
     </Button>
   );
 }
-export function FavoritesNotice({ language }: { language: Language }) {
-  const favorites = useFavorites();
-  return (
-    <p className="text-xs text-text-muted">
-      {favorites.persistent
-        ? tr(language, 'Saved on this device · Not synced', 'ذخیره در این دستگاه · بدون همگام‌سازی')
-        : tr(
-            language,
-            'Saved for this session only · Not synced',
-            'ذخیره فقط در این نشست · بدون همگام‌سازی',
-          )}
-    </p>
-  );
-}

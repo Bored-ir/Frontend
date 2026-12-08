@@ -3,14 +3,10 @@ import { useRef, useState } from 'react';
 import { OverlayContainer } from '../../../shared/ui/overlays/overlay-context';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Switch } from '../../../shared/ui/primitives/Switch';
-import {
-  ArrowRightIcon,
-  BoardIcon,
-  CheckIcon,
-  SidebarIcon,
-} from '../../../shared/ui/primitives/icons';
+import { ArrowRightIcon, CheckIcon, SidebarIcon } from '../../../shared/ui/primitives/icons';
 import { PreviewCanvas } from './PreviewCanvas';
 import { PreviewSidebar } from './PreviewSidebar';
 import { useSidebarPreview } from './useSidebarPreview';
@@ -36,7 +32,7 @@ export function SidebarPreviewPage() {
         <header className="studio-header">
           <a href="/ui-kit" className="studio-wordmark">
             <span className="studio-brand-mark">
-              <BoardIcon className="size-5" />
+              <KarBoardMark className="size-7" />
             </span>
             KarBoard
             <span className="studio-header__divider" />

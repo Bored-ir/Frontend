@@ -64,14 +64,22 @@ export function SidebarProfile({
       items={profile.items}
       trigger={
         <Button variant="ghost" surface={surface} className="sidebar-profile">
-          <Avatar name={profile.name} className="sidebar-profile__avatar" />
+          <Avatar
+            name={profile.name}
+            {...(profile.avatarSrc ? { src: profile.avatarSrc } : {})}
+            className="sidebar-profile__avatar"
+          />
           {!collapsed && (
             <>
               <span className="sidebar-profile__copy">
-                <span className="sidebar-profile__name">
+                <span className="sidebar-profile__name" title={profile.name}>
                   <bdi>{profile.name}</bdi>
                 </span>
-                <span className="sidebar-profile__description">{profile.description}</span>
+                {profile.description && (
+                  <span className="sidebar-profile__description" title={profile.description}>
+                    <bdi>{profile.description}</bdi>
+                  </span>
+                )}
               </span>
               <MoreIcon className="size-4 shrink-0 text-text-muted" />
             </>

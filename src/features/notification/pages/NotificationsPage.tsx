@@ -29,17 +29,8 @@ export function NotificationsPage({ language }: { language: Language }) {
   }, [items, language]);
   return (
     <section className="mx-auto w-full max-w-5xl px-1 py-2 sm:px-2">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{tr(language, 'Notifications', 'اعلان‌ها')}</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            {tr(
-              language,
-              'Stay up to date with your boards and tasks.',
-              'از وضعیت بردها و کارت‌های خود باخبر بمانید.',
-            )}
-          </p>
-        </div>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{tr(language, 'Notifications', 'اعلان‌ها')}</h1>
         <Badge tone="primary">
           {data.unread} {tr(language, 'unread', 'خوانده‌نشده')}
         </Badge>

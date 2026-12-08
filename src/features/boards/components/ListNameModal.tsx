@@ -33,11 +33,6 @@ export function ListNameModal({
       onClose={() => {
         if (!submitting.current) onClose();
       }}
-      description={
-        locale === 'fa'
-          ? 'فهرست‌ها کارهای این اسپرینت را مرتب می‌کنند.'
-          : 'Give the next stage of your work a name.'
-      }
       footer={
         <>
           <Button disabled={pending} variant="ghost" onClick={onClose}>

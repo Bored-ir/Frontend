@@ -136,7 +136,6 @@
   min-block-size: 2.75rem;
 }
 .sprint-navigation-drawer .sidebar-link__label,
-.sprint-navigation-drawer .sidebar-profile__name,
 .sprint-navigation-drawer .sidebar-workspace__name {
   font-size: var(--board-text-base, 1rem);
 }

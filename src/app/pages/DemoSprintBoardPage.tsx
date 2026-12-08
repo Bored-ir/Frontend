@@ -15,6 +15,8 @@ import {
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
 
+const demoAccount = { name: 'Aria Chen', description: 'Staff Engineer · Sample' };
+
 export function DemoSprintBoardPage({
   location,
   locale,
@@ -37,6 +39,10 @@ export function DemoSprintBoardPage({
   const boardHref = `${pathname}?${searchParams}`;
   searchParams.set('view', 'logs');
   const chrome: SprintWorkspaceChrome = {
+    account: {
+      ...demoAccount,
+      description: tr(locale, demoAccount.description, 'مهندس ارشد · نمونه'),
+    },
     apiMode: false,
     locale,
     navigation: {
@@ -69,9 +75,9 @@ export function DemoSprintBoardPage({
         size="small"
       >
         <div className="flex items-center gap-3">
-          <Avatar name="Aria Chen" />
+          <Avatar name={demoAccount.name} />
           <div>
-            <strong>Aria Chen</strong>
+            <strong>{demoAccount.name}</strong>
             <p className="text-sm text-text-muted">Staff Engineer · Acme Core Engine</p>
           </div>
         </div>

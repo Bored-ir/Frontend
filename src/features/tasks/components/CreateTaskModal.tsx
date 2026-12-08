@@ -135,20 +135,17 @@ function TaskFormDialog({
     setErrors({});
     onClose();
   }
+  const description = example
+    ? 'Synthetic gallery data only.'
+    : sprintNumber !== undefined
+      ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')}${activeSprint ? (fa ? ' · چرخهٔ فعال' : ' · Active cycle') : ''}`
+      : undefined;
   return (
     <Modal
       open={open}
       onClose={close}
       title={title}
-      description={
-        example
-          ? 'Synthetic gallery data only.'
-          : sprintNumber !== undefined
-            ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')}${activeSprint ? (fa ? ' · چرخهٔ فعال' : ' · Active cycle') : ''}`
-            : fa
-              ? 'اطلاعات وظیفه'
-              : 'Task details'
-      }
+      {...(description ? { description } : {})}
       classNames={example ? {} : { header: 'task-create-header', body: 'task-create-body' }}
       surface={surface}
       {...(!example ? { className: 'task-create-dialog' } : {})}

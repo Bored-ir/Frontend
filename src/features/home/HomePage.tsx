@@ -5,7 +5,7 @@ import { RecentBoards, RecentWorkspaces, ShortcutSection } from './components/Ho
 import { homeCopy } from './lib/home-copy';
 import { getGreetingPeriod } from './lib/get-greeting-period';
 import type { HomeAction } from './types/home';
-import { useDashboard, useWorkspaces, CatalogState, FavoritesNotice } from '../catalog/catalog';
+import { useDashboard, useWorkspaces, CatalogState } from '../catalog/catalog';
 import { useFavorites } from '../favorites/favorites';
 import { useProfile } from '../profile/profile';
 import { useRecents } from './api/home-api';
@@ -52,14 +52,11 @@ export function HomePage({ onAction, onCreateWorkspace, language }: HomePageProp
   }));
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-[32px]">
-            {copy.greetings[getGreetingPeriod(now)]}
-            {profile.data ? `, ${profile.data.display_name || profile.data.user_display_name}` : ''}
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">{copy.subtitle}</p>
-        </div>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-[32px]">
+          {copy.greetings[getGreetingPeriod(now)]}
+          {profile.data ? `, ${profile.data.display_name || profile.data.user_display_name}` : ''}
+        </h1>
         <div
           aria-label={date}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-glass-border bg-glass px-2.5 py-1 text-[13px] text-text shadow-glass backdrop-blur-glass"
@@ -87,9 +84,6 @@ export function HomePage({ onAction, onCreateWorkspace, language }: HomePageProp
           language={language}
         />
       )}
-      <div className="mt-3">
-        <FavoritesNotice language={language} />
-      </div>
       <CatalogState
         language={language}
         pending={recents.isPending}
