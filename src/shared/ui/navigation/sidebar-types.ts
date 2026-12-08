@@ -35,6 +35,7 @@ export type FloatingSidebarProps = {
     description: string;
     menuLabel: string;
     items: DropdownItem[];
+    avatarUrl?: string;
     menuEnabled?: boolean;
   };
   context?: {

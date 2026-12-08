@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { getApiBaseUrl } from '../../config/env';
 import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../../config/theme';
 import { cn } from '../../lib/cn';
 import { useProfileFile } from '../../../features/profile/profile';
@@ -33,8 +32,7 @@ export function Header({
   const resolvedTheme = theme ?? localTheme;
   const resolvedLanguage = language ?? localLanguage;
   const resolvedSurface = surface ?? (variant === 'glass' ? 'glass' : 'solid');
-  const avatarEndpoint = `${getApiBaseUrl() || window.location.origin}/api/accounts/profile/avatar/file/`;
-  const avatarFile = useProfileFile(avatarEndpoint);
+  const avatarFile = useProfileFile(user.avatarUrl);
   const displayUser = {
     ...user,
     ...(avatarFile.fileUrl ? { avatarUrl: avatarFile.fileUrl } : {}),

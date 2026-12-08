@@ -1,6 +1,4 @@
 import type { UiSurface } from '../glass';
-import { getApiBaseUrl } from '../../config/env';
-import { useProfileFile } from '../../../features/profile/profile';
 import { DropdownMenu } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
@@ -58,14 +56,11 @@ export function SidebarProfile({
   collapsed: boolean;
   surface?: UiSurface;
 }) {
-  const avatarFile = useProfileFile(
-    `${getApiBaseUrl() || window.location.origin}/api/accounts/profile/avatar/file/`,
-  );
   const profileContent = (
     <>
       <Avatar
         name={profile.name}
-        {...(avatarFile.fileUrl ? { src: avatarFile.fileUrl } : {})}
+        {...(profile.avatarUrl ? { src: profile.avatarUrl } : {})}
         className="sidebar-profile__avatar"
       />
       {!collapsed && (
@@ -98,17 +93,15 @@ export function SidebarProfile({
       </Button>
     );
 
-  return (
-    profile.menuEnabled === false ? (
-      trigger
-    ) : (
-      <DropdownMenu
-        label={profile.menuLabel}
-        className="sidebar-profile-menu"
-        align="start"
-        items={profile.items}
-        trigger={trigger}
-      />
-    )
+  return profile.menuEnabled === false ? (
+    trigger
+  ) : (
+    <DropdownMenu
+      label={profile.menuLabel}
+      className="sidebar-profile-menu"
+      align="start"
+      items={profile.items}
+      trigger={trigger}
+    />
   );
 }

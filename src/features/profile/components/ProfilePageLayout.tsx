@@ -10,6 +10,7 @@ import {
 import { Header } from '../../../shared/ui/navigation/Header';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
+import { useProfileFile } from '../profile';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SidebarIcon } from '../../../shared/ui/primitives/icons';
@@ -53,6 +54,7 @@ type ProfilePageLayoutProps = {
 export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayoutProps) {
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const sidebarAvatar = useProfileFile(sidebarProfile.avatarUrl);
   const [language, setLanguage] = useState<ProfileLanguage>(() =>
     typeof window !== 'undefined' && window.localStorage.getItem('tak-ray-language') === 'fa'
       ? 'fa'
@@ -88,6 +90,7 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
         description: t('Personal account'),
         menuLabel: t('Account menu'),
         items: [],
+        ...(sidebarAvatar.fileUrl ? { avatarUrl: sidebarAvatar.fileUrl } : {}),
         menuEnabled: false,
       }}
       labels={{
