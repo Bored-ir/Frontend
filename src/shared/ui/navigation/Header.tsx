@@ -20,7 +20,7 @@ export function Header({
   onThemeToggle,
   language,
   onLanguageToggle,
-  user = { name: 'Sarah Chen' },
+  user,
   onLogout,
   onSearch,
   showNotifications = true,
@@ -72,7 +72,7 @@ export function Header({
         language={resolvedLanguage}
         theme={resolvedTheme}
         surface={resolvedSurface}
-        user={user}
+        user={user ?? { name: resolvedLanguage === 'fa' ? 'حساب کاربری' : 'Account' }}
         showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
         onLanguageToggle={toggleLanguage}

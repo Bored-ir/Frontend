@@ -410,9 +410,9 @@ test('logout and another login discard a pending report write and the former dra
         .click();
     await page
       .locator('.sprint-sidebar')
-      .getByRole('button', { name: 'Account menu', exact: true })
+      .getByRole('button', { name: 'Profile menu', exact: true })
       .click();
-    await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=/);
     await expect.poll(() => catalog.requests.includes('/api/accounts/logout/')).toBe(true);
     const nextAccount = await installCatalogMocks(page, 700);

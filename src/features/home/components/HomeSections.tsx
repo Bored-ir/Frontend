@@ -26,21 +26,18 @@ export function ShortcutSection({
     <section aria-label={copy.shortcuts} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Shortcut
         title={copy.allWorkspaces}
-        description={copy.browseWorkspaces}
         count={`${workspaceCount} ${copy.workspaces}`}
         icon="folder"
         onClick={() => onAction({ type: 'workspaces' })}
       />
       <Shortcut
         title={copy.myBoards}
-        description={copy.browseBoards}
         count={`${boardCount} ${copy.boards}`}
         icon="board"
         onClick={() => onAction({ type: 'boards' })}
       />
       <Shortcut
         title={copy.starredBoards}
-        description={copy.browseStarred}
         count={`${starredCount} ${copy.starred}`}
         icon="star"
         onClick={() => onAction({ type: 'starred-boards' })}
@@ -48,19 +45,14 @@ export function ShortcutSection({
       <button
         type="button"
         onClick={onCreateWorkspace}
-        className="group flex min-h-[118px] flex-col items-start justify-between rounded-lg border border-glass-border bg-glass p-3 text-start shadow-glass backdrop-blur-glass transition-colors hover:bg-glass-strong focus-visible:outline-none focus-visible:shadow-focus"
+        className="group flex min-h-22 flex-col items-start justify-between gap-2 rounded-lg border border-glass-border bg-glass p-3 text-start shadow-glass backdrop-blur-glass transition-colors hover:bg-glass-strong focus-visible:outline-none focus-visible:shadow-focus"
       >
         <span className="inline-flex size-7 items-center justify-center rounded-md bg-primary text-on-primary">
           <HomeGlyph code="folder" className="size-4 text-on-primary" />
         </span>
-        <span>
-          <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
-            {copy.createWorkspace}
-            <ArrowRightIcon className="size-3.5" />
-          </span>
-          <span className="mt-1 block text-xs text-text-muted">
-            {copy.createWorkspaceDescription}
-          </span>
+        <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
+          {copy.createWorkspace}
+          <ArrowRightIcon className="size-3.5" />
         </span>
       </button>
     </section>
@@ -83,7 +75,6 @@ export function RecentWorkspaces({
       <SectionHeading
         id="recent-workspaces-heading"
         title={copy.recentWorkspaces}
-        subtitle={copy.recentWorkspacesSubtitle}
         action={copy.viewAll}
         onAction={() => onAction({ type: 'workspaces' })}
       />
@@ -144,7 +135,6 @@ export function RecentBoards({
       <SectionHeading
         id="recent-boards-heading"
         title={copy.recentlyViewedBoards}
-        subtitle={copy.recentlyViewedBoardsSubtitle}
         action={copy.viewAllBoards}
         onAction={() => onAction({ type: 'boards' })}
       />
@@ -191,13 +181,11 @@ export function RecentBoards({
 }
 function Shortcut({
   title,
-  description,
   count,
   icon,
   onClick,
 }: {
   title: string;
-  description: string;
   count: string;
   icon: string;
   onClick: () => void;
@@ -206,7 +194,7 @@ function Shortcut({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[118px] flex-col items-start justify-between rounded-lg border border-glass-border bg-glass p-3 text-start shadow-glass backdrop-blur-glass transition-colors hover:bg-glass-strong focus-visible:outline-none focus-visible:shadow-focus"
+      className="flex min-h-22 flex-col items-start justify-between gap-2 rounded-lg border border-glass-border bg-glass p-3 text-start shadow-glass backdrop-blur-glass transition-colors hover:bg-glass-strong focus-visible:outline-none focus-visible:shadow-focus"
     >
       <span className="flex w-full items-start justify-between gap-2">
         <HomeIcon
@@ -215,34 +203,26 @@ function Shortcut({
         />
         <Badge className="h-auto min-h-5 max-w-full rounded-full px-2 text-[11px]">{count}</Badge>
       </span>
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-1 block text-xs text-text-muted">{description}</span>
-      </span>
+      <span className="text-sm font-semibold">{title}</span>
     </button>
   );
 }
 function SectionHeading({
   id,
   title,
-  subtitle,
   action,
   onAction,
 }: {
   id: string;
   title: string;
-  subtitle: string;
   action: string;
   onAction: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 id={id} className="text-lg font-semibold leading-tight">
-          {title}
-        </h2>
-        <p className="mt-0.5 text-xs text-text-muted">{subtitle}</p>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 id={id} className="text-lg font-semibold leading-tight">
+        {title}
+      </h2>
       <button
         type="button"
         onClick={onAction}

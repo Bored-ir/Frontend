@@ -288,17 +288,19 @@ test('mocked board workspace navigation, profile and logout reuse the app sessio
   await openNavigation();
   await page
     .locator('.sprint-sidebar')
-    .getByRole('button', { name: 'Account menu', exact: true })
+    .getByRole('button', { name: 'Profile menu', exact: true })
     .click();
   await page.getByRole('menuitem', { name: 'View profile', exact: true }).click();
   const profile = page.getByRole('dialog', { name: 'Your profile', exact: true });
   await expect(profile).toContainText('Test Member');
   await page.keyboard.press('Escape');
+  await expect(profile).toBeHidden();
+  await openNavigation();
   await page
     .locator('.sprint-sidebar')
-    .getByRole('button', { name: 'Account menu', exact: true })
+    .getByRole('button', { name: 'Profile menu', exact: true })
     .click();
-  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL('/login?returnTo=%2Fboards%2F21%3Flang%3Den%26sprint%3D3');
   expect(state.requests).toContain('/api/accounts/logout/');
   await page.goBack();
@@ -342,7 +344,7 @@ test('mocked board locale survives navigation and failed logout reports local si
   await expect.poll(() => edgeOffset('right')).toBeLessThan(1);
   await page
     .locator('.sprint-sidebar')
-    .getByRole('button', { name: 'منوی حساب کاربری', exact: true })
+    .getByRole('button', { name: 'منوی پروفایل', exact: true })
     .click();
   await page.getByRole('menuitem', { name: 'خروج', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Server logout could not be confirmed');

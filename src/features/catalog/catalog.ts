@@ -7,4 +7,3 @@ export {
 } from './hooks/useCatalog';
 export type { Workspace } from './api/catalog-api';
 export { CatalogState } from './components/CatalogState';
-export { FavoritesNotice } from './components/FavoriteButton';

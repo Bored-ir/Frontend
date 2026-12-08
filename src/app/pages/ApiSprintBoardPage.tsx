@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useProfile } from '../../features/profile/profile';
+import { useProfileIdentity } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
 import {
@@ -100,7 +100,7 @@ function ApiBoard({
     navigate(current.pathname + current.search + current.hash);
   }
 
-  const profile = useProfile();
+  const identity = useProfileIdentity(locale);
   const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutBusy = useRef(false);
@@ -153,11 +153,7 @@ function ApiBoard({
   }
   const chrome: SprintWorkspaceChrome = {
     account: {
-      name:
-        profile.data?.display_name ||
-        profile.data?.user_display_name ||
-        tr(locale, 'Account', 'حساب کاربری'),
-      description: profile.data?.bio || tr(locale, 'Account', 'حساب کاربری'),
+      ...identity,
       onLogout: () => {
         void signOut();
       },
@@ -204,11 +200,7 @@ function ApiBoard({
               boardId={boardId}
               boardHref={sprintWorkspaceHref(boardId, 'board', search)}
               ownerId={board.owner}
-              ownerName={
-                profile.data?.display_name ||
-                profile.data?.user_display_name ||
-                tr(locale, 'Board owner', 'مالک برد')
-              }
+              ownerName={identity.displayName || tr(locale, 'Board owner', 'مالک برد')}
               sprint={sprintNumber}
               calendar={sprintCalendar(
                 status.isSuccess && status.data.sprint_number === sprintNumber
@@ -236,7 +228,12 @@ function ApiBoard({
             ))}
         </SprintWorkspaceLayout>
       )}
-      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={locale} />
+      <ProfileDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        language={locale}
+        identity={identity}
+      />
     </>
   );
 }

@@ -11,7 +11,6 @@ import { useWorkspace, useWorkspaceBoards } from './hooks/useCatalog';
 import { useWorkspaceMetrics } from './hooks/useWorkspaceMetrics';
 import { CatalogState, EmptyState } from './components/CatalogState';
 import { BoardEntry } from './components/BoardEntry';
-import { FavoritesNotice } from './components/FavoriteButton';
 export function WorkspacePage({
   id,
   language,
@@ -143,13 +142,10 @@ function WorkspaceContent({
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-base font-semibold">
-              {copy('Boards in this workspace', 'بردهای این فضای کاری')}{' '}
-              <span className="text-xs text-text-muted">({boards.length})</span>
-            </h2>
-            <FavoritesNotice language={language} />
-          </div>
+          <h2 className="mb-3 text-base font-semibold">
+            {copy('Boards in this workspace', 'بردهای این فضای کاری')}{' '}
+            <span className="text-xs text-text-muted">({boards.length})</span>
+          </h2>
           {boards.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {boards.map((board, index) => (

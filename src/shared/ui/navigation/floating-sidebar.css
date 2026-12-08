@@ -40,6 +40,8 @@
   inline-size: 2rem;
   block-size: 2rem;
   flex-shrink: 0;
+}
+.sidebar-brand__mark:has(> svg) {
   border-radius: var(--radius-control);
   background: var(--kb-secondary);
   color: var(--kb-bg);

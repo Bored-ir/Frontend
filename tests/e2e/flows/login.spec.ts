@@ -80,9 +80,9 @@ test('mocked cookie restores a protected board on reload and logout clears that 
       .click();
   await page
     .locator('.sprint-sidebar')
-    .getByRole('button', { name: 'Account menu', exact: true })
+    .getByRole('button', { name: 'Profile menu', exact: true })
     .click();
-  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL(loginUrl);
   expect((await page.context().cookies()).some((cookie) => cookie.name === 'refresh')).toBe(false);
 

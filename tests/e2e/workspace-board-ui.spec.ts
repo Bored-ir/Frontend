@@ -272,11 +272,11 @@ test('mocked Board account retains profile and sign-out while production UI kit 
   }
   await page
     .locator('.sprint-sidebar')
-    .getByRole('button', { name: 'Account menu', exact: true })
+    .getByRole('button', { name: 'Profile menu', exact: true })
     .click();
-  const menu = page.getByRole('menu', { name: 'Account menu', exact: true });
-  await expect(menu.getByRole('menuitem')).toHaveText(['View profile', 'Sign out']);
-  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeEnabled();
+  const menu = page.getByRole('menu', { name: 'Profile menu', exact: true });
+  await expect(menu.getByRole('menuitem')).toHaveText(['View profile', 'Log out']);
+  await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeEnabled();
   await menu.getByRole('menuitem', { name: 'View profile' }).click();
   await expect(page.getByRole('dialog', { name: 'Your profile', exact: true })).toBeVisible();
 
@@ -285,5 +285,75 @@ test('mocked Board account retains profile and sign-out while production UI kit 
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     await expect(page.getByRole('link', { name: '/login', exact: true })).toBeVisible();
     await expect(page.locator('a[href^="/ui-kit"]')).toHaveCount(0);
+  }
+});
+
+test('mocked catalog and creation dialogs omit redundant English and Persian copy', async ({
+  page,
+}) => {
+  await installCatalogMocks(page);
+  await loginToCatalog(page, '/workspaces');
+  for (const fa of [false, true]) {
+    if (fa) await selectHeaderSetting(page, 'language');
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('heading', { name: fa ? 'فضاهای کاری' : 'Workspaces' }),
+    ).toBeVisible();
+    await expect(
+      main.getByText(
+        fa
+          ? 'پروژه‌ها را سازمان‌دهی کنید و فضای کاری خود را بیابید.'
+          : 'Organize your projects. Find a workspace and keep things moving.',
+      ),
+    ).toHaveCount(0);
+    const create = fa ? 'ایجاد فضای کاری' : 'Create Workspace';
+    await main.getByRole('button', { name: create }).click();
+    const workspace = page.getByRole('dialog');
+    await expect(workspace.getByLabel(fa ? 'نام فضای کاری' : 'Workspace Name')).toBeVisible();
+    await expect(
+      workspace.getByText(
+        fa ? 'بوردهایتان را در یک جا جمع کنید.' : 'Bring your boards together in one place.',
+      ),
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(workspace).toBeHidden();
+
+    for (const [route, title, removed] of [
+      [
+        '/boards',
+        fa ? 'بردهای من' : 'My Boards',
+        fa
+          ? 'همهٔ بردهای در دسترس، به تفکیک فضای کاری.'
+          : 'Every board you can access, organized by workspace.',
+      ],
+      [
+        '/boards/starred',
+        fa ? 'بردهای ستاره‌دار' : 'Starred Boards',
+        fa ? 'بردهای محبوب شما در دسترس‌اند.' : 'Your favorite boards, one click away.',
+      ],
+      ['/workspaces/10', 'University Projects', ''],
+      [
+        '/notifications',
+        fa ? 'اعلان‌ها' : 'Notifications',
+        fa
+          ? 'از وضعیت بردها و کارت‌های خود باخبر بمانید.'
+          : 'Stay up to date with your boards and tasks.',
+      ],
+    ] as const) {
+      await page.evaluate((to) => {
+        history.pushState({}, '', to);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, route);
+      await expect(main.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      if (removed) await expect(main.getByText(removed, { exact: true })).toHaveCount(0);
+      const notice = fa
+        ? /ذخیره (در این دستگاه|فقط در این نشست) · بدون همگام‌سازی/
+        : /Saved (on this device|for this session only) · Not synced/;
+      await expect(main.getByText(notice)).toHaveCount(0);
+    }
+    await page.evaluate(() => {
+      history.pushState({}, '', '/workspaces');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
   }
 });
