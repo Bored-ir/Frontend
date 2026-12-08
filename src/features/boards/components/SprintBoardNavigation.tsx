@@ -7,8 +7,11 @@ import {
   sprintPages,
   type SprintPage,
 } from '../../../shared/hooks/usePathname';
+import { createSidebarAccount } from '../../../shared/ui/navigation/sidebar-account';
+import type { SidebarAccount } from '../../../shared/ui/navigation/sidebar-types';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
 import { Button } from '../../../shared/ui/primitives/Button';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { TextInput } from '../../../shared/ui/primitives/Input';
 import type { DropdownItem } from '../../../shared/ui/overlays/DropdownMenu';
 import { tr } from '../../../shared/config/locale';
@@ -22,7 +25,7 @@ import {
   XIcon,
 } from '../../../shared/ui/primitives/icons';
 import { boardCopy, sprintPageLabels } from '../lib/board-copy';
-import type { BoardLocale, BoardAccount } from '../types/board-types';
+import type { BoardLocale } from '../types/board-types';
 
 export type SprintNavigation = {
   activePage: SprintPage;
@@ -57,7 +60,7 @@ export function SprintBoardNavigation({
 }: {
   open: boolean;
   apiMode?: boolean;
-  account?: BoardAccount | undefined;
+  account: SidebarAccount;
   locale: BoardLocale;
   sprint: SprintSidebarSelection;
   presentation: 'inline' | 'drawer';
@@ -123,7 +126,7 @@ export function SprintBoardNavigation({
       className="app-sidebar sprint-sidebar"
       variant="glass"
       collapsed={presentation === 'inline' && !open}
-      brand={{ name: 'KarBoard', icon: <BoardIcon />, href: '/home' }}
+      brand={{ name: 'KarBoard', icon: <KarBoardMark />, href: '/home' }}
       activeId={navigation.activePage}
       groups={[
         {
@@ -153,22 +156,10 @@ export function SprintBoardNavigation({
         icon: <BoardIcon />,
         items: sprintItems,
       }}
-      profile={{
-        name: account?.name ?? 'Aria Chen',
-        description:
-          account?.description ??
-          (locale === 'fa' ? 'مهندس ارشد · نمونه' : 'Staff Engineer · Sample'),
-        menuLabel: locale === 'fa' ? 'منوی حساب کاربری' : 'Account menu',
-        items: [
-          { id: 'profile', label: copy.profile, onSelect: onProfile },
-          {
-            id: 'logout',
-            label: locale === 'fa' ? 'خروج' : 'Sign out',
-            disabled: !account || account.loggingOut,
-            ...(account ? { onSelect: account.onLogout } : {}),
-          },
-        ],
-      }}
+      profile={createSidebarAccount(locale, account, () => {
+        if (apiMode && presentation === 'drawer') onClose();
+        onProfile();
+      })}
       labels={{
         navigation: copy.workspace,
         expand: copy.openNavigation,

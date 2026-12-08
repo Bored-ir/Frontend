@@ -5,11 +5,13 @@ import {
   isAuthenticationRequired,
 } from '../../../shared/api/session';
 import { taskApi } from '../api/task-api';
+import { normalizeTaskChecklists } from '../api/task-schemas';
 import type {
   CreateTaskDto,
   UpdateTaskDto,
   TaskDetailDto,
   TaskCommentDto,
+  TaskChecklistDto,
 } from '../api/task-schemas';
 import type { TaskChecklistAction } from '../types/task-types';
 
@@ -17,6 +19,8 @@ export const taskKeys = {
   board: (scope: string, boardId: number) => ['private', scope, 'tasks', boardId] as const,
   detail: (scope: string, boardId: number, id: number) =>
     [...taskKeys.board(scope, boardId), id, 'detail'] as const,
+  checklists: (scope: string, boardId: number, id: number) =>
+    [...taskKeys.board(scope, boardId), id, 'checklists'] as const,
   comments: (scope: string, boardId: number, id: number) =>
     [...taskKeys.board(scope, boardId), id, 'comments'] as const,
   attachments: (scope: string, boardId: number, id: number) =>
@@ -33,6 +37,13 @@ export function useTaskDetails(boardId: number, id: number | null) {
     enabled,
     meta: { private: true },
   });
+  const checklists = useQuery({
+    queryKey: taskKeys.checklists(session.scope, boardId, id ?? 0),
+    queryFn: ({ signal }) => taskApi.listChecklists(id ?? 0, signal),
+    enabled,
+    retry: 1,
+    meta: { private: true },
+  });
   const comments = useQuery({
     queryKey: taskKeys.comments(session.scope, boardId, id ?? 0),
     queryFn: ({ signal }) => taskApi.comments(id ?? 0, signal),
@@ -45,7 +56,7 @@ export function useTaskDetails(boardId: number, id: number | null) {
     enabled,
     meta: { private: true },
   });
-  return { detail, comments, attachments };
+  return { detail, checklists, comments, attachments };
 }
 export function useTaskLabels(boardId: number) {
   const session = useApiSession();
@@ -67,7 +78,8 @@ type Operation =
 export type TaskChange =
   | { type: 'saved'; card: TaskDetailDto }
   | { type: 'deleted'; id: number }
-  | { type: 'resources'; id: number };
+  | { type: 'resources'; id: number }
+  | { type: 'checklists'; id: number };
 
 /** Confirmed writes only. Every write is serialized by the board controller, without automatic retry. */
 export function useTaskOperations(
@@ -77,11 +89,23 @@ export function useTaskOperations(
   const client = useQueryClient();
   const { scope } = useApiSession();
   const active = () => scope === getSessionSnapshot() && !isAuthenticationRequired();
-  function setChecklist(id: number, update: (card: TaskDetailDto) => TaskDetailDto) {
-    if (active())
-      client.setQueryData<TaskDetailDto>(taskKeys.detail(scope, boardId, id), (card) =>
-        card ? update(card) : card,
-      );
+  async function setChecklists(
+    id: number,
+    update: (list: TaskChecklistDto[]) => TaskChecklistDto[],
+  ) {
+    if (!active()) return;
+    const detailKey = taskKeys.detail(scope, boardId, id);
+    const listKey = taskKeys.checklists(scope, boardId, id);
+    // A GET that started before the write must not overwrite the confirmed result.
+    await client.cancelQueries({ queryKey: listKey, exact: true });
+    if (!active()) return;
+    const detail = client.getQueryData<TaskDetailDto>(detailKey);
+    const cached = client.getQueryData<TaskChecklistDto[]>(listKey);
+    const next = update(cached ?? (detail ? normalizeTaskChecklists(detail) : []));
+    client.setQueryData<TaskDetailDto>(detailKey, (card) =>
+      card ? { ...card, checklist: next[0] ?? null, checklists: next } : card,
+    );
+    client.setQueryData<TaskChecklistDto[]>(listKey, next);
   }
   function setComments(id: number, update: (comments: TaskCommentDto[]) => TaskCommentDto[]) {
     if (active())
@@ -122,52 +146,49 @@ export function useTaskOperations(
           break;
         case 'checklist': {
           const action = operation.action;
-          if (action.type === 'create' || action.type === 'rename') {
-            const checklist =
-              action.type === 'create'
-                ? await taskApi.createChecklist(operation.id, action.title)
-                : await taskApi.renameChecklist(action.id, action.title);
-            setChecklist(operation.id, (card) => ({ ...card, checklist }));
+          if (action.type === 'create') {
+            const checklist = await taskApi.createChecklist(operation.id, action.title);
+            await setChecklists(operation.id, (list) =>
+              list.some((entry) => entry.id === checklist.id) ? list : [...list, checklist],
+            );
+          } else if (action.type === 'rename') {
+            const checklist = await taskApi.renameChecklist(action.id, action.title);
+            await setChecklists(operation.id, (list) =>
+              list.map((entry) => (entry.id === checklist.id ? checklist : entry)),
+            );
           } else if (action.type === 'remove') {
             await taskApi.removeChecklist(action.id);
-            setChecklist(operation.id, (card) => ({ ...card, checklist: null }));
+            await setChecklists(operation.id, (list) =>
+              list.filter((entry) => entry.id !== action.id),
+            );
           } else if (action.type === 'add-item') {
             const item = await taskApi.addItem(action.id, { content: action.content });
-            setChecklist(operation.id, (card) => ({
-              ...card,
-              checklist: card.checklist
-                ? { ...card.checklist, items: [...card.checklist.items, item] }
-                : null,
-            }));
+            await setChecklists(operation.id, (list) =>
+              list.map((entry) =>
+                entry.id === action.id ? { ...entry, items: [...entry.items, item] } : entry,
+              ),
+            );
           } else if (action.type === 'update-item') {
             const item = await taskApi.updateItem(action.id, {
               ...(action.content !== undefined ? { content: action.content } : {}),
               ...(action.is_completed !== undefined ? { is_completed: action.is_completed } : {}),
             });
-            setChecklist(operation.id, (card) => ({
-              ...card,
-              checklist: card.checklist
-                ? {
-                    ...card.checklist,
-                    items: card.checklist.items.map((entry) =>
-                      entry.id === item.id ? item : entry,
-                    ),
-                  }
-                : null,
-            }));
+            await setChecklists(operation.id, (list) =>
+              list.map((entry) => ({
+                ...entry,
+                items: entry.items.map((row) => (row.id === item.id ? item : row)),
+              })),
+            );
           } else {
             await taskApi.removeItem(action.id);
-            setChecklist(operation.id, (card) => ({
-              ...card,
-              checklist: card.checklist
-                ? {
-                    ...card.checklist,
-                    items: card.checklist.items.filter((entry) => entry.id !== action.id),
-                  }
-                : null,
-            }));
+            await setChecklists(operation.id, (list) =>
+              list.map((entry) => ({
+                ...entry,
+                items: entry.items.filter((row) => row.id !== action.id),
+              })),
+            );
           }
-          break;
+          return { type: 'checklists', id: operation.id };
         }
       }
       return { type: 'resources', id: operation.id };

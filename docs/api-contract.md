@@ -109,24 +109,28 @@ Turning AI off reruns the current text query using regular search.
 
 ## Card, checklist and comment endpoints
 
-| Method         | Path                                           | Request / response used                                                                                                                                                                  |
-| -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST           | `/api/boards/{board_id}/cards/`                | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
-| GET            | `/api/boards/cards/{card_id}/`                 | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
-| PATCH          | `/api/boards/cards/{card_id}/`                 | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
-| DELETE         | `/api/boards/cards/{card_id}/`                 | Confirm per-card deletion; empty success                                                                                                                                                 |
-| GET            | `/api/boards/{board_id}/card-labels/`          | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
-| POST           | `/api/boards/cards/{card_id}/checklist/`       | Legacy path still used by the single-checklist editor                                                                                                                                    |
-| PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`       | Rename title / confirm delete                                                                                                                                                            |
-| POST           | `/api/boards/checklists/{checklist_id}/items/` | Content; canonical item                                                                                                                                                                  |
-| PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`       | Content or is_completed / confirm delete                                                                                                                                                 |
-| GET / POST     | `/api/boards/cards/{card_id}/comments/`        | Comment array / content; canonical comment                                                                                                                                               |
-| PATCH / DELETE | `/api/boards/comments/{comment_id}/`           | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+| Method         | Path                                                | Request / response used                                                                                                                                                                  |
+| -------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST           | `/api/boards/{board_id}/cards/`                     | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
+| GET            | `/api/boards/cards/{card_id}/`                      | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
+| PATCH          | `/api/boards/cards/{card_id}/`                      | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
+| DELETE         | `/api/boards/cards/{card_id}/`                      | Confirm per-card deletion; empty success                                                                                                                                                 |
+| GET            | `/api/boards/{board_id}/card-labels/`               | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
+| GET            | `/api/boards/cards/{card_id}/checklists/`           | `CardChecklist[]` (empty array when none)                                                                                                                                                |
+| POST           | `/api/boards/cards/{card_id}/checklists/`           | Title only; creates another checklist (`201` `CardChecklist`)                                                                                                                            |
+| PATCH / DELETE | `/api/boards/checklists/{checklist_id}/`            | Rename title / confirm delete                                                                                                                                                            |
+| GET / POST     | `/api/boards/checklists/{checklist_id}/items/`      | Item array / content (+ optional story_point); canonical item                                                                                                                            |
+| PATCH / DELETE | `/api/boards/checklist-items/{item_id}/`            | Content or is_completed / confirm delete                                                                                                                                                 |
+| GET / POST     | `/api/boards/cards/{card_id}/comments/`             | Comment array / content; canonical comment                                                                                                                                               |
+| PATCH / DELETE | `/api/boards/comments/{comment_id}/`                | Content / deletion; DELETE body is not consumed because YAML copies PATCH response text                                                                                                  |
+| GET / POST     | `/api/boards/cards/{card_id}/attachments/`          | Attachment metadata array; multipart upload with the repeated `files` field                                                                                                              |
+| GET            | `/api/boards/attachments/{attachment_id}/download/` | Authenticated binary download                                                                                                                                                            |
+| DELETE         | `/api/boards/attachments/{attachment_id}/`          | Remove an attachment                                                                                                                                                                     |
 
 Card creation, detail and update responses from the current API include `checklists`, an empty array
-when the card has none. The single-checklist view uses the first entry and still accepts the legacy
-singular `checklist` response. The deployed API documents checklist creation at `…/checklists/`,
-while the existing checklist editor still sends `…/checklist/`. [Published API schema](https://api.karboard.fpna.ir/api/schema/)
+when the card has none. The card editor can render and manage every group. It uses the response from
+`GET …/checklists/` when available and can show embedded checklists while that request is loading.
+The frontend also accepts the legacy singular `checklist` fixture. Creation uses `POST …/checklists/`. [Published API schema](https://api.karboard.fpna.ir/api/schema/)
 
 Card detail/update responses must match the requested board and card identities. Checklist/comment
 updates also check returned resource IDs. Points on card writes are positive integers or null;
@@ -337,7 +341,7 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                |
 | Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.              |
 
-### Current profile media editing (2026-11-26)
+### Current profile media editing (2026-12-08)
 
 - `PATCH /api/accounts/profile/update/`: changed `display_name`, `bio`, and/or `skills` only.
 - `PUT /api/accounts/profile/avatar/`: multipart `image` upload.
@@ -347,12 +351,16 @@ nullable actor names and board categories retain null. Contract mismatches show 
 - `GET /api/accounts/profile/resume/file/`: authenticated binary resume; API client must provide
   bearer auth.
 
-The [OpenAPI schema](https://api.karboard.fpna.ir/api/schema/) does not define a profile-media deletion
-operation or writable `avatar`/`resume` PATCH fields. Sending those fields as `null` is rejected with
-“This field is not allowed.” The editor therefore does not send a deletion request or report a saved
-deletion; it explains the limitation, disables Save while a saved-file removal is staged, and lets the
-user restore the file. Persistent deletion requires a backend contract change. Protected file reads and
-documented uploads remain supported. No live write was performed; frontend behavior is covered by mocked tests.
+- `DELETE /api/accounts/profile/avatar/` and `DELETE /api/accounts/profile/resume/`: authenticated,
+  no request body, and an empty `204` on success. The current OpenAPI schema documents these
+  operations.
+
+The schema describes the file responses as binary, although it lists `application/json` under the
+`200` responses. The frontend expects binary media and treats JSON as an invalid file response.
+Profile and account controls use the same session-scoped file cache. Saves refresh the profile
+metadata and re-fetch a replaced file when its URL stays the same. The schema was checked via its
+[public endpoint](https://api.karboard.fpna.ir/api/schema/). Authenticated reads and edits were tested
+with browser fixtures.
 
 Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
 access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays
@@ -423,8 +431,7 @@ mutation contract or a complete global favorites source. `features/favorites` is
 preference adapter. Storage contains only positive numeric board IDs under an account-scoped key.
 A numeric user_id/sub from the successfully issued JWT provides the account namespace; it is used
 for preference partitioning, never permission enforcement. Missing identity or inaccessible storage
-falls back to session memory. UI labels say “Saved on this device · Not synced” or “Saved for this
-session only · Not synced”. No board contents, credentials or profile data are stored. The Starred
+falls back to session memory. No board contents, credentials or profile data are stored. The Starred
 view intersects preferences with current accessible dashboard results, with separate empty and
 no-search-match states. It never renders stored board metadata. See [known gaps](api-gaps.md).
 It is intended for unit tests only.

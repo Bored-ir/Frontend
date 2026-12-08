@@ -2,17 +2,18 @@ import { SprintOverviewFold } from './SprintOverviewFold';
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { useId, type ReactNode, type Ref } from 'react';
 import { formatDateOnlyRange } from '../../../shared/config/locale';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
 import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../shared/ui/primitives/Badge';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
+import type { AccountIdentity } from '../../../shared/ui/navigation/header-types';
 import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
 import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
-  BoardIcon,
   CalendarIcon,
   ChevronDownIcon,
   FilterIcon,
@@ -46,7 +47,7 @@ export type SprintBoardTopbarControls = {
   onCreate: () => void;
 };
 type TopbarProps = {
-  userName?: string | undefined;
+  user: AccountIdentity;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
   navigationToggleRef: Ref<HTMLButtonElement>;
@@ -149,7 +150,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
           aria-label="KarBoard"
           className="sprint-mobile-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
         >
-          <BoardIcon />
+          <KarBoardMark className="size-6" />
           <strong>KarBoard</strong>
         </AppLink>
         {boardControls && (
@@ -202,7 +203,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
           language={locale}
           theme={theme}
           surface="glass"
-          user={{ name: props.userName ?? 'Aria Chen' }}
+          user={props.user}
           onThemeToggle={onTheme}
           onLanguageToggle={onLocale}
           onViewProfile={onProfile}

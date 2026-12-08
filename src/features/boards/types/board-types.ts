@@ -47,10 +47,3 @@ export type SprintBoardController = {
   editComment?: (id: string, commentId: string, content: string) => Promise<void>;
   deleteComment?: (id: string, commentId: string) => Promise<void>;
 };
-
-export type BoardAccount = {
-  name: string;
-  description: string;
-  loggingOut: boolean;
-  onLogout: () => void;
-};

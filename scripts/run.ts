@@ -6,6 +6,7 @@ import manifest from '../package.json';
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 
 export async function run(command: string[], signal?: AbortSignal) {
+  signal?.throwIfAborted();
   console.info(`> ${command.join(' ')}`);
   const child = Bun.spawn(command, {
     cwd: projectRoot,
@@ -13,10 +14,16 @@ export async function run(command: string[], signal?: AbortSignal) {
     stdin: 'inherit',
     stdout: 'inherit',
     stderr: 'inherit',
-    ...(signal ? { signal } : {}),
   });
-  const code = await child.exited;
-  if (code !== 0) throw new Error(`${command[0]} exited with status ${code}.`);
+  // Playwright handles SIGINT by closing its workers and browser processes.
+  const interrupt = () => child.kill('SIGINT');
+  signal?.addEventListener('abort', interrupt, { once: true });
+  try {
+    const code = await child.exited;
+    if (code !== 0) throw new Error(`${command[0]} exited with status ${code}.`);
+  } finally {
+    signal?.removeEventListener('abort', interrupt);
+  }
 }
 
 export function assertRuntimes() {

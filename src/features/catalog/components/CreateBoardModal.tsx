@@ -83,7 +83,6 @@ export function CreateBoardModal({
       open={open}
       onClose={close}
       title={tr(language, 'Create Board', 'ایجاد برد')}
-      description={tr(language, 'A place for your next big idea.', 'فضایی برای ایدهٔ بعدی شما.')}
       surface="glass"
       classNames={{ body: 'create-board-modal-body' }}
       footer={

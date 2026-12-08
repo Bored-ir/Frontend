@@ -1,7 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import * as http from '../../../shared/api/http';
 import { taskApi } from './task-api';
-import { createTaskSchema, updateTaskSchema, taskDetailSchema } from './task-schemas';
+import {
+  createTaskSchema,
+  updateTaskSchema,
+  taskDetailSchema,
+  taskSummarySchema,
+} from './task-schemas';
 import { taskChangesDto, mapTaskDetail } from './task-adapters';
 import { mapCard } from '../../boards/api/board-adapters';
 import { testCard, testTime } from '../../boards/api/board-test-fixtures';
@@ -189,4 +194,99 @@ test('omitted optional detail fields preserve known metadata while explicit null
   expect(
     mapTaskDetail({ ...parsed, story_point: null, due_date: null, is_completed: false }, previous),
   ).toMatchObject({ points: null, dueDate: null, isCompleted: false });
+});
+
+test('accepts live card detail nullability for sprint, points, checklist and description', () => {
+  const live = {
+    id: 37,
+    board_id: 2,
+    board_list_id: 9,
+    card_number: 37,
+    title: 'test',
+    description: null,
+    priority: 'low',
+    assignees: [],
+    labels: [{ id: 3, name: 'bug', color: null }],
+    sprint_number: null,
+    story_point: 0,
+    position: 1,
+    due_date: null,
+    completed_at: null,
+    is_completed: true,
+    is_archived: false,
+    checklist: {
+      id: 12,
+      title: 'Steps',
+      created_at: testTime,
+      items: [
+        {
+          id: 40,
+          content: 'Member step',
+          story_point: 0,
+          is_completed: false,
+          position: 0,
+          completed_by_user: null,
+          completed_at: null,
+          created_at: testTime,
+        },
+      ],
+    },
+  };
+  expect(taskDetailSchema.safeParse(live).success).toBe(true);
+  expect(taskDetailSchema.safeParse({ ...live, checklist: undefined }).success).toBe(true);
+  expect(taskDetailSchema.safeParse({ ...live, checklist: null }).success).toBe(true);
+});
+
+test('preserves legacy checklists and treats an explicit empty current collection as authoritative', async () => {
+  const legacy = { id: 12, title: 'Legacy steps', created_at: testTime, items: [] };
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue({ ...detail, checklist: legacy });
+  await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({ checklists: [legacy] });
+  request.mockResolvedValue({ ...detail, checklist: legacy, checklists: [] });
+  await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({
+    checklists: [],
+    checklist: null,
+  });
+  expect(taskSummarySchema.safeParse(testCard).success).toBe(true);
+  expect(taskDetailSchema.safeParse(testCard).success).toBe(false);
+});
+
+test('accepts multiple embedded checklists and normalizes them through detail reads', async () => {
+  const first = {
+    id: 12,
+    title: 'Steps',
+    created_at: testTime,
+    items: [] as Array<{
+      id: number;
+      content: string;
+      story_point: null;
+      is_completed: boolean;
+      position: number;
+    }>,
+  };
+  const second = { ...first, id: 13, title: 'QA' };
+  const request = vi.spyOn(http, 'apiRequest');
+  request.mockResolvedValue({ ...detail, checklists: [first, second] });
+  await expect(taskApi.detail(42, 10001)).resolves.toMatchObject({
+    checklists: [first, second],
+    checklist: first,
+  });
+  request.mockResolvedValue([first, second]);
+  await expect(taskApi.listChecklists(10001)).resolves.toEqual([first, second]);
+  expect(request).toHaveBeenLastCalledWith(
+    '/api/boards/cards/10001/checklists/',
+    expect.objectContaining({ method: 'GET' }),
+  );
+  request.mockResolvedValue(first);
+  await expect(taskApi.listChecklists(10001)).resolves.toEqual([first]);
+  request.mockResolvedValue([first, { ...second, items: [{ id: 21, position: -1 }] }]);
+  await expect(taskApi.listChecklists(10001)).rejects.toThrow('unexpected response');
+  request.mockResolvedValue({ ...first, id: 99, title: 'New' });
+  await expect(taskApi.createChecklist(10001, 'New')).resolves.toMatchObject({
+    id: 99,
+    title: 'New',
+  });
+  expect(request).toHaveBeenLastCalledWith(
+    '/api/boards/cards/10001/checklists/',
+    expect.objectContaining({ method: 'POST', body: { title: 'New' } }),
+  );
 });

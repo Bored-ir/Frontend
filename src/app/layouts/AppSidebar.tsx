@@ -1,6 +1,8 @@
 import { FloatingSidebar } from '../../shared/ui/navigation/FloatingSidebar';
-import type { SidebarGroup } from '../../shared/ui/navigation/sidebar-types';
+import { createSidebarAccount } from '../../shared/ui/navigation/sidebar-account';
+import type { SidebarAccount, SidebarGroup } from '../../shared/ui/navigation/sidebar-types';
 import { BoardIcon, DashboardIcon, FolderIcon, PlusIcon } from '../../shared/ui/primitives/icons';
+import { KarBoardMark } from '../../shared/ui/primitives/KarBoardMark';
 import { tr, type Language } from '../../shared/config/locale';
 import { StarGlyph } from '../../features/catalog/components/FavoriteButton';
 import type { Workspace } from '../../features/catalog/catalog';
@@ -8,24 +10,20 @@ export function AppSidebar({
   language,
   currentWorkspaceName,
   workspaces,
-  userName,
+  account,
   activeId,
-  loggingOut,
   onNavigate,
   onCreateWorkspace,
   onProfile,
-  onLogout,
 }: {
   language: Language;
   currentWorkspaceName: string | undefined;
   workspaces: Workspace[];
-  userName: string;
+  account: SidebarAccount;
   activeId: string;
-  loggingOut: boolean;
   onNavigate: (to: string) => void;
   onCreateWorkspace: () => void;
   onProfile: () => void;
-  onLogout: () => void;
 }) {
   const copy = (en: string, fa: string) => tr(language, en, fa);
   const destinations = [
@@ -57,7 +55,7 @@ export function AppSidebar({
     <FloatingSidebar
       className="app-sidebar catalog-sidebar"
       variant="glass"
-      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      brand={{ name: 'KarBoard', icon: <KarBoardMark /> }}
       groups={groups}
       activeId={activeId}
       onNavigate={(id) => {
@@ -81,54 +79,7 @@ export function AppSidebar({
           })),
         ],
       }}
-      profile={{
-        name: userName,
-        description: copy('Your account', 'حساب شما'),
-        menuLabel: copy('Profile menu', 'منوی پروفایل'),
-        items: [
-          {
-            id: 'profile',
-            label: copy('View profile', 'مشاهدهٔ پروفایل'),
-            icon: (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="size-4"
-              >
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </svg>
-            ),
-            onSelect: () => onProfile(),
-          },
-          {
-            id: 'logout',
-            label: copy('Log out', 'خروج'),
-            icon: (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="size-4"
-              >
-                <path d="M10 17l5-5-5-5m5 5H3" />
-                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
-              </svg>
-            ),
-            disabled: loggingOut,
-            onSelect: onLogout,
-          },
-        ],
-      }}
+      profile={createSidebarAccount(language, account, onProfile)}
       labels={{
         navigation: copy('Main navigation', 'ناوبری اصلی'),
         expand: copy('Expand', 'باز کردن'),

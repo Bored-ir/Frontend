@@ -22,8 +22,8 @@
 dialog:has(> .task-create-dialog)::backdrop {
   backdrop-filter: blur(5px);
 }
-.task-create-form > div {
-  max-inline-size: none;
+.task-create-form .max-w-field {
+  max-width: none;
 }
 .task-create-form label,
 .task-create-form legend,

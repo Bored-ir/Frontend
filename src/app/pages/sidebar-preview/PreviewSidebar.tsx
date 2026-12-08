@@ -1,5 +1,6 @@
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
-import { BoardIcon, DashboardIcon } from '../../../shared/ui/primitives/icons';
+import { DashboardIcon } from '../../../shared/ui/primitives/icons';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import {
   previewGroups,
   previewHref,
@@ -39,7 +40,7 @@ export function PreviewSidebar({
   return (
     <FloatingSidebar
       variant={state.variant}
-      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      brand={{ name: 'KarBoard', icon: <KarBoardMark /> }}
       groups={groups}
       activeId={state.view}
       onNavigate={(view) => update({ view })}

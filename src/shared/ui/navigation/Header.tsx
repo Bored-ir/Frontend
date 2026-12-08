@@ -21,7 +21,7 @@ export function Header({
   onThemeToggle,
   language,
   onLanguageToggle,
-  user = { name: 'Sarah Chen' },
+  user,
   onLogout,
   onSearch,
   showNotifications = true,
@@ -32,10 +32,11 @@ export function Header({
   const resolvedTheme = theme ?? localTheme;
   const resolvedLanguage = language ?? localLanguage;
   const resolvedSurface = surface ?? (variant === 'glass' ? 'glass' : 'solid');
-  const avatarFile = useProfileFile(user.avatarUrl);
+  const account = user ?? { name: resolvedLanguage === 'fa' ? 'حساب کاربری' : 'Account' };
+  const avatarFile = useProfileFile(account.avatarSrc);
   const displayUser = {
-    ...user,
-    ...(avatarFile.fileUrl ? { avatarUrl: avatarFile.fileUrl } : {}),
+    ...account,
+    ...(avatarFile.fileUrl ? { avatarSrc: avatarFile.fileUrl } : {}),
   };
   useEffect(() => {
     applyTheme(resolvedTheme);

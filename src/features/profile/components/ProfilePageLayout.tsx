@@ -10,9 +10,9 @@ import {
 import { Header } from '../../../shared/ui/navigation/Header';
 import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
-import { useProfileFile } from '../profile';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { SidebarIcon } from '../../../shared/ui/primitives/icons';
 import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import type { SidebarGroup } from '../../../shared/ui/navigation/sidebar-types';
@@ -22,6 +22,7 @@ import {
   FolderIcon,
   SettingsIcon,
 } from '../../../shared/ui/primitives/icons';
+import { useProfileFile } from '../profile';
 import type { UserProfile } from '../types/profile';
 import { ProfileLanguageProvider } from './ProfileLanguageProvider';
 import { translateProfileText } from './profile-language';
@@ -54,18 +55,22 @@ type ProfilePageLayoutProps = {
 export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayoutProps) {
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const sidebarAvatar = useProfileFile(sidebarProfile.avatarUrl);
+  const avatar = useProfileFile(sidebarProfile.avatarUrl);
   const [language, setLanguage] = useState<ProfileLanguage>(() =>
     typeof window !== 'undefined' && window.localStorage.getItem('tak-ray-language') === 'fa'
       ? 'fa'
       : 'en',
   );
+  const identity = {
+    name: sidebarProfile.fullName,
+    avatarSrc: avatar.error ? undefined : avatar.fileUrl,
+  };
   const t = (text: string) => translateProfileText(language, text);
   const sidebar = (
     <FloatingSidebar
       className="profile-page-sidebar h-full"
       variant="glass"
-      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      brand={{ name: 'KarBoard', icon: <KarBoardMark /> }}
       groups={navigationGroups.map((group) => ({
         ...group,
         label: t(group.label),
@@ -86,11 +91,10 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
         ],
       }}
       profile={{
-        name: sidebarProfile.fullName,
-        description: t('Personal account'),
+        ...identity,
+        description: sidebarProfile.bio.trim() || undefined,
         menuLabel: t('Account menu'),
         items: [],
-        ...(sidebarAvatar.fileUrl ? { avatarUrl: sidebarAvatar.fileUrl } : {}),
         menuEnabled: false,
       }}
       labels={{
@@ -148,9 +152,7 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
                       setTheme((value) => (value === 'light' ? 'dark' : 'light'))
                     }
                     onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-                    user={{
-                      name: sidebarProfile.fullName,
-                    }}
+                    user={identity}
                   />
                 </div>
               </ToastProvider>

@@ -24,7 +24,7 @@ Assumptions/adaptations where the low-resolution reference is unclear:
 - The registry keeps IDs 1–16. Frontend visual choices for 17–20 are Heart, Briefcase, Shield and Star.
   The API does not define those visual meanings. Unknown read IDs retain their number and fall back
   to a folder glyph. The picker sends only integer 1–20.
-- Stars say “Saved on this device · Not synced” (or session-only). Backend favorites are absent.
+- Stars use device storage when available and fall back to session memory. Backend favorites are absent.
 - With zero cards, counts are zero and weighted completion says “No cards”. Failed/missing responses
   produce unavailable totals. Archived boards remain visible and labeled where the API supplies state.
 - Numeric board destinations (`/boards/:id`) open the existing API-backed Kanban view directly,

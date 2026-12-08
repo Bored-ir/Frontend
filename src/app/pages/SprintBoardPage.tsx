@@ -52,16 +52,20 @@ export function SprintBoardView({
   sprintNumber?: number | undefined;
 }) {
   const { locale } = chrome;
+  const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
-        members:
-          api.members.data?.map((member) => ({
-            id: String(member.member_id),
-            name: member.display_name,
-            role: member.role_display,
-            ...(member.avatar ? { src: member.avatar } : {}),
-          })) ?? [],
-        status: api.members.isError ? 'error' : api.members.isPending ? 'loading' : 'ready',
+        members: (rosterMembers ?? []).map((member) => ({
+          id: String(member.member_id),
+          name: member.display_name,
+          role: member.role_display,
+          ...(member.avatar ? { src: member.avatar } : {}),
+        })),
+        status: api.members.isError
+          ? 'error'
+          : api.members.isPending && !rosterMembers
+            ? 'loading'
+            : 'ready',
         onRetry: () => {
           void api.members.refetch();
         },
@@ -499,6 +503,14 @@ export function SprintBoardView({
               canManageTasks={capabilities.taskWrites}
               mutationPending={api?.pending ?? false}
               onDelete={setDeleteTarget}
+              {...(board.deleteTask
+                ? {
+                    onDeleteTask: (task: SprintTask) => {
+                      setDeleteError('');
+                      setDeleteTask(task);
+                    },
+                  }
+                : {})}
               onMoveTask={(id, columnId, index) => {
                 void Promise.resolve(board.moveTask(id, columnId, index))
                   .then(() => {

@@ -41,6 +41,7 @@ type Props = {
   onRename: (column: BoardColumn) => void;
   onReorder: (id: string, direction: -1 | 1) => void;
   onMoveTask: (id: string, columnId: string, index?: number) => void;
+  onDeleteTask?: (task: SprintTask) => void;
   manualOrder: boolean;
   statusRef: Ref<HTMLElement>;
   onTaskOpenRef: (id: string, element: HTMLButtonElement | null) => void;
@@ -67,6 +68,7 @@ export function BoardColumns({
   onRename,
   onReorder,
   onMoveTask,
+  onDeleteTask,
   manualOrder,
   statusRef,
   onTaskOpenRef,
@@ -262,16 +264,11 @@ export function BoardColumns({
                             <DropdownMenu
                               label={taskActions}
                               trigger={
-                                <Button variant="outline" size="icon" aria-label={taskActions}>
+                                <Button variant="ghost" size="icon" aria-label={taskActions}>
                                   <MoreIcon />
                                 </Button>
                               }
                               items={[
-                                {
-                                  id: 'details',
-                                  label: copy.taskDetails,
-                                  onSelect: () => onSelect(task),
-                                },
                                 {
                                   id: 'add',
                                   disabled: !canManageTasks || mutationPending,
@@ -307,6 +304,17 @@ export function BoardColumns({
                                     label: `${locale === 'fa' ? 'انتقال به' : 'Move to'} ${locale === 'fa' ? item.persian : item.name}`,
                                     onSelect: () => onMoveTask(task.id, item.id),
                                   })),
+                                ...(onDeleteTask
+                                  ? [
+                                      {
+                                        id: 'remove',
+                                        label: copy.removeTask,
+                                        danger: true,
+                                        disabled: !canManageTasks || mutationPending,
+                                        onSelect: () => onDeleteTask(task),
+                                      },
+                                    ]
+                                  : []),
                               ]}
                             />
                           }

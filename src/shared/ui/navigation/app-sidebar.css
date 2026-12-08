@@ -37,6 +37,13 @@
   font-size: 0.75rem;
 }
 
+.app-sidebar .sidebar-profile__name,
 .app-sidebar .sidebar-profile__description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }

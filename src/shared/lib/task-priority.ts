@@ -33,15 +33,15 @@ export const taskPriorityConfig = {
     en: 'Medium',
     fa: 'متوسط',
     order: 3,
-    className: 'bg-accent-2/40 text-text',
+    className: 'bg-soft text-text',
     dotClass: 'bg-accent',
   },
   low: {
     en: 'Low',
     fa: 'کم',
     order: 4,
-    className: 'bg-surface-2 text-text-muted',
-    dotClass: 'bg-text-muted',
+    className: 'bg-info-soft text-info-foreground',
+    dotClass: 'bg-info',
   },
   very_low: {
     en: 'Very Low',

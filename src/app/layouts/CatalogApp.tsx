@@ -16,7 +16,7 @@ import { BoardsPage } from '../../features/catalog/BoardsPage';
 import { WorkspacePage } from '../../features/catalog/WorkspacePage';
 import { CreateBoardModal } from '../../features/catalog/components/CreateBoardModal';
 import { FavoritesProvider } from '../../features/favorites/favorites';
-import { useProfile } from '../../features/profile/profile';
+import { useProfileIdentity } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
@@ -53,7 +53,7 @@ function AuthenticatedShell() {
   const [resumeBoard, setResumeBoard] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const profile = useProfile();
+  const identity = useProfileIdentity(language);
   const workspaces = useWorkspaces();
   const createWorkspace = useCreateWorkspace();
   const toast = useToast();
@@ -64,8 +64,6 @@ function AuthenticatedShell() {
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
   const copy = (en: string, fa: string) => tr(language, en, fa);
-  const userName =
-    profile.data?.display_name || profile.data?.user_display_name || copy('Account', 'حساب کاربری');
   useEffect(() => {
     mainRef.current?.scrollTo?.({ top: 0 });
   }, [pathname]);
@@ -123,9 +121,8 @@ function AuthenticatedShell() {
       language={language}
       currentWorkspaceName={currentWorkspace?.name}
       workspaces={workspaces.data ?? []}
-      userName={userName}
+      account={{ ...identity, loggingOut, onLogout: () => void signOut() }}
       activeId={activeId}
-      loggingOut={loggingOut}
       onNavigate={go}
       onCreateWorkspace={() => {
         setMobileOpen(false);
@@ -134,9 +131,6 @@ function AuthenticatedShell() {
       onProfile={() => {
         setMobileOpen(false);
         go('/profile');
-      }}
-      onLogout={() => {
-        void signOut();
       }}
     />
   );
@@ -210,8 +204,7 @@ function AuthenticatedShell() {
               language={language}
               onThemeToggle={toggleTheme}
               onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-              user={{ name: userName }}
-              onProfile={() => setProfileOpen(true)}
+              user={identity}
               onLogout={() => {
                 void signOut();
               }}
@@ -283,7 +276,12 @@ function AuthenticatedShell() {
           }}
         />
       )}
-      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} language={language} />
+      <ProfileDialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        language={language}
+        identity={identity}
+      />
     </div>
   );
 }

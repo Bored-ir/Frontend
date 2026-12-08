@@ -16,15 +16,21 @@ import {
   taskAttachmentSchema,
   createTaskLabelSchema,
   patchTaskLabelSchema,
+  normalizeTaskChecklists,
   type CreateTaskDto,
   type UpdateTaskDto,
   type ChecklistItemInput,
   type ChecklistItemChanges,
+  type TaskDetailDto,
+  type TaskChecklistDto,
 } from './task-schemas';
 
 const cardPath = (id: number) => `/api/boards/cards/${taskEntityId.parse(id)}/`;
 const checklistPath = (id: number) => `/api/boards/checklists/${taskEntityId.parse(id)}/`;
 const itemPath = (id: number) => `/api/boards/checklist-items/${taskEntityId.parse(id)}/`;
+const checklistCollectionSchema = z.nullable(
+  z.union([z.array(taskChecklistSchema), taskChecklistSchema]),
+);
 const commentPath = (id: number) => `/api/boards/comments/${taskEntityId.parse(id)}/`;
 const request = (
   path: string,
@@ -40,17 +46,34 @@ const request = (
   });
 function parse<T>(schema: z.ZodMiniType<T>, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success)
+  if (!result.success) {
+    const paths = [
+      ...new Set(
+        result.error.issues
+          .map((issue) => issue.path.filter((part) => part !== undefined).join('.'))
+          .filter(Boolean),
+      ),
+    ].slice(0, 6);
+    const hint = paths.length ? ` Fields: ${paths.join(', ')}.` : '';
     throw new Error(
-      'The task API returned an unexpected response. Refresh and report this contract mismatch.',
+      `The task API returned an unexpected response. Refresh and report this contract mismatch.${hint}`,
     );
+  }
   return result.data;
 }
 function identity(expected: number, actual: number) {
   if (expected !== actual) throw new Error('The task API returned a different resource identity.');
 }
+function withChecklists(card: TaskDetailDto): TaskDetailDto {
+  const checklists = normalizeTaskChecklists(card);
+  return {
+    ...card,
+    checklist: checklists[0] ?? null,
+    checklists,
+  };
+}
 async function cardResult(boardId: number, value: unknown, cardId?: number) {
-  const card = parse(taskDetailSchema, value);
+  const card = withChecklists(parse(taskDetailSchema, value));
   identity(boardId, card.board_id);
   if (cardId !== undefined) identity(cardId, card.id);
   return card;
@@ -127,10 +150,22 @@ export const taskApi = {
   removeAttachment: async (attachmentId: number) => {
     await request(`/api/boards/attachments/${taskEntityId.parse(attachmentId)}/`, 'DELETE');
   },
+  listChecklists: async (cardId: number, signal?: AbortSignal): Promise<TaskChecklistDto[]> => {
+    const checklists = parse(
+      checklistCollectionSchema,
+      await request(`${cardPath(cardId)}checklists/`, 'GET', undefined, signal),
+    );
+    if (Array.isArray(checklists)) return checklists;
+    return checklists ? [checklists] : [];
+  },
   createChecklist: async (cardId: number, title: string) =>
     parse(
       taskChecklistSchema,
-      await request(`${cardPath(cardId)}checklist/`, 'POST', checklistTitleSchema.parse({ title })),
+      await request(
+        `${cardPath(cardId)}checklists/`,
+        'POST',
+        checklistTitleSchema.parse({ title }),
+      ),
     ),
   renameChecklist: async (id: number, title: string) => {
     const result = parse(

@@ -204,7 +204,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
         name: 'Second list',
         exact: true,
       }),
-    ).toBeFocused();
+    ).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Retrospective settings' }).click();
   await dialog.getByRole('textbox', { name: 'Sprint number' }).fill('25');

@@ -5,6 +5,12 @@ import { afterEach } from 'vitest';
 // jsdom has no layout or top-layer implementation. Browser tests verify those behaviors.
 if (typeof HTMLDialogElement !== 'undefined')
   Object.defineProperties(HTMLDialogElement.prototype, {
+    show: {
+      value() {
+        this.setAttribute('open', '');
+      },
+      configurable: true,
+    },
     showModal: {
       value() {
         this.setAttribute('open', '');

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { Button } from '../../../shared/ui/primitives/Button';
@@ -12,7 +12,6 @@ import {
 } from '../../../shared/ui/primitives/icons';
 import {
   asCardTask,
-  syncChecklistFields,
   type CardAttachment,
   type CardChecklistGroup,
   type CardLabel,
@@ -23,6 +22,7 @@ import { formatTaskKey } from '../lib/task-key';
 import type {
   SprintTask,
   TaskAssignmentRoster,
+  TaskChecklistAction,
   TaskColumnOption,
   TaskInput,
   TaskPerson,
@@ -54,7 +54,10 @@ export type TaskDetailsPanelProps = {
   locale: 'en' | 'fa';
   onClose: () => void;
   getReturnFocus?: (() => HTMLElement | undefined) | undefined;
-  onUpdate: (id: string, changes: Partial<TaskInput>) => void | Promise<void>;
+  onUpdate: (
+    id: string,
+    changes: Partial<TaskInput> & { checklists?: CardChecklistGroup[] },
+  ) => void | Promise<void>;
   onComment: (id: string, body: string) => void | Promise<void>;
   onEditComment?: (taskId: string, commentId: string, body: string) => void | Promise<void>;
   onDeleteComment?: (taskId: string, commentId: string) => void | Promise<void>;
@@ -75,20 +78,23 @@ export type TaskDetailsPanelProps = {
   onDeleteLabel?: (id: string) => void | Promise<void>;
   onUploadAttachments?: (files: File[]) => void | Promise<void>;
   onDeleteAttachment?: (id: string) => void | Promise<void>;
-  onCreateChecklist?: (title: string) => void | Promise<void>;
-  onRenameChecklist?: (id: string, title: string) => void | Promise<void>;
-  onDeleteChecklist?: (id: string) => void | Promise<void>;
+  onChecklistAction?: (action: TaskChecklistAction) => Promise<void>;
+  canManageChecklists?: boolean;
   readOnly?: boolean;
   mutationPending?: boolean;
+  /** When set, members may toggle checklist items independently of task writes. */
   canToggleChecklist?: boolean;
   sprintNumber?: number | undefined;
   features?: CardDetailsFeatures;
   status?: ReactNode;
+  /** Kept for SprintBoardPage / ApiTaskDetailsPanel compatibility; unused by Card UI. */
+  resources?: ReactNode;
+  checklist?: ReactNode;
   assignmentRoster?: TaskAssignmentRoster | undefined;
   onComplete?: ((id: string, completed: boolean) => Promise<void>) | undefined;
   onEdit?: (task: SprintTask) => void;
   onDelete?: (task: SprintTask) => void;
-  onDuplicate: (task: SprintTask) => void;
+  onDuplicate: (task: SprintTask, presentation?: 'sprint' | 'dossier') => void;
 };
 
 export function TaskDetailsPanel({
@@ -114,17 +120,16 @@ export function TaskDetailsPanel({
   onDeleteLabel,
   onUploadAttachments,
   onDeleteAttachment,
-  onCreateChecklist,
-  onRenameChecklist,
-  onDeleteChecklist,
+  onChecklistAction,
+  canManageChecklists,
   onDuplicate,
   onEdit,
-  assignmentRoster,
   onDelete,
   onComplete,
+  assignmentRoster,
   readOnly: lacksWriteAccess = false,
   mutationPending = false,
-  canToggleChecklist = !lacksWriteAccess,
+  canToggleChecklist,
   sprintNumber,
   features,
   status,
@@ -133,52 +138,109 @@ export function TaskDetailsPanel({
   const [title, setTitle] = useState('');
   const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [section, setSection] = useState<'dates' | 'checklist' | 'attachment' | null>(null);
+  const [section, setSection] = useState<'checklist' | 'attachment' | 'dates' | null>(null);
+  const [completeOverride, setCompleteOverride] = useState<boolean | null>(null);
+  const checklistSectionRef = useRef<HTMLDivElement>(null);
+  const attachmentSectionRef = useRef<HTMLDivElement>(null);
+  const datesSectionRef = useRef<HTMLDivElement>(null);
   const [localAttachments, setLocalAttachments] = useState<CardAttachment[]>([]);
-  const [localChecklists, setLocalChecklists] = useState<CardChecklistGroup[] | null>(null);
   const localScope = open && task ? task.id : null;
   const [scopedLocalState, setScopedLocalState] = useState(localScope);
   if (scopedLocalState !== localScope) {
     setScopedLocalState(localScope);
-    setEditingTitle(false);
-    setSection(null);
     setLocalAttachments([]);
-    setLocalChecklists(null);
+    setCompleteOverride(null);
   }
   const fa = locale === 'fa';
   const readOnly = lacksWriteAccess || mutationPending;
-
+  const completedFromTask = task ? (task.isCompleted ?? Boolean(task.completedAt)) : false;
+  const completionScope = `${task?.id ?? ''}:${completedFromTask ? '1' : '0'}`;
+  const [seenCompletionScope, setSeenCompletionScope] = useState(completionScope);
+  if (seenCompletionScope !== completionScope) {
+    setSeenCompletionScope(completionScope);
+    setCompleteOverride(null);
+  }
   if (!task || !open) return null;
   const current = asCardTask(task);
+  const memberDirectory = (() => {
+    const byId = new Map<string, TaskPerson>();
+    for (const person of people) byId.set(person.id, person);
+    if (assignmentRoster) {
+      for (const member of assignmentRoster.members) {
+        const existing = byId.get(member.id);
+        const src = member.src ?? existing?.src;
+        byId.set(member.id, {
+          id: member.id,
+          backendId: existing?.backendId ?? Number(member.id),
+          name: member.name,
+          ...(src ? { src } : {}),
+        });
+      }
+    }
+    return [...byId.values()];
+  })();
   const boardLabels = labels?.length ? labels : current.labels;
   const attachments = attachmentsProp ?? localAttachments;
-  const checklists = onCreateChecklist
-    ? current.checklists
-    : (localChecklists ?? current.checklists);
   const descriptionDraft = descriptionDrafts[current.id];
   const editingDescription = descriptionDraft !== undefined;
   const allowAttachments = features?.attachments !== false;
   const allowLabelColors = features?.labelColors !== false;
 
-  function update(changes: Partial<TaskInput>) {
-    if (!readOnly) void onUpdate(current.id, changes);
+  function scrollToSection(target: 'checklist' | 'attachment' | 'dates') {
+    window.setTimeout(() => {
+      const node =
+        target === 'checklist'
+          ? checklistSectionRef.current
+          : target === 'attachment'
+            ? attachmentSectionRef.current
+            : datesSectionRef.current;
+      node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 40);
+  }
+
+  function openChecklistSection() {
+    // Top Checklist control only reveals/scrolls; create via "Add checklist".
+    setSection('checklist');
+    scrollToSection('checklist');
+  }
+
+  function openAttachmentSection() {
+    setSection('attachment');
+    scrollToSection('attachment');
+  }
+
+  function openDatesSection() {
+    // Reveal Dates beside Estimate when empty; never open the calendar automatically.
+    if (!current.dueDate) setSection('dates');
+    scrollToSection('dates');
+  }
+
+  function update(changes: Partial<TaskInput> & { checklists?: CardChecklistGroup[] }) {
+    if (!readOnly && task) return onUpdate(task.id, changes);
   }
 
   function toggleComplete(next: boolean) {
+    setCompleteOverride(next);
     if (onComplete) {
-      void onComplete(current.id, next);
+      void onComplete(current.id, next).catch(() => {
+        setCompleteOverride(null);
+      });
       return;
     }
     const completeColumn = columns.find((column) => /done|تمام/i.test(column.name));
     const fallback = columns[0];
-    update({
-      ...(next && completeColumn
-        ? { columnId: completeColumn.id }
-        : !next && fallback
-          ? {
-              columnId: current.columnId === completeColumn?.id ? fallback.id : current.columnId,
-            }
-          : {}),
+    void Promise.resolve(
+      update({
+        ...(next && completeColumn
+          ? { columnId: completeColumn.id }
+          : !next && fallback
+            ? {
+                columnId: current.columnId === completeColumn?.id ? fallback.id : current.columnId,
+              }
+            : {}),
+      }),
+    ).catch(() => {
+      setCompleteOverride(null);
     });
   }
 
@@ -196,6 +258,7 @@ export function TaskDetailsPanel({
 
   return (
     <CardDetailsShell
+      open={open}
       title={fa ? 'جزئیات کارت' : 'Card details'}
       onClose={onClose}
       getReturnFocus={getReturnFocus}
@@ -206,9 +269,11 @@ export function TaskDetailsPanel({
         <>
           <SelectField
             disabled={readOnly}
+            surface="glass"
             label={fa ? 'وضعیت' : 'Status'}
             containerClassName="card-details-status"
             controlClassName="card-details-status-control"
+            valueClassName="whitespace-normal break-words text-start"
             value={current.columnId}
             options={columns.map((column) => ({ value: column.id, label: column.name }))}
             onValueChange={(columnId) => update({ columnId })}
@@ -277,7 +342,7 @@ export function TaskDetailsPanel({
         <Checkbox
           label={fa ? 'تکمیل کارت' : 'Complete card'}
           hideLabel
-          checked={current.completed}
+          checked={completeOverride ?? current.completed}
           disabled={readOnly}
           onChange={(event) => toggleComplete(event.target.checked)}
         />
@@ -287,8 +352,9 @@ export function TaskDetailsPanel({
             onSubmit={(event) => {
               event.preventDefault();
               if (!title.trim()) return;
-              update({ title: title.trim() });
-              setEditingTitle(false);
+              void Promise.resolve(update({ title: title.trim() }))
+                .then(() => setEditingTitle(false))
+                .catch(() => {});
             }}
           >
             <input
@@ -304,12 +370,7 @@ export function TaskDetailsPanel({
                 }
               }}
             />
-            <Button
-              type="submit"
-              size="sm"
-              aria-label={fa ? 'ذخیرهٔ عنوان' : 'Save title'}
-              disabled={!title.trim()}
-            >
+            <Button type="submit" size="sm" disabled={!title.trim()}>
               {fa ? 'ذخیره' : 'Save'}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setEditingTitle(false)}>
@@ -332,7 +393,7 @@ export function TaskDetailsPanel({
         )}
       </div>
       <p className="card-details-keyline">
-        <bdi>{formatTaskKey(current.cardNumber ?? current.backendId)}</bdi>
+        <bdi>{formatTaskKey(current.backendId)}</bdi>
         {sprintNumber !== undefined ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}` : ''}
       </p>
       <div className="card-details-columns">
@@ -352,101 +413,64 @@ export function TaskDetailsPanel({
                   {
                     id: 'add-dates',
                     label: fa ? 'تاریخ' : 'Dates',
-                    onSelect: () => setSection('dates'),
+                    onSelect: () => openDatesSection(),
                   },
                   {
                     id: 'add-checklist',
                     label: fa ? 'چک‌لیست' : 'Checklist',
-                    onSelect: () => {
-                      setSection('checklist');
-                      const title = fa ? 'چک‌لیست' : 'Checklist';
-                      if (onCreateChecklist) {
-                        if (checklists.length === 0) void onCreateChecklist(title);
-                        return;
-                      }
-                      setLocalChecklists([
-                        ...checklists,
-                        {
-                          id: crypto.randomUUID(),
-                          title,
-                          items: [],
-                        },
-                      ]);
-                    },
+                    onSelect: () => openChecklistSection(),
                   },
                   ...(allowAttachments
                     ? [
                         {
                           id: 'add-attachment',
                           label: fa ? 'پیوست' : 'Attachment',
-                          onSelect: () => setSection('attachment'),
+                          onSelect: () => openAttachmentSection(),
                         },
                       ]
                     : []),
                 ]}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSection((value) => (value === 'dates' ? null : 'dates'))}
-              >
-                <CalendarIcon />
-                {fa ? 'تاریخ‌ها' : 'Dates'}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSection('checklist');
-                  if (checklists.length > 0) return;
-                  const title = fa ? 'چک‌لیست' : 'Checklist';
-                  if (onCreateChecklist) {
-                    void onCreateChecklist(title);
-                    return;
-                  }
-                  setLocalChecklists([
-                    {
-                      id: crypto.randomUUID(),
-                      title,
-                      items: [],
-                    },
-                  ]);
-                }}
-              >
+              <Button variant="outline" size="sm" onClick={() => openChecklistSection()}>
                 <ChecklistIcon />
                 {fa ? 'چک‌لیست' : 'Checklist'}
               </Button>
               {allowAttachments ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setSection((value) => (value === 'attachment' ? null : 'attachment'))
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={() => openAttachmentSection()}>
                   <PaperclipIcon />
                   {fa ? 'پیوست' : 'Attachment'}
                 </Button>
               ) : null}
+              <Button variant="outline" size="sm" onClick={() => openDatesSection()}>
+                <CalendarIcon />
+                {fa ? 'تاریخ‌ها' : 'Dates'}
+              </Button>
             </div>
           )}
           <div className="card-details-meta-row">
             <CardMembers
-              people={people}
-              memberIds={current.memberIds}
-              locale={locale}
-              roster={assignmentRoster}
-              readOnly={lacksWriteAccess}
-              pending={mutationPending}
-              onChange={(memberIds) =>
-                onUpdate(current.id, { assigneeIds: memberIds, assigneeId: memberIds[0] ?? '' })
+              people={memberDirectory}
+              memberIds={
+                current.memberIds.length
+                  ? current.memberIds
+                  : current.assigneeId
+                    ? [current.assigneeId]
+                    : []
               }
+              locale={locale}
+              readOnly={lacksWriteAccess}
+              mutationPending={mutationPending}
+              onChange={(memberIds) =>
+                update({ assigneeIds: memberIds, assigneeId: memberIds[0] ?? '' })
+              }
+              {...(assignmentRoster ? { roster: assignmentRoster } : {})}
             />
             <CardLabels
               labels={boardLabels}
               selectedIds={current.labelIds}
               locale={locale}
-              readOnly={readOnly}
+              readOnly={lacksWriteAccess}
+              mutationPending={mutationPending}
               allowColors={allowLabelColors}
               onSelectedChange={(labelIds) => update({ labelIds })}
               {...(onLabelsChange ? { onLabelsChange } : {})}
@@ -467,121 +491,138 @@ export function TaskDetailsPanel({
               onChange={(points) => update({ points })}
             />
             {(section === 'dates' || current.dueDate) && (
-              <CardDates
-                key={section === 'dates' ? 'dates-editing' : `dates-${current.id}`}
-                dueDate={current.dueDate}
-                completed={current.completed}
-                locale={locale}
-                readOnly={lacksWriteAccess}
-                pending={mutationPending}
-                defaultOpen={section === 'dates'}
-                onChange={(dueDate) => onUpdate(current.id, { dueDate })}
-              />
+              <div ref={datesSectionRef}>
+                <CardDates
+                  key={`dates-${current.id}`}
+                  dueDate={current.dueDate}
+                  completed={current.completed}
+                  locale={locale}
+                  readOnly={lacksWriteAccess}
+                  mutationPending={mutationPending}
+                  defaultOpen={false}
+                  onChange={async (changes) => {
+                    if (changes.dueDate !== undefined) {
+                      await update({ dueDate: changes.dueDate });
+                      if (changes.dueDate) setSection(null);
+                    }
+                  }}
+                />
+              </div>
             )}
           </div>
-          <fieldset disabled={readOnly} className="contents">
-            <section className="card-details-section" aria-label={fa ? 'توضیحات' : 'Description'}>
-              <header>
-                <h3>{fa ? 'توضیحات' : 'Description'}</h3>
-                {!editingDescription && !readOnly && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setDescriptionDrafts((value) => ({
-                        ...value,
-                        [current.id]: current.description,
-                      }))
-                    }
-                  >
-                    {fa ? 'ویرایش' : 'Edit'}
-                  </Button>
-                )}
-              </header>
-              <div
-                className="card-description-frame"
-                data-editing={editingDescription ? 'true' : undefined}
-                data-empty={!editingDescription && !current.description.trim() ? 'true' : undefined}
-              >
-                {editingDescription ? (
-                  <MarkdownRichEditor
-                    value={descriptionDraft}
-                    onChange={(value) =>
-                      setDescriptionDrafts((drafts) => ({ ...drafts, [current.id]: value }))
-                    }
-                    toolbar="full"
-                    locale={locale}
-                    showActions
-                    onSave={() => {
-                      update({ description: descriptionDraft });
-                      setDescriptionDrafts((drafts) => {
-                        const next = { ...drafts };
-                        delete next[current.id];
-                        return next;
-                      });
-                    }}
-                    onCancel={() =>
-                      setDescriptionDrafts((drafts) => {
-                        const next = { ...drafts };
-                        delete next[current.id];
-                        return next;
-                      })
-                    }
-                    {...(allowAttachments
-                      ? {
-                          onInsertImage: async (file: File) => {
-                            const created = await addAttachmentFiles([file]);
-                            return created[0]?.url ?? '';
-                          },
-                          onInsertFile: (file: File) => {
-                            void addAttachmentFiles([file]);
-                          },
-                        }
-                      : {})}
-                    ariaLabel={fa ? 'توضیحات کارت' : 'Card description'}
-                  />
-                ) : current.description.trim() ? (
-                  <MarkdownView value={current.description} />
-                ) : (
-                  <p className="m-0 text-sm text-text-muted">
-                    {fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.'}
-                  </p>
-                )}
-              </div>
-            </section>
-          </fieldset>
-          {(section === 'checklist' || checklists.length > 0) && (
-            <CardChecklists
-              checklists={checklists}
-              locale={locale}
-              readOnly={readOnly}
-              canToggle={canToggleChecklist && !mutationPending}
-              allowMultiple={!onCreateChecklist}
-              onChange={(next) => {
-                if (mutationPending || (lacksWriteAccess && !canToggleChecklist)) return;
-                if (!onCreateChecklist) setLocalChecklists(next);
-                const { checklist } = syncChecklistFields({ checklists: next });
-                void onUpdate(current.id, { checklist });
+          <section className="card-details-section">
+            <header>
+              <h3>{fa ? 'توضیحات' : 'Description'}</h3>
+              {!editingDescription && !readOnly ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setDescriptionDrafts((value) => ({
+                      ...value,
+                      [current.id]: current.description,
+                    }))
+                  }
+                >
+                  {fa ? 'ویرایش' : 'Edit'}
+                </Button>
+              ) : null}
+            </header>
+            <div
+              className="card-description-frame"
+              data-editing={editingDescription ? 'true' : undefined}
+              data-empty={!editingDescription && !current.description.trim() ? 'true' : undefined}
+              onDoubleClick={() => {
+                if (readOnly || editingDescription) return;
+                setDescriptionDrafts((value) => ({
+                  ...value,
+                  [current.id]: current.description,
+                }));
               }}
-              {...(onCreateChecklist ? { onCreateChecklist } : {})}
-              {...(onRenameChecklist ? { onRenameChecklist } : {})}
-              {...(onDeleteChecklist ? { onDeleteChecklist } : {})}
-            />
+            >
+              {editingDescription ? (
+                <MarkdownRichEditor
+                  value={descriptionDraft}
+                  onChange={(value) =>
+                    setDescriptionDrafts((drafts) => ({ ...drafts, [current.id]: value }))
+                  }
+                  toolbar="full"
+                  locale={locale}
+                  showActions
+                  onSave={() => {
+                    update({ description: descriptionDraft });
+                    setDescriptionDrafts((drafts) => {
+                      const next = { ...drafts };
+                      delete next[current.id];
+                      return next;
+                    });
+                  }}
+                  onCancel={() =>
+                    setDescriptionDrafts((drafts) => {
+                      const next = { ...drafts };
+                      delete next[current.id];
+                      return next;
+                    })
+                  }
+                  {...(allowAttachments
+                    ? {
+                        onInsertImage: async (file: File) => {
+                          const created = await addAttachmentFiles([file]);
+                          return created[0]?.url ?? '';
+                        },
+                        onInsertFile: (file: File) => {
+                          void addAttachmentFiles([file]);
+                        },
+                      }
+                    : {})}
+                  ariaLabel={fa ? 'توضیحات کارت' : 'Card description'}
+                />
+              ) : current.description.trim() ? (
+                <MarkdownView value={current.description} />
+              ) : (
+                <p className="m-0 text-sm text-text-muted">
+                  {fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.'}
+                </p>
+              )}
+            </div>
+          </section>
+          {(section === 'checklist' || current.checklists.length > 0) && (
+            <div ref={checklistSectionRef}>
+              <CardChecklists
+                key={current.id}
+                checklists={current.checklists}
+                locale={locale}
+                readOnly={
+                  canManageChecklists === undefined ? lacksWriteAccess : !canManageChecklists
+                }
+                mutationPending={mutationPending}
+                allowItemToggle={canToggleChecklist ?? !lacksWriteAccess}
+                onChange={(checklists) =>
+                  update({
+                    checklists,
+                    checklist: checklists.flatMap((group) => group.items),
+                  })
+                }
+                {...(onChecklistAction ? { onAction: onChecklistAction } : {})}
+              />
+            </div>
           )}
           {allowAttachments && (section === 'attachment' || attachments.length > 0) && (
-            <CardAttachments
-              attachments={attachments}
-              locale={locale}
-              readOnly={readOnly}
-              {...(onUploadAttachments || onDeleteAttachment
-                ? {
-                    ...(onUploadAttachments ? { onUploadFiles: onUploadAttachments } : {}),
-                    ...(onDeleteAttachment ? { onDeleteAttachment } : {}),
-                  }
-                : {
-                    onChange: (next: CardAttachment[]) => setLocalAttachments(next),
-                  })}
-            />
+            <div ref={attachmentSectionRef}>
+              <CardAttachments
+                attachments={attachments}
+                locale={locale}
+                readOnly={readOnly}
+                {...(onUploadAttachments || onDeleteAttachment
+                  ? {
+                      ...(onUploadAttachments ? { onUploadFiles: onUploadAttachments } : {}),
+                      ...(onDeleteAttachment ? { onDeleteAttachment } : {}),
+                    }
+                  : {
+                      onChange: (next: CardAttachment[]) => setLocalAttachments(next),
+                    })}
+              />
+            </div>
           )}
         </div>
         <aside className="card-details-side">

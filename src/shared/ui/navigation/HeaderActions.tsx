@@ -3,7 +3,7 @@ import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
-import type { HeaderLanguage } from './header-types';
+import type { AccountIdentity, HeaderLanguage } from './header-types';
 import { LanguageIcon, LogOutIcon, MoonIcon, SunIcon, UserIcon } from './HeaderIcons';
 import { NotificationPopover } from '../../../features/notification';
 
@@ -11,7 +11,7 @@ type HeaderActionsProps = {
   language: HeaderLanguage;
   theme: 'light' | 'dark';
   surface: 'solid' | 'glass';
-  user: { name: string; avatarUrl?: string };
+  user: AccountIdentity;
   onThemeToggle: () => void;
   onLanguageToggle: () => void;
   children?: ReactNode;
@@ -79,7 +79,7 @@ export function HeaderActions({
     [theme, fa, onThemeToggle, onLanguageToggle, profileItems],
   );
   const avatar = (
-    <Avatar name={user.name} {...(user.avatarUrl ? { src: user.avatarUrl } : {})} size="md" />
+    <Avatar name={user.name} {...(user.avatarSrc ? { src: user.avatarSrc } : {})} size="md" />
   );
 
   return (

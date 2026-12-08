@@ -60,7 +60,7 @@ export function SidebarProfile({
     <>
       <Avatar
         name={profile.name}
-        {...(profile.avatarUrl ? { src: profile.avatarUrl } : {})}
+        {...(profile.avatarSrc ? { src: profile.avatarSrc } : {})}
         className="sidebar-profile__avatar"
       />
       {!collapsed && (
@@ -69,7 +69,11 @@ export function SidebarProfile({
             <span className="sidebar-profile__name">
               <bdi>{profile.name}</bdi>
             </span>
-            <span className="sidebar-profile__description">{profile.description}</span>
+            {profile.description && (
+              <span className="sidebar-profile__description">
+                <bdi>{profile.description}</bdi>
+              </span>
+            )}
           </span>
           {profile.menuEnabled !== false && (
             <MoreIcon className="size-4 shrink-0 text-text-muted" />
@@ -93,9 +97,9 @@ export function SidebarProfile({
       </Button>
     );
 
-  return profile.menuEnabled === false ? (
-    trigger
-  ) : (
+  if (profile.menuEnabled === false) return trigger;
+
+  return (
     <DropdownMenu
       label={profile.menuLabel}
       className="sidebar-profile-menu"

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { AccountIdentity } from './header-types';
 import type { DropdownItem } from '../overlays/DropdownMenu';
 
 export const sidebarVariants = ['minimal', 'layered', 'glass', 'compact', 'context'] as const;
@@ -16,6 +17,19 @@ export type SidebarLink = {
 
 export type SidebarGroup = { id: string; label: string; items: readonly SidebarLink[] };
 
+export type SidebarAccount = AccountIdentity & {
+  description?: string | undefined;
+  onLogout?: () => void;
+  loggingOut?: boolean;
+};
+
+export type SidebarProfileConfig = AccountIdentity & {
+  description?: string | undefined;
+  menuLabel: string;
+  items: DropdownItem[];
+  menuEnabled?: boolean;
+};
+
 export type FloatingSidebarProps = {
   variant: SidebarVariant;
   footer?: ReactNode;
@@ -30,14 +44,7 @@ export type FloatingSidebarProps = {
     icon: ReactNode;
     items: DropdownItem[];
   };
-  profile: {
-    name: string;
-    description: string;
-    menuLabel: string;
-    items: DropdownItem[];
-    avatarUrl?: string;
-    menuEnabled?: boolean;
-  };
+  profile: SidebarProfileConfig;
   context?: {
     eyebrow: string;
     title: string;
