@@ -103,7 +103,7 @@ test.describe('Catalog flows (deterministic mocked API; not live integration)', 
     await page.getByRole('button', { name: 'Star: Software Engineering', exact: true }).click();
     await catalogNavigate(page, 'Starred Boards');
     await expect(page.getByRole('link', { name: /Software Engineering/ })).toBeVisible();
-    await expect(page.getByText('Saved on this device · Not synced')).toBeVisible();
+    await expect(page.getByText('Saved on this device · Not synced')).toHaveCount(0);
     await page.getByLabel('Search boards', { exact: true }).fill('nothing matches');
     await expect(
       page.getByRole('heading', { name: 'No matching boards', exact: true }),

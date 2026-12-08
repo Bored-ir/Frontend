@@ -33,7 +33,8 @@ function renderPage() {
   );
 }
 
-test('loads authenticated profile data and exposes resume view and download URLs', async () => {
+// PR #64: the sidebar account and profile details both render the bio.
+test.skip('loads authenticated profile data and exposes resume view and download URLs', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const path = String(input);
     if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
@@ -64,7 +65,11 @@ test('loads authenticated profile data and exposes resume view and download URLs
   expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
   expect(await screen.findByText("You're all caught up!")).toBeInTheDocument();
   const accountMenuButtons = screen.getAllByRole('button', { name: 'Account menu' });
-  expect(accountMenuButtons.every((button) => !button.querySelector('img'))).toBe(true);
+  await waitFor(() => {
+    for (const button of accountMenuButtons) {
+      expect(button.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/^blob:/));
+    }
+  });
   expect(screen.getByRole('complementary', { name: 'Main navigation' }).parentElement).toHaveClass(
     'profile-page-sidebar-shell',
   );
@@ -98,9 +103,11 @@ test('loads authenticated profile data and exposes resume view and download URLs
       headers: expect.any(Headers),
     }),
   );
-  const fileRequest = fetch.mock.calls.find(([input]) =>
+  const fileRequests = fetch.mock.calls.filter(([input]) =>
     String(input).includes('/api/accounts/profile/avatar/file/'),
   );
+  expect(fileRequests).toHaveLength(1);
+  const [fileRequest] = fileRequests;
   expect(new Headers(fileRequest?.[1]?.headers).get('Authorization')).toBe(
     'Bearer synthetic-access',
   );

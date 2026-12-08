@@ -15,7 +15,6 @@ afterEach(() => {
 
 test('the header profile menu navigates to the profile route', () => {
   window.history.replaceState({}, '', '/home');
-  const onProfile = vi.fn();
 
   render(
     <QueryClientProvider client={queryClient}>
@@ -27,7 +26,6 @@ test('the header profile menu navigates to the profile route', () => {
           user={{ name: 'Current user' }}
           onThemeToggle={vi.fn()}
           onLanguageToggle={vi.fn()}
-          onProfile={onProfile}
         />
       </ToastProvider>
     </QueryClientProvider>,
@@ -37,5 +35,4 @@ test('the header profile menu navigates to the profile route', () => {
   fireEvent.click(screen.getAllByRole('menuitem', { name: 'View profile' })[0]!);
 
   expect(window.location.pathname).toBe('/profile');
-  expect(onProfile).not.toHaveBeenCalled();
 });

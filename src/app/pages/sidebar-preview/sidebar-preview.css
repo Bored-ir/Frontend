@@ -47,9 +47,6 @@
   place-items: center;
   inline-size: 1.875rem;
   block-size: 1.875rem;
-  border-radius: var(--radius-control);
-  background: var(--kb-secondary);
-  color: var(--kb-bg);
 }
 .studio-header__divider {
   block-size: 1rem;

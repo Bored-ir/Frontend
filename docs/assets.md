@@ -9,8 +9,15 @@ reference's tiny raster text and unavailable font/photo originals limit exact as
 
 No downloaded images, logos, fonts or third-party visual assets are installed. The kit uses
 system fonts, locally authored inline SVG and semantic tokens. There are no remote font/CDN requests, starter logos,
-raw Figma exports or invented branding. An empty icon data URL suppresses the implicit favicon request;
-no favicon image or logo is shipped. Reserved asset folders contain only directory markers.
+raw Figma exports or invented branding. The KarBoard mark and favicon use the same user-supplied
+artwork in a build-managed PNG.
+
+## KarBoard mark
+
+The supplied `Three ascending gradient glass steps.png` is the source for
+`src/assets/images/karboard-mark.png`. The 128 × 128 transparent PNG trims empty padding and
+preserves the gradient artwork. The auth wordmarks, navigation brand marks, and browser favicon
+share this file. The original remains outside the build.
 
 ## Shipped raster assets
 
@@ -19,8 +26,7 @@ no favicon image or logo is shipped. Reserved asset folders contain only directo
 | `src/assets/images/login-marble-waves.jpg` | Light auth animated backdrop | User-supplied KarBoard login background reference (`screen-51091bf8-70de-4674-bcba-f69567fe3f2a.jpg`) | JPEG, ~44 KB  | Decorative only (`alt=""`). WebP conversion deferred (no local converter in toolchain); under the 200 KB review budget. Continuous RTL drift with feathered slide masks over a blurred base (join not hard-edged). |
 | `src/assets/images/auth-dark-waves.jpg`    | Dark auth animated backdrop  | User-supplied dark topographic/glow reference (`screen-8348df56-58a7-4069-8d9e-373b4c09045d.jpg`)     | JPEG, ~74 KB  | Decorative only (`alt=""`). Same moving dual-slide treatment as light waves. Used first on reset-password when `data-theme="dark"`. WebP deferred (no local converter).                                            |
 
-No remote font/CDN requests, starter logos, or invented branding beyond this login artwork.
-An empty icon data URL suppresses the implicit favicon request; no favicon image or logo is shipped.
+These assets are included in the app build and served from its own origin.
 
 The shared kit uses locally authored inline SVG icons and chart geometry, system fonts and
 initial-based avatars. No image/font/icon package or runtime CDN dependency was added for the
@@ -37,7 +43,7 @@ KarBoard identity/navigation reference, retaining the kit's Graphite Sunset toke
 The six supplied PNG references were inspected and remain byte-preserved, untracked user inputs;
 they are not imported or shipped. Six small navigation glyphs extend the kit's existing locally
 authored inline SVG set (same 24px view box, 1.75px stroke, no scripts or external references).
-The board glyph represents the reference's purple board mark. Avatars use the kit's initials
+The original exploration used a board glyph for the reference's purple mark. Avatars use the kit's initials
 fallback rather than extracting reference photos without provenance. No raster/font download,
 new icon library, external license claim or remote request is introduced. Browser evidence stays
 under ignored `.local/evidence/sidebars/`.

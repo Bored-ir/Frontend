@@ -12,6 +12,7 @@ import { navigate } from '../../../shared/hooks/usePathname';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
+import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { SidebarIcon } from '../../../shared/ui/primitives/icons';
 import { ToastProvider } from '../../../shared/ui/feedback/Toast';
 import type { SidebarGroup } from '../../../shared/ui/navigation/sidebar-types';
@@ -22,6 +23,7 @@ import {
   LockIcon,
   SettingsIcon,
 } from '../../../shared/ui/primitives/icons';
+import { useProfileFile } from '../profile';
 import type { UserProfile } from '../types/profile';
 import { ProfileLanguageProvider } from './ProfileLanguageProvider';
 import { translateProfileText } from './profile-language';
@@ -59,12 +61,17 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
       ? 'fa'
       : 'en',
   );
+  const avatar = useProfileFile(sidebarProfile.avatarUrl);
+  const identity = {
+    name: sidebarProfile.fullName,
+    avatarSrc: avatar.error ? undefined : avatar.fileUrl,
+  };
   const t = (text: string) => translateProfileText(language, text);
   const sidebar = (
     <FloatingSidebar
       className="profile-page-sidebar h-full"
       variant="glass"
-      brand={{ name: 'KarBoard', icon: <BoardIcon /> }}
+      brand={{ name: 'KarBoard', icon: <KarBoardMark /> }}
       groups={navigationGroups.map((group) => ({
         ...group,
         label: t(group.label),
@@ -85,8 +92,8 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
         ],
       }}
       profile={{
-        name: sidebarProfile.fullName,
-        description: t('Personal account'),
+        ...identity,
+        description: sidebarProfile.bio.trim() || undefined,
         menuLabel: t('Account menu'),
         items: [
           { id: 'profile', label: t('View Profile') },
@@ -149,9 +156,7 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
                       setTheme((value) => (value === 'light' ? 'dark' : 'light'))
                     }
                     onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
-                    user={{
-                      name: sidebarProfile.fullName,
-                    }}
+                    user={identity}
                   />
                 </div>
               </ToastProvider>

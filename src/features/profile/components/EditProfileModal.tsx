@@ -184,7 +184,6 @@ export function EditProfileModal({ profile, onClose, onSave }: EditProfileModalP
       open
       onClose={handleClose}
       title={t('Edit Profile')}
-      description={t('Update your personal information.')}
       surface="glass"
       size="large"
       className="w-[min(94vw,820px)]! max-w-205! max-h-[calc(100dvh-24px)]!"

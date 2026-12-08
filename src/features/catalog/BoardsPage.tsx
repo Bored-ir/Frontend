@@ -11,7 +11,7 @@ import { useDirectoryFilters } from './hooks/useDirectoryFilters';
 import { CatalogHeading } from './components/CatalogHeading';
 import { CatalogState, EmptyState } from './components/CatalogState';
 import { BoardEntry } from './components/BoardEntry';
-import { FavoritesNotice, StarGlyph } from './components/FavoriteButton';
+import { StarGlyph } from './components/FavoriteButton';
 import './catalog.css';
 export function BoardsPage({
   language,
@@ -46,19 +46,6 @@ export function BoardsPage({
           starred ? copy('Starred Boards', 'بردهای ستاره‌دار') : copy('My Boards', 'بردهای من')
         }
         count={count}
-        description={
-          <div className="space-y-1">
-            <p>
-              {starred
-                ? copy('Your favorite boards, one click away.', 'بردهای محبوب شما در دسترس‌اند.')
-                : copy(
-                    'Every board you can access, organized by workspace.',
-                    'همهٔ بردهای در دسترس، به تفکیک فضای کاری.',
-                  )}
-            </p>
-            <FavoritesNotice language={language} />
-          </div>
-        }
         action={
           <Button size="sm" leadingIcon={<PlusIcon className="size-4" />} onClick={onCreate}>
             {copy('Create Board', 'ایجاد برد')}

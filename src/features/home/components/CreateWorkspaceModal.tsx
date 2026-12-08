@@ -67,7 +67,6 @@ export function CreateWorkspaceModal({
       open={open}
       onClose={close}
       title={copy.createTitle}
-      description={copy.createDescription}
       size="standard"
       surface="glass"
       footer={

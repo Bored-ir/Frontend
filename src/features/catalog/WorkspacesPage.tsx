@@ -25,10 +25,6 @@ export function WorkspacesPage({
     <>
       <CatalogHeading
         title={copy('Workspaces', 'فضاهای کاری')}
-        description={copy(
-          'Organize your projects. Find a workspace and keep things moving.',
-          'پروژه‌ها را سازمان‌دهی کنید و فضای کاری خود را بیابید.',
-        )}
         count={query.data?.length}
         action={
           <Button size="sm" leadingIcon={<PlusIcon className="size-4" />} onClick={onCreate}>

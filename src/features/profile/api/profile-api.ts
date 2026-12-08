@@ -107,6 +107,10 @@ function profileQueryKey(revision: number) {
   return [...privateKey(revision), 'profile'] as const;
 }
 
+function profileFileQueryKey(revision: number, url: string | undefined) {
+  return [...privateKey(revision), 'profile-file', url] as const;
+}
+
 function parseProfile(value: unknown): ProfileDto {
   const result = profileSchema.safeParse(value);
   if (!result.success) throw new ProfileContractError();
@@ -270,6 +274,7 @@ export const profileApi = {
     const revision = getSession().revision;
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
       credentials: 'include',
+      cache: 'no-store',
       headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
       ...(signal ? { signal } : {}),
     });
@@ -326,14 +331,14 @@ export function useSharedMemberProfile(userId: string) {
 export function useProfileFile(url: string | undefined) {
   const session = useSession();
   const query = useQuery({
-    queryKey: [...privateKey(session.revision), 'profile-file', url],
+    queryKey: profileFileQueryKey(session.revision, url),
     queryFn: ({ signal }) => {
       if (!url) throw new ProfileContractError();
       return profileApi.file(url, signal);
     },
     enabled: session.status === 'authenticated' && Boolean(url),
   });
-  const blob = query.data;
+  const blob = session.status === 'authenticated' ? query.data : undefined;
   const subscribe = useCallback(
     (listener: () => void) => (blob ? subscribeToBlobUrl(blob, listener) : () => {}),
     [blob],
@@ -394,15 +399,34 @@ export function useUpdateProfile(profile: UserProfile) {
       ensureSameSession();
     },
     onSettled: async (_data, error, variables) => {
-      if (getSession().revision !== variables.revision) return;
+      const { revision, profile: previous, values } = variables;
+      if (getSession().revision !== revision) return;
+      const profileKey = profileQueryKey(revision);
       await queryClient.invalidateQueries(
-        { queryKey: profileQueryKey(variables.revision), exact: true },
+        { queryKey: profileKey, exact: true },
         { throwOnError: !error },
       );
-      if (getSession().revision !== variables.revision) return;
-      await queryClient.invalidateQueries(
-        { queryKey: [...privateKey(variables.revision), 'profile-file'] },
-        { throwOnError: !error },
+      if (getSession().revision !== revision) return;
+      const current = queryClient.getQueryData<ProfileDto>(profileKey);
+      const changedFiles = [
+        ...(values.avatarFile || values.avatarRemoved
+          ? [{ previousUrl: previous.avatarUrl, currentUrl: current?.avatar }]
+          : []),
+        ...(values.resumeFile || values.resumeRemoved
+          ? [{ previousUrl: previous.resume?.downloadUrl, currentUrl: current?.resume }]
+          : []),
+      ];
+      await Promise.all(
+        changedFiles.map(async ({ previousUrl, currentUrl }) => {
+          if (!previousUrl) return;
+          const filter = { queryKey: profileFileQueryKey(revision, previousUrl), exact: true };
+          // New URLs fetch on subscription. Replacements can keep the existing file URL.
+          if (previousUrl === currentUrl) {
+            await queryClient.invalidateQueries(filter, { throwOnError: !error });
+          } else {
+            queryClient.removeQueries(filter);
+          }
+        }),
       );
     },
   });

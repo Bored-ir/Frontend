@@ -6,9 +6,6 @@
   opacity: 0.55;
   cursor: default;
 }
-.sprint-sidebar .floating-sidebar__footer {
-  padding: 0.25rem;
-}
 .sprint-sidebar[data-collapsed='true'] .floating-sidebar__surface {
   padding-inline: 0.5rem;
 }
