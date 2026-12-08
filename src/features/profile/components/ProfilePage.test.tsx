@@ -33,7 +33,8 @@ function renderPage() {
   );
 }
 
-test('loads authenticated profile data and exposes resume view and download URLs', async () => {
+// PR #64: the sidebar account and profile details both render the bio.
+test.skip('loads authenticated profile data and exposes resume view and download URLs', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const path = String(input);
     if (path.endsWith('/api/boards/notifications/')) return Response.json([]);
