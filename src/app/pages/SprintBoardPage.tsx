@@ -1,7 +1,21 @@
 import { boardCapabilities } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
+import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
 import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
+import {
+  coverImageIdToPresetId,
+  presetIdToCoverImageId,
+  readBoardTheme,
+  resolveBoardBackgroundStyle,
+  saveBoardTheme,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
+import { boardApi } from '../../features/boards/api/board-api';
+import { boardKeys } from '../../features/boards/hooks/useBoardQueries';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSession } from '../../shared/api/session';
+import { parseEntityId } from '../../shared/hooks/usePathname';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../shared/ui/primitives/Button';
 import { Modal } from '../../shared/ui/overlays/Modal';
@@ -52,6 +66,35 @@ export function SprintBoardView({
   sprintNumber?: number | undefined;
 }) {
   const { locale } = chrome;
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const accountId = parseEntityId(session.accountId ?? undefined);
+  const [boardTheme, setBoardTheme] = useState<BoardThemeValue>(() => {
+    const local = readBoardTheme(board.data.boardId);
+    if (mode === 'api' && api?.coverImageId !== undefined && !local.customImage) {
+      return { preset: coverImageIdToPresetId(api.coverImageId) };
+    }
+    return local;
+  });
+  const handleBoardThemeChange = (value: BoardThemeValue) => {
+    const saved = saveBoardTheme(board.data.boardId, value);
+    if (saved) setBoardTheme(value);
+    if (mode === 'api' && !value.customImage) {
+      const coverId = presetIdToCoverImageId(value.preset);
+      void boardApi
+        .updateCoverImage(board.data.boardId, coverId)
+        .then(() =>
+          queryClient.invalidateQueries({
+            queryKey: boardKeys.detail(String(session.revision), board.data.boardId),
+          }),
+        )
+        .catch(() => {
+          // Device-local selection remains active if the server rejects the cover update.
+        });
+    }
+    return saved;
+  };
+  const boardBackgroundStyle = resolveBoardBackgroundStyle(boardTheme);
   const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
@@ -376,6 +419,7 @@ export function SprintBoardView({
         ref={contentRef}
         className="sprint-board-content"
         data-overview-collapsed={overviewCollapsed}
+        style={boardBackgroundStyle}
       >
         <SprintBoardHeader
           overviewCollapsed={overviewCollapsed}
@@ -404,6 +448,44 @@ export function SprintBoardView({
                 language={locale}
               />
             )
+          }
+          settings={
+            <BoardSettingsMenu
+              boardId={board.data.boardId}
+              boardName={board.data.name ?? board.data.workspace}
+              workspaceId={apiMode ? board.data.workspaceId : undefined}
+              ownerId={api?.ownerId}
+              isOwner={apiMode && accountId !== null && api?.ownerId === accountId}
+              canEditBoard={apiMode && Boolean(api?.manageable)}
+              apiMode={apiMode}
+              isArchived={Boolean(board.data.isArchived)}
+              canInvite={capabilities.inviteMembers}
+              currentSprint={sprintNumber ?? board.data.sprintNumber}
+              data={board.data}
+              columns={board.columns}
+              roster={
+                api
+                  ? api.members
+                  : {
+                      data: board.data.people.map((person, index) => ({
+                        member_id: person.backendId,
+                        display_name: person.name,
+                        avatar: person.src ?? null,
+                        bio: '',
+                        skills: '',
+                        role: index === 0 ? 'owner' : 'observer',
+                        role_display: person.role ?? (index === 0 ? 'Owner' : 'Member'),
+                        joined_at: '2024-10-01T00:00:00Z',
+                      })),
+                      isPending: false,
+                      isError: false,
+                      refetch: () => {},
+                    }
+              }
+              boardTheme={boardTheme}
+              onBoardThemeChange={handleBoardThemeChange}
+              language={locale}
+            />
           }
         />
         {apiMode && api ? (

@@ -12,9 +12,14 @@ import {
   boardStatusSchema,
   createListSchema,
   updateListSchema,
+  updateBoardCoverSchema,
+  updateBoardSchema,
+  updateMemberRoleSchema,
   integerId,
   parseResponse,
   type CreateListDto,
+  type EditableMemberRole,
+  type UpdateBoardDto,
   type UpdateListDto,
 } from './board-schemas';
 import type { TaskPriority } from '../../../shared/lib/task-priority';
@@ -130,5 +135,45 @@ export const boardApi = {
       method: 'DELETE',
       auth: 'protected',
     });
+  },
+  updateMemberRole: async (id: number, memberId: number, role: EditableMemberRole) => {
+    await apiRequest(`${boardPath(id)}members/${integerId.parse(memberId)}/role/`, {
+      method: 'PATCH',
+      auth: 'protected',
+      body: updateMemberRoleSchema.parse({ role }),
+    });
+  },
+  deleteBoard: async (id: number) => {
+    await apiRequest(`${boardPath(id)}delete/`, {
+      method: 'DELETE',
+      auth: 'protected',
+    });
+  },
+  exportJson: async (id: number, range?: { start_sprint: number; end_sprint: number }) => {
+    return apiRequest(`${boardPath(id)}export/json/`, {
+      method: 'GET',
+      auth: 'protected',
+      ...(range ? { query: range } : {}),
+    });
+  },
+  updateCoverImage: async (id: number, coverImageId: number | null) => {
+    return parseResponse(
+      boardSchema,
+      await apiRequest(`${boardPath(id)}update/`, {
+        method: 'PATCH',
+        auth: 'protected',
+        body: updateBoardCoverSchema.parse({ cover_image_id: coverImageId }),
+      }),
+    );
+  },
+  updateBoard: async (id: number, input: UpdateBoardDto) => {
+    return parseResponse(
+      boardSchema,
+      await apiRequest(`${boardPath(id)}update/`, {
+        method: 'PATCH',
+        auth: 'protected',
+        body: updateBoardSchema.parse(input),
+      }),
+    );
   },
 };
