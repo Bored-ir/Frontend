@@ -319,6 +319,8 @@ export function useSprintBoard(
     : undefined;
   return {
     controller,
+    ownerId: metadata.data?.owner,
+    coverImageId: metadata.data?.cover_image_id ?? null,
     workspace,
     labels,
     members,
