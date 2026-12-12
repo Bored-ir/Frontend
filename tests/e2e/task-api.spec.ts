@@ -23,6 +23,13 @@ import {
 } from '../../src/features/boards/api/board-test-fixtures';
 import type { TaskChecklistDto } from '../../src/features/tasks/api/task-schemas';
 
+async function openCreateTask(page: Page, isMobile: boolean) {
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  if (!isMobile) {
+    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
+  }
+}
+
 async function setup(
   page: Page,
   options: {
@@ -342,7 +349,7 @@ test('mocked login to task creation, edit failure recovery, duplication and conf
   await expect(
     page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
   ).toBeEnabled();
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  await openCreateTask(page, isMobile);
   let form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Persistent task');
   await form.getByRole('button', { name: '2', exact: true }).click();
@@ -628,7 +635,7 @@ test('mocked task creation can select multiple members even when search hides ev
   const search = await openBoardSearch(page, isMobile);
   await search.fill('No matching cards');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByRole('button', { name: 'View assignees', exact: true }).click();
   const firstAssignee = form.getByRole('checkbox', { name: 'Unassigned member', exact: true });
@@ -816,7 +823,7 @@ test('mocked roster denial keeps useful create drafts and provides a retry', asy
   isMobile,
 }) => {
   await setup(page, { empty: true, rosterFailure: true });
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Keep this draft');
   await form.getByRole('button', { name: 'View assignees', exact: true }).click();
@@ -839,7 +846,7 @@ test.describe('mocked kit calendar and time integration', () => {
     await page.clock.install({ time: new Date('2026-11-12T09:00:00+03:30') });
     const state = await setup(page);
     await selectHeaderSetting(page, 'theme');
-    await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+    await openCreateTask(page, isMobile);
     const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
     await form.getByLabel('Task summary').fill('Calendar deadline');
     await form.getByRole('button', { name: 'Due date-time', exact: true }).click();
