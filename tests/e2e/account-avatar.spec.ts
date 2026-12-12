@@ -149,13 +149,20 @@ for (const language of ['en', 'fa'] as const) {
       const style = await styleOfAccount(account);
       await account.click();
       await menu.getByRole('menuitem', { name: viewProfile }).click();
-      const dialog = page.getByRole('dialog', { name: fa ? 'پروفایل شما' : 'Your profile' });
-      await expect(dialog).toContainText(name);
-      await expectPhoto(dialog, 1);
-      await expect(page.getByRole('dialog')).toHaveCount(1);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      if (!isMobile) await expect(account).toBeFocused();
+      if (layout === 'catalog') {
+        await expect(page).toHaveURL('/profile');
+        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+        await page.goBack();
+        await expect(page).toHaveURL('/workspaces/10');
+      } else {
+        const dialog = page.getByRole('dialog', { name: fa ? 'پروفایل شما' : 'Your profile' });
+        await expect(dialog).toContainText(name);
+        await expectPhoto(dialog, 1);
+        await expect(page.getByRole('dialog')).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        if (!isMobile) await expect(account).toBeFocused();
+      }
       return style;
     }
 
