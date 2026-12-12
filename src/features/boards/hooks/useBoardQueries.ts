@@ -73,6 +73,8 @@ export const useBoardFilterOptions = (id: number, enabled = true) =>
   useBoardQuery(id, 'filters', boardApi.filters, enabled);
 export const useBoardAssignedCards = (id: number, enabled: boolean) =>
   useBoardQuery(id, 'assigned-cards', boardApi.assignedCardIds, enabled);
+export const useBoardCards = (id: number, enabled = true) =>
+  useBoardQuery(id, 'cards', boardApi.listCards, enabled);
 export function useBoardLists(id: number, filters: BoardFilters, enabled = true) {
   const session = useApiSession();
   return useQuery({

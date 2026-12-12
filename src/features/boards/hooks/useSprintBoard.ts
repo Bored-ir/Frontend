@@ -95,6 +95,15 @@ export function useSprintBoard(
         (previous) => {
           if (!previous) return previous;
           const card = change.card;
+          if (card.is_archived) {
+            return {
+              ...previous,
+              lists: previous.lists.map((list) => ({
+                ...list,
+                cards: list.cards.filter((entry) => Number(entry.id) !== Number(card.id)),
+              })),
+            };
+          }
           const existing = previous.lists
             .flatMap((list) => list.cards)
             .find((entry) => entry.id === card.id);
@@ -287,6 +296,13 @@ export function useSprintBoard(
             capabilities.taskCompletion,
           );
         },
+        archiveTask: async (id, archived = true) => {
+          await taskWrite({
+            type: 'update',
+            id: Number(id),
+            changes: { is_archived: archived },
+          });
+        },
         deleteTask: async (id) => {
           await taskWrite({ type: 'delete', id: Number(id) });
         },
@@ -319,6 +335,10 @@ export function useSprintBoard(
     : undefined;
   return {
     controller,
+    ownerId: metadata.data?.owner,
+    coverImageId: metadata.data?.cover_image_id ?? null,
+    backgroundImageUrl: metadata.data?.background_image_url?.trim() || null,
+    isPublic: metadata.data?.is_public ?? false,
     workspace,
     labels,
     members,

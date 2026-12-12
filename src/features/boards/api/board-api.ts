@@ -1,5 +1,14 @@
 import { z } from 'zod/mini';
-import { apiRequest, type HttpRequestOptions } from '../../../shared/api/http';
+import { getApiBaseUrl } from '../../../shared/config/env';
+import {
+  ApiError,
+  apiRequest,
+  messageFromApiBody,
+  type ApiErrorBody,
+  type HttpRequestOptions,
+} from '../../../shared/api/http';
+import { getAccessToken, getSession } from '../../../shared/api/session';
+import { normalizeBoardBackgroundFile } from '../lib/board-theme';
 import {
   boardSchema,
   boardMemberSchema,
@@ -12,11 +21,18 @@ import {
   boardStatusSchema,
   createListSchema,
   updateListSchema,
+  updateBoardCoverSchema,
+  updateBoardSchema,
+  updateBoardVisibilitySchema,
+  updateMemberRoleSchema,
   integerId,
   parseResponse,
   type CreateListDto,
+  type EditableMemberRole,
+  type UpdateBoardDto,
   type UpdateListDto,
 } from './board-schemas';
+import { boardCardListItemSchema } from './card-schemas';
 import type { TaskPriority } from '../../../shared/lib/task-priority';
 
 export type BoardFilters = {
@@ -86,6 +102,14 @@ export const boardApi = {
       return card.id;
     });
   },
+  listCards: async (id: number, signal?: AbortSignal) => {
+    const cards = parseResponse(
+      z.array(boardCardListItemSchema),
+      await protectedRead(`${boardPath(id)}cards/`, signal),
+    );
+    for (const card of cards) ensureIdentity(id, card.board_id);
+    return cards;
+  },
   filters: async (id: number, signal?: AbortSignal) => {
     const result = parseResponse(
       filterOptionsSchema,
@@ -130,5 +154,141 @@ export const boardApi = {
       method: 'DELETE',
       auth: 'protected',
     });
+  },
+  updateMemberRole: async (id: number, memberId: number, role: EditableMemberRole) => {
+    await apiRequest(`${boardPath(id)}members/${integerId.parse(memberId)}/role/`, {
+      method: 'PATCH',
+      auth: 'protected',
+      body: updateMemberRoleSchema.parse({ role }),
+    });
+  },
+  deleteBoard: async (id: number) => {
+    await apiRequest(`${boardPath(id)}delete/`, {
+      method: 'DELETE',
+      auth: 'protected',
+    });
+  },
+  exportJson: async (id: number, range?: { start_sprint: number; end_sprint: number }) => {
+    return apiRequest(`${boardPath(id)}export/json/`, {
+      method: 'GET',
+      auth: 'protected',
+      ...(range ? { query: range } : {}),
+    });
+  },
+  updateVisibility: async (id: number, isPublic: boolean): Promise<{ is_public: boolean }> => {
+    const body = updateBoardVisibilitySchema.parse({ is_public: isPublic });
+    const send = (path: string) => apiRequest(path, { method: 'PATCH', auth: 'protected', body });
+
+    let raw: unknown;
+    try {
+      raw = await send(`${boardPath(id)}visibility/`);
+    } catch (error) {
+      // Visibility may 404/405 on older deploys; board update also accepts is_public.
+      // Proxy hang-ups surface as network errors — retry once on the update endpoint.
+      const retryable =
+        error instanceof ApiError &&
+        (error.kind === 'network' ||
+          error.kind === 'timeout' ||
+          error.status === 404 ||
+          error.status === 405);
+      if (!retryable) throw error;
+      raw = await send(`${boardPath(id)}update/`);
+    }
+
+    const board = boardSchema.safeParse(raw);
+    if (board.success) return { is_public: board.data.is_public ?? isPublic };
+    if (raw && typeof raw === 'object' && 'is_public' in raw) {
+      const flag = (raw as { is_public: unknown }).is_public;
+      if (typeof flag === 'boolean') return { is_public: flag };
+    }
+    return { is_public: isPublic };
+  },
+  updateCoverImage: async (id: number, coverImageId: number | null) => {
+    const raw = await apiRequest(`${boardPath(id)}update/`, {
+      method: 'PATCH',
+      auth: 'protected',
+      body: updateBoardCoverSchema.parse({ cover_image_id: coverImageId }),
+    });
+    const parsed = boardSchema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  },
+  uploadBackground: async (id: number, file: File) => {
+    const uploadFile = normalizeBoardBackgroundFile(file);
+    const send = async () => {
+      const body = new FormData();
+      body.append('image', uploadFile, uploadFile.name);
+      return apiRequest(`${boardPath(id)}background/`, {
+        method: 'PUT',
+        auth: 'protected',
+        body,
+        timeoutMs: 120_000,
+      });
+    };
+    try {
+      return parseResponse(boardSchema, await send());
+    } catch (error) {
+      // Dev proxy TLS hang-ups are common on large multipart PUTs; retry once with a fresh body.
+      if (!(error instanceof ApiError) || (error.kind !== 'network' && error.kind !== 'timeout')) {
+        throw error;
+      }
+      return parseResponse(boardSchema, await send());
+    }
+  },
+  deleteBackground: async (id: number) => {
+    await apiRequest(`${boardPath(id)}background/`, {
+      method: 'DELETE',
+      auth: 'protected',
+    });
+  },
+  /** Authenticated binary fetch; CSS cannot send the bearer token itself. */
+  backgroundBlob: async (id: number, signal?: AbortSignal): Promise<Blob> => {
+    const path = `${boardPath(id)}background/`;
+    const token = getAccessToken();
+    if (!token) throw new ApiError('Please log in to continue.', 401);
+    const revision = getSession().revision;
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
+      ...(signal ? { signal } : {}),
+    });
+    if (getSession().revision !== revision) throw new DOMException('Session changed', 'AbortError');
+    if (!response.ok) {
+      const raw = await response.text();
+      let body: ApiErrorBody | null = null;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          body = parsed as ApiErrorBody;
+        }
+      } catch {
+        // Keep the status-based message when the API returns a non-JSON error body.
+      }
+      throw new ApiError(
+        messageFromApiBody(body, `Request failed (${response.status}).`),
+        response.status,
+        'http',
+        body,
+      );
+    }
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    if (contentType === 'application/json' || contentType?.endsWith('+json')) {
+      throw new ApiError(
+        'The server returned an invalid file response.',
+        response.status,
+        'invalid-response',
+      );
+    }
+    return response.blob();
+  },
+  updateBoard: async (id: number, input: UpdateBoardDto) => {
+    return parseResponse(
+      boardSchema,
+      await apiRequest(`${boardPath(id)}update/`, {
+        method: 'PATCH',
+        auth: 'protected',
+        body: updateBoardSchema.parse(input),
+      }),
+    );
   },
 };

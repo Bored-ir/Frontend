@@ -397,11 +397,31 @@
   gap: 0.875rem;
   min-inline-size: 0;
 }
-.sprint-board-tools > .sprint-heading-people [title] {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  font-size: var(--board-text-xs, 0.75rem);
-  border-color: var(--kb-surface);
+.sprint-heading-roster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.sprint-heading-people {
+  display: flex;
+  align-items: center;
+}
+.sprint-heading-people > span {
+  inline-size: 2rem;
+  block-size: 2rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--kb-surface-2);
+  border-color: var(--kb-border);
+  color: var(--kb-text);
+}
+.sprint-heading-people > span + span {
+  margin-inline-start: -0.5rem;
 }
 .sprint-tool-actions {
   display: flex;
@@ -516,7 +536,7 @@
   }
   .sprint-heading-people {
     flex-shrink: 0;
-    min-block-size: 1.75rem;
+    min-block-size: 2rem;
   }
   .sprint-tool-actions {
     justify-content: flex-start;

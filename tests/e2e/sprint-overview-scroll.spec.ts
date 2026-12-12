@@ -145,6 +145,7 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
   ).toHaveCount(0);
   const expanded = await boardGeometry(page);
   const session = await page.context().newCDPSession(page);
+  const scrollTop = () => page.evaluate(() => window.scrollY);
 
   async function swipe(from: number, to: number) {
     const x = 230;
@@ -162,14 +163,23 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
   }
 
   async function swipeAndSettle(from: number, to: number) {
-    const scrollEnd = await page.evaluateHandle(() => ({
-      finished: new Promise<void>((resolve) => {
-        document.addEventListener('scrollend', () => resolve(), { once: true });
-      }),
-    }));
     await swipe(from, to);
-    await scrollEnd.evaluate(({ finished }) => finished);
-    await scrollEnd.dispose();
+    let previous = await scrollTop();
+    let stableSamples = 0;
+    await expect
+      .poll(
+        async () => {
+          const current = await scrollTop();
+          if (current === previous) stableSamples += 1;
+          else {
+            previous = current;
+            stableSamples = 0;
+          }
+          return stableSamples;
+        },
+        { intervals: [100] },
+      )
+      .toBeGreaterThanOrEqual(5);
   }
 
   await swipe(540, 500);
@@ -180,14 +190,13 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
   expect(collapsed.cardWidth).toBe(expanded.cardWidth);
   await expect(page.getByRole('navigation', { name: 'Task statuses' })).toBeInViewport();
   await swipeAndSettle(620, 400);
-  const scrollTop = () => page.evaluate(() => window.scrollY);
   await expect.poll(scrollTop).toBeGreaterThan(120);
   const scrolled = await scrollTop();
   await swipeAndSettle(400, 440);
   await expect.poll(scrollTop).toBeLessThan(scrolled);
   expect(await scrollTop()).toBeGreaterThan(0);
   await expect(content).toHaveAttribute('data-overview-collapsed', 'true');
-  await swipe(320, 760);
+  await swipeAndSettle(320, 760);
   await expect.poll(scrollTop).toBe(0);
   await expect(heading).toBeInViewport();
   await expect.poll(() => boardGeometry(page)).toEqual(expanded);

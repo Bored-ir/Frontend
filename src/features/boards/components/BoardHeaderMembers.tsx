@@ -26,20 +26,7 @@ export function BoardHeaderMembers({
   });
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      {people.length > 0 ? (
-        <div role="group" aria-label={tr(language, 'Board members', 'اعضای برد')}>
-          <AvatarGroup className="sprint-heading-people [&>span+span]:-ms-1" people={people} />
-        </div>
-      ) : roster.isPending ? (
-        <span role="status" className="text-xs text-text-muted">
-          {tr(language, 'Loading members…', 'در حال بارگذاری اعضا…')}
-        </span>
-      ) : roster.isError ? (
-        <Button size="sm" variant="ghost" onClick={() => void roster.refetch()}>
-          {tr(language, 'Retry loading members', 'بارگذاری دوباره اعضا')}
-        </Button>
-      ) : null}
+    <>
       {canInvite && (
         <>
           <Button
@@ -59,6 +46,23 @@ export function BoardHeaderMembers({
           )}
         </>
       )}
-    </div>
+      {people.length > 0 ? (
+        <div
+          role="group"
+          dir={language === 'fa' ? 'rtl' : 'ltr'}
+          aria-label={tr(language, 'Board members', 'اعضای برد')}
+        >
+          <AvatarGroup className="sprint-heading-people" people={people} />
+        </div>
+      ) : roster.isPending ? (
+        <span role="status" className="text-xs text-text-muted">
+          {tr(language, 'Loading members…', 'در حال بارگذاری اعضا…')}
+        </span>
+      ) : roster.isError ? (
+        <Button size="sm" variant="ghost" onClick={() => void roster.refetch()}>
+          {tr(language, 'Retry loading members', 'بارگذاری دوباره اعضا')}
+        </Button>
+      ) : null}
+    </>
   );
 }

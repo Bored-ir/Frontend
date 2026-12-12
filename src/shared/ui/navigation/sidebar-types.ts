@@ -27,6 +27,7 @@ export type SidebarProfileConfig = AccountIdentity & {
   description?: string | undefined;
   menuLabel: string;
   items: DropdownItem[];
+  menuEnabled?: boolean;
 };
 
 export type FloatingSidebarProps = {
