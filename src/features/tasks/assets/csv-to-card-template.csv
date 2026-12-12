@@ -1,0 +1,4 @@
+﻿Title,Description,Priority,Assignees,Labels,Column,Story Points,Due Date
+"Fix login bug","Investigate login retries",high,,,To Do,5,2026-12-15T09:00:00Z
+"Update dashboard",,medium,,,In Progress,3,
+"Write documentation",,low,,,Review,,2026-12-18T16:30:00+03:30
