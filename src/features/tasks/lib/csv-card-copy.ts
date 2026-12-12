@@ -9,7 +9,7 @@ export const csvCardCopy = {
       'Story Points are optional and must be a positive integer.',
       'Assignees and Labels are optional and must be comma-separated.',
       'Each card must have a column name. If the column does not exist on the board, it will be created automatically.',
-      'Due Date is optional and must use an ISO date-time format, such as 2026-12-15T09:00:00Z.'
+      'Due Date is optional and must use an ISO date-time format, such as 2026-12-15T09:00:00Z.',
     ],
     download: 'Download template',
     upload: 'Upload your CSV',
@@ -61,7 +61,7 @@ export const csvCardCopy = {
       'امتیاز اختیاری باید عدد صحیح مثبت باشد.',
       'مسئولان و برچسب‌ها اختیاری‌اند و باید آنها را با ویرگول جدا کنید.',
       'نام ستون هر کارت الزامی است و اگر این نام در برد نباشد، ساخته می‌شود.',
-      'موعد اختیاری است و با قالب تاریخ‌وزمان مانند 2026-12-15T09:00:00Z وارد میشود.'
+      'موعد اختیاری است و با قالب تاریخ‌وزمان مانند 2026-12-15T09:00:00Z وارد میشود.',
     ],
     download: 'دریافت الگو',
     upload: 'بارگذاری CSV',
