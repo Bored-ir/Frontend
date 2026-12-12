@@ -52,7 +52,19 @@ const rosterMembers: BoardMemberDto[] = [
   },
 ];
 
-function renderMenu(isOwner: boolean, canEditBoard = isOwner) {
+function renderMenu({
+  isOwner,
+  canEditBoard = isOwner,
+  canManageBackground = isOwner,
+  onUploadBackground,
+  onRemoveBackground,
+}: {
+  isOwner: boolean;
+  canEditBoard?: boolean;
+  canManageBackground?: boolean;
+  onUploadBackground?: (file: File) => Promise<void>;
+  onRemoveBackground?: () => Promise<void>;
+}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -78,6 +90,9 @@ function renderMenu(isOwner: boolean, canEditBoard = isOwner) {
           }}
           boardTheme={{ preset: 'default' }}
           onBoardThemeChange={vi.fn()}
+          {...(onUploadBackground ? { onUploadBackground } : {})}
+          {...(onRemoveBackground ? { onRemoveBackground } : {})}
+          canManageBackground={canManageBackground}
           language="en"
         />
       </ToastProvider>
@@ -87,13 +102,14 @@ function renderMenu(isOwner: boolean, canEditBoard = isOwner) {
 
 describe('BoardSettingsMenu', () => {
   test('owner sees all settings items including Delete board and can edit collaborator roles', () => {
-    renderMenu(true);
+    renderMenu({ isOwner: true });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
     expect(screen.getByRole('menuitem', { name: 'Edit board' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Appearance' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Collaborators' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Invite' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Visibility: Private' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Export (JSON)' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Archive Items' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Delete board' })).toBeVisible();
@@ -106,14 +122,81 @@ describe('BoardSettingsMenu', () => {
   });
 
   test('non-owner does not see Delete board and cannot edit collaborator roles', () => {
-    renderMenu(false);
+    renderMenu({ isOwner: false, canManageBackground: false });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
     expect(screen.queryByRole('menuitem', { name: 'Delete board' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Visibility: Private' })).toBeVisible();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Collaborators' }));
 
     const dialog = within(screen.getByRole('dialog', { name: 'Collaborators' }));
     expect(dialog.getByText('Bob Member', { selector: 'p' })).toBeVisible();
     expect(dialog.queryByLabelText('Role for Bob Member')).not.toBeInTheDocument();
+  });
+
+  test('archive items lists cards only and has no lists tab', () => {
+    renderMenu({ isOwner: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive Items' }));
+
+    const archive = within(screen.getByRole('dialog', { name: 'Archive Items' }));
+    expect(archive.queryByRole('tab', { name: 'Archived lists' })).not.toBeInTheDocument();
+    expect(archive.getByText('No archived cards')).toBeVisible();
+  });
+
+  test('ordinary members can view appearance but cannot upload or change backgrounds', () => {
+    renderMenu({
+      isOwner: false,
+      canEditBoard: false,
+      canManageBackground: false,
+      onUploadBackground: vi.fn(async () => {}),
+      onRemoveBackground: vi.fn(async () => {}),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Appearance' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Board appearance' }));
+    expect(
+      dialog.getByText('Only the board owner or an admin can change the background.'),
+    ).toBeVisible();
+    expect(dialog.queryByRole('button', { name: 'Upload picture' })).not.toBeInTheDocument();
+    expect(dialog.getByRole('radio', { name: 'Default' })).toBeDisabled();
+  });
+
+  test('owner can open visibility and choose public or private', () => {
+    renderMenu({ isOwner: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Visibility: Private' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Board visibility' }));
+    expect(dialog.getByRole('radio', { name: /Private/ })).toBeChecked();
+    expect(dialog.getByRole('radio', { name: /Public/ })).toBeEnabled();
+  });
+
+  test('members can view visibility as read-only', () => {
+    renderMenu({ isOwner: false, canEditBoard: false, canManageBackground: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Visibility: Private' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Board visibility' }));
+    expect(dialog.getByText('Only the board owner can change visibility.')).toBeVisible();
+    expect(dialog.getByRole('radio', { name: /Private/ })).toBeChecked();
+    expect(dialog.getByRole('radio', { name: /Public/ })).toBeDisabled();
+  });
+
+  test('admins can upload a custom board background', () => {
+    renderMenu({
+      isOwner: false,
+      canEditBoard: true,
+      canManageBackground: true,
+      onUploadBackground: vi.fn(async () => {}),
+      onRemoveBackground: vi.fn(async () => {}),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Appearance' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Board appearance' }));
+    expect(dialog.getByRole('button', { name: 'Upload picture' })).toBeVisible();
+    expect(dialog.getByRole('radio', { name: 'Default' })).toBeEnabled();
   });
 });

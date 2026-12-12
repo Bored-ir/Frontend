@@ -34,16 +34,16 @@ User-supplied board covers live in `src/assets/images/board-backgrounds/`.
 `board-theme.ts` glob-imports `*.{jpg,jpeg,jfif,png,webp}` as `bg-1`… in filename order (plus the Default swatch).
 Originals were resized to a 1920px long edge, converted to WebP with Pillow (quality 72–80), and given kebab-case names. All files are under the 200 KB review budget. Licenses were not independently verified.
 
-| File | Display size | Bytes | Notes |
-| --- | --- | --- | --- |
-| `grayscale-layered-waves.webp` | 1920×1067 | ~14 KB | Abstract grayscale waves |
-| `lavender-hills.webp` | 1500×1026 | ~91 KB | Purple grass / hills illustration |
-| `pale-blue-path.webp` | 1920×1280 | ~10 KB | Geometric path and arc |
-| `purple-layered-waves.webp` | 1920×1080 | ~12 KB | Layered purple curves |
-| `sage-layered-shapes.webp` | 1920×1082 | ~21 KB | Sage layered organic shapes |
-| `snow-night-tree.webp` | 1920×1080 | ~16 KB | Night snow hills and tree |
-| `steel-blue-hills.webp` | 1920×1280 | ~21 KB | Light steel-blue watercolor hills |
-| `totoro-field.webp` | 1920×1080 | ~21 KB | User-supplied character illustration; decorative cover only |
+| File                           | Display size | Bytes  | Notes                                                       |
+| ------------------------------ | ------------ | ------ | ----------------------------------------------------------- |
+| `grayscale-layered-waves.webp` | 1920×1067    | ~14 KB | Abstract grayscale waves                                    |
+| `lavender-hills.webp`          | 1500×1026    | ~91 KB | Purple grass / hills illustration                           |
+| `pale-blue-path.webp`          | 1920×1280    | ~10 KB | Geometric path and arc                                      |
+| `purple-layered-waves.webp`    | 1920×1080    | ~12 KB | Layered purple curves                                       |
+| `sage-layered-shapes.webp`     | 1920×1082    | ~21 KB | Sage layered organic shapes                                 |
+| `snow-night-tree.webp`         | 1920×1080    | ~16 KB | Night snow hills and tree                                   |
+| `steel-blue-hills.webp`        | 1920×1280    | ~21 KB | Light steel-blue watercolor hills                           |
+| `totoro-field.webp`            | 1920×1080    | ~21 KB | User-supplied character illustration; decorative cover only |
 
 The shared kit uses locally authored inline SVG icons and chart geometry, system fonts and
 initial-based avatars. No image/font/icon package or runtime CDN dependency was added for the

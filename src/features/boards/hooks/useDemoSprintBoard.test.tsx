@@ -67,3 +67,18 @@ test('keeps task updates, checklist and comments on the selected entity', () => 
   expect(result.current.data.tasks.find((item) => item.id === '101')?.columnId).toBe('3');
   expect(() => result.current.addColumn('   ')).toThrow('Enter a list name.');
 });
+
+test('archives a card off the board and restores it from archived tasks', async () => {
+  const { result } = renderHook(useDemoSprintBoard);
+  const task = result.current.data.tasks.find((item) => item.id === '101');
+  expect(task).toBeDefined();
+  await act(async () => {
+    await result.current.archiveTask?.('101', true);
+  });
+  expect(result.current.data.tasks.find((item) => item.id === '101')).toBeUndefined();
+  expect(result.current.archivedTasks?.find((item) => item.id === '101')?.title).toBe(task?.title);
+  await act(async () => {
+    await result.current.archiveTask?.('101', false);
+  });
+  expect(result.current.data.tasks.find((item) => item.id === '101')?.title).toBe(task?.title);
+});

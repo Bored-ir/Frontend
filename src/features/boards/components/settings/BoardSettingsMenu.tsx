@@ -3,7 +3,7 @@ import { tr, type Language } from '../../../../shared/config/locale';
 import { DropdownMenu, type DropdownItem } from '../../../../shared/ui/overlays/DropdownMenu';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import {
-  ChevronDownIcon,
+  EyeIcon,
   FileTextIcon,
   FolderIcon,
   PencilIcon,
@@ -16,17 +16,27 @@ import {
 import type { BoardMemberDto } from '../../api/board-schemas';
 import { boardCopy } from '../../lib/board-copy';
 import type { BoardThemeValue } from '../../lib/board-theme';
+import type { SprintTask } from '../../../tasks/public-api';
 import type { BoardColumn, SprintBoardData } from '../../types/board-types';
 import { InviteToBoardDialog } from '../InviteToBoardDialog';
 import { BoardAppearanceModal } from './BoardAppearanceModal';
 import { BoardArchiveModal } from './BoardArchiveModal';
 import { BoardCollaboratorsModal } from './BoardCollaboratorsModal';
 import { BoardExportModal } from './BoardExportModal';
+import { BoardVisibilityModal } from './BoardVisibilityModal';
 import { DeleteBoardModal } from './DeleteBoardModal';
 import { EditBoardModal } from './EditBoardModal';
 
 type ActiveDialog =
-  'edit' | 'appearance' | 'collaborators' | 'invite' | 'export' | 'archive' | 'delete' | null;
+  | 'edit'
+  | 'appearance'
+  | 'collaborators'
+  | 'invite'
+  | 'visibility'
+  | 'export'
+  | 'archive'
+  | 'delete'
+  | null;
 
 export function BoardSettingsMenu({
   boardId,
@@ -44,6 +54,13 @@ export function BoardSettingsMenu({
   roster,
   boardTheme,
   onBoardThemeChange,
+  onUploadBackground,
+  onRemoveBackground,
+  canManageBackground = true,
+  isPublic = false,
+  canRestoreCards = false,
+  archivedCards,
+  onRestoreCard,
   language,
 }: {
   boardId: number;
@@ -65,7 +82,14 @@ export function BoardSettingsMenu({
     refetch: () => unknown;
   };
   boardTheme: BoardThemeValue;
-  onBoardThemeChange: (value: BoardThemeValue) => boolean | void;
+  onBoardThemeChange: (value: BoardThemeValue) => boolean | void | Promise<boolean | void>;
+  onUploadBackground?: (file: File) => Promise<void>;
+  onRemoveBackground?: () => Promise<void>;
+  canManageBackground?: boolean;
+  isPublic?: boolean;
+  canRestoreCards?: boolean;
+  archivedCards?: SprintTask[];
+  onRestoreCard?: (id: string) => Promise<void>;
   language: Language;
 }) {
   const [dialog, setDialog] = useState<ActiveDialog>(null);
@@ -104,6 +128,18 @@ export function BoardSettingsMenu({
           },
         ]
       : []),
+    ...(apiMode
+      ? [
+          {
+            id: 'visibility',
+            label: isPublic
+              ? tr(language, 'Visibility: Public', 'نمایش: عمومی')
+              : tr(language, 'Visibility: Private', 'نمایش: خصوصی'),
+            icon: <EyeIcon className="size-4" />,
+            onSelect: () => setDialog('visibility'),
+          },
+        ]
+      : []),
     {
       id: 'export',
       label: tr(language, 'Export (JSON)', 'خروجی (JSON)'),
@@ -136,7 +172,6 @@ export function BoardSettingsMenu({
         trigger={
           <Button variant="outline" size="sm" aria-label={copy.settings} title={copy.settings}>
             <SettingsIcon className="size-4" />
-            <ChevronDownIcon />
           </Button>
         }
         items={items}
@@ -157,6 +192,13 @@ export function BoardSettingsMenu({
           language={language}
           selected={boardTheme}
           onSelect={onBoardThemeChange}
+          {...(canManageBackground && !isArchived && onUploadBackground
+            ? { onUpload: onUploadBackground }
+            : {})}
+          {...(canManageBackground && !isArchived && onRemoveBackground
+            ? { onRemoveCustom: onRemoveBackground }
+            : {})}
+          canManageBackground={canManageBackground && !isArchived}
           onClose={() => setDialog(null)}
         />
       )}
@@ -182,6 +224,16 @@ export function BoardSettingsMenu({
         />
       )}
 
+      {dialog === 'visibility' && apiMode && (
+        <BoardVisibilityModal
+          boardId={boardId}
+          isPublic={isPublic}
+          canEdit={isOwner && !isArchived}
+          language={language}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
       {dialog === 'export' && (
         <BoardExportModal
           apiMode={apiMode}
@@ -194,7 +246,16 @@ export function BoardSettingsMenu({
       )}
 
       {dialog === 'archive' && (
-        <BoardArchiveModal language={language} onClose={() => setDialog(null)} />
+        <BoardArchiveModal
+          boardId={boardId}
+          apiMode={apiMode}
+          columns={columns}
+          {...(archivedCards ? { demoCards: archivedCards } : {})}
+          canRestore={canRestoreCards && !isArchived}
+          language={language}
+          {...(onRestoreCard ? { onRestore: onRestoreCard } : {})}
+          onClose={() => setDialog(null)}
+        />
       )}
 
       {dialog === 'delete' && apiMode && isOwner && (
