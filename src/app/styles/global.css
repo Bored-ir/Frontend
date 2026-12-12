@@ -224,6 +224,81 @@
     color-scheme: dark;
   }
 
+  /* Theme families are opt-in through the account template selector. Theme 1 keeps
+     the existing UI kit palette; themes 2 and 3 follow the approved palette sheet. */
+  [data-profile-theme='theme_2'][data-theme='dark'] {
+    --kb-bg: #0b1020;
+    --kb-surface: #121a2f;
+    --kb-surface-2: #182443;
+    --kb-border: #2a3b66;
+    --kb-text: #eaf1ff;
+    --kb-text-muted: #b8c4e2;
+    --kb-primary: #2f80ff;
+    --kb-primary-hover: #4a91ff;
+    --kb-primary-active: #2563eb;
+    --kb-primary-soft: color-mix(in srgb, #2f80ff 20%, #121a2f);
+    --kb-secondary: #6c63ff;
+    --kb-accent: #23c7ff;
+    --kb-accent-2: #8b5cf6;
+    --kb-accent-3: #4da3ff;
+    --kb-focus-ring: #2f80ff;
+    --kb-overlay: rgb(4 9 24 / 0.62);
+    --kb-tooltip: #0b1020;
+  }
+  [data-profile-theme='theme_2'][data-theme='light'] {
+    --kb-bg: #f6f8ff;
+    --kb-surface: #ffffff;
+    --kb-surface-2: #eef3ff;
+    --kb-border: #c8d6f2;
+    --kb-text: #1d2a44;
+    --kb-text-muted: #53627e;
+    --kb-primary: #2563eb;
+    --kb-primary-hover: #1d4ed8;
+    --kb-primary-active: #1e40af;
+    --kb-primary-soft: color-mix(in srgb, #2563eb 12%, white);
+    --kb-secondary: #4f8cff;
+    --kb-accent: #7cb3ff;
+    --kb-accent-2: #a7c8ff;
+    --kb-accent-3: #5b7cfa;
+    --kb-focus-ring: #2563eb;
+  }
+  [data-profile-theme='theme_3'][data-theme='dark'] {
+    --kb-bg: #071a1f;
+    --kb-surface: #0d2830;
+    --kb-surface-2: #123944;
+    --kb-border: #24515f;
+    --kb-text: #e7fcf8;
+    --kb-text-muted: #b1d8d2;
+    --kb-primary: #12b8c8;
+    --kb-primary-hover: #36c8d5;
+    --kb-primary-active: #0e9aaa;
+    --kb-primary-soft: color-mix(in srgb, #12b8c8 20%, #0d2830);
+    --kb-secondary: #1ed6a5;
+    --kb-accent: #5eead4;
+    --kb-accent-2: #7cffcb;
+    --kb-accent-3: #0ea5ab;
+    --kb-focus-ring: #5eead4;
+    --kb-overlay: rgb(2 15 18 / 0.64);
+    --kb-tooltip: #071a1f;
+  }
+  [data-profile-theme='theme_3'][data-theme='light'] {
+    --kb-bg: #f4f8f3;
+    --kb-surface: #ffffff;
+    --kb-surface-2: #e9f2e7;
+    --kb-border: #c8d9c5;
+    --kb-text: #22352c;
+    --kb-text-muted: #5a6d63;
+    --kb-primary: #159a8c;
+    --kb-primary-hover: #128477;
+    --kb-primary-active: #0f766e;
+    --kb-primary-soft: color-mix(in srgb, #159a8c 12%, white);
+    --kb-secondary: #43bfae;
+    --kb-accent: #7bd3c0;
+    --kb-accent-2: #a5e2d6;
+    --kb-accent-3: #0f766e;
+    --kb-focus-ring: #159a8c;
+  }
+
   * {
     box-sizing: border-box;
   }

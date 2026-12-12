@@ -16,7 +16,8 @@ import { BoardsPage } from '../../features/catalog/BoardsPage';
 import { WorkspacePage } from '../../features/catalog/WorkspacePage';
 import { CreateBoardModal } from '../../features/catalog/components/CreateBoardModal';
 import { FavoritesProvider } from '../../features/favorites/favorites';
-import { useProfileIdentity } from '../../features/profile/profile';
+import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
+import type { ProfileTheme, Theme } from '../../shared/config/theme';
 import { logout } from '../../features/auth/auth';
 import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
@@ -45,7 +46,8 @@ function AuthenticatedShell() {
   const location = useLocation();
   const pathname = location.split('?')[0] ?? '/home';
   const [language, setLanguage] = useState<Language>(readLanguage);
-  const { theme, toggleTheme } = useTheme();
+  const themePreferences = useProfileTemplate();
+  const { theme, setTheme } = useTheme(themePreferences.themeMode);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
@@ -58,12 +60,25 @@ function AuthenticatedShell() {
   const createWorkspace = useCreateWorkspace();
   const toast = useToast();
   const mainRef = useRef<HTMLElement>(null);
+  const reportedPreferenceError = useRef<Error | null>(null);
   const home = pathname === '/home';
   const memberProfileMatch = /^\/users\/([^/]+)\/?$/.exec(pathname);
   const workspaceMatch = /^\/workspaces\/([^/]+)\/?$/.exec(pathname);
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
   const copy = (en: string, fa: string) => tr(language, en, fa);
+  useEffect(() => {
+    if (!themePreferences.error) {
+      reportedPreferenceError.current = null;
+      return;
+    }
+    if (reportedPreferenceError.current === themePreferences.error) return;
+    reportedPreferenceError.current = themePreferences.error;
+    toast.push({
+      tone: 'error',
+      title: tr(language, 'Unable to load theme preferences', 'بارگیری ترجیح‌های تم ناموفق بود'),
+    });
+  }, [themePreferences.error, toast, language]);
   useEffect(() => {
     mainRef.current?.scrollTo?.({ top: 0 });
   }, [pathname]);
@@ -105,6 +120,29 @@ function AuthenticatedShell() {
   function openBoard(workspace?: number) {
     setBoardWorkspace(workspace);
     setBoardOpen(true);
+  }
+  async function saveThemePreferences(profileTheme: ProfileTheme, mode: Theme) {
+    try {
+      await themePreferences.update(profileTheme, mode);
+      return true;
+    } catch {
+      toast.push({
+        tone: 'error',
+        title: copy('Unable to save theme preferences', 'ذخیرهٔ ترجیح‌های تم ناموفق بود'),
+      });
+      return false;
+    }
+  }
+  function toggleThemePreference() {
+    const previous = theme;
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    void saveThemePreferences(themePreferences.profileTheme, next).then((saved) => {
+      if (!saved) setTheme(previous);
+    });
+  }
+  function selectProfileTheme(profileTheme: ProfileTheme) {
+    void saveThemePreferences(profileTheme, theme);
   }
   const activeId =
     pathname === '/profile' || memberProfileMatch
@@ -201,8 +239,16 @@ function AuthenticatedShell() {
             <Header
               variant="glass"
               theme={theme}
+              profileTheme={themePreferences.profileTheme}
+              themeControlsDisabled={
+                !themePreferences.isReady ||
+                themePreferences.isLoading ||
+                themePreferences.isError ||
+                themePreferences.isUpdating
+              }
+              onProfileThemeChange={selectProfileTheme}
               language={language}
-              onThemeToggle={toggleTheme}
+              onThemeToggle={toggleThemePreference}
               onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
               user={identity}
               onLogout={() => {

@@ -85,6 +85,8 @@ export const profile = {
   bio: '',
   skills: '',
   resume: null,
+  theme: 'theme_1',
+  theme_mode: 'light',
 };
 export const recents = {
   recent_workspaces: [{ ...workspaceDetail, visited_at: instant }],

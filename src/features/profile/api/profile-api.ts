@@ -1,7 +1,8 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { getApiBaseUrl } from '../../../shared/config/env';
+import { applyProfileTheme, type ProfileTheme, type Theme } from '../../../shared/config/theme';
 import {
   ApiError,
   apiRequest,
@@ -10,6 +11,11 @@ import {
 } from '../../../shared/api/http';
 import { getAccessToken, getSession, privateKey, useSession } from '../../../shared/api/session';
 import type { ProfileEditValues, SharedBoard, UserProfile } from '../types/profile';
+
+const profileThemeSchema = z.object({
+  theme: z.enum(['theme_1', 'theme_2', 'theme_3']),
+  theme_mode: z.enum(['light', 'dark']),
+});
 
 const profileSchema = z.object({
   display_name: z.string(),
@@ -20,9 +26,13 @@ const profileSchema = z.object({
   bio: z.string(),
   skills: z.string(),
   resume: z.url({ protocol: /^https?$/ }).nullable(),
+  theme: z.enum(['theme_1', 'theme_2', 'theme_3']),
+  theme_mode: z.enum(['light', 'dark']),
 });
 const memberProfileSchema = profileSchema.extend({
   user_phone_number: z.string().optional().default(''),
+  theme: z.enum(['theme_1', 'theme_2', 'theme_3']).optional().default('theme_1'),
+  theme_mode: z.enum(['light', 'dark']).optional().default('light'),
 });
 const memberBoardSchema = z.object({
   id: z.number().int().nonnegative().safe(),
@@ -211,6 +221,18 @@ export const profileApi = {
       }),
     );
   },
+  async updateTheme(theme: ProfileTheme, theme_mode: Theme) {
+    const body = profileThemeSchema.parse({ theme, theme_mode });
+    const result = profileThemeSchema.safeParse(
+      await apiRequest('/api/accounts/profile/template/', {
+        method: 'PATCH',
+        body,
+        auth: 'protected',
+      }),
+    );
+    if (!result.success) throw new ProfileContractError();
+    return result.data;
+  },
   async member(userId: string, signal?: AbortSignal): Promise<MemberProfileDto> {
     const parsedId = memberIdSchema.safeParse(userId);
     if (!parsedId.success) throw new ProfileContractError();
@@ -317,6 +339,67 @@ export function useProfile() {
     queryFn: ({ signal }) => profileApi.current(signal),
     enabled: session.status === 'authenticated',
   });
+}
+
+export function useProfileTemplate() {
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const profile = useProfile();
+  const queryKey = profileQueryKey(session.revision);
+  const mutation = useMutation({
+    mutationFn: ({
+      theme,
+      theme_mode,
+      revision,
+    }: {
+      theme: ProfileTheme;
+      theme_mode: Theme;
+      revision: number;
+    }) => {
+      const currentSession = getSession();
+      if (currentSession.revision !== revision || currentSession.status !== 'authenticated')
+        throw new DOMException('Session changed', 'AbortError');
+      return profileApi.updateTheme(theme, theme_mode);
+    },
+    onMutate: async (preferences) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const previous = queryClient.getQueryData<ProfileDto>(queryKey);
+      if (previous) queryClient.setQueryData(queryKey, { ...previous, ...preferences });
+      return { previous, revision: session.revision };
+    },
+    onError: (_error, _preferences, context) => {
+      if (!context || getSession().revision !== context.revision || !context.previous) return;
+      queryClient.setQueryData(queryKey, context.previous);
+    },
+    onSuccess: (preferences, _variables, context) => {
+      if (!context || getSession().revision !== context.revision) return;
+      queryClient.setQueryData<ProfileDto>(queryKey, (current) =>
+        current ? { ...current, ...preferences } : current,
+      );
+    },
+  });
+  const profileTheme = profile.data?.theme ?? 'theme_1';
+
+  useEffect(() => {
+    applyProfileTheme(profileTheme);
+    return () => {
+      if (getSession().status !== 'authenticated') applyProfileTheme('theme_1');
+    };
+  }, [profileTheme, session.revision]);
+
+  return {
+    profileTheme,
+    themeMode: profile.data?.theme_mode,
+    isReady: Boolean(profile.data),
+    isLoading: profile.isPending,
+    isError: profile.isError,
+    error: profile.error,
+    isUpdating: mutation.isPending,
+    update: (theme: ProfileTheme, theme_mode: Theme) => {
+      if (!profile.data) return Promise.reject(new Error('Profile preferences are unavailable.'));
+      return mutation.mutateAsync({ theme, theme_mode, revision: session.revision });
+    },
+  };
 }
 
 export function useSharedMemberProfile(userId: string) {

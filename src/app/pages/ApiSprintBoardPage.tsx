@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useProfileIdentity } from '../../features/profile/profile';
+import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
 import {
@@ -10,8 +10,9 @@ import {
   type SprintPage,
 } from '../../shared/hooks/usePathname';
 import { useTheme } from '../../shared/hooks/useTheme';
-import { isTheme } from '../../shared/config/theme';
+import { isTheme, type ProfileTheme, type Theme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
+import { useToast } from '../../shared/ui/feedback/toast-context';
 import { useDashboard } from '../../features/catalog/catalog';
 import { ActivityAccessState } from '../../features/activity-logs/ActivityAccessState';
 import {
@@ -64,7 +65,12 @@ function ApiBoard({
 }) {
   const url = new URL(location, window.location.origin);
   const queryTheme = url.searchParams.get('theme');
-  const { theme, toggleTheme } = useTheme(undefined, isTheme(queryTheme) ? queryTheme : undefined);
+  const themePreferences = useProfileTemplate();
+  const { theme, setTheme } = useTheme(
+    themePreferences.themeMode,
+    isTheme(queryTheme) ? queryTheme : undefined,
+  );
+  const toast = useToast();
   const metadata = useBoard(boardId);
   const board = metadata.data;
   const dashboard = useDashboard();
@@ -104,6 +110,19 @@ function ApiBoard({
   const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutBusy = useRef(false);
+  const reportedPreferenceError = useRef<Error | null>(null);
+  useEffect(() => {
+    if (!themePreferences.error) {
+      reportedPreferenceError.current = null;
+      return;
+    }
+    if (reportedPreferenceError.current === themePreferences.error) return;
+    reportedPreferenceError.current = themePreferences.error;
+    toast.push({
+      tone: 'error',
+      title: tr(locale, 'Unable to load theme preferences', 'بارگیری ترجیح‌های تم ناموفق بود'),
+    });
+  }, [themePreferences.error, toast, locale]);
   async function signOut() {
     if (logoutBusy.current) return;
     logoutBusy.current = true;
@@ -123,6 +142,36 @@ function ApiBoard({
       );
     logoutBusy.current = false;
     setLoggingOut(false);
+  }
+  async function saveThemePreferences(profileTheme: ProfileTheme, mode: Theme) {
+    try {
+      await themePreferences.update(profileTheme, mode);
+      return true;
+    } catch {
+      toast.push({
+        tone: 'error',
+        title: tr(locale, 'Unable to save theme preferences', 'ذخیرهٔ ترجیح‌های تم ناموفق بود'),
+      });
+      return false;
+    }
+  }
+  function toggleThemePreference() {
+    const previous = theme;
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    void saveThemePreferences(themePreferences.profileTheme, next).then((saved) => {
+      if (!saved) {
+        setTheme(previous);
+        return;
+      }
+      if (!isTheme(queryTheme)) return;
+      const current = new URL(window.location.href);
+      current.searchParams.set('theme', next);
+      navigate(current.pathname + current.search + current.hash, { replace: true });
+    });
+  }
+  function selectProfileTheme(profileTheme: ProfileTheme) {
+    void saveThemePreferences(profileTheme, theme);
   }
   if (metadata.isPending || findingCurrent) return <AppLoading board />;
   if (
@@ -163,6 +212,12 @@ function ApiBoard({
     locale,
     navigation: { activePage: page, links },
     theme,
+    profileTheme: themePreferences.profileTheme,
+    themeControlsDisabled:
+      !themePreferences.isReady ||
+      themePreferences.isLoading ||
+      themePreferences.isError ||
+      themePreferences.isUpdating,
     title: board.name,
     sprint: {
       boardName: board.name,
@@ -172,14 +227,8 @@ function ApiBoard({
     },
     onLocale,
     onProfile: () => setProfileOpen(true),
-    onTheme: () => {
-      toggleTheme();
-      if (isTheme(queryTheme)) {
-        const current = new URL(window.location.href);
-        current.searchParams.set('theme', theme === 'light' ? 'dark' : 'light');
-        navigate(current.pathname + current.search + current.hash, { replace: true });
-      }
-    },
+    onTheme: toggleThemePreference,
+    onProfileThemeChange: selectProfileTheme,
   };
 
   return (
