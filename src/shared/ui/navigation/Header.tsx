@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../../config/theme';
 import { cn } from '../../lib/cn';
+import { useProfileFile } from '../../../features/profile/profile';
 import { HeaderActions } from './HeaderActions';
 import { HeaderSearch } from './HeaderSearch';
 import type { HeaderLanguage, HeaderProps } from './header-types';
@@ -31,6 +32,12 @@ export function Header({
   const resolvedTheme = theme ?? localTheme;
   const resolvedLanguage = language ?? localLanguage;
   const resolvedSurface = surface ?? (variant === 'glass' ? 'glass' : 'solid');
+  const account = user ?? { name: resolvedLanguage === 'fa' ? 'حساب کاربری' : 'Account' };
+  const avatarFile = useProfileFile(account.avatarSrc);
+  const displayUser = {
+    ...account,
+    ...(avatarFile.fileUrl ? { avatarSrc: avatarFile.fileUrl } : {}),
+  };
   useEffect(() => {
     applyTheme(resolvedTheme);
     window.localStorage.setItem(themeStorageKey, resolvedTheme);
@@ -72,7 +79,7 @@ export function Header({
         language={resolvedLanguage}
         theme={resolvedTheme}
         surface={resolvedSurface}
-        user={user ?? { name: resolvedLanguage === 'fa' ? 'حساب کاربری' : 'Account' }}
+        user={displayUser}
         showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
         onLanguageToggle={toggleLanguage}
