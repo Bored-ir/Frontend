@@ -16,6 +16,7 @@ export const boardSchema = z.object({
   sprint_duration_days: z.int(),
   category: z.string(),
   icon_id: z.int().check(z.minimum(1), z.maximum(20)),
+  cover_image_id: z.optional(z.nullable(z.int().check(z.minimum(1), z.maximum(20)))),
   created_at: dateTime,
   updated_at: dateTime,
   is_archived: z.boolean(),
@@ -145,3 +146,22 @@ export const boardMemberSchema = z.object({
   joined_at: dateTime,
 });
 export type BoardMemberDto = z.infer<typeof boardMemberSchema>;
+
+export const editableMemberRoleSchema = z.enum(['admin', 'observer']);
+export type EditableMemberRole = z.infer<typeof editableMemberRoleSchema>;
+export const updateMemberRoleSchema = z.strictObject({
+  role: editableMemberRoleSchema,
+});
+export const updateBoardCoverSchema = z.strictObject({
+  cover_image_id: z.nullable(z.int().check(z.minimum(1), z.maximum(20))),
+});
+export const updateBoardSchema = z
+  .strictObject({
+    name: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(255))),
+    description: z.optional(z.string()),
+    category: z.optional(z.string().check(z.trim(), z.maxLength(100))),
+    sprint_duration_days: z.optional(z.int().check(z.minimum(1), z.maximum(365))),
+    is_archived: z.optional(z.boolean()),
+  })
+  .check(z.refine((value) => Object.keys(value).length > 0, 'Supply at least one board change.'));
+export type UpdateBoardDto = z.infer<typeof updateBoardSchema>;

@@ -271,6 +271,7 @@ type HeaderProps = {
   locale: BoardLocale;
   people: Array<Pick<TaskPerson, 'name' | 'src'>>;
   membership?: ReactNode;
+  settings?: ReactNode;
 };
 
 function SprintFacetMenu({
@@ -317,6 +318,7 @@ export function SprintBoardHeader({
   locale,
   people,
   membership,
+  settings,
   filters,
   apiMode = false,
   boardName,
@@ -498,6 +500,7 @@ export function SprintBoardHeader({
               />
             </>
           )}
+          {settings}
         </div>
       </div>
     </section>
