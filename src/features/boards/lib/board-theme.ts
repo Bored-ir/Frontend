@@ -14,7 +14,52 @@ export type BoardThemePreset = {
   swatch?: string;
 };
 
-export const MAX_BOARD_IMAGE_BYTES = 2 * 1024 * 1024;
+/** Server limit for PUT /api/boards/{id}/background/ (JPEG/PNG/GIF/WEBP). */
+export const MAX_BOARD_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** Demo/localStorage custom images stay smaller so browser storage does not fail. */
+export const MAX_LOCAL_BOARD_IMAGE_BYTES = 2 * 1024 * 1024;
+
+export const BOARD_BACKGROUND_MIME_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+] as const;
+
+const BOARD_BACKGROUND_EXTENSIONS = ['.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp'] as const;
+
+export function isBoardBackgroundMimeType(value: string): boolean {
+  return (BOARD_BACKGROUND_MIME_TYPES as readonly string[]).includes(value.toLowerCase());
+}
+
+/** Some browsers leave File.type empty for JPEG/JFIF; fall back to the file name. */
+export function isBoardBackgroundFile(file: Pick<File, 'name' | 'type'>): boolean {
+  if (file.type && isBoardBackgroundMimeType(file.type)) return true;
+  if (file.type && file.type !== 'application/octet-stream') return false;
+  const lower = file.name.toLowerCase();
+  return BOARD_BACKGROUND_EXTENSIONS.some((extension) => lower.endsWith(extension));
+}
+
+/** Ensure multipart uploads send a real image Content-Type Django will accept. */
+export function normalizeBoardBackgroundFile(file: File): File {
+  const lower = file.name.toLowerCase();
+  let type = file.type.toLowerCase();
+  if (type === 'image/jpg' || type === 'image/pjpeg') type = 'image/jpeg';
+  if (!type || type === 'application/octet-stream') {
+    if (lower.endsWith('.png')) type = 'image/png';
+    else if (lower.endsWith('.gif')) type = 'image/gif';
+    else if (lower.endsWith('.webp')) type = 'image/webp';
+    else type = 'image/jpeg';
+  }
+  const name =
+    file.name.trim() ||
+    `background.${type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : type === 'image/gif' ? 'gif' : 'jpg'}`;
+  if (type === file.type && name === file.name) return file;
+  return new File([file], name, { type, lastModified: file.lastModified });
+}
 
 const backgroundModules = import.meta.glob<string>(
   '../../../assets/images/board-backgrounds/*.{jpg,jpeg,jfif,png,webp}',

@@ -126,10 +126,10 @@ export function ToastProvider({
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {/* Keep stack physical end (top-right on auth); each toast carries its own dir. */}
+      {/* Physical top-right in LTR and RTL; each toast carries its own dir. */}
       <div
         id={regionId}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex max-h-[min(100dvh,100%)] flex-col items-center gap-2 overflow-y-auto p-4 sm:items-end"
+        className="pointer-events-none fixed top-0 right-0 z-50 flex max-h-[min(100dvh,100%)] flex-col items-end gap-2 overflow-y-auto p-4"
       >
         {toasts.map((toast) => (
           <ToastItem

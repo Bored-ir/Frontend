@@ -5,10 +5,12 @@ import { getSession } from '../../../../shared/api/session';
 import { tr, type Language } from '../../../../shared/config/locale';
 import { InlineAlert } from '../../../../shared/ui/feedback/InlineAlert';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
+import { DropdownMenu } from '../../../../shared/ui/overlays/DropdownMenu';
 import { Modal } from '../../../../shared/ui/overlays/Modal';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../../shared/ui/primitives/Badge';
 import { Button } from '../../../../shared/ui/primitives/Button';
+import { ChevronDownIcon } from '../../../../shared/ui/primitives/icons';
 import { boardApi } from '../../api/board-api';
 import type { BoardMemberDto, EditableMemberRole } from '../../api/board-schemas';
 import { boardKeys } from '../../hooks/useBoardQueries';
@@ -189,32 +191,52 @@ export function BoardCollaboratorsModal({
                   </div>
                   <div className="flex items-center gap-2">
                     {editable ? (
-                      <label className="flex items-center gap-1.5 text-xs text-text-muted">
-                        <span className="sr-only">
-                          {tr(
-                            language,
-                            `Role for ${member.display_name}`,
-                            `نقش ${member.display_name}`,
-                          )}
-                        </span>
-                        <select
-                          aria-label={tr(
-                            language,
-                            `Role for ${member.display_name}`,
-                            `نقش ${member.display_name}`,
-                          )}
-                          className="rounded-lg border border-line bg-bg px-2.5 py-1.5 text-xs font-medium text-text focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"
-                          value={resolved === 'admin' ? 'admin' : 'observer'}
-                          disabled={busy || updatingId !== null}
-                          onChange={(event) => {
-                            const nextRole = event.target.value === 'admin' ? 'admin' : 'observer';
-                            void handleRoleChange(member.member_id, nextRole);
-                          }}
-                        >
-                          <option value="admin">{tr(language, 'Admin', 'مدیر')}</option>
-                          <option value="observer">{tr(language, 'Member', 'عضو')}</option>
-                        </select>
-                      </label>
+                      <DropdownMenu
+                        label={tr(
+                          language,
+                          `Role for ${member.display_name}`,
+                          `نقش ${member.display_name}`,
+                        )}
+                        trigger={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || updatingId !== null}
+                            aria-label={tr(
+                              language,
+                              `Role for ${member.display_name}`,
+                              `نقش ${member.display_name}`,
+                            )}
+                          >
+                            {roleLabel(resolved, language)}
+                            <ChevronDownIcon />
+                          </Button>
+                        }
+                        items={[
+                          {
+                            id: 'admin',
+                            label: tr(language, 'Admin', 'مدیر'),
+                            checked: resolved === 'admin',
+                            disabled: busy || updatingId !== null,
+                            onSelect: () => {
+                              if (resolved !== 'admin') {
+                                void handleRoleChange(member.member_id, 'admin');
+                              }
+                            },
+                          },
+                          {
+                            id: 'observer',
+                            label: tr(language, 'Member', 'عضو'),
+                            checked: resolved !== 'admin',
+                            disabled: busy || updatingId !== null,
+                            onSelect: () => {
+                              if (resolved === 'admin') {
+                                void handleRoleChange(member.member_id, 'observer');
+                              }
+                            },
+                          },
+                        ]}
+                      />
                     ) : (
                       <Badge tone={resolved === 'owner' ? 'primary' : 'neutral'}>
                         {roleLabel(resolved, language)}
