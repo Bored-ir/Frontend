@@ -1,9 +1,8 @@
 /* Login marketing surface — scoped; does not alter shared kit tokens. */
 
 /*
- * Pin kit ToastProvider region to physical top-right on auth pages only.
+ * Auth pages keep the kit toast region at physical top-right.
  * Toast items carry their own lang/dir so RTL copy does not flip the stack.
- * !important beats Tailwind bottom-0 utilities (v4 layers) without editing Toast.tsx.
  */
 .login-toast-scope > .pointer-events-none.fixed {
   top: 0 !important;

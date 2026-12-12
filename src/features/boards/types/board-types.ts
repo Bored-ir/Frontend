@@ -22,6 +22,7 @@ export type SprintBoardData = {
   sprintNumber?: number;
   sprintDurationDays?: number;
   isArchived?: boolean;
+  isPublic?: boolean;
   columns: BoardColumn[];
   tasks: SprintTask[];
   people: TaskPerson[];
@@ -31,6 +32,7 @@ export type BoardLocale = 'en' | 'fa';
 /** Shared presentation facade; server and demo implementations own their data independently. */
 export type SprintBoardController = {
   data: SprintBoardData;
+  archivedTasks?: SprintTask[];
   columns: BoardColumn[];
   addColumn: (name: string) => string | Promise<string>;
   renameColumn: (id: string, name: string) => void | Promise<void>;
@@ -42,6 +44,7 @@ export type SprintBoardController = {
   moveTask: (id: string, columnId: string, index?: number) => void | Promise<void>;
   addComment: (id: string, body: string) => void | Promise<void>;
   completeTask?: ((id: string, completed: boolean) => Promise<void>) | undefined;
+  archiveTask?: (id: string, archived?: boolean) => Promise<void>;
   deleteTask?: (id: string) => Promise<void>;
   editChecklist?: (id: string, action: TaskChecklistAction) => Promise<void>;
   editComment?: (id: string, commentId: string, content: string) => Promise<void>;

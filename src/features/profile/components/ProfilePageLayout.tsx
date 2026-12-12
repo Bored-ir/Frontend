@@ -20,7 +20,6 @@ import {
   BoardIcon,
   DashboardIcon,
   FolderIcon,
-  LockIcon,
   SettingsIcon,
 } from '../../../shared/ui/primitives/icons';
 import { useProfileFile } from '../profile';
@@ -56,12 +55,12 @@ type ProfilePageLayoutProps = {
 export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayoutProps) {
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const avatar = useProfileFile(sidebarProfile.avatarUrl);
   const [language, setLanguage] = useState<ProfileLanguage>(() =>
     typeof window !== 'undefined' && window.localStorage.getItem('tak-ray-language') === 'fa'
       ? 'fa'
       : 'en',
   );
-  const avatar = useProfileFile(sidebarProfile.avatarUrl);
   const identity = {
     name: sidebarProfile.fullName,
     avatarSrc: avatar.error ? undefined : avatar.fileUrl,
@@ -95,11 +94,8 @@ export function ProfilePageLayout({ sidebarProfile, children }: ProfilePageLayou
         ...identity,
         description: sidebarProfile.bio.trim() || undefined,
         menuLabel: t('Account menu'),
-        items: [
-          { id: 'profile', label: t('View Profile') },
-          { id: 'settings', label: t('Settings'), icon: <SettingsIcon /> },
-          { id: 'security', label: t('Security'), icon: <LockIcon /> },
-        ],
+        items: [],
+        menuEnabled: false,
       }}
       labels={{
         navigation: t('Main navigation'),

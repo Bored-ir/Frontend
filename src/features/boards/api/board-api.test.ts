@@ -28,6 +28,9 @@ test('validates boards, nested Kanban and forward-compatible fields without coer
   expect(boardSchema.parse(testBoard)).toEqual(testBoard);
   expect(kanbanSchema.parse(testKanban)).toEqual(testKanban);
   expect(boardSchema.parse({ ...testBoard, future: true })).not.toHaveProperty('future');
+  expect(boardSchema.parse({ ...testBoard, background_image_url: null }).background_image_url).toBe(
+    null,
+  );
   expect(boardSchema.safeParse({ ...testBoard, id: '42' }).success).toBe(false);
   expect(() => parseResponse(boardSchema, { ...testBoard, name: 12 })).toThrow('name');
 });
@@ -248,5 +251,90 @@ test('sends only the validated phone and parses a pending invitation', async () 
     auth: 'protected',
     method: 'POST',
     body: { phone_number: '09123456789' },
+  });
+});
+
+test('lists board cards for archive and my-work filters', async () => {
+  const archived = {
+    id: 18,
+    board_id: 42,
+    card_number: 4,
+    board_list_id: 7,
+    title: 'Archived retries',
+    is_archived: true,
+  };
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue([archived]);
+  await expect(boardApi.listCards(42)).resolves.toEqual([archived]);
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/boards/42/cards/', {
+    auth: 'protected',
+  });
+});
+
+test('patches board visibility through the visibility endpoint', async () => {
+  const updated = { ...testBoard, is_public: true };
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(updated);
+  await expect(boardApi.updateVisibility(42, true)).resolves.toEqual({ is_public: true });
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/boards/42/visibility/', {
+    method: 'PATCH',
+    auth: 'protected',
+    body: { is_public: true },
+  });
+});
+
+test('falls back to board update when visibility is unavailable', async () => {
+  const request = vi
+    .spyOn(http, 'apiRequest')
+    .mockRejectedValueOnce(new http.ApiError('Not found', 404))
+    .mockResolvedValueOnce({ is_public: false });
+  await expect(boardApi.updateVisibility(42, false)).resolves.toEqual({ is_public: false });
+  expect(request).toHaveBeenLastCalledWith('/api/boards/42/update/', {
+    method: 'PATCH',
+    auth: 'protected',
+    body: { is_public: false },
+  });
+});
+
+test('patches cover_image_id and accepts an omitted board body', async () => {
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(undefined);
+  await expect(boardApi.updateCoverImage(42, 3)).resolves.toBeNull();
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/boards/42/update/', {
+    method: 'PATCH',
+    auth: 'protected',
+    body: { cover_image_id: 3 },
+  });
+
+  request.mockResolvedValue({ ...testBoard, cover_image_id: 3 });
+  await expect(boardApi.updateCoverImage(42, 3)).resolves.toEqual({
+    ...testBoard,
+    cover_image_id: 3,
+  });
+});
+
+test('uploads and deletes a board background image through the background endpoint', async () => {
+  const uploaded = { ...testBoard, background_image_url: '/api/boards/42/background/' };
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(uploaded);
+  const file = new File([new Uint8Array([1, 2, 3])], 'cover.png', { type: 'image/png' });
+  await expect(boardApi.uploadBackground(42, file)).resolves.toEqual(uploaded);
+  expect(request).toHaveBeenCalledWith(
+    '/api/boards/42/background/',
+    expect.objectContaining({
+      method: 'PUT',
+      auth: 'protected',
+      timeoutMs: 120_000,
+      body: expect.any(FormData),
+    }),
+  );
+  const body = request.mock.calls[0]?.[1]?.body;
+  expect(body).toBeInstanceOf(FormData);
+  const imagePart = (body as FormData).get('image');
+  expect(imagePart).toBeInstanceOf(File);
+  expect((imagePart as File).name).toBe('cover.png');
+  expect((imagePart as File).type).toBe('image/png');
+
+  request.mockResolvedValue(undefined);
+  await boardApi.deleteBackground(42);
+  expect(request).toHaveBeenLastCalledWith('/api/boards/42/background/', {
+    method: 'DELETE',
+    auth: 'protected',
   });
 });

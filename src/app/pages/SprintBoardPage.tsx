@@ -1,8 +1,25 @@
-import { boardCapabilities } from '../../features/boards/lib/board-capabilities';
+import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
+import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
 import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
+import {
+  coverImageIdToPresetId,
+  presetIdToCoverImageId,
+  readBoardTheme,
+  resolveBoardBackgroundStyle,
+  saveBoardTheme,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
+import { boardApi } from '../../features/boards/api/board-api';
+import type { BoardDto } from '../../features/boards/api/board-schemas';
+import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
+import { boardKeys } from '../../features/boards/hooks/useBoardQueries';
+import { useQueryClient } from '@tanstack/react-query';
+import { getSessionSnapshot, useSession } from '../../shared/api/session';
+import { parseEntityId } from '../../shared/hooks/usePathname';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '../../shared/ui/feedback/toast-context';
 import { Button } from '../../shared/ui/primitives/Button';
 import { Modal } from '../../shared/ui/overlays/Modal';
 import {
@@ -52,6 +69,102 @@ export function SprintBoardView({
   sprintNumber?: number | undefined;
 }) {
   const { locale } = chrome;
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const accountId = parseEntityId(session.accountId ?? undefined);
+  const boardId = board.data.boardId;
+  const apiMode = mode === 'api';
+  const serverBackgroundUrl = apiMode ? (api?.backgroundImageUrl ?? null) : null;
+  const serverBackground = useBoardBackgroundImage(boardId, serverBackgroundUrl);
+  const [demoTheme, setDemoTheme] = useState<BoardThemeValue>(() => readBoardTheme(boardId));
+  const serverPreset = coverImageIdToPresetId(api?.coverImageId);
+  const displayBoardTheme: BoardThemeValue = apiMode
+    ? {
+        preset: serverPreset,
+        ...(serverBackground.imageUrl ? { customImage: serverBackground.imageUrl } : {}),
+      }
+    : demoTheme;
+
+  const canManageBackground =
+    !apiMode ||
+    (!board.data.isArchived && isBoardAdmin(accountId, api?.ownerId, api?.members.data));
+
+  const handleBoardThemeChange = async (value: BoardThemeValue) => {
+    if (apiMode) {
+      if (!canManageBackground) return false;
+      const coverId = presetIdToCoverImageId(value.preset);
+      const scope = getSessionSnapshot();
+      const detailKey = boardKeys.detail(scope, boardId);
+      const metadataKey = [...detailKey, 'metadata'] as const;
+      const updated = await boardApi.updateCoverImage(boardId, coverId);
+      if (getSessionSnapshot() !== scope) return true;
+      const applyCover = (current: BoardDto | undefined) => {
+        if (updated && current) {
+          return { ...current, ...updated, cover_image_id: coverId, background_image_url: '' };
+        }
+        if (updated) return { ...updated, cover_image_id: coverId, background_image_url: '' };
+        if (!current) return current;
+        return { ...current, cover_image_id: coverId, background_image_url: '' };
+      };
+      queryClient.setQueryData<BoardDto>(metadataKey, applyCover);
+      queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
+      await queryClient.invalidateQueries({ queryKey: metadataKey });
+      queryClient.setQueryData<BoardDto>(metadataKey, (current) =>
+        current ? { ...current, cover_image_id: coverId, background_image_url: '' } : current,
+      );
+      return true;
+    }
+    const saved = saveBoardTheme(boardId, value);
+    if (saved) setDemoTheme(value);
+    return saved;
+  };
+
+  const handleUploadBackground = async (file: File) => {
+    if (!canManageBackground) {
+      throw new Error('Only the board owner or an admin can change the background.');
+    }
+    const scope = getSessionSnapshot();
+    const updated = await boardApi.uploadBackground(boardId, file);
+    if (getSessionSnapshot() !== scope) return;
+    const backgroundImageUrl =
+      updated.background_image_url?.trim() || `/api/boards/${boardId}/background/`;
+    const normalized: BoardDto = { ...updated, background_image_url: backgroundImageUrl };
+    const detailKey = boardKeys.detail(scope, boardId);
+    const metadataKey = [...detailKey, 'metadata'] as const;
+    queryClient.setQueryData(metadataKey, normalized);
+    queryClient.setQueryData([...detailKey, 'background-blob', backgroundImageUrl], file);
+    await queryClient.invalidateQueries({ queryKey: metadataKey });
+    // Keep a usable URL if the detail refetch still omits the uploaded background.
+    queryClient.setQueryData(metadataKey, (previous: BoardDto | undefined) => {
+      if (!previous) return normalized;
+      return {
+        ...previous,
+        background_image_url: previous.background_image_url?.trim() || backgroundImageUrl,
+      };
+    });
+    queryClient.setQueryData([...detailKey, 'background-blob', backgroundImageUrl], file);
+  };
+
+  const handleRemoveBackground = async () => {
+    if (!canManageBackground) {
+      throw new Error('Only the board owner or an admin can change the background.');
+    }
+    const scope = getSessionSnapshot();
+    await boardApi.deleteBackground(boardId);
+    if (getSessionSnapshot() !== scope) return;
+    const detailKey = boardKeys.detail(scope, boardId);
+    queryClient.setQueryData([...detailKey, 'metadata'], (previous: BoardDto | undefined) =>
+      previous ? { ...previous, background_image_url: '' } : previous,
+    );
+    queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
+    await queryClient.invalidateQueries({ queryKey: [...detailKey, 'metadata'] });
+    queryClient.setQueryData([...detailKey, 'metadata'], (previous: BoardDto | undefined) =>
+      previous ? { ...previous, background_image_url: '' } : previous,
+    );
+  };
+
+  const boardBackgroundStyle = resolveBoardBackgroundStyle(displayBoardTheme);
   const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
@@ -71,7 +184,6 @@ export function SprintBoardView({
         },
       }
     : undefined;
-  const apiMode = mode === 'api';
   const DetailsPanel = apiMode ? ApiTaskDetailsPanel : TaskDetailsPanel;
   const [editingTask, setEditingTask] = useState<string | null>(null);
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
@@ -173,6 +285,31 @@ export function SprintBoardView({
   function selectTask(task: SprintTask) {
     setSelectedId(task.id);
   }
+  async function setCardArchived(id: string, archived: boolean) {
+    if (!board.archiveTask) {
+      throw new Error(tr(locale, 'Archive is not available.', 'بایگانی در دسترس نیست.'));
+    }
+    await board.archiveTask(id, archived);
+    if (archived && selectedId === id) setSelectedId(null);
+  }
+  function archiveCard(task: SprintTask) {
+    void setCardArchived(task.id, true)
+      .then(() => {
+        toast.push({
+          title: tr(locale, 'Card archived', 'کارت بایگانی شد'),
+          tone: 'success',
+        });
+      })
+      .catch((error: unknown) => {
+        toast.push({
+          title:
+            error instanceof Error && error.message.trim()
+              ? error.message
+              : tr(locale, 'Could not archive the card.', 'بایگانی کارت ممکن نبود.'),
+          tone: 'error',
+        });
+      });
+  }
   const canCreate = capabilities.taskWrites && !api?.pending;
   const overlays = (
     <>
@@ -181,6 +318,7 @@ export function SprintBoardView({
         capabilities={capabilities}
         assignmentRoster={assignmentRoster}
         onComplete={board.completeTask}
+        {...(board.archiveTask && capabilities.taskWrites ? { onArchive: archiveCard } : {})}
         onChecklist={async (id, action) => {
           if (board.editChecklist) await board.editChecklist(id, action);
         }}
@@ -376,6 +514,7 @@ export function SprintBoardView({
         ref={contentRef}
         className="sprint-board-content"
         data-overview-collapsed={overviewCollapsed}
+        style={boardBackgroundStyle}
       >
         <SprintBoardHeader
           overviewCollapsed={overviewCollapsed}
@@ -404,6 +543,59 @@ export function SprintBoardView({
                 language={locale}
               />
             )
+          }
+          settings={
+            <BoardSettingsMenu
+              boardId={board.data.boardId}
+              boardName={board.data.name ?? board.data.workspace}
+              workspaceId={apiMode ? board.data.workspaceId : undefined}
+              ownerId={api?.ownerId}
+              isOwner={apiMode && accountId !== null && api?.ownerId === accountId}
+              canEditBoard={apiMode && Boolean(api?.manageable)}
+              apiMode={apiMode}
+              isArchived={Boolean(board.data.isArchived)}
+              canInvite={capabilities.inviteMembers}
+              currentSprint={sprintNumber ?? board.data.sprintNumber}
+              data={board.data}
+              columns={board.columns}
+              roster={
+                api
+                  ? api.members
+                  : {
+                      data: board.data.people.map((person, index) => ({
+                        member_id: person.backendId,
+                        display_name: person.name,
+                        avatar: person.src ?? null,
+                        bio: '',
+                        skills: '',
+                        role: index === 0 ? 'owner' : 'observer',
+                        role_display: person.role ?? (index === 0 ? 'Owner' : 'Member'),
+                        joined_at: '2024-10-01T00:00:00Z',
+                      })),
+                      isPending: false,
+                      isError: false,
+                      refetch: () => {},
+                    }
+              }
+              boardTheme={displayBoardTheme}
+              onBoardThemeChange={handleBoardThemeChange}
+              {...(apiMode && canManageBackground
+                ? {
+                    onUploadBackground: handleUploadBackground,
+                    onRemoveBackground: handleRemoveBackground,
+                  }
+                : {})}
+              canManageBackground={canManageBackground}
+              isPublic={Boolean(api?.isPublic ?? board.data.isPublic)}
+              canRestoreCards={capabilities.taskWrites}
+              {...(board.archivedTasks ? { archivedCards: board.archivedTasks } : {})}
+              {...(board.archiveTask
+                ? {
+                    onRestoreCard: (id: string) => setCardArchived(id, false),
+                  }
+                : {})}
+              language={locale}
+            />
           }
         />
         {apiMode && api ? (
@@ -503,6 +695,9 @@ export function SprintBoardView({
               canManageTasks={capabilities.taskWrites}
               mutationPending={api?.pending ?? false}
               onDelete={setDeleteTarget}
+              {...(board.archiveTask && capabilities.taskWrites
+                ? { onArchiveTask: archiveCard }
+                : {})}
               {...(board.deleteTask
                 ? {
                     onDeleteTask: (task: SprintTask) => {

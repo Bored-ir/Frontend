@@ -61,19 +61,23 @@ A late logout cannot clear a newer account. Locale is retained in the board URL 
 All IDs are integer entity IDs. Response schemas validate types/nullability without coercion;
 additive response fields are ignored and unsupported write fields rejected.
 
-| Method | Path                                      | Request / response used                                                                              |
-| ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| GET    | `/api/boards/`                            | Owned `Board[]` chooser; shared boards use a direct link                                             |
-| GET    | `/api/boards/{board_id}/`                 | `Board`: owner, workspace_id, icon_id, sprint metadata, archive state, timestamps                    |
-| GET    | `/api/boards/{board_id}/lists/`           | `search`, `priority=high/medium/low`, `label`, `story_point` (including zero); `BoardKanbanResponse` |
-| GET    | `/api/boards/{board_id}/cards/`           | Authenticated user's cards via `assigned_to_me=true`. Consumes `id` and `board_id`.                  |
-| GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                             |
-| GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                |
-| GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML            |
-| POST   | `/api/boards/{board_id}/lists/`           | Strict name plus optional description/position/color; UI sends name; canonical list                  |
-| PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Changed name or zero-based position; canonical list                                                  |
-| DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                           |
-| GET    | `/api/boards/workspaces/{workspace_id}/`  | Actual workspace name; ID from board metadata                                                        |
+| Method | Path                                      | Request / response used                                                                                                     |
+| ------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/boards/`                            | Owned `Board[]` chooser; shared boards use a direct link                                                                    |
+| GET    | `/api/boards/{board_id}/`                 | `Board`: owner, workspace_id, icon_id, `cover_image_id`, `background_image_url`, sprint metadata, archive state, timestamps |
+| GET    | `/api/boards/{board_id}/background/`      | Authenticated binary stream of the uploaded custom background (JPEG/PNG/GIF/WEBP)                                           |
+| PUT    | `/api/boards/{board_id}/background/`      | Multipart `image` upload (≤10 MB). Owner/admin only; does not change `cover_image_id`. Returns `Board`                      |
+| DELETE | `/api/boards/{board_id}/background/`      | Removes the uploaded background. Owner/admin only; `cover_image_id` unchanged                                               |
+| PATCH  | `/api/boards/{board_id}/visibility/`      | `{ is_public }`. Owner-only in the UI. Returns `Board`                                                                      |
+| GET    | `/api/boards/{board_id}/lists/`           | `search`, `priority=high/medium/low`, `label`, `story_point` (including zero); `BoardKanbanResponse`                        |
+| GET    | `/api/boards/{board_id}/cards/`           | Accessible cards including archived; `assigned_to_me` for My Work; Archive Items filters `is_archived`                      |
+| GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                                                    |
+| GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                                       |
+| GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML                                   |
+| POST   | `/api/boards/{board_id}/lists/`           | Strict name plus optional description/position/color; UI sends name; canonical list                                         |
+| PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Changed name or zero-based position; canonical list                                                                         |
+| DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                                                  |
+| GET    | `/api/boards/workspaces/{workspace_id}/`  | Actual workspace name; ID from board metadata                                                                               |
 
 `KarBoard API (7).yaml` restricts list creation (`201`) and deletion (`204`) to the board owner or
 a roster member with role `admin`. The frontend checks the authenticated account against `Board.owner`
@@ -111,9 +115,10 @@ Turning AI off reruns the current text query using regular search.
 
 | Method         | Path                                                | Request / response used                                                                                                                                                                  |
 | -------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET            | `/api/boards/{board_id}/cards/`                     | Accessible cards including archived. Optional `assigned_to_me`, `list_id`. Kanban lists omit archived cards; Archive Items filters `is_archived`                                         |
 | POST           | `/api/boards/{board_id}/cards/`                     | `CardRequest`: required title/list, optional description, priority, assignee_ids, label_ids, sprint_number, story_point, position, due_date, is_completed, is_archived; canonical `Card` |
 | GET            | `/api/boards/cards/{card_id}/`                      | `Card` with board/list identity, assignees, labels, completion/timestamps and embedded `checklists` array                                                                                |
-| PATCH          | `/api/boards/cards/{card_id}/`                      | Strict nonempty partial `PatchedCardRequest`; canonical `Card`                                                                                                                           |
+| PATCH          | `/api/boards/cards/{card_id}/`                      | Strict nonempty partial `PatchedCardRequest`; `{ is_archived }` archives or restores a card. Canonical `Card`                                                                            |
 | DELETE         | `/api/boards/cards/{card_id}/`                      | Confirm per-card deletion; empty success                                                                                                                                                 |
 | GET            | `/api/boards/{board_id}/card-labels/`               | Existing labels for create/edit assignment; label CRUD outside this task                                                                                                                 |
 | GET            | `/api/boards/cards/{card_id}/checklists/`           | `CardChecklist[]` (empty array when none)                                                                                                                                                |

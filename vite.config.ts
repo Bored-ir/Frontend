@@ -31,8 +31,9 @@ const remoteApiProxy: ProxyOptions = {
   target: 'https://api.karboard.fpna.ir',
   changeOrigin: true,
   secure: true,
-  timeout: 30_000,
-  proxyTimeout: 30_000,
+  // Multipart background uploads and slow API responses need more than the Vite default.
+  timeout: 120_000,
+  proxyTimeout: 120_000,
   configure: configureApiProxy(),
 };
 

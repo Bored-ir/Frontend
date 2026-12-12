@@ -92,6 +92,7 @@ export type TaskDetailsPanelProps = {
   checklist?: ReactNode;
   assignmentRoster?: TaskAssignmentRoster | undefined;
   onComplete?: ((id: string, completed: boolean) => Promise<void>) | undefined;
+  onArchive?: (task: SprintTask) => void | Promise<void>;
   onEdit?: (task: SprintTask) => void;
   onDelete?: (task: SprintTask) => void;
   onDuplicate: (task: SprintTask, presentation?: 'sprint' | 'dossier') => void;
@@ -126,6 +127,7 @@ export function TaskDetailsPanel({
   onEdit,
   onDelete,
   onComplete,
+  onArchive,
   assignmentRoster,
   readOnly: lacksWriteAccess = false,
   mutationPending = false,
@@ -297,12 +299,18 @@ export function TaskDetailsPanel({
                   label: fa ? 'کپی' : 'Copy',
                   onSelect: () => onDuplicate(current),
                 },
-                {
-                  id: 'archive',
-                  disabled: readOnly,
-                  label: fa ? 'بایگانی' : 'Archive',
-                  onSelect: () => toggleComplete(true),
-                },
+                ...(onArchive
+                  ? [
+                      {
+                        id: 'archive',
+                        disabled: readOnly,
+                        label: fa ? 'بایگانی' : 'Archive',
+                        onSelect: () => {
+                          void onArchive(current);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   id: 'edit-title',
                   disabled: readOnly,
