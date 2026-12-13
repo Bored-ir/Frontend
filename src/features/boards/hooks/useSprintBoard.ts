@@ -367,5 +367,12 @@ export function useSprintBoard(
       void metadata.refetch();
       void lists.refetch();
     },
+    refreshColumns: async () => {
+      const refreshed = await lists.refetch();
+      return (refreshed.data?.lists ?? []).map((list) => ({
+        id: String(list.id),
+        name: list.name,
+      }));
+    },
   };
 }

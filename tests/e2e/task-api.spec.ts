@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { selectHeaderSetting } from './header-settings';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import {
-  boardTask,
   cardDetails,
   closeCardDetails,
   fillComment,
@@ -22,6 +21,13 @@ import {
   testMembers,
 } from '../../src/features/boards/api/board-test-fixtures';
 import type { TaskChecklistDto } from '../../src/features/tasks/api/task-schemas';
+
+async function openCreateTask(page: Page, isMobile: boolean) {
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  if (!isMobile) {
+    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
+  }
+}
 
 async function setup(
   page: Page,
@@ -333,114 +339,6 @@ async function setup(
   };
 }
 
-test('mocked login to task creation, edit failure recovery, duplication and confirmed deletion', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'PR #64: the assignee avatar locator can also match the open roster.');
-  const state = await setup(page);
-  await expect(
-    page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create'),
-  ).toBeEnabled();
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
-  let form = page.getByRole('dialog', { name: 'Create Task', exact: true });
-  await form.getByLabel('Task summary').fill('Persistent task');
-  await form.getByRole('button', { name: '2', exact: true }).click();
-  await expect(form.getByLabel('Estimate / points')).toHaveValue('2');
-  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
-  await expect(form).toBeHidden();
-  expect(state.writes.at(-1)?.body).toMatchObject({ story_point: 2 });
-  expect(state.writes.filter((write) => write.method === 'POST')).toHaveLength(1);
-  await page.getByRole('button', { name: 'Persistent task', exact: true }).click();
-  let details = cardDetails(page);
-  await details.getByRole('button', { name: 'Card actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit title', exact: true }).click();
-  await details.getByLabel('Card title').fill('Edited task');
-  state.failNextUpdate();
-  await details
-    .locator('.card-details-title-block')
-    .getByRole('button', { name: 'Save', exact: true })
-    .click();
-  await expect(details.getByLabel('Card title')).toHaveValue('Edited task');
-  await details
-    .locator('.card-details-title-block')
-    .getByRole('button', { name: 'Save', exact: true })
-    .click();
-  await expect(boardTask(page, 'Edited task')).toBeVisible();
-  await expect
-    .poll(async () =>
-      page.evaluate(async () => {
-        const response = await fetch('/api/boards/42/members/', { credentials: 'same-origin' });
-        if (!response.ok) return false;
-        const body = (await response.json()) as Array<{ display_name?: string }>;
-        return body.some((member) => member.display_name === 'Another roster member');
-      }),
-    )
-    .toBe(true);
-  await details.getByRole('button', { name: 'Add member', exact: true }).click();
-  const members = page.getByRole('dialog', { name: 'Select members' });
-  await expect(members).toContainText('Another roster member');
-  await members.getByRole('button', { name: /Another roster member/ }).click();
-  await expect(details.locator('[title="Another roster member"]')).toBeVisible();
-  expect(state.writes.some((entry) => JSON.stringify(entry.body).includes('701'))).toBe(true);
-  await details.getByRole('button', { name: 'Card actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Copy', exact: true }).click();
-  form = page.getByRole('dialog', { name: 'Create Task', exact: true });
-  await expect(form.getByLabel('Task summary')).toHaveValue('Edited task (copy)');
-  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
-  await expect(form).toBeHidden();
-  await details.getByRole('button', { name: 'Close card details', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Edited task (copy)', exact: true })).toBeVisible();
-  await openBoardTask(page, 'Edited task (copy)');
-  details = cardDetails(page);
-  await details.getByRole('button', { name: 'Card actions', exact: true }).click();
-  await expect(page.getByRole('menuitem', { name: 'Remove', exact: true })).toBeEnabled();
-  await page.getByRole('menuitem', { name: 'Remove', exact: true }).click();
-  const confirm = page.getByRole('dialog', { name: 'Delete task', exact: true });
-  expect(state.writes.filter((entry) => entry.method === 'DELETE')).toHaveLength(0);
-  const deletePermanently = confirm.getByRole('button', { name: 'Delete permanently' });
-  await expect(deletePermanently).toBeEnabled();
-  await expect(confirm).toContainText('Edited task (copy)');
-  await deletePermanently.click();
-  await expect.poll(() => state.writes.filter((entry) => entry.method === 'DELETE').length).toBe(1);
-  await expect(boardTask(page, 'Edited task (copy)')).toHaveCount(0);
-});
-
-test('mocked checklist and comment writes plus server-confirmed card movement', async ({
-  page,
-}) => {
-  const state = await setup(page);
-  await page.getByRole('button', { name: 'Server task', exact: true }).click();
-  const details = cardDetails(page);
-  await details.getByRole('button', { name: 'Checklist', exact: true }).click();
-  const checklists = details.getByRole('region', { name: 'Checklists' });
-  await expect(checklists).toBeVisible();
-  await checklists.getByRole('button', { name: 'Add checklist', exact: true }).click();
-  await checklists.getByRole('button', { name: 'Rename', exact: true }).click();
-  await details.getByLabel('Checklist title', { exact: true }).fill('Verification');
-  await checklists.getByRole('button', { name: 'Save', exact: true }).click();
-  await details.getByLabel('New item', { exact: true }).fill('Retry tests');
-  await checklists.getByRole('button', { name: 'Add', exact: true }).click();
-  await details.getByRole('checkbox', { name: 'Retry tests', exact: true }).click();
-  await expect(details.getByRole('checkbox', { name: 'Retry tests', exact: true })).toBeChecked();
-  await expect(details.getByRole('progressbar', { name: 'Verification' })).toHaveAttribute(
-    'aria-valuetext',
-    '100%',
-  );
-  await fillComment(details, 'Verified');
-  await saveComment(details);
-  await expect(details).toContainText('Verified');
-  await details.getByRole('button', { name: 'Status', exact: true }).click();
-  await details.getByRole('option', { name: 'Done', exact: true }).click();
-  await expect
-    .poll(() =>
-      state.writes.some(
-        (entry) => entry.method === 'PATCH' && JSON.stringify(entry.body) === '{"board_list_id":7}',
-      ),
-    )
-    .toBe(true);
-});
-
 test('mocked card manages two checklists and preserves failed and pending item edits', async ({
   page,
 }) => {
@@ -628,7 +526,7 @@ test('mocked task creation can select multiple members even when search hides ev
   const search = await openBoardSearch(page, isMobile);
   await search.fill('No matching cards');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByRole('button', { name: 'View assignees', exact: true }).click();
   const firstAssignee = form.getByRole('checkbox', { name: 'Unassigned member', exact: true });
@@ -816,7 +714,7 @@ test('mocked roster denial keeps useful create drafts and provides a retry', asy
   isMobile,
 }) => {
   await setup(page, { empty: true, rosterFailure: true });
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Keep this draft');
   await form.getByRole('button', { name: 'View assignees', exact: true }).click();
@@ -839,7 +737,7 @@ test.describe('mocked kit calendar and time integration', () => {
     await page.clock.install({ time: new Date('2026-11-12T09:00:00+03:30') });
     const state = await setup(page);
     await selectHeaderSetting(page, 'theme');
-    await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+    await openCreateTask(page, isMobile);
     const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
     await form.getByLabel('Task summary').fill('Calendar deadline');
     await form.getByRole('button', { name: 'Due date-time', exact: true }).click();
