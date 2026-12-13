@@ -374,7 +374,7 @@ export function CsvCardImportModal({
             aria-label={copy.title}
             tabIndex={0}
           >
-            <table className="min-w-[1150px] border-collapse text-start text-xs">
+            <table className="min-w-287.5 border-collapse text-start text-xs">
               <thead className="sticky top-0 z-10 bg-surface-2">
                 <tr>
                   {columnLabels.map((label) => (
@@ -444,7 +444,7 @@ export function CsvCardImportModal({
                       {recordValues(record).map((value, index) => (
                         <td
                           key={`${record.id}-${index}`}
-                          className="max-w-64 whitespace-pre-wrap break-words px-3 py-2 align-top"
+                          className="max-w-64 whitespace-pre-wrap wrap-break-word px-3 py-2 align-top"
                         >
                           {value || '—'}
                         </td>
