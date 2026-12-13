@@ -45,6 +45,7 @@ export type SprintBoardTopbarControls = {
   onMyWorkChange: (enabled: boolean) => void;
   onSearchToggle: () => void;
   onCreate: () => void;
+  onCreateFromCsv?: () => void;
 };
 type TopbarProps = {
   user: AccountIdentity;
@@ -236,15 +237,32 @@ export function SprintBoardTopbar(props: TopbarProps) {
                 myWork={boardControls.myWork}
                 onChange={boardControls.onMyWorkChange}
               />
-              <Button
-                className="sprint-topbar-create board-gradient-button"
-                leadingIcon={<PlusIcon className="size-4" />}
-                aria-label={copy.create}
-                onClick={boardControls.onCreate}
-                disabled={!boardControls.canCreate}
-              >
-                <span>{copy.create}</span>
-              </Button>
+              <DropdownMenu
+                label={copy.create}
+                align="end"
+                trigger={
+                  <Button
+                    className="sprint-topbar-create board-gradient-button"
+                    leadingIcon={<PlusIcon className="size-4" />}
+                    aria-label={copy.create}
+                    disabled={!boardControls.canCreate}
+                  >
+                    <span>{copy.create}</span>
+                  </Button>
+                }
+                items={[
+                  { id: 'single', label: copy.createOne, onSelect: boardControls.onCreate },
+                  ...(boardControls.onCreateFromCsv
+                    ? [
+                        {
+                          id: 'csv',
+                          label: copy.createCsv,
+                          onSelect: boardControls.onCreateFromCsv,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </>
           )}
         </HeaderActions>
