@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { selectHeaderSetting } from './header-settings';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import {
-  boardTask,
   cardDetails,
   closeCardDetails,
   fillComment,
