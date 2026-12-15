@@ -23,6 +23,44 @@ async function expectFullStatusLabel(status: Locator) {
   expect(geometry).toEqual({ fits: true, contained: true, clearOfArrow: true });
 }
 
+function parseComputedColor(value: string): [number, number, number, number] {
+  const rgba = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(value);
+  if (rgba)
+    return [
+      Number(rgba[1]),
+      Number(rgba[2]),
+      Number(rgba[3]),
+      rgba[4] === undefined ? 1 : Number(rgba[4]),
+    ];
+  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(value);
+  if (!srgb) throw new Error(`Unsupported computed color: ${value}`);
+  return [
+    Number(srgb[1]) * 255,
+    Number(srgb[2]) * 255,
+    Number(srgb[3]) * 255,
+    srgb[4] === undefined ? 1 : Number(srgb[4]),
+  ];
+}
+
+function expectEquivalentColorValue(actual: string, expected: string) {
+  const actualChannels = parseComputedColor(actual);
+  const expectedChannels = parseComputedColor(expected);
+  expect(
+    actualChannels.every((channel, index) => {
+      const expectedChannel = expectedChannels[index];
+      return (
+        expectedChannel !== undefined &&
+        Math.abs(channel - expectedChannel) <= (index === 3 ? 0.005 : 0.5)
+      );
+    }),
+  ).toBe(true);
+}
+
+async function expectEquivalentColor(locator: Locator, expected: string) {
+  const actual = await locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expectEquivalentColorValue(actual, expected);
+}
+
 for (const theme of ['light', 'dark']) {
   test(`card modal and lists follow the theme and status labels stay readable (${theme})`, async ({
     page,
@@ -60,11 +98,11 @@ for (const theme of ['light', 'dark']) {
             listBlur: listStyle.backdropFilter,
           };
         });
-        await expect(panel.locator('.card-details-panel')).toHaveCSS(
-          'background-color',
+        await expectEquivalentColor(
+          panel.locator('.card-details-panel'),
           theme === 'dark' ? 'rgba(30, 34, 48, 0.8)' : 'rgba(255, 255, 255, 0.76)',
         );
-        expect(material.listFill).toBe(glass);
+        expectEquivalentColorValue(material.listFill, glass);
         expect(material.listBlur).toContain('blur(24px)');
         await status.click();
         const menu = panel.getByRole('listbox');

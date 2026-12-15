@@ -392,7 +392,7 @@ export function useProfileTemplate() {
     return () => {
       if (getSession().status !== 'authenticated') applyProfileTheme('theme_1');
     };
-  }, [profileTheme, session.revision]);
+  }, [profileTheme, profile.data, session.accountId, session.revision]);
 
   return {
     profileTheme,

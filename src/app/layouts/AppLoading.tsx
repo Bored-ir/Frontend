@@ -17,7 +17,7 @@ export function AppLoading({
   const locale = language ?? readPreferredLanguage(board ? params.get('lang') : null);
   const routeTheme = board ? params.get('theme') : null;
   const preferences = readCachedProfilePreferences(getSession().accountId);
-  const theme = isTheme(routeTheme) ? routeTheme : preferences.themeMode ?? readInitialTheme();
+  const theme = isTheme(routeTheme) ? routeTheme : (preferences.themeMode ?? readInitialTheme());
   const message = signingOut
     ? tr(locale, 'Signing out…', 'در حال خروج…')
     : board

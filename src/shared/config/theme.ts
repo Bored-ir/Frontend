@@ -27,11 +27,10 @@ export function readCachedProfilePreferences(accountId: string | null): {
       window.localStorage.getItem(`${profilePreferenceStoragePrefix}${accountId}`) ?? 'null',
     );
     if (!isRecord(value)) return { profileTheme: 'theme_1', themeMode: null };
+    const themeMode = value.theme_mode;
     return {
       profileTheme: isProfileTheme(value.theme) ? value.theme : 'theme_1',
-      themeMode: isTheme(typeof value.theme_mode === 'string' ? value.theme_mode : null)
-        ? value.theme_mode
-        : null,
+      themeMode: isTheme(themeMode) ? themeMode : null,
     };
   } catch {
     return { profileTheme: 'theme_1', themeMode: null };
@@ -54,7 +53,7 @@ export function cacheProfilePreferences(
   }
 }
 
-export function isTheme(value: string | null | undefined): value is Theme {
+export function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark';
 }
 
