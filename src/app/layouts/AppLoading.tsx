@@ -1,5 +1,6 @@
+import { getSession } from '../../shared/api/session';
 import { readPreferredLanguage, tr, type Language } from '../../shared/config/locale';
-import { isTheme, readInitialTheme } from '../../shared/config/theme';
+import { isTheme, readCachedProfilePreferences, readInitialTheme } from '../../shared/config/theme';
 import { useLocation } from '../../shared/hooks/usePathname';
 
 export function AppLoading({
@@ -15,7 +16,8 @@ export function AppLoading({
   const params = new URL(location, window.location.origin).searchParams;
   const locale = language ?? readPreferredLanguage(board ? params.get('lang') : null);
   const routeTheme = board ? params.get('theme') : null;
-  const theme = isTheme(routeTheme) ? routeTheme : readInitialTheme();
+  const preferences = readCachedProfilePreferences(getSession().accountId);
+  const theme = isTheme(routeTheme) ? routeTheme : preferences.themeMode ?? readInitialTheme();
   const message = signingOut
     ? tr(locale, 'Signing out…', 'در حال خروج…')
     : board
@@ -25,6 +27,7 @@ export function AppLoading({
     <main
       className="relative isolate grid min-h-dvh place-items-center bg-bg p-6 text-center"
       data-theme={theme}
+      data-profile-theme={preferences.profileTheme}
       lang={locale}
       dir={locale === 'fa' ? 'rtl' : 'ltr'}
     >

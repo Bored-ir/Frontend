@@ -37,7 +37,7 @@ export function FavoriteButton({
     <Button
       variant="ghost"
       size="icon"
-      className={selected ? 'text-warning-foreground' : 'text-text-muted'}
+      className={selected ? 'text-primary' : 'text-text-muted'}
       aria-label={`${selected ? tr(language, 'Unstar', 'حذف ستاره') : tr(language, 'Star', 'ستاره‌دار کردن')}: ${name}`}
       aria-pressed={selected}
       onClick={() => favorites.toggle(id)}

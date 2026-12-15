@@ -2,7 +2,12 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { getApiBaseUrl } from '../../../shared/config/env';
-import { applyProfileTheme, type ProfileTheme, type Theme } from '../../../shared/config/theme';
+import {
+  applyProfileTheme,
+  cacheProfilePreferences,
+  type ProfileTheme,
+  type Theme,
+} from '../../../shared/config/theme';
 import {
   ApiError,
   apiRequest,
@@ -382,6 +387,8 @@ export function useProfileTemplate() {
 
   useEffect(() => {
     applyProfileTheme(profileTheme);
+    if (profile.data)
+      cacheProfilePreferences(session.accountId, profile.data.theme, profile.data.theme_mode);
     return () => {
       if (getSession().status !== 'authenticated') applyProfileTheme('theme_1');
     };

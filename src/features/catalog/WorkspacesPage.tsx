@@ -1,9 +1,10 @@
 import { tr, type Language } from '../../shared/config/locale';
 import { cn } from '../../shared/lib/cn';
-import { glassControlClass, glassPanelClass } from '../../shared/ui/glass';
+import { glassPanelClass } from '../../shared/ui/glass';
 import { SearchInput } from '../../shared/ui/primitives/Input';
 import { Button } from '../../shared/ui/primitives/Button';
-import { PlusIcon } from '../../shared/ui/primitives/icons';
+import { PlusIcon, ChevronDownIcon } from '../../shared/ui/primitives/icons';
+import { DropdownMenu } from '../../shared/ui/overlays/DropdownMenu';
 import { EntityAccentIcon } from '../../shared/ui/entity-icons/EntityAccentIcon';
 import { AppLink } from '../../shared/ui/navigation/AppLink';
 import { useWorkspaces } from './hooks/useCatalog';
@@ -41,18 +42,31 @@ export function WorkspacesPage({
           onChange={(event) => filters.setFilter('search', event.target.value)}
           containerClassName="max-w-none flex-1"
         />
-        <select
-          className={cn(
-            'catalog-select rounded-control border-glass-border transition-colors focus-visible:outline-none focus-visible:shadow-focus',
-            glassControlClass,
-          )}
-          value={filters.sort}
-          onChange={(event) => filters.setFilter('sort', event.target.value)}
-          aria-label={copy('Sort workspaces', 'مرتب‌سازی فضای کاری')}
-        >
-          <option value="recent">{copy('Recently created', 'جدیدترین')}</option>
-          <option value="most_board">{copy('Most boards', 'بیشترین برد')}</option>
-        </select>
+        <DropdownMenu
+          label={copy('Sort workspaces', 'مرتب‌سازی فضاهای کاری')}
+          trigger={
+            <Button size="sm" variant="outline" surface="glass" className="gap-2">
+              {filters.sort === 'recent'
+                ? copy('Recently created', 'جدیدترین')
+                : copy('Most boards', 'بیشترین برد')}
+              <ChevronDownIcon className="size-4" />
+            </Button>
+          }
+          items={[
+            {
+              id: 'recent',
+              label: copy('Recently created', 'جدیدترین'),
+              checked: filters.sort === 'recent',
+              onSelect: () => filters.setFilter('sort', 'recent'),
+            },
+            {
+              id: 'most_board',
+              label: copy('Most boards', 'بیشترین برد'),
+              checked: filters.sort === 'most_board',
+              onSelect: () => filters.setFilter('sort', 'most_board'),
+            },
+          ]}
+        />
         <div
           className="flex flex-wrap gap-1"
           role="group"
