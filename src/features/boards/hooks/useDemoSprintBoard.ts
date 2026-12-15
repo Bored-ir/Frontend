@@ -15,7 +15,7 @@ type BoardAction =
   | {
       type: 'update-task';
       id: string;
-      changes: Partial<TaskInput & Pick<SprintTask, 'isCompleted'>>;
+      changes: Partial<TaskInput & Pick<SprintTask, 'isCompleted' | 'isArchived'>>;
     }
   | { type: 'comment'; id: string; body: string; commentId: string; createdAt: string };
 
@@ -153,7 +153,11 @@ export function useDemoSprintBoard() {
     return task;
   }
   return {
-    data,
+    data: {
+      ...data,
+      tasks: data.tasks.filter((task) => !task.isArchived),
+    },
+    archivedTasks: data.tasks.filter((task) => task.isArchived),
     deleteColumn: (id: string) => dispatch({ type: 'delete-column', id }),
     columns,
     addColumn,
@@ -162,6 +166,8 @@ export function useDemoSprintBoard() {
       dispatch({ type: 'update-task', id, changes }),
     completeTask: async (id: string, isCompleted: boolean) =>
       dispatch({ type: 'update-task', id, changes: { isCompleted } }),
+    archiveTask: async (id: string, archived = true) =>
+      dispatch({ type: 'update-task', id, changes: { isArchived: archived } }),
     renameColumn: (id: string, name: string) => {
       if (name.trim()) dispatch({ type: 'rename-column', id, name: name.trim() });
     },

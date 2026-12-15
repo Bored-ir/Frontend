@@ -42,6 +42,7 @@ type Props = {
   onReorder: (id: string, direction: -1 | 1) => void;
   onMoveTask: (id: string, columnId: string, index?: number) => void;
   onDeleteTask?: (task: SprintTask) => void;
+  onArchiveTask?: (task: SprintTask) => void;
   manualOrder: boolean;
   statusRef: Ref<HTMLElement>;
   onTaskOpenRef: (id: string, element: HTMLButtonElement | null) => void;
@@ -69,6 +70,7 @@ export function BoardColumns({
   onReorder,
   onMoveTask,
   onDeleteTask,
+  onArchiveTask,
   manualOrder,
   statusRef,
   onTaskOpenRef,
@@ -304,6 +306,16 @@ export function BoardColumns({
                                     label: `${locale === 'fa' ? 'انتقال به' : 'Move to'} ${locale === 'fa' ? item.persian : item.name}`,
                                     onSelect: () => onMoveTask(task.id, item.id),
                                   })),
+                                ...(onArchiveTask
+                                  ? [
+                                      {
+                                        id: 'archive',
+                                        label: copy.archiveTask,
+                                        disabled: !canManageTasks || mutationPending,
+                                        onSelect: () => onArchiveTask(task),
+                                      },
+                                    ]
+                                  : []),
                                 ...(onDeleteTask
                                   ? [
                                       {

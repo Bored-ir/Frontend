@@ -56,6 +56,7 @@ export type SprintTask = TaskInput & {
   elapsedSeconds?: number;
   remainingSeconds?: number | null;
   isCompleted?: boolean;
+  isArchived?: boolean;
   checklistSummary?: { total: number; completed: number; percentage: number };
   order: number;
   comments: TaskComment[];

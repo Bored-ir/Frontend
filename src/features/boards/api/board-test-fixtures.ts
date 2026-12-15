@@ -20,6 +20,7 @@ export const testBoard: BoardDto = {
   category: 'Product',
   icon_id: 1,
   sprint_started_at: testTime,
+  background_image_url: '',
   created_at: testTime,
   updated_at: testTime,
   is_archived: false,

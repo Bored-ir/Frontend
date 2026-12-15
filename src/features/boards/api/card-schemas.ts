@@ -52,6 +52,17 @@ export const boardMemberSchema = z.object({
   joined_at: dateTime,
 });
 
+/** GET /api/boards/{board_id}/cards/ — list payloads omit several Card timestamps. */
+export const boardCardListItemSchema = z.object({
+  id: integerId,
+  board_id: integerId,
+  card_number: z.optional(integerId),
+  board_list_id: integerId,
+  title: z.string(),
+  is_archived: z.optional(z.boolean()),
+  sprint_number: z.optional(z.nullable(z.int())),
+});
+
 export const detailCardSchema = z.object({
   id: integerId,
   board_id: integerId,
@@ -141,6 +152,7 @@ export const patchLabelSchema = z
   })
   .check(z.refine((value) => Object.keys(value).length > 0, 'Supply a label change.'));
 
+export type BoardCardListItemDto = z.infer<typeof boardCardListItemSchema>;
 export type DetailCardDto = z.infer<typeof detailCardSchema>;
 export type CardChecklistDto = z.infer<typeof cardChecklistSchema>;
 export type ChecklistItemDto = z.infer<typeof checklistItemSchema>;

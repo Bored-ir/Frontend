@@ -16,6 +16,13 @@ async function openBoard(page: Page, theme = 'dark') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
+async function openCreateTask(page: Page, isMobile: boolean) {
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
+  if (!isMobile) {
+    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
+  }
+}
+
 test('local prototype creates ordered lists and tasks with validation and resets on reload', async ({
   page,
   isMobile,
@@ -65,9 +72,7 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(details).toContainText('A complete frontend-only creation flow.');
   await expect(details.getByRole('checkbox', { name: 'Review keyboard behavior' })).toBeVisible();
   await closeCardDetails(details);
-  await (
-    isMobile ? page.locator('.sprint-mobile-create') : page.locator('.sprint-topbar-create')
-  ).click();
+  await openCreateTask(page, isMobile);
   await expect(status).toHaveText(isMobile ? 'Release preparation' : 'To Do');
   await create.getByLabel('Task summary').fill('Task in another list');
   await status.click();

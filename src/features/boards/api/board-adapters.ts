@@ -72,6 +72,7 @@ export function mapBoard(
     sprintNumber: kanban.board.current_sprint_number,
     sprintDurationDays: kanban.board.sprint_duration_days,
     isArchived: board.is_archived,
+    isPublic: board.is_public ?? false,
     columns: [...kanban.lists].sort((a, b) => a.position - b.position).map(mapList),
     tasks: kanban.lists.flatMap((list) =>
       [...list.cards].sort((a, b) => a.position - b.position).map((card) => mapCard(card, list.id)),

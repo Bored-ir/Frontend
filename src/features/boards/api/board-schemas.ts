@@ -17,6 +17,9 @@ export const boardSchema = z.object({
   category: z.string(),
   icon_id: z.int().check(z.minimum(1), z.maximum(20)),
   cover_image_id: z.optional(z.nullable(z.int().check(z.minimum(1), z.maximum(20)))),
+  // null/empty means no custom upload; a non-empty value means GET .../background/ is available.
+  background_image_url: z.optional(z.nullable(z.string())),
+  is_public: z.optional(z.boolean()),
   created_at: dateTime,
   updated_at: dateTime,
   is_archived: z.boolean(),
@@ -155,6 +158,9 @@ export const updateMemberRoleSchema = z.strictObject({
 export const updateBoardCoverSchema = z.strictObject({
   cover_image_id: z.nullable(z.int().check(z.minimum(1), z.maximum(20))),
 });
+export const updateBoardVisibilitySchema = z.strictObject({
+  is_public: z.boolean(),
+});
 export const updateBoardSchema = z
   .strictObject({
     name: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(255))),
@@ -162,6 +168,7 @@ export const updateBoardSchema = z
     category: z.optional(z.string().check(z.trim(), z.maxLength(100))),
     sprint_duration_days: z.optional(z.int().check(z.minimum(1), z.maximum(365))),
     is_archived: z.optional(z.boolean()),
+    is_public: z.optional(z.boolean()),
   })
   .check(z.refine((value) => Object.keys(value).length > 0, 'Supply at least one board change.'));
 export type UpdateBoardDto = z.infer<typeof updateBoardSchema>;

@@ -43,7 +43,7 @@ controls, and invitations/settings were outside the original integration scope.
 | POST   | `/api/boards/{board_id}/card-labels/`                     | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | PATCH  | `/api/boards/{board_id}/card-labels/{label_id}/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | DELETE | `/api/boards/{board_id}/card-labels/{label_id}/`          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
-| GET    | `/api/boards/{board_id}/cards/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
+| GET    | `/api/boards/{board_id}/cards/`                           | Connected; live pending | Archive Items lists archived cards (`is_archived`)                      |
 | POST   | `/api/boards/{board_id}/cards/`                           | Connected; live pending | Task create/duplicate form; assignment additions gated                  |
 | DELETE | `/api/boards/{board_id}/delete/`                          | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/boards/{board_id}/filters/`                         | Connected; live pending | Board server filter choices                                             |

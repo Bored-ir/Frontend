@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Button } from '../primitives/Button';
-import { SearchInput } from '../primitives/Input';
+import { SearchInput, TextInput } from '../primitives/Input';
 import { SearchIcon } from '../primitives/icons';
 import type { HeaderLanguage } from './header-types';
 
@@ -49,9 +49,21 @@ export function HeaderSearch({
         <SearchIcon className="size-5" />
       </Button>
       <div className="header-search__mobile-panel" id={panelId} hidden={!open}>
-        <SearchInput
+        <TextInput
           aria-label={persian ? 'جست‌وجو' : 'Search'}
           placeholder={placeholder}
+          type="search"
+          surface={surface}
+          leading={
+            <button
+              type="button"
+              className="header-search__close"
+              aria-label={persian ? 'بستن جست‌وجو' : 'Close search'}
+              onClick={() => setOpen(false)}
+            >
+              <SearchIcon className="size-4" />
+            </button>
+          }
           onChange={(event) => onSearch?.(event.currentTarget.value)}
           className="header-search__input"
           autoFocus={open}
