@@ -60,7 +60,7 @@ export function CardPriority({
               role="dialog"
               tabIndex={-1}
               aria-label={fa ? 'انتخاب اولویت' : 'Select priority'}
-              className={cn('card-picker')}
+              className={cn('card-picker', 'card-priority-picker')}
               style={panelStyle}
               onKeyDown={popup.onKeyDown}
             >

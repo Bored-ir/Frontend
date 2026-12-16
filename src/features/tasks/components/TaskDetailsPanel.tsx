@@ -28,6 +28,7 @@ import type {
   TaskPerson,
 } from '../types/task-types';
 import { CardActivityFeed } from './card-details/CardActivityFeed';
+import { CardDetailsColumns } from './card-details/CardDetailsColumns';
 import { CardAttachments } from './card-details/CardAttachments';
 import { CardChecklists } from './card-details/CardChecklists';
 import { CardDates } from './card-details/CardDates';
@@ -276,6 +277,7 @@ export function TaskDetailsPanel({
             containerClassName="card-details-status"
             controlClassName="card-details-status-control"
             valueClassName="whitespace-normal break-words text-start"
+            menuClassName="card-details-status-menu"
             value={current.columnId}
             options={columns.map((column) => ({ value: column.id, label: column.name }))}
             onValueChange={(columnId) => update({ columnId })}
@@ -346,294 +348,306 @@ export function TaskDetailsPanel({
         </>
       }
     >
-      <div className="card-details-title-block">
-        <Checkbox
-          label={fa ? 'تکمیل کارت' : 'Complete card'}
-          hideLabel
-          checked={completeOverride ?? current.completed}
-          disabled={readOnly}
-          onChange={(event) => toggleComplete(event.target.checked)}
-        />
-        {editingTitle ? (
-          <form
-            className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!title.trim()) return;
-              void Promise.resolve(update({ title: title.trim() }))
-                .then(() => setEditingTitle(false))
-                .catch(() => {});
-            }}
-          >
-            <input
-              aria-label={fa ? 'عنوان کارت' : 'Card title'}
-              className="card-details-title-input"
-              value={title}
-              autoFocus
-              onChange={(event) => setTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  setEditingTitle(false);
-                }
-              }}
-            />
-            <Button type="submit" size="sm" disabled={!title.trim()}>
-              {fa ? 'ذخیره' : 'Save'}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditingTitle(false)}>
-              {fa ? 'انصراف' : 'Cancel'}
-            </Button>
-          </form>
-        ) : (
-          <button
-            type="button"
-            className="card-details-title-btn"
-            disabled={readOnly}
-            onClick={() => {
-              if (readOnly) return;
-              setTitle(current.title);
-              setEditingTitle(true);
-            }}
-          >
-            {current.title}
-          </button>
-        )}
-      </div>
-      <p className="card-details-keyline">
-        <bdi>{formatTaskKey(current.backendId)}</bdi>
-        {sprintNumber !== undefined ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}` : ''}
-      </p>
-      <div className="card-details-columns">
-        <div className="card-details-main">
-          {status}
-          {!readOnly && (
-            <div className="card-details-quick">
-              <DropdownMenu
-                label={fa ? 'افزودن' : 'Add'}
-                trigger={
-                  <Button variant="outline" size="sm">
-                    <PlusIcon />
-                    {fa ? 'افزودن' : 'Add'}
-                  </Button>
-                }
-                items={[
-                  {
-                    id: 'add-dates',
-                    label: fa ? 'تاریخ' : 'Dates',
-                    onSelect: () => openDatesSection(),
-                  },
-                  {
-                    id: 'add-checklist',
-                    label: fa ? 'چک‌لیست' : 'Checklist',
-                    onSelect: () => openChecklistSection(),
-                  },
-                  ...(allowAttachments
-                    ? [
-                        {
-                          id: 'add-attachment',
-                          label: fa ? 'پیوست' : 'Attachment',
-                          onSelect: () => openAttachmentSection(),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <Button variant="outline" size="sm" onClick={() => openChecklistSection()}>
-                <ChecklistIcon />
-                {fa ? 'چک‌لیست' : 'Checklist'}
-              </Button>
-              {allowAttachments ? (
-                <Button variant="outline" size="sm" onClick={() => openAttachmentSection()}>
-                  <PaperclipIcon />
-                  {fa ? 'پیوست' : 'Attachment'}
-                </Button>
-              ) : null}
-              <Button variant="outline" size="sm" onClick={() => openDatesSection()}>
-                <CalendarIcon />
-                {fa ? 'تاریخ‌ها' : 'Dates'}
-              </Button>
+      <CardDetailsColumns
+        resizeLabel={fa ? 'تغییر عرض جزئیات و نظرها' : 'Resize details and comments'}
+        main={
+          <>
+            <div className="card-details-lead">
+              <div className="card-details-title-block">
+                <Checkbox
+                  label={fa ? 'تکمیل کارت' : 'Complete card'}
+                  hideLabel
+                  checked={completeOverride ?? current.completed}
+                  disabled={readOnly}
+                  onChange={(event) => toggleComplete(event.target.checked)}
+                />
+                {editingTitle ? (
+                  <form
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!title.trim()) return;
+                      void Promise.resolve(update({ title: title.trim() }))
+                        .then(() => setEditingTitle(false))
+                        .catch(() => {});
+                    }}
+                  >
+                    <input
+                      aria-label={fa ? 'عنوان کارت' : 'Card title'}
+                      className="card-details-title-input"
+                      value={title}
+                      autoFocus
+                      onChange={(event) => setTitle(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          setEditingTitle(false);
+                        }
+                      }}
+                    />
+                    <Button type="submit" size="sm" disabled={!title.trim()}>
+                      {fa ? 'ذخیره' : 'Save'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditingTitle(false)}
+                    >
+                      {fa ? 'انصراف' : 'Cancel'}
+                    </Button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="card-details-title-btn"
+                    disabled={readOnly}
+                    onClick={() => {
+                      if (readOnly) return;
+                      setTitle(current.title);
+                      setEditingTitle(true);
+                    }}
+                  >
+                    {current.title}
+                  </button>
+                )}
+              </div>
+              <p className="card-details-keyline">
+                <bdi>{formatTaskKey(current.backendId)}</bdi>
+                {sprintNumber !== undefined
+                  ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}`
+                  : ''}
+              </p>
             </div>
-          )}
-          <div className="card-details-meta-row">
-            <CardMembers
-              people={memberDirectory}
-              memberIds={
-                current.memberIds.length
-                  ? current.memberIds
-                  : current.assigneeId
-                    ? [current.assigneeId]
-                    : []
-              }
-              locale={locale}
-              readOnly={lacksWriteAccess}
-              mutationPending={mutationPending}
-              onChange={(memberIds) =>
-                update({ assigneeIds: memberIds, assigneeId: memberIds[0] ?? '' })
-              }
-              {...(assignmentRoster ? { roster: assignmentRoster } : {})}
-            />
-            <CardLabels
-              labels={boardLabels}
-              selectedIds={current.labelIds}
-              locale={locale}
-              readOnly={lacksWriteAccess}
-              mutationPending={mutationPending}
-              allowColors={allowLabelColors}
-              onSelectedChange={(labelIds) => update({ labelIds })}
-              {...(onLabelsChange ? { onLabelsChange } : {})}
-              {...(onCreateLabel ? { onCreateLabel } : {})}
-              {...(onUpdateLabel ? { onUpdateLabel } : {})}
-              {...(onDeleteLabel ? { onDeleteLabel } : {})}
-            />
-            <CardPriority
-              priority={current.priority}
-              locale={locale}
-              readOnly={readOnly}
-              onChange={(priority) => update({ priority })}
-            />
-            <CardEstimate
-              points={current.points}
-              locale={locale}
-              readOnly={readOnly}
-              onChange={(points) => update({ points })}
-            />
-            {(section === 'dates' || current.dueDate) && (
-              <div ref={datesSectionRef}>
-                <CardDates
-                  key={`dates-${current.id}`}
-                  dueDate={current.dueDate}
-                  completed={current.completed}
-                  locale={locale}
-                  readOnly={lacksWriteAccess}
-                  mutationPending={mutationPending}
-                  defaultOpen={false}
-                  onChange={async (changes) => {
-                    if (changes.dueDate !== undefined) {
-                      await update({ dueDate: changes.dueDate });
-                      if (changes.dueDate) setSection(null);
+            {status}
+            {!readOnly && (
+              <div className="card-details-quick">
+                <DropdownMenu
+                  label={fa ? 'افزودن' : 'Add'}
+                  trigger={
+                    <Button variant="outline" size="sm">
+                      <PlusIcon />
+                      {fa ? 'افزودن' : 'Add'}
+                    </Button>
+                  }
+                  items={[
+                    {
+                      id: 'add-dates',
+                      label: fa ? 'تاریخ' : 'Dates',
+                      onSelect: () => openDatesSection(),
+                    },
+                    {
+                      id: 'add-checklist',
+                      label: fa ? 'چک‌لیست' : 'Checklist',
+                      onSelect: () => openChecklistSection(),
+                    },
+                    ...(allowAttachments
+                      ? [
+                          {
+                            id: 'add-attachment',
+                            label: fa ? 'پیوست' : 'Attachment',
+                            onSelect: () => openAttachmentSection(),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+                <Button variant="outline" size="sm" onClick={() => openChecklistSection()}>
+                  <ChecklistIcon />
+                  {fa ? 'چک‌لیست' : 'Checklist'}
+                </Button>
+                {allowAttachments ? (
+                  <Button variant="outline" size="sm" onClick={() => openAttachmentSection()}>
+                    <PaperclipIcon />
+                    {fa ? 'پیوست' : 'Attachment'}
+                  </Button>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={() => openDatesSection()}>
+                  <CalendarIcon />
+                  {fa ? 'تاریخ‌ها' : 'Dates'}
+                </Button>
+              </div>
+            )}
+            <div className="card-details-meta-row">
+              <CardMembers
+                people={memberDirectory}
+                memberIds={
+                  current.memberIds.length
+                    ? current.memberIds
+                    : current.assigneeId
+                      ? [current.assigneeId]
+                      : []
+                }
+                locale={locale}
+                readOnly={lacksWriteAccess}
+                mutationPending={mutationPending}
+                onChange={(memberIds) =>
+                  update({ assigneeIds: memberIds, assigneeId: memberIds[0] ?? '' })
+                }
+                {...(assignmentRoster ? { roster: assignmentRoster } : {})}
+              />
+              <CardLabels
+                labels={boardLabels}
+                selectedIds={current.labelIds}
+                locale={locale}
+                readOnly={lacksWriteAccess}
+                mutationPending={mutationPending}
+                allowColors={allowLabelColors}
+                onSelectedChange={(labelIds) => update({ labelIds })}
+                {...(onLabelsChange ? { onLabelsChange } : {})}
+                {...(onCreateLabel ? { onCreateLabel } : {})}
+                {...(onUpdateLabel ? { onUpdateLabel } : {})}
+                {...(onDeleteLabel ? { onDeleteLabel } : {})}
+              />
+              <CardPriority
+                priority={current.priority}
+                locale={locale}
+                readOnly={readOnly}
+                onChange={(priority) => update({ priority })}
+              />
+              <CardEstimate
+                points={current.points}
+                locale={locale}
+                readOnly={readOnly}
+                onChange={(points) => update({ points })}
+              />
+              {(section === 'dates' || current.dueDate) && (
+                <div ref={datesSectionRef}>
+                  <CardDates
+                    key={`dates-${current.id}`}
+                    dueDate={current.dueDate}
+                    completed={current.completed}
+                    locale={locale}
+                    readOnly={lacksWriteAccess}
+                    mutationPending={mutationPending}
+                    defaultOpen={false}
+                    onChange={async (changes) => {
+                      if (changes.dueDate !== undefined) {
+                        await update({ dueDate: changes.dueDate });
+                        if (changes.dueDate) setSection(null);
+                      }
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+            <section className="card-details-section">
+              <header>
+                <h3>{fa ? 'توضیحات' : 'Description'}</h3>
+                {!editingDescription && !readOnly ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setDescriptionDrafts((value) => ({
+                        ...value,
+                        [current.id]: current.description,
+                      }))
                     }
-                  }}
+                  >
+                    {fa ? 'ویرایش' : 'Edit'}
+                  </Button>
+                ) : null}
+              </header>
+              <div
+                className="card-description-frame"
+                data-editing={editingDescription ? 'true' : undefined}
+                data-empty={!editingDescription && !current.description.trim() ? 'true' : undefined}
+                onDoubleClick={() => {
+                  if (readOnly || editingDescription) return;
+                  setDescriptionDrafts((value) => ({
+                    ...value,
+                    [current.id]: current.description,
+                  }));
+                }}
+              >
+                {editingDescription ? (
+                  <MarkdownRichEditor
+                    value={descriptionDraft}
+                    onChange={(value) =>
+                      setDescriptionDrafts((drafts) => ({ ...drafts, [current.id]: value }))
+                    }
+                    toolbar="full"
+                    locale={locale}
+                    showActions
+                    onSave={() => {
+                      update({ description: descriptionDraft });
+                      setDescriptionDrafts((drafts) => {
+                        const next = { ...drafts };
+                        delete next[current.id];
+                        return next;
+                      });
+                    }}
+                    onCancel={() =>
+                      setDescriptionDrafts((drafts) => {
+                        const next = { ...drafts };
+                        delete next[current.id];
+                        return next;
+                      })
+                    }
+                    {...(allowAttachments
+                      ? {
+                          onInsertImage: async (file: File) => {
+                            const created = await addAttachmentFiles([file]);
+                            return created[0]?.url ?? '';
+                          },
+                          onInsertFile: (file: File) => {
+                            void addAttachmentFiles([file]);
+                          },
+                        }
+                      : {})}
+                    ariaLabel={fa ? 'توضیحات کارت' : 'Card description'}
+                  />
+                ) : current.description.trim() ? (
+                  <MarkdownView value={current.description} />
+                ) : (
+                  <p className="m-0 text-sm text-text-muted">
+                    {fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.'}
+                  </p>
+                )}
+              </div>
+            </section>
+            {(section === 'checklist' || current.checklists.length > 0) && (
+              <div ref={checklistSectionRef}>
+                <CardChecklists
+                  key={current.id}
+                  checklists={current.checklists}
+                  locale={locale}
+                  readOnly={
+                    canManageChecklists === undefined ? lacksWriteAccess : !canManageChecklists
+                  }
+                  mutationPending={mutationPending}
+                  allowItemToggle={canToggleChecklist ?? !lacksWriteAccess}
+                  onChange={(checklists) =>
+                    update({
+                      checklists,
+                      checklist: checklists.flatMap((group) => group.items),
+                    })
+                  }
+                  {...(onChecklistAction ? { onAction: onChecklistAction } : {})}
                 />
               </div>
             )}
-          </div>
-          <section className="card-details-section">
-            <header>
-              <h3>{fa ? 'توضیحات' : 'Description'}</h3>
-              {!editingDescription && !readOnly ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    setDescriptionDrafts((value) => ({
-                      ...value,
-                      [current.id]: current.description,
-                    }))
-                  }
-                >
-                  {fa ? 'ویرایش' : 'Edit'}
-                </Button>
-              ) : null}
-            </header>
-            <div
-              className="card-description-frame"
-              data-editing={editingDescription ? 'true' : undefined}
-              data-empty={!editingDescription && !current.description.trim() ? 'true' : undefined}
-              onDoubleClick={() => {
-                if (readOnly || editingDescription) return;
-                setDescriptionDrafts((value) => ({
-                  ...value,
-                  [current.id]: current.description,
-                }));
-              }}
-            >
-              {editingDescription ? (
-                <MarkdownRichEditor
-                  value={descriptionDraft}
-                  onChange={(value) =>
-                    setDescriptionDrafts((drafts) => ({ ...drafts, [current.id]: value }))
-                  }
-                  toolbar="full"
+            {allowAttachments && (section === 'attachment' || attachments.length > 0) && (
+              <div ref={attachmentSectionRef}>
+                <CardAttachments
+                  attachments={attachments}
                   locale={locale}
-                  showActions
-                  onSave={() => {
-                    update({ description: descriptionDraft });
-                    setDescriptionDrafts((drafts) => {
-                      const next = { ...drafts };
-                      delete next[current.id];
-                      return next;
-                    });
-                  }}
-                  onCancel={() =>
-                    setDescriptionDrafts((drafts) => {
-                      const next = { ...drafts };
-                      delete next[current.id];
-                      return next;
-                    })
-                  }
-                  {...(allowAttachments
+                  readOnly={readOnly}
+                  {...(onUploadAttachments || onDeleteAttachment
                     ? {
-                        onInsertImage: async (file: File) => {
-                          const created = await addAttachmentFiles([file]);
-                          return created[0]?.url ?? '';
-                        },
-                        onInsertFile: (file: File) => {
-                          void addAttachmentFiles([file]);
-                        },
+                        ...(onUploadAttachments ? { onUploadFiles: onUploadAttachments } : {}),
+                        ...(onDeleteAttachment ? { onDeleteAttachment } : {}),
                       }
-                    : {})}
-                  ariaLabel={fa ? 'توضیحات کارت' : 'Card description'}
+                    : {
+                        onChange: (next: CardAttachment[]) => setLocalAttachments(next),
+                      })}
                 />
-              ) : current.description.trim() ? (
-                <MarkdownView value={current.description} />
-              ) : (
-                <p className="m-0 text-sm text-text-muted">
-                  {fa ? 'توضیحی اضافه نشده است.' : 'No description added yet.'}
-                </p>
-              )}
-            </div>
-          </section>
-          {(section === 'checklist' || current.checklists.length > 0) && (
-            <div ref={checklistSectionRef}>
-              <CardChecklists
-                key={current.id}
-                checklists={current.checklists}
-                locale={locale}
-                readOnly={
-                  canManageChecklists === undefined ? lacksWriteAccess : !canManageChecklists
-                }
-                mutationPending={mutationPending}
-                allowItemToggle={canToggleChecklist ?? !lacksWriteAccess}
-                onChange={(checklists) =>
-                  update({
-                    checklists,
-                    checklist: checklists.flatMap((group) => group.items),
-                  })
-                }
-                {...(onChecklistAction ? { onAction: onChecklistAction } : {})}
-              />
-            </div>
-          )}
-          {allowAttachments && (section === 'attachment' || attachments.length > 0) && (
-            <div ref={attachmentSectionRef}>
-              <CardAttachments
-                attachments={attachments}
-                locale={locale}
-                readOnly={readOnly}
-                {...(onUploadAttachments || onDeleteAttachment
-                  ? {
-                      ...(onUploadAttachments ? { onUploadFiles: onUploadAttachments } : {}),
-                      ...(onDeleteAttachment ? { onDeleteAttachment } : {}),
-                    }
-                  : {
-                      onChange: (next: CardAttachment[]) => setLocalAttachments(next),
-                    })}
-              />
-            </div>
-          )}
-        </div>
-        <aside className="card-details-side">
+              </div>
+            )}
+          </>
+        }
+        side={
           <CardActivityFeed
             comments={current.comments}
             activity={current.activity}
@@ -658,8 +672,8 @@ export function TaskDetailsPanel({
                 }
               : {})}
           />
-        </aside>
-      </div>
+        }
+      />
     </CardDetailsShell>
   );
 }
