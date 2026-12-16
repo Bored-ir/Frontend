@@ -2,12 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AdvancedKitExamples } from './AdvancedKitExamples';
 import { DatePickerExamples } from './DatePickerExamples';
 
-import {
-  graphiteSunset,
-  paletteSwatches,
-  warmStone,
-  type PaletteTokenKey,
-} from '../../shared/config/palettes';
+import { paletteSwatches, profileThemePalettes } from '../../shared/config/palettes';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { useToast } from '../../shared/ui/feedback/toast-context';
@@ -70,7 +65,10 @@ function Section({
 function ColorSwatch({ name, hex, className }: { name: string; hex?: string; className: string }) {
   return (
     <div className="space-y-1.5">
-      <div className={`h-14 rounded-lg border border-border ${className}`} />
+      <div
+        className={`h-14 rounded-lg border border-border ${className}`}
+        {...(hex ? { style: { backgroundColor: hex } } : {})}
+      />
       <p className="text-xs font-medium text-text">{name}</p>
       {hex ? <p className="font-mono text-[0.65rem] text-text-muted">{hex}</p> : null}
     </div>
@@ -162,21 +160,34 @@ function UiKitContent() {
 
         <Section
           title="1. Color tokens"
-          description={`${theme === 'light' ? warmStone.name : graphiteSunset.name} — all 10 palette colors plus semantic status.`}
+          description="Each account theme has a light and dark palette; select a mode above to preview the UI."
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {paletteSwatches.map((swatch) => {
-              const palette = theme === 'light' ? warmStone : graphiteSunset;
-              const hex = palette[swatch.key as PaletteTokenKey];
-              return (
-                <ColorSwatch
-                  key={swatch.key}
-                  name={swatch.label}
-                  hex={hex}
-                  className={swatch.className}
-                />
-              );
-            })}
+          <div className="space-y-5">
+            {profileThemePalettes.map(({ id, name, light, dark }) => (
+              <article
+                key={id}
+                className="space-y-4 rounded-control border border-border bg-bg p-4"
+              >
+                <h3 className="font-semibold text-text">{name.en}</h3>
+                {[dark, light].map((palette) => (
+                  <section key={palette.name} className="space-y-2">
+                    <h4 className="text-sm font-medium text-text-muted">
+                      {palette.name} · {palette.mode}
+                    </h4>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                      {paletteSwatches.map((swatch) => (
+                        <ColorSwatch
+                          key={swatch.key}
+                          name={swatch.label}
+                          hex={palette[swatch.key]}
+                          className={swatch.className}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </article>
+            ))}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <ColorSwatch name="Success" className="bg-success" />

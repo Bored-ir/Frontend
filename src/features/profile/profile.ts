@@ -3,6 +3,7 @@ export {
   mapSharedMemberProfile,
   useProfile,
   useProfileFile,
+  useProfileTemplate,
   useSharedMemberProfile,
   useUpdateProfile,
 } from './api/profile-api';

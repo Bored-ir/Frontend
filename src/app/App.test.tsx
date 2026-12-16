@@ -86,6 +86,8 @@ test('renders the current profile from the API through the shared profile layout
     bio: 'A profile loaded from the API.',
     skills: 'TypeScript',
     resume: null,
+    theme: 'theme_1',
+    theme_mode: 'light',
   });
 
   expect(await screen.findByRole('heading', { level: 1, name: 'API Current User' })).toBeVisible();

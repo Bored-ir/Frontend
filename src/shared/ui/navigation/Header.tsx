@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { applyTheme, readInitialTheme, themeStorageKey, type Theme } from '../../config/theme';
+import {
+  applyProfileTheme,
+  applyTheme,
+  readInitialTheme,
+  themeStorageKey,
+  type Theme,
+} from '../../config/theme';
 import { cn } from '../../lib/cn';
 import { useProfileFile } from '../../../features/profile/profile';
 import { HeaderActions } from './HeaderActions';
@@ -19,6 +25,9 @@ export function Header({
   surface,
   theme,
   onThemeToggle,
+  profileTheme = 'theme_1',
+  onProfileThemeChange,
+  themeControlsDisabled,
   language,
   onLanguageToggle,
   user,
@@ -42,6 +51,7 @@ export function Header({
     applyTheme(resolvedTheme);
     window.localStorage.setItem(themeStorageKey, resolvedTheme);
   }, [resolvedTheme]);
+  useEffect(() => applyProfileTheme(profileTheme), [profileTheme]);
 
   useEffect(() => {
     document.documentElement.lang = resolvedLanguage;
@@ -82,6 +92,9 @@ export function Header({
         user={displayUser}
         showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
+        profileTheme={profileTheme}
+        {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
+        {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
         onLanguageToggle={toggleLanguage}
         {...(onLogout ? { onLogout } : {})}
       />

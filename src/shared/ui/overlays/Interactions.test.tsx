@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { Button } from '../primitives/Button';
 import { SelectField } from '../primitives/Input';
+import { HeaderActions } from '../navigation/HeaderActions';
 import { DatePicker } from './DatePicker';
 import { DropdownMenu } from './DropdownMenu';
 import { Modal } from './Modal';
@@ -54,6 +55,36 @@ test('menu enters enabled items, supports End and returns focus after selection'
   fireEvent.click(document.activeElement ?? document.body);
   expect(select).toHaveBeenCalledOnce();
   expect(trigger).toHaveFocus();
+});
+
+test('account theme submenu marks the selected theme and sends the chosen family', () => {
+  const onProfileThemeChange = vi.fn();
+  const onThemeToggle = vi.fn();
+  render(
+    <HeaderActions
+      language="en"
+      theme="dark"
+      surface="solid"
+      user={{ name: 'Jordan Lee' }}
+      onThemeToggle={onThemeToggle}
+      profileTheme="theme_1"
+      onProfileThemeChange={onProfileThemeChange}
+      onLanguageToggle={() => undefined}
+      showNotifications={false}
+      showLogout={false}
+    />,
+  );
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Account menu' })[0]!);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Change theme' }));
+
+  const submenu = screen.getByRole('menu', { name: 'Change theme' });
+  expect(within(submenu).getByRole('menuitemradio', { name: 'Warm Stone' })).toBeChecked();
+  fireEvent.click(within(submenu).getByRole('menuitemradio', { name: 'Cosmic Blue' }));
+
+  expect(onProfileThemeChange).toHaveBeenCalledWith('theme_2');
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle theme' }));
+  expect(onThemeToggle).toHaveBeenCalledOnce();
 });
 
 test('external date commits replace drafts and navigate to the committed month', () => {

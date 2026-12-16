@@ -11,6 +11,7 @@ import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import type { AccountIdentity } from '../../../shared/ui/navigation/header-types';
 import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
+import type { ProfileTheme } from '../../../shared/config/theme';
 import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
@@ -58,6 +59,9 @@ type TopbarProps = {
   navigationOpen: boolean;
   onNavigation: () => void;
   onTheme: () => void;
+  profileTheme?: ProfileTheme;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
+  themeControlsDisabled?: boolean;
   onLocale: () => void;
   onProfile: () => void;
   onLogout?: (() => void) | undefined;
@@ -103,6 +107,9 @@ export function SprintBoardTopbar(props: TopbarProps) {
     navigationOpen,
     onNavigation,
     onTheme,
+    profileTheme = 'theme_1',
+    onProfileThemeChange,
+    themeControlsDisabled,
     onLocale,
     onProfile,
     onLogout,
@@ -206,6 +213,9 @@ export function SprintBoardTopbar(props: TopbarProps) {
           surface="glass"
           user={props.user}
           onThemeToggle={onTheme}
+          profileTheme={profileTheme}
+          {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
+          {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
           onLanguageToggle={onLocale}
           onViewProfile={onProfile}
           showLogout={Boolean(onLogout)}

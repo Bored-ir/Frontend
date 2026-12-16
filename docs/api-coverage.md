@@ -23,7 +23,8 @@ controls, and invitations/settings were outside the original integration scope.
 | POST   | `/api/accounts/password/forgot/`                          | Connected; live pending | Password recovery                                                       |
 | POST   | `/api/accounts/password/reset/`                           | Connected; live pending | Password recovery                                                       |
 | POST   | `/api/accounts/password/verify-otp/`                      | Connected; live pending | Password recovery                                                       |
-| GET    | `/api/accounts/profile/`                                  | Connected; live pending | Shared live profile query/dialog                                        |
+| GET    | `/api/accounts/profile/`                                  | Connected; live pending | Shared profile query, identity and theme preferences                    |
+| PATCH  | `/api/accounts/profile/template/`                         | Connected; live pending | Authenticated header theme family and light/dark controls               |
 | PUT    | `/api/accounts/profile/avatar/`                           | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/accounts/profile/avatar/file/`                      | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | GET    | `/api/accounts/profile/members/{user_id}/`                | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |

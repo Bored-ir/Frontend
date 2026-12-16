@@ -266,8 +266,14 @@ test('keyboard handles and menu alternatives preserve ordering and cancel a drag
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   await expect.poll(() => taskIds(page, column)).toEqual(reordered);
   await expect(handle).toBeFocused();
-  await page.getByRole('button', { name: `Actions for ${key}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Move to Review', exact: true }).click();
+  const actions = page.getByRole('button', { name: `Actions for ${key}`, exact: true });
+  await actions.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const moveToReview = menu.getByRole('menuitem', { name: 'Move to Review', exact: true });
+  await expect(moveToReview).toBeEnabled();
+  await moveToReview.click();
+  await expect(menu).toBeHidden();
   await expect(
     page
       .locator('[data-column-id="3"] [data-task-id]')

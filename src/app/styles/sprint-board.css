@@ -670,7 +670,7 @@
 }
 .sprint-column-add:hover {
   color: var(--kb-primary-foreground);
-  border-color: var(--kb-secondary);
+  border-color: var(--kb-primary);
 }
 .sprint-column-empty {
   font-size: var(--board-text-sm, 0.875rem);
