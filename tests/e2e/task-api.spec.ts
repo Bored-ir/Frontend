@@ -518,7 +518,7 @@ test('mocked card completion and details reopening never depend on the destinati
   expect(state.cards[0]?.board_list_id).toBe(6);
 });
 
-test('mocked task creation can select multiple members even when search hides every card', async ({
+test('mocked task creation still submits title and description when search hides every card', async ({
   page,
   isMobile,
 }) => {
@@ -528,25 +528,18 @@ test('mocked task creation can select multiple members even when search hides ev
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
   await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
-  await form.getByRole('button', { name: 'View assignees', exact: true }).click();
-  const firstAssignee = form.getByRole('checkbox', { name: 'Unassigned member', exact: true });
-  await expect(firstAssignee).toBeFocused();
-  await firstAssignee.press('Space');
-  await expect(firstAssignee).toBeChecked();
-  await form.getByRole('checkbox', { name: 'Another roster member', exact: true }).check();
-  await page.screenshot({
-    path: test.info().outputPath('roster-create.png'),
-    scale: 'css',
-    animations: 'disabled',
-  });
-  await form.getByRole('button', { name: 'Apply assignees', exact: true }).click();
-  await expect(form).toContainText('Unassigned member, Another roster member');
+  await expect(form.getByRole('button', { name: 'View assignees', exact: true })).toHaveCount(0);
   await form.getByLabel('Task summary').fill('Assigned new task');
+  await form.getByLabel('Description').fill('Created while the board search is empty.');
   await form.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(form).toBeHidden();
   expect(state.writes.find((write) => write.method === 'POST')?.body).toMatchObject({
-    assignee_ids: [700, 701],
+    title: 'Assigned new task',
+    description: 'Created while the board search is empty.',
   });
+  expect(state.writes.find((write) => write.method === 'POST')?.body).not.toHaveProperty(
+    'assignee_ids',
+  );
 });
 
 test('mocked card members include unassigned roster entries, preserve assignments on edits, and retry changes', async ({
@@ -709,7 +702,7 @@ test('mocked member checklist toggling and comments remain available without man
   expect(state.writes).toHaveLength(2);
 });
 
-test('mocked roster denial keeps useful create drafts and provides a retry', async ({
+test('mocked roster denial still lets a task be created from the short form', async ({
   page,
   isMobile,
 }) => {
@@ -717,20 +710,16 @@ test('mocked roster denial keeps useful create drafts and provides a retry', asy
   await openCreateTask(page, isMobile);
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Keep this draft');
-  await form.getByRole('button', { name: 'View assignees', exact: true }).click();
-  await expect(form.getByRole('alert')).toContainText('Could not load board members');
-  await page.route('**/api/boards/42/members/', (route) => route.fulfill({ json: testMembers }));
-  await form.getByRole('button', { name: 'Retry members', exact: true }).click();
-  await expect(form.getByRole('region', { name: 'Board members' })).toContainText(
-    'Unassigned member',
-  );
+  await expect(form.getByRole('button', { name: 'View assignees', exact: true })).toHaveCount(0);
   await expect(form.getByLabel('Task summary')).toHaveValue('Keep this draft');
+  await form.getByRole('button', { name: 'Create Task', exact: true }).click();
+  await expect(form).toBeHidden();
 });
 
 test.describe('mocked kit calendar and time integration', () => {
   test.use({ timezoneId: 'Asia/Tehran' });
 
-  test('creation uses the glass calendar/time picker inside its dialog and submits an offset instant', async ({
+  test('creation leaves the due date unset until the card is opened', async ({
     page,
     isMobile,
   }) => {
@@ -740,31 +729,12 @@ test.describe('mocked kit calendar and time integration', () => {
     await openCreateTask(page, isMobile);
     const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
     await form.getByLabel('Task summary').fill('Calendar deadline');
-    await form.getByRole('button', { name: 'Due date-time', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: 'Choose due date and time', exact: true });
-    await expect(picker.getByRole('grid')).toHaveAccessibleName('November 2026');
-    await picker.getByRole('button', { name: 'Friday, November 20, 2026', exact: true }).click();
-    await expect(picker.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
-    await picker.getByLabel('Due time', { exact: true }).fill('09:45');
-    await expect(picker.getByRole('grid')).toBeInViewport({ ratio: 1 });
-    await expect(picker.getByRole('button', { name: 'Apply', exact: true })).toBeInViewport({
-      ratio: 1,
-    });
-    await page.screenshot({
-      path: test.info().outputPath('glass-create-calendar.png'),
-      scale: 'css',
-    });
-    await picker.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(picker).toBeHidden();
-    await expect(
-      form.getByRole('button', { name: 'Due date-time', exact: true }),
-    ).toHaveAccessibleDescription(/Nov 20, 2026.*09:45/);
+    await expect(form.getByRole('button', { name: 'Due date-time', exact: true })).toHaveCount(0);
     expect(state.writes).toHaveLength(0);
-    await page.screenshot({ path: test.info().outputPath('glass-create-ready.png'), scale: 'css' });
     await form.getByRole('button', { name: 'Create Task', exact: true }).click();
     await expect(form).toBeHidden();
     expect(state.writes.find((write) => write.method === 'POST')?.body).toMatchObject({
-      due_date: '2026-11-20T09:45:00+03:30',
+      due_date: null,
     });
   });
 

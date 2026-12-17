@@ -90,10 +90,14 @@ test('preselects a dynamic destination, prevents duplicate writes and preserves 
     />,
   );
   expect(screen.getByRole('button', { name: 'Column / status' })).toHaveTextContent('Release');
+  expect(screen.queryByLabelText('Estimate / points')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Add subtask' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Task summary'), {
     target: { value: 'Draft survives failure' },
   });
-  fireEvent.change(screen.getByLabelText('Estimate / points'), { target: { value: '۵' } });
+  fireEvent.change(screen.getByLabelText('Description'), {
+    target: { value: 'Kept with the title' },
+  });
   const submit = screen.getByRole('button', { name: 'Create Task' });
   fireEvent.click(submit);
   fireEvent.click(submit);
@@ -105,7 +109,14 @@ test('preselects a dynamic destination, prevents duplicate writes and preserves 
   );
   expect(screen.getByLabelText('Task summary')).toHaveValue('Draft survives failure');
   expect(close).not.toHaveBeenCalled();
-  expect(create).toHaveBeenCalledWith(expect.objectContaining({ points: 5, columnId: 'custom' }));
+  expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      points: null,
+      columnId: 'custom',
+      description: 'Kept with the title',
+      priority: 'medium',
+    }),
+  );
 });
 
 test('validates malformed points, missing destinations and blank subtasks without losing input', () => {
@@ -141,13 +152,10 @@ test('submits one category, an exact backend priority and the unchanged offset t
       onClose={() => {}}
     />,
   );
+  expect(screen.queryByRole('button', { name: 'Frontend' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Task summary'), {
     target: { value: 'API-shaped demo task' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Frontend' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Backend' }));
-  expect(screen.getByRole('button', { name: 'Frontend' })).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.getByRole('button', { name: 'Backend' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Priority' }));
   expect(screen.getAllByRole('option')).toHaveLength(6);
   fireEvent.click(screen.getByRole('option', { name: 'Very High' }));
@@ -155,10 +163,30 @@ test('submits one category, an exact backend priority and the unchanged offset t
   await waitFor(() =>
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        category: 'Backend',
+        category: '',
         priority: 'very_high',
         dueDate: '2026-11-12T00:15:00+03:30',
       }),
     ),
+  );
+});
+
+test('a column add keeps that list and hides the list control', async () => {
+  const create = vi.fn();
+  renderModal(
+    <CreateTaskModal
+      open
+      showColumn={false}
+      columns={columns}
+      initialColumnId="custom"
+      onCreate={create}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Column / status' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Task summary'), { target: { value: 'In Release' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ columnId: 'custom' })),
   );
 });

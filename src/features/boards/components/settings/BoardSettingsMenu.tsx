@@ -170,7 +170,13 @@ export function BoardSettingsMenu({
       <DropdownMenu
         label={copy.settings}
         trigger={
-          <Button variant="outline" size="sm" aria-label={copy.settings} title={copy.settings}>
+          <Button
+            variant="outline"
+            size="icon"
+            className="sprint-settings-trigger"
+            aria-label={copy.settings}
+            title={copy.settings}
+          >
             <SettingsIcon className="size-4" />
           </Button>
         }
