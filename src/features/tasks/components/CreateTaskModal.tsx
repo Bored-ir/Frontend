@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { SelectField, TextInput } from '../../../shared/ui/primitives/Input';
+import { SelectField, Textarea, TextInput } from '../../../shared/ui/primitives/Input';
 import { InlineAlert } from '../../../shared/ui/feedback/InlineAlert';
 import { useToast } from '../../../shared/ui/feedback/toast-context';
 import type { UiSurface } from '../../../shared/ui/glass';
@@ -17,6 +17,8 @@ import {
   validateTaskDraft,
   type TaskErrors,
 } from '../lib/task-form';
+import { taskPriorityConfig } from '../../../shared/lib/task-priority';
+import { taskPriorities } from '../lib/task-form';
 import { TaskCreateFields } from './TaskCreateFields';
 import './task-form.css';
 
@@ -37,6 +39,8 @@ export type CreateTaskModalProps = {
   people?: TaskPerson[];
   initialTask?: TaskInput;
   presentation?: 'example' | 'sprint';
+  /** Header create has no list yet. A column’s add button already chose one. */
+  showColumn?: boolean;
   surface?: UiSurface;
   locale?: 'en' | 'fa';
 };
@@ -55,8 +59,6 @@ export function CreateTaskModal(props: CreateTaskModalProps) {
 function TaskFormDialog({
   apiOptions,
   editing = false,
-  sprintNumber,
-  activeSprint = true,
   disabled = false,
   open,
   onClose,
@@ -66,6 +68,7 @@ function TaskFormDialog({
   people = [],
   initialTask,
   presentation = 'sprint',
+  showColumn = true,
   surface: requestedSurface,
   locale = 'en',
 }: CreateTaskModalProps) {
@@ -135,11 +138,11 @@ function TaskFormDialog({
     setErrors({});
     onClose();
   }
-  const description = example
-    ? 'Synthetic gallery data only.'
-    : sprintNumber !== undefined
-      ? `${fa ? 'اسپرینت' : 'Sprint'} ${String(sprintNumber).padStart(2, '0')}${activeSprint ? (fa ? ' · چرخهٔ فعال' : ' · Active cycle') : ''}`
-      : undefined;
+  const compact = !example && !editing;
+  const description = example ? 'Synthetic gallery data only.' : undefined;
+  const priorityOptions = taskPriorities
+    .filter((item) => !apiOptions || ['high', 'medium', 'low'].includes(item.value))
+    .map((item) => ({ ...item, label: taskPriorityConfig[item.value][locale] }));
   return (
     <Modal
       open={open}
@@ -151,12 +154,6 @@ function TaskFormDialog({
       {...(!example ? { className: 'task-create-dialog' } : {})}
       footer={
         <>
-          {!example && (
-            <span className="task-form-shortcut">
-              <kbd>↵</kbd> {fa ? 'ایجاد وظیفه' : 'create task'}{' '}
-              {!apiOptions && <span>· {fa ? 'محلی' : 'local only'}</span>}
-            </span>
-          )}
           <Button
             variant={example ? 'outline' : 'ghost'}
             surface={surface}
@@ -225,32 +222,72 @@ function TaskFormDialog({
             disabled={pending}
             placeholder={example ? '' : fa ? 'چه کاری باید انجام شود؟' : 'What needs to be done?'}
           />
-          <div className={example ? undefined : 'task-form-grid'}>
-            <SelectField
-              label={columnLabel}
-              name="columnId"
-              value={draft.columnId}
-              onValueChange={(columnId) => setDraft({ ...draft, columnId })}
-              surface={surface}
-              options={columns.map((column) => ({ value: column.id, label: column.name }))}
-              required
-              requiredLabel={fa ? 'الزامی' : 'Required'}
-              disabled={pending}
-              {...(errors.columnId ? { error: errors.columnId } : {})}
-            />
-            {!example && (
-              <TaskCreateFields
-                apiOptions={apiOptions}
-                draft={draft}
-                onChange={setDraft}
-                errors={errors}
-                people={people}
+          {compact ? (
+            <>
+              <Textarea
+                label={fa ? 'توضیحات' : 'Description'}
+                name="description"
+                value={draft.description}
+                rows={3}
                 disabled={pending}
-                locale={locale}
                 surface={surface}
+                placeholder={fa ? 'توضیح کوتاه' : 'Add a short description'}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
               />
-            )}
-          </div>
+              <SelectField
+                label={fa ? 'اولویت' : 'Priority'}
+                value={draft.priority}
+                disabled={pending}
+                surface={surface}
+                options={priorityOptions}
+                onValueChange={(value) => {
+                  const priority = taskPriorities.find((item) => item.value === value);
+                  if (priority) setDraft({ ...draft, priority: priority.value });
+                }}
+              />
+              {showColumn && (
+                <SelectField
+                  label={columnLabel}
+                  name="columnId"
+                  value={draft.columnId}
+                  onValueChange={(columnId) => setDraft({ ...draft, columnId })}
+                  surface={surface}
+                  options={columns.map((column) => ({ value: column.id, label: column.name }))}
+                  required
+                  requiredLabel={fa ? 'الزامی' : 'Required'}
+                  disabled={pending}
+                  {...(errors.columnId ? { error: errors.columnId } : {})}
+                />
+              )}
+            </>
+          ) : (
+            <div className={example ? undefined : 'task-form-grid'}>
+              <SelectField
+                label={columnLabel}
+                name="columnId"
+                value={draft.columnId}
+                onValueChange={(columnId) => setDraft({ ...draft, columnId })}
+                surface={surface}
+                options={columns.map((column) => ({ value: column.id, label: column.name }))}
+                required
+                requiredLabel={fa ? 'الزامی' : 'Required'}
+                disabled={pending}
+                {...(errors.columnId ? { error: errors.columnId } : {})}
+              />
+              {!example && (
+                <TaskCreateFields
+                  apiOptions={apiOptions}
+                  draft={draft}
+                  onChange={setDraft}
+                  errors={errors}
+                  people={people}
+                  disabled={pending}
+                  locale={locale}
+                  surface={surface}
+                />
+              )}
+            </div>
+          )}
         </fieldset>
       </form>
     </Modal>

@@ -194,6 +194,7 @@ export function SprintBoardView({
     new URLSearchParams(window.location.search).get('task'),
   );
   const [createTarget, setCreateTarget] = useState<string | null>(null);
+  const [chooseColumn, setChooseColumn] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [template, setTemplate] = useState<TaskInput | undefined>();
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
@@ -278,10 +279,11 @@ export function SprintBoardView({
     () => (selectedId ? getTaskOpener(selectedId) : undefined),
     [getTaskOpener, selectedId],
   );
-  function openCreate(columnId = board.columns[0]?.id ?? '') {
+  function openCreate(columnId = board.columns[0]?.id ?? '', chooseColumn = false) {
     if (!capabilities.taskWrites) return;
     setEditingTask(null);
     setTemplate(undefined);
+    setChooseColumn(chooseColumn);
     setCreateTarget(columnId);
   }
   function selectTask(task: SprintTask) {
@@ -335,6 +337,7 @@ export function SprintBoardView({
               onEdit: (task: SprintTask) => {
                 setEditingTask(task.id);
                 setTemplate(task);
+                setChooseColumn(false);
                 setCreateTarget(task.columnId);
               },
               onDelete: (task: SprintTask) => {
@@ -370,6 +373,7 @@ export function SprintBoardView({
             title: `${task.title} (copy)`,
             ...(apiMode ? { assigneeId: '', assigneeIds: [] } : {}),
           });
+          setChooseColumn(false);
           setCreateTarget(task.columnId);
         }}
       />
@@ -381,6 +385,7 @@ export function SprintBoardView({
         {...(assignmentRoster
           ? { apiOptions: { labels: api?.labels.data ?? [], roster: assignmentRoster } }
           : {})}
+        showColumn={chooseColumn}
         open={createTarget !== null}
         presentation="sprint"
         onClose={() => {
@@ -488,12 +493,12 @@ export function SprintBoardView({
           setSearchOpen(!searchOpen);
           if (!searchOpen) focusSearch();
         },
-        onCreate: () => openCreate(),
+        onCreate: () => openCreate(board.columns[0]?.id ?? '', true),
         ...(apiMode ? { onCreateFromCsv: () => setCsvImportOpen(true) } : {}),
       }}
       boardActions={{
         canCreate,
-        onCreate: () => openCreate(visibleColumnId),
+        onCreate: () => openCreate(visibleColumnId, true),
         ...(!apiMode && {
           demo: {
             onSprints: () => {
