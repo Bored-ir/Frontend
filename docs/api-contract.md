@@ -406,6 +406,10 @@ returns event `id`, `board_id`, `actor_id`, nullable `actor_display_name`, `acti
 `old_value` and `new_value`. Values include native scalars, nulls and lists as well as legacy
 serialized strings. The client accepts missing actor identity. It resolves numeric assignees
 against `GET /api/boards/{id}/members/` by account `member_id` and retains historical names.
+The English board timeline displays the API `description` directly when available, with
+structured formatting for missing messages, repeated action codes and recognized legacy
+field or numeric assignee messages. Persian uses localized action and change descriptions.
+Both calendar pickers produce date-only values for the same inclusive local date filter.
 
 The [board activity view](https://github.com/Bored-ir/Backend/blob/develop/boards/views/activity_views.py)
 accepts only `limit` and `offset`. It lacks actor, action and inclusive date bounds

@@ -105,7 +105,7 @@ export function ActivityLogsPage({
       </header>
       {filters}
       <section
-        className={`${glassPanelClass} rounded-glass px-4 sm:px-6`}
+        className={`${glassPanelClass} activity-timeline rounded-glass px-4 sm:px-6`}
         aria-label={tr(locale, 'Activity timeline', 'گاه‌شمار فعالیت‌ها')}
       >
         {loading && (
@@ -182,7 +182,7 @@ export function ActivityLogsPage({
 }
 
 function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }) {
-  const { actor, action, subject, detail, createdAt, time } = entry;
+  const { actor, action, subject, detail, createdAt, time, target } = entry;
   return (
     <li className="group relative ps-4 before:absolute before:start-0 before:top-5 before:size-2 before:rounded-full before:bg-primary/65 sm:ps-6">
       <div className="flex items-start gap-2.5 border-b border-border/35 py-2.5 text-sm group-last:border-b-0 sm:gap-3">
@@ -193,7 +193,7 @@ function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }
           className="border-glass-border bg-primary-soft! text-primary-foreground!"
         />
         <div className="min-w-0 flex-1 wrap-anywhere">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
+          <div className="grid items-baseline gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <p className="leading-6">
               <strong className="font-semibold">
                 <bdi>{actor}</bdi>
@@ -204,7 +204,7 @@ function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }
               <span className="text-text-muted">{action}</span>
             </p>
             <time
-              className="text-end text-xs whitespace-nowrap text-text-muted tabular-nums"
+              className="sm:text-end text-xs whitespace-nowrap text-text-muted tabular-nums"
               dateTime={createdAt}
             >
               <bdi>{time}</bdi>
@@ -221,22 +221,25 @@ function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }
               <bdi>{subject.text}</bdi>
             </p>
           )}
-          {entry.target &&
-            (entry.target.href ? (
+          {target &&
+            (target.href ? (
               <AppLink
                 className="inline-block rounded py-1 text-primary-foreground underline underline-offset-2 focus-visible:shadow-focus"
-                href={entry.target.href}
+                href={target.href}
               >
-                <bdi>{entry.target.label}</bdi>
-                {!subject && entry.target.title && entry.target.label !== entry.target.title && (
-                  <>
-                    {' '}
-                    · <bdi>{entry.target.title}</bdi>
-                  </>
-                )}
+                <bdi>{target.label}</bdi>
+                {!subject &&
+                  target.title &&
+                  !action.includes(target.title) &&
+                  target.label !== target.title && (
+                    <>
+                      {' '}
+                      · <bdi>{target.title}</bdi>
+                    </>
+                  )}
               </AppLink>
             ) : (
-              <p className="text-xs text-text-muted">{entry.target.label}</p>
+              <p className="text-xs text-text-muted">{target.label}</p>
             ))}
           {detail && <ActivityDetail detail={detail} locale={locale} />}
         </div>

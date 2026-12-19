@@ -4,6 +4,7 @@ import { tr, type Language } from '../../shared/config/locale';
 export type TimelineEntry = {
   id: number;
   actor: string | null;
+  source?: 'api';
   actorId?: number | null;
   targetId?: number | null | undefined;
   targetType?: string | null | undefined;
@@ -369,6 +370,18 @@ export function presentActivity(entry: TimelineEntry, locale: Language): Present
     entry.field?.trim() || actionField || (code === 'card.moved' ? 'board_list' : ''),
   );
   const description = entry.description?.trim() || '';
+  const actor = entry.actor?.trim() || tr(locale, 'Unknown actor', 'کاربر ناشناس');
+  // Older feeds exposed field keys or numeric assignees in generated sentences.
+  if (
+    locale === 'en' &&
+    entry.source === 'api' &&
+    description &&
+    description.toLowerCase() !== code &&
+    !/^Changed \w+ of card /i.test(description) &&
+    !(field === 'assignee' && /(?:added|removed|,)\s*\d+\b/i.test(description))
+  ) {
+    return { actor, action: description, subject: undefined, detail: undefined };
+  }
   const task = taskContext(description, code, field, entry);
   const change = {
     oldValue: entry.oldValue === undefined ? task?.oldValue : entry.oldValue,
@@ -409,7 +422,7 @@ export function presentActivity(entry: TimelineEntry, locale: Language): Present
       : undefined;
 
   return {
-    actor: entry.actor?.trim() || tr(locale, 'Unknown actor', 'کاربر ناشناس'),
+    actor,
     action: tr(locale, english, persian),
     subject,
     detail,

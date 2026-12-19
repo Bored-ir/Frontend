@@ -321,7 +321,9 @@ test('mocked activity timeline requests only permission-gated board pages and re
     description:
       index === 0
         ? "Changed priority of card 'Launch checklist' from 'medium' to 'high'."
-        : `Event ${index + 1}`,
+        : index === 1
+          ? "Changed the priority of card 'API migration' from 'medium' to 'high'."
+          : `Event ${index + 1}`,
     field_name: 'priority',
     old_value: 'medium',
     new_value: 'high',
@@ -375,6 +377,15 @@ test('mocked activity timeline requests only permission-gated board pages and re
     await expect(priorityRow.getByText('Priority', { exact: true })).toBeVisible();
     await expect(priorityRow.getByText('high', { exact: true })).toBeVisible();
     await expect(priorityRow).not.toContainText('Changed priority');
+    const message = page.getByText(
+      "Changed the priority of card 'API migration' from 'medium' to 'high'.",
+      { exact: true },
+    );
+    await expect(message).toBeVisible();
+    await expect(message).toHaveCSS('font-size', '16.1px');
+    const updatedRow = timeline.getByRole('listitem').filter({ has: message });
+    await expect(updatedRow).not.toContainText('updated a task');
+    await expect(updatedRow.locator('time')).toHaveCSS('font-size', '13.8px');
     await expect(timeline).not.toContainText('card.updated.priority');
     await expect(timeline.getByRole('listitem')).toHaveCount(50);
     await expect(timeline.getByRole('heading', { name: 'November 14, 2026' })).toBeVisible();
@@ -408,6 +419,7 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   isMobile,
 }) => {
   await installCatalogMocks(page);
+  await page.clock.setFixedTime(new Date('2026-11-14T12:00:00Z'));
   const card = { ...testCard, board_id: 21, board_list_id: 6, checklist: null };
   await page.route('**/api/boards/21/cards/', (route) => route.fulfill({ json: [card] }));
   await page.route('**/api/boards/21/lists/**', (route) =>
@@ -462,10 +474,20 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   await expect(timeline).toContainText('Unassigned member');
   await expect(timeline).toContainText('Unknown member');
   await expect(timeline).not.toContainText('700');
-  await page.getByLabel('From date').fill('2030-01-01');
+  async function pickDate(label: string, date: string) {
+    const trigger = page.getByRole('button', { name: new RegExp('^' + label + ' ·') });
+    await trigger.click();
+    const picker = page.getByRole('dialog', { name: label });
+    await picker.getByRole('button', { name: date, exact: true }).click();
+    await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(trigger).toBeFocused();
+  }
+  await pickDate('From date', 'Sunday, November 15, 2026');
   await expect(timeline).toContainText('No matching activity');
-  await page.getByLabel('To date').fill('2029-01-01');
+  await pickDate('To date', 'Saturday, November 14, 2026');
   await expect(page.getByRole('alert')).toContainText('End date');
+  await pickDate('From date', 'Saturday, November 14, 2026');
+  await expect(timeline.getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(timeline.getByText('Task unavailable')).toBeVisible();
   await page.getByLabel('Event type').click();
@@ -621,6 +643,13 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   await selectHeaderSetting(page, 'language');
   await expect(page.getByRole('main')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'گزارش فعالیت‌ها' })).toBeVisible();
+  const from = page.getByRole('button', { name: /^از تاریخ ·/ });
+  await from.click();
+  const calendar = page.getByRole('dialog', { name: 'از تاریخ' });
+  await expect(calendar).toHaveAttribute('dir', 'rtl');
+  await expect(calendar.getByRole('columnheader').first()).toHaveAccessibleName('شنبه');
+  await page.keyboard.press('Escape');
+  await expect(from).toBeFocused();
   const move = page.getByRole('listitem').filter({ hasText: 'بازبینی طراحی API' });
   await expect(move.getByText('وظیفه‌ای جابه‌جا کرد', { exact: true })).toBeVisible();
   const previous = await move.getByText('In review', { exact: true }).boundingBox();

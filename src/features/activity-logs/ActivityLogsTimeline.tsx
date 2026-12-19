@@ -50,10 +50,10 @@ export function ActivityLogsTimeline({
       return page;
     },
     initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
+    getNextPageParam: (last, _pages, offset) => {
       // The API offset counts rows, including overlaps when newer records arrive mid-pagination.
-      const loaded = pages.reduce((count, page) => count + page.results.length, 0);
-      return last.results.length > 0 && loaded < last.count ? loaded : undefined;
+      const loaded = offset + last.results.length;
+      return loaded < last.count ? loaded : undefined;
     },
     retry: false,
   });
@@ -93,7 +93,7 @@ export function ActivityLogsTimeline({
   }, [query.data, resolveEntry, filters, filtering, invalid, scanning, isError]);
 
   function loadMore() {
-    if (!query.isFetching && query.hasNextPage) void query.fetchNextPage({ cancelRefetch: false });
+    if (!isFetching && hasNextPage) void fetchNextPage({ cancelRefetch: false });
   }
 
   if (query.error instanceof ApiHttpError && [401, 403, 404].includes(query.error.status)) {
@@ -125,15 +125,15 @@ export function ActivityLogsTimeline({
       entries={filtering ? entries.slice(0, limit) : entries}
       loading={loading}
       loadingMore={!filtering && query.isFetchingNextPage}
-      busy={query.isFetching}
-      error={query.isError}
-      hasMore={filtering ? entries.length > limit : query.hasNextPage}
+      busy={isFetching}
+      error={isError}
+      hasMore={filtering ? entries.length > limit : hasNextPage}
       onLoadMore={
         filtering ? () => updateView({ ...view, limit: limit + pageSize, scroll: 0 }) : loadMore
       }
       onRetry={() => {
         if (query.isFetchNextPageError) loadMore();
-        else if (!query.isFetching) void query.refetch();
+        else if (!isFetching) void query.refetch();
       }}
     />
   );

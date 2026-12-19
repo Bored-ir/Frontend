@@ -13,6 +13,7 @@ describe('activity actions', () => {
     const entry = {
       ...event,
       action: 'card.updated.assignee',
+      source: 'api' as const,
       oldValue: '[700, 888]',
       newValue: ['Ali', null],
       names: new Map([[700, 'Sara']]),
@@ -205,6 +206,33 @@ describe('activity fields and values', () => {
 });
 
 describe('activity descriptions', () => {
+  it('uses the English API message once and keeps Persian changes structured', () => {
+    const description = "Updated assignees of card 'Login': added Ali; removed Sara.";
+    const entry: TimelineEntry = {
+      ...event,
+      source: 'api',
+      targetType: 'card',
+      action: 'card.updated.assignee',
+      oldValue: ['Sara'],
+      newValue: ['Ali'],
+      description,
+    };
+    expect(presentActivity(entry, 'en')).toEqual({
+      actor: event.actor,
+      action: description,
+      subject: undefined,
+      detail: undefined,
+    });
+    expect(presentActivity(entry, 'fa')).toMatchObject({
+      action: 'مسئولان وظیفه‌ای را تغییر داد',
+      detail: { before: ['Sara'], after: ['Ali'] },
+      subject: undefined,
+    });
+    expect(presentActivity({ ...entry, description: '  ' }, 'en')).toMatchObject({
+      action: 'changed task assignees',
+      detail: { before: ['Sara'], after: ['Ali'] },
+    });
+  });
   it('extracts a task title with an apostrophe and shows the normalized transition once', () => {
     const entry = {
       ...event,

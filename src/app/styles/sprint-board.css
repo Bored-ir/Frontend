@@ -1185,3 +1185,10 @@
     overflow: visible;
   }
 }
+
+.activity-timeline {
+  --activity-scale: 1.15;
+  --text-sm: calc(0.875rem * var(--activity-scale));
+  --text-xs: calc(0.75rem * var(--activity-scale));
+  --spacing: calc(0.25rem * var(--activity-scale));
+}

@@ -1,4 +1,5 @@
 import { tr, type Language } from '../../shared/config/locale';
+import { DateOnlyPicker } from '../../shared/ui/overlays/DateOnlyPicker';
 import { Button } from '../../shared/ui/primitives/Button';
 import { TextInput, SelectField } from '../../shared/ui/primitives/Input';
 import { actions, emptyFilters, type Filters } from './activity-filters';
@@ -29,19 +30,21 @@ export function ActivityFilters({
         options={actions.map(([key, en, fa]) => ({ value: key, label: tr(locale, en, fa) }))}
         onValueChange={(action) => onChange({ ...value, action })}
       />
-      <TextInput
-        type="date"
-        surface="glass"
+      <DateOnlyPicker
+        labelAbove
+        language={locale}
         label={tr(locale, 'From date', 'از تاریخ')}
         value={value.from}
-        onChange={(event) => onChange({ ...value, from: event.target.value })}
+        referenceDate={value.to}
+        onChange={(from) => onChange({ ...value, from })}
       />
-      <TextInput
-        type="date"
-        surface="glass"
+      <DateOnlyPicker
+        labelAbove
+        language={locale}
         label={tr(locale, 'To date', 'تا تاریخ')}
         value={value.to}
-        onChange={(event) => onChange({ ...value, to: event.target.value })}
+        referenceDate={value.from}
+        onChange={(to) => onChange({ ...value, to })}
       />
       <Button
         variant="outline"

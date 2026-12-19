@@ -75,6 +75,7 @@ export function ActivityLogsRoute({
           count: page.count,
           results: page.results.map((record) => ({
             id: record.id,
+            source: 'api' as const,
             actor: record.actor_display_name,
             actorId: record.actor_id,
             targetId: record.target_id,
