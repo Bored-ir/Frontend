@@ -129,3 +129,49 @@ test.each([
   expect(input).toHaveValue('09123456789');
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+const linkPath = '/invite/' + 'x'.repeat(43);
+const link = { url: window.location.origin + linkPath, expires_at: '2027-01-01T12:00:00Z' };
+
+function openLinks() {
+  renderHeader();
+  const { input } = openInviteDialog();
+  fireEvent.change(input, { target: { value: '09123456789' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Invite link' }));
+  return screen.getByRole('button', { name: 'Create invite link' });
+}
+
+test('creates only on request, preserves the phone draft and selects the returned URL when clipboard fails', async () => {
+  const fetch = vi.fn(async () => Response.json(link, { status: 201 }));
+  vi.stubGlobal('fetch', fetch);
+  const create = openLinks();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(create);
+  const field = await screen.findByRole('textbox', { name: 'Invitation URL' });
+  expect(field).toHaveValue(link.url);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+  expect(await screen.findByText(/Copy the selected link/)).toBeVisible();
+  expect(field).toHaveFocus();
+  expect(field).toHaveProperty('selectionEnd', link.url.length);
+  fireEvent.click(screen.getByRole('button', { name: 'By phone' }));
+  expect(screen.getByLabelText('Phone number')).toHaveValue('09123456789');
+  fireEvent.click(screen.getByRole('button', { name: 'Invite link' }));
+  expect(screen.getByRole('textbox')).toHaveValue(link.url);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [403, {}, 'cannot invite'],
+  [404, {}, 'Board not found'],
+  [201, { ...link, url: 'https://other.test' + linkPath }, 'different site'],
+  [201, { ...link, expires_at: 'yesterday' }, 'invalid invitation'],
+  [201, { ...link, url: link.url + '?query' }, 'invalid invitation'],
+] as const)('rejects unsafe or failed creation %s %s', async (status, body, message) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(body, { status })),
+  );
+  fireEvent.click(openLinks());
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+});

@@ -11,6 +11,30 @@ without UI integration in this phase.
 
 Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
 
+## Shareable board invitations
+
+Checked against Bored-ir/Backend develop at `89a174d6` in `boards/urls.py`,
+`boards/views/invitation_views.py` and `boards/serializers/invitation_serializers.py`.
+Both requests use the existing authenticated client with no body.
+
+- `POST /api/boards/{board_id}/invite-link/` returns 201 with `{ url, expires_at }`.
+  Owners and admins can create seven-day links. A 403 denies access and 404 means missing board.
+  The UI checks the returned URL against the current origin and displays the API timestamp
+  in the browser's local timezone. Set backend `FRONTEND_URL` to the public SPA origin.
+  The backend default `http://localhost:3000` differs from Vite's default development origin.
+  Mismatched URLs are withheld and reported to the user.
+- `POST /api/boards/invite-links/{token}/accept/` returns 200 with `{ detail, board_id }`.
+  A new member joins as an observer. Existing members can also receive success. A 404 covers
+  invalid or used links, 410 indicates expiry, and 403 indicates denied access. Session refresh
+  handles 401. Confirmation is explicit, including after registration and login.
+- The SPA must serve `/invite/{token}` directly. Tokens from `token_urlsafe(32)` have 43
+  base64url characters. Authentication links carry this path in a fragment. The document
+  suppresses referrers. Deployment logging must redact both invitation paths. Use synthetic
+  tokens for diagnostics. No preview, revocation or custom role/expiry API is assumed.
+- The backend locks the pending invitation in a transaction but saves acceptance afterward,
+  only for newly created memberships. Concurrent acceptance and existing-member semantics
+  need backend review. The UI prevents duplicate submissions within a pending confirmation.
+
 ## Phone invitations and board members
 
 This integration uses **KarBoard API (4).yaml**, SHA-256
