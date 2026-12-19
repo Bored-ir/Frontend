@@ -188,7 +188,7 @@
   transform: translateY(-50%);
   place-items: center;
   border-radius: 0.4rem;
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .burndown-access-toggle:hover {
@@ -240,7 +240,7 @@
 .burndown-sprint-select__field button > svg {
   position: absolute;
   inset-inline-end: 0.65rem;
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .burndown-sprint-select__field .burndown-filter-trigger {
@@ -254,7 +254,7 @@
   block-size: 1.25rem;
   font-size: 1.25rem;
   flex: 0 0 auto;
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .burndown-static-access-icon {
@@ -354,7 +354,7 @@
   inset-inline-start: 0.65rem;
   inset-block-start: 50%;
   transform: translateY(-50%);
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .burndown-log-table th,

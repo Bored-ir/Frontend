@@ -50,7 +50,7 @@ export function ShortcutSection({
         <span className="inline-flex size-7 items-center justify-center rounded-md bg-primary text-on-primary">
           <HomeGlyph code="folder" className="size-4 text-on-primary" />
         </span>
-        <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
+        <span className="flex items-center gap-1 text-sm font-semibold text-primary">
           {copy.createWorkspace}
           <ArrowRightIcon className="size-3.5 rtl:rotate-180" />
         </span>
@@ -169,7 +169,7 @@ export function RecentBoards({
               aria-label={`${board.starred ? copy.unstar : copy.star}: ${board.name}`}
               aria-pressed={board.starred}
               onClick={() => onToggleStar(board.id)}
-              className={board.starred ? 'text-warning-foreground' : 'text-text-muted'}
+              className={board.starred ? 'text-primary' : 'text-text-muted'}
             >
               <HomeGlyph code="star" className="size-4" filled={board.starred} />
             </Button>
@@ -226,7 +226,7 @@ function SectionHeading({
       <button
         type="button"
         onClick={onAction}
-        className="shrink-0 text-xs font-medium text-primary-foreground hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+        className="shrink-0 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focus"
       >
         {action} ›
       </button>

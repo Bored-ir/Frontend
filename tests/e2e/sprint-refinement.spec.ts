@@ -150,7 +150,7 @@ test('minimum-width columns scroll locally on an overflowing board', async ({ pa
   const widths = await page
     .locator('.sprint-column-slot')
     .evaluateAll((nodes) => nodes.map((node) => node.clientWidth));
-  expect(widths.every((width) => width === 160)).toBe(true);
+  expect(widths.every((width) => width === 260)).toBe(true);
   await viewport.hover();
   await page.mouse.wheel(400, 0);
   await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
@@ -266,8 +266,14 @@ test('keyboard handles and menu alternatives preserve ordering and cancel a drag
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'false');
   await expect.poll(() => taskIds(page, column)).toEqual(reordered);
   await expect(handle).toBeFocused();
-  await page.getByRole('button', { name: `Actions for ${key}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Move to Review', exact: true }).click();
+  const actions = page.getByRole('button', { name: `Actions for ${key}`, exact: true });
+  await actions.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const moveToReview = menu.getByRole('menuitem', { name: 'Move to Review', exact: true });
+  await expect(moveToReview).toBeEnabled();
+  await moveToReview.click();
+  await expect(menu).toBeHidden();
   await expect(
     page
       .locator('[data-column-id="3"] [data-task-id]')
@@ -304,6 +310,7 @@ for (const theme of ['dark', 'light']) {
         expect(buttons.every((button) => button.height >= 24)).toBe(true);
         if (width < 768) {
           await details.getByRole('button', { name: 'بستن جزئیات کارت', exact: true }).click();
+          await page.locator('.sprint-stats-toggle').click();
           const summary = page.locator('.sprint-mobile-summary');
           await expect(
             summary.getByText('امتیاز تکمیل‌شده', { exact: true }).first(),

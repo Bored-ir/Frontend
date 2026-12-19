@@ -11,6 +11,30 @@ without UI integration in this phase.
 
 Home and the signed-in sprint workspace share the notification popover and session-scoped cache.
 
+## Shareable board invitations
+
+Checked against Bored-ir/Backend develop at `89a174d6` in `boards/urls.py`,
+`boards/views/invitation_views.py` and `boards/serializers/invitation_serializers.py`.
+Both requests use the existing authenticated client with no body.
+
+- `POST /api/boards/{board_id}/invite-link/` returns 201 with `{ url, expires_at }`.
+  Owners and admins can create seven-day links. A 403 denies access and 404 means missing board.
+  The UI checks the returned URL against the current origin and displays the API timestamp
+  in the browser's local timezone. Set backend `FRONTEND_URL` to the public SPA origin.
+  The backend default `http://localhost:3000` differs from Vite's default development origin.
+  Mismatched URLs are withheld and reported to the user.
+- `POST /api/boards/invite-links/{token}/accept/` returns 200 with `{ detail, board_id }`.
+  A new member joins as an observer. Existing members can also receive success. A 404 covers
+  invalid or used links, 410 indicates expiry, and 403 indicates denied access. Session refresh
+  handles 401. Confirmation is explicit, including after registration and login.
+- The SPA must serve `/invite/{token}` directly. Tokens from `token_urlsafe(32)` have 43
+  base64url characters. Authentication links carry this path in a fragment. The document
+  suppresses referrers. Deployment logging must redact both invitation paths. Use synthetic
+  tokens for diagnostics. No preview, revocation or custom role/expiry API is assumed.
+- The backend locks the pending invitation in a transaction but saves acceptance afterward,
+  only for newly created memberships. Concurrent acceptance and existing-member semantics
+  need backend review. The UI prevents duplicate submissions within a pending confirmation.
+
 ## Phone invitations and board members
 
 This integration uses **KarBoard API (4).yaml**, SHA-256
@@ -330,25 +354,29 @@ values are parsed as unknown, validated with Zod, and mapped once. Extra read fi
 consumed required fields are never replaced with sample data. Optional sidebar fields stay unknown;
 nullable actor names and board categories retain null. Contract mismatches show an error.
 
-| Purpose               | Method / path                              | Query / body                                                                       | Response consumed                                                                                                                                   |
-| --------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace directory   | `GET /api/boards/workspaces/`              | `search`, `sort=recent\|most_board`                                                | `WorkspaceList[]`: numeric id, name, description, icon_id, created_at, board_count                                                                  |
-| Create workspace      | `POST /api/boards/workspaces/`             | `{ name, description?, icon_id? }`                                                 | `WorkspaceDetail`: id, name, description, icon_id, is_archived, created_at, updated_at                                                              |
-| Workspace details     | `GET /api/boards/workspaces/{id}/`         | none                                                                               | `WorkspaceDetail`; no boards, statistics or activity are assumed                                                                                    |
-| Workspace boards      | `GET /api/boards/workspaces/{id}/sidebar/` | none                                                                               | `BoardWorkspaceSidebar[]`; map **workspace** to workspaceId; preserve optional fields, including archive state                                      |
-| All accessible boards | `GET /api/boards/dashboard/`               | `search`, `access=all\|manageable`                                                 | total_board_count; workspace groups with workspace_name, board_count, boards                                                                        |
-| Home recents          | `GET /api/boards/recent/`                  | none                                                                               | recent_workspaces and recent_boards; display **visited_at**, never updated_at/created_at as visit time                                              |
-| Current profile       | `GET /api/accounts/profile/`               | none                                                                               | display_name, user_display_name, user_phone_number, member_since, avatar/resume nullable URLs, bio, skills                                          |
-| Create board          | `POST /api/boards/create/`                 | `{ workspace_id, name, description?, sprint_duration_days?, category?, icon_id? }` | Full `Board`; map **workspace_id** to workspaceId                                                                                                   |
-| Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived     |
-| Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage      |
-| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at |
-| Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                |
-| Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.              |
+| Purpose               | Method / path                              | Query / body                                                                       | Response consumed                                                                                                                                                       |
+| --------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace directory   | `GET /api/boards/workspaces/`              | `search`, `sort=recent\|most_board`                                                | `WorkspaceList[]`: numeric id, name, description, icon_id, created_at, board_count                                                                                      |
+| Create workspace      | `POST /api/boards/workspaces/`             | `{ name, description?, icon_id? }`                                                 | `WorkspaceDetail`: id, name, description, icon_id, is_archived, created_at, updated_at                                                                                  |
+| Workspace details     | `GET /api/boards/workspaces/{id}/`         | none                                                                               | `WorkspaceDetail`; no boards, statistics or activity are assumed                                                                                                        |
+| Workspace boards      | `GET /api/boards/workspaces/{id}/sidebar/` | none                                                                               | `BoardWorkspaceSidebar[]`; map **workspace** to workspaceId; preserve optional fields, including archive state                                                          |
+| All accessible boards | `GET /api/boards/dashboard/`               | `search`, `access=all\|manageable`                                                 | total_board_count; workspace groups with workspace_name, board_count, boards                                                                                            |
+| Home recents          | `GET /api/boards/recent/`                  | none                                                                               | recent_workspaces and recent_boards; display **visited_at**, never updated_at/created_at as visit time                                                                  |
+| Current profile       | `GET /api/accounts/profile/`               | none                                                                               | display_name, user_display_name, user_phone_number, member_since, avatar/resume nullable URLs, bio, skills, `theme=theme_1\|theme_2\|theme_3`, `theme_mode=light\|dark` |
+| Profile theme         | `PATCH /api/accounts/profile/template/`    | `{ theme?, theme_mode? }`                                                          | Current `theme` and `theme_mode`                                                                                                                                        |
+| Create board          | `POST /api/boards/create/`                 | `{ workspace_id, name, description?, sprint_duration_days?, category?, icon_id? }` | Full `Board`; map **workspace_id** to workspaceId                                                                                                                       |
+| Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived                         |
+| Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage                          |
+| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results with actor, target, change and timestamp fields as described below                                                                           |
+| Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                                    |
+| Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.                                  |
 
 ### Current profile media editing (2026-12-08)
 
 - `PATCH /api/accounts/profile/update/`: changed `display_name`, `bio`, and/or `skills` only.
+- `PATCH /api/accounts/profile/template/`: update `theme` (`theme_1`, `theme_2`, or `theme_3`),
+  `theme_mode` (`light` or `dark`), or both. The authenticated header loads the current values
+  from the profile response and persists changes through this endpoint.
 - `PUT /api/accounts/profile/avatar/`: multipart `image` upload.
 - `PUT /api/accounts/profile/resume/`: multipart `resume` upload.
 - `GET /api/accounts/profile/avatar/file/`: authenticated binary avatar; API client must provide
@@ -395,6 +423,38 @@ The Activity Logs route loads all activity for its board in pages of 50. The wor
 keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
 in the Sprint Workspace. The activity endpoint still permits authorized board members to read
 board activity. The endpoint has no sprint filter.
+
+The [activity serializer](https://github.com/Bored-ir/Backend/blob/develop/boards/serializers/activity_serializers.py)
+returns event `id`, `board_id`, `actor_id`, nullable `actor_display_name`, `action`,
+`created_at`, and where available `field_name`, `description`, `target_type`, `target_id`,
+`old_value` and `new_value`. Values include native scalars, nulls and lists as well as legacy
+serialized strings. The client accepts missing actor identity. It resolves numeric assignees
+against `GET /api/boards/{id}/members/` by account `member_id` and retains historical names.
+The English board timeline displays the API `description` directly when available, with
+structured formatting for missing messages, repeated action codes and recognized legacy
+field or numeric assignee messages. Persian uses localized action and change descriptions.
+Both calendar pickers produce date-only values for the same inclusive local date filter.
+
+The [board activity view](https://github.com/Bored-ir/Backend/blob/develop/boards/views/activity_views.py)
+accepts only `limit` and `offset`. It lacks actor, action and inclusive date bounds
+(proposed parameters `actor_id`, `action`, `date_from`, `date_to`). The client sends none of
+those parameters. Ordinary browsing requests only the batches needed for navigation. Activating a filter loads
+the remaining pages, deduplicates by event ID, then applies actor name, action group and
+inclusive browser-local calendar dates before displaying 10 entries per page.
+The unfiltered timeline uses the API count and shows 10 entries per page. It caches batches of
+50 by board and session. Jumping from page 1 to 13 requests offset 100 directly, skipping 50.
+Changing a filter resets the visible page. Returning from a target restores the saved page. Failures
+block filtered results until retry. This costs a full read on large boards. Offset pagination
+has no snapshot token, so concurrent writes can change results during the scan.
+Filters and scroll position use the session and board scoped in-memory query cache.
+
+A card's display key is `KB-{card_number}` within its board. The stable `id` remains the
+API and `/boards/{boardId}?sprint={sprint_number}&task={id}` identity. Local demo cards
+use their fixture sequence. API search stays server-driven. Logs join card targets to
+`GET /api/boards/{id}/cards/` for the current public number, title and sprint. The activity
+DTO has no historical `card_number` or `sprint_number`. Older events without target IDs
+cannot be linked safely. Deleted, archived or inaccessible cards stay unlinked. Board
+links stay within the validated board. See the [event writer](https://github.com/Bored-ir/Backend/blob/develop/boards/services/activity_service.py).
 
 Creation rules: workspace names trim to 1–150 characters; board names to 1–255. Category is free text
 up to 100 characters, not a fabricated enum. Sprint duration is integer 1–365, default 14; localized

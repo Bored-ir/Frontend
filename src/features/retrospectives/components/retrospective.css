@@ -111,7 +111,7 @@
 .retro-sprint-select__trigger > .material-symbol {
   position: absolute;
   inset-inline-end: 0.65rem;
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .material-symbol.retro-field-icon {
@@ -119,7 +119,7 @@
   block-size: 1.25rem;
   font-size: 1.25rem;
   flex: 0 0 auto;
-  color: #7c5ce6;
+  color: var(--kb-primary);
 }
 
 .retro-access-toggle {
@@ -135,7 +135,7 @@
   border: 0;
   border-radius: 0.35rem;
   background: transparent;
-  color: #7c5ce6;
+  color: var(--kb-primary);
   cursor: pointer;
   transform: translateY(-50%);
 }
@@ -400,19 +400,8 @@
 }
 
 .retro-review-action__icon {
-  color: #fff;
-}
-
-[data-theme='dark'] .retro-review-action__icon {
-  color: #000;
-}
-
-[data-theme='dark'] .retro-review-action:first-child {
-  background: #22c55e;
-}
-
-[data-theme='dark'] .retro-review-action:last-child {
-  background: #dc2626;
+  color: currentColor;
+  stroke: currentColor;
 }
 
 .retro-visibility-action[aria-pressed='true'] {

@@ -54,6 +54,8 @@ test.skip('loads authenticated profile data and exposes resume view and download
       bio: 'A short bio',
       skills: 'React, TypeScript',
       resume: 'http://api.karboard.fpna.ir/api/accounts/profile/resume/file/',
+      theme: 'theme_1',
+      theme_mode: 'light',
     });
   });
   vi.stubGlobal('fetch', fetch);
@@ -143,6 +145,8 @@ test('closes the editor after a successful patch and refreshes the displayed pro
     bio: 'A short bio',
     skills: 'React, TypeScript',
     resume: null,
+    theme: 'theme_1',
+    theme_mode: 'light',
   };
   const requests: string[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -163,7 +167,7 @@ test('closes the editor after a successful patch and refreshes the displayed pro
   expect(await screen.findByRole('heading', { name: 'Current user' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Full Name' }), {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Full Name' }), {
     target: { value: 'Updated user' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -189,6 +193,8 @@ test('uploads selected avatar and resume files, then refreshes their protected U
     bio: 'A short bio',
     skills: 'React',
     resume: 'http://api.karboard.fpna.ir/api/accounts/profile/resume/file/',
+    theme: 'theme_1',
+    theme_mode: 'light',
   };
   const requests: Array<{ path: string; method: string; body: BodyInit | null | undefined }> = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -262,6 +268,8 @@ test('deletes saved photo and resume then refreshes the displayed profile', asyn
     bio: 'A short bio',
     skills: 'React',
     resume: 'http://api.karboard.fpna.ir/api/accounts/profile/resume/file/',
+    theme: 'theme_1',
+    theme_mode: 'light',
   };
   const requests: Array<{ path: string; method: string; body: BodyInit | null | undefined }> = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {

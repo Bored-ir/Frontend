@@ -86,6 +86,8 @@ test('renders the current profile from the API through the shared profile layout
     bio: 'A profile loaded from the API.',
     skills: 'TypeScript',
     resume: null,
+    theme: 'theme_1',
+    theme_mode: 'light',
   });
 
   expect(await screen.findByRole('heading', { level: 1, name: 'API Current User' })).toBeVisible();
@@ -111,11 +113,11 @@ test('renders the login page at /login', () => {
   ).toBeVisible();
 });
 
-test('renders the signup page at /signup', () => {
+test('renders the signup page at /signup', async () => {
   window.history.pushState({}, '', '/signup');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
@@ -124,11 +126,11 @@ test('renders the signup page at /signup', () => {
   ).toBeVisible();
 });
 
-test('renders the reset password page at /reset-password', () => {
+test('renders the reset password page at /reset-password', async () => {
   window.history.pushState({}, '', '/reset-password');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Reset password' })).toBeVisible();
   expect(screen.getByRole('link', { name: /Return to KarBoard Login/i })).toHaveAttribute(

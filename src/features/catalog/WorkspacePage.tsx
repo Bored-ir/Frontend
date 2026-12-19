@@ -225,7 +225,7 @@ function WorkspaceContent({
                   </p>
                   <AppLink
                     href={`/boards/${item.board_id}`}
-                    className="rounded text-xs text-primary-foreground hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                    className="rounded text-xs text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focus"
                   >
                     <bdi>{boards.find((board) => board.id === item.board_id)?.name}</bdi>
                   </AppLink>

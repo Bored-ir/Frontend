@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { getSession, useSession } from '../../shared/api/session';
 import { tr, type Language } from '../../shared/config/locale';
 import { useTheme } from '../../shared/hooks/useTheme';
@@ -9,22 +10,43 @@ import { SidebarIcon } from '../../shared/ui/primitives/icons';
 import { Modal } from '../../shared/ui/overlays/Modal';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { useToast } from '../../shared/ui/feedback/toast-context';
-import { HomePage, CreateWorkspaceModal, type HomeDestination } from '../../features/home/home';
+import { CreateWorkspaceModal, type HomeDestination } from '../../features/home/home';
 import { useWorkspaces, useCreateWorkspace } from '../../features/catalog/catalog';
-import { WorkspacesPage } from '../../features/catalog/WorkspacesPage';
-import { BoardsPage } from '../../features/catalog/BoardsPage';
-import { WorkspacePage } from '../../features/catalog/WorkspacePage';
 import { CreateBoardModal } from '../../features/catalog/components/CreateBoardModal';
 import { FavoritesProvider } from '../../features/favorites/favorites';
-import { useProfileIdentity } from '../../features/profile/profile';
+import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
+import type { ProfileTheme, Theme } from '../../shared/config/theme';
 import { logout } from '../../features/auth/auth';
 import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
 import { ProfileDialog } from './ProfileDialog';
 import { AppSidebar } from './AppSidebar';
-import { NotificationsPage } from '../../features/notification';
-import { ProfilePage } from '../../features/profile/components/ProfilePage';
-import { OtherUserProfilePage } from '../../features/profile/components/OtherUserProfilePage';
+
+const HomePage = lazy(() =>
+  import('../../features/home/HomePage').then((m) => ({ default: m.HomePage })),
+);
+const WorkspacesPage = lazy(() =>
+  import('../../features/catalog/WorkspacesPage').then((m) => ({ default: m.WorkspacesPage })),
+);
+const BoardsPage = lazy(() =>
+  import('../../features/catalog/BoardsPage').then((m) => ({ default: m.BoardsPage })),
+);
+const WorkspacePage = lazy(() =>
+  import('../../features/catalog/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
+);
+const ProfilePage = lazy(() =>
+  import('../../features/profile/components/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const OtherUserProfilePage = lazy(() =>
+  import('../../features/profile/components/OtherUserProfilePage').then((m) => ({
+    default: m.OtherUserProfilePage,
+  })),
+);
+const NotificationsPage = lazy(() =>
+  import('../../features/notification/pages/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  })),
+);
 
 function readLanguage(): Language {
   return localStorage.getItem('tak-ray-language') === 'fa' ? 'fa' : 'en';
@@ -45,7 +67,8 @@ function AuthenticatedShell() {
   const location = useLocation();
   const pathname = location.split('?')[0] ?? '/home';
   const [language, setLanguage] = useState<Language>(readLanguage);
-  const { theme, toggleTheme } = useTheme();
+  const themePreferences = useProfileTemplate();
+  const { theme, setTheme } = useTheme(themePreferences.themeMode);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
@@ -58,12 +81,25 @@ function AuthenticatedShell() {
   const createWorkspace = useCreateWorkspace();
   const toast = useToast();
   const mainRef = useRef<HTMLElement>(null);
+  const reportedPreferenceError = useRef<Error | null>(null);
   const home = pathname === '/home';
   const memberProfileMatch = /^\/users\/([^/]+)\/?$/.exec(pathname);
   const workspaceMatch = /^\/workspaces\/([^/]+)\/?$/.exec(pathname);
   const workspaceId = parseEntityId(workspaceMatch?.[1]);
   const currentWorkspace = workspaces.data?.find((workspace) => workspace.id === workspaceId);
   const copy = (en: string, fa: string) => tr(language, en, fa);
+  useEffect(() => {
+    if (!themePreferences.error) {
+      reportedPreferenceError.current = null;
+      return;
+    }
+    if (reportedPreferenceError.current === themePreferences.error) return;
+    reportedPreferenceError.current = themePreferences.error;
+    toast.push({
+      tone: 'error',
+      title: tr(language, 'Unable to load theme preferences', 'بارگیری ترجیح‌های تم ناموفق بود'),
+    });
+  }, [themePreferences.error, toast, language]);
   useEffect(() => {
     mainRef.current?.scrollTo?.({ top: 0 });
   }, [pathname]);
@@ -106,12 +142,28 @@ function AuthenticatedShell() {
     setBoardWorkspace(workspace);
     setBoardOpen(true);
   }
-  function toggleLanguage() {
-    const next = language === 'en' ? 'fa' : 'en';
-    setLanguage(next);
-    document.documentElement.lang = next;
-    document.documentElement.dir = next === 'fa' ? 'rtl' : 'ltr';
-    window.localStorage.setItem('tak-ray-language', next);
+  async function saveThemePreferences(profileTheme: ProfileTheme, mode: Theme) {
+    try {
+      await themePreferences.update(profileTheme, mode);
+      return true;
+    } catch {
+      toast.push({
+        tone: 'error',
+        title: copy('Unable to save theme preferences', 'ذخیرهٔ ترجیح‌های تم ناموفق بود'),
+      });
+      return false;
+    }
+  }
+  function toggleThemePreference() {
+    const previous = theme;
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    void saveThemePreferences(themePreferences.profileTheme, next).then((saved) => {
+      if (!saved) setTheme(previous);
+    });
+  }
+  function selectProfileTheme(profileTheme: ProfileTheme) {
+    void saveThemePreferences(profileTheme, theme);
   }
   const activeId =
     pathname === '/profile' || memberProfileMatch
@@ -208,9 +260,17 @@ function AuthenticatedShell() {
             <Header
               variant="glass"
               theme={theme}
+              profileTheme={themePreferences.profileTheme}
+              themeControlsDisabled={
+                !themePreferences.isReady ||
+                themePreferences.isLoading ||
+                themePreferences.isError ||
+                themePreferences.isUpdating
+              }
+              onProfileThemeChange={selectProfileTheme}
               language={language}
-              onThemeToggle={toggleTheme}
-              onLanguageToggle={toggleLanguage}
+              onThemeToggle={toggleThemePreference}
+              onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
               user={identity}
               onLogout={() => {
                 void signOut();
@@ -227,7 +287,9 @@ function AuthenticatedShell() {
             tabIndex={-1}
             className="catalog-shell-main min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 xl:px-8"
           >
-            <div className="mx-auto w-full max-w-[1600px]">{content}</div>
+            <div className="mx-auto w-full max-w-[1600px]">
+              <Suspense fallback={<LoadingStatus language={language} />}>{content}</Suspense>
+            </div>
           </main>
         </div>
       </div>

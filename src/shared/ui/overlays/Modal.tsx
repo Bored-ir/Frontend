@@ -128,6 +128,8 @@ export function Modal({
   return createPortal(
     <dialog
       ref={dialogRef}
+      data-theme={document.documentElement.dataset.theme}
+      data-profile-theme={document.documentElement.dataset.profileTheme}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onKeyDown={onKeyDown}

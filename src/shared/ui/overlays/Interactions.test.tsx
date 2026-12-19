@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { Button } from '../primitives/Button';
 import { SelectField } from '../primitives/Input';
+import { HeaderActions } from '../navigation/HeaderActions';
 import { DatePicker } from './DatePicker';
 import { DropdownMenu } from './DropdownMenu';
 import { Modal } from './Modal';
@@ -54,6 +55,27 @@ test('menu enters enabled items, supports End and returns focus after selection'
   fireEvent.click(document.activeElement ?? document.body);
   expect(select).toHaveBeenCalledOnce();
   expect(trigger).toHaveFocus();
+});
+
+test('account menu omits theme family controls and header toggle remains available', () => {
+  const onThemeToggle = vi.fn();
+  render(
+    <HeaderActions
+      language="en"
+      theme="dark"
+      surface="solid"
+      user={{ name: 'Jordan Lee' }}
+      onThemeToggle={onThemeToggle}
+      onLanguageToggle={() => undefined}
+      showNotifications={false}
+      showLogout={false}
+    />,
+  );
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Account menu' })[0]!);
+  expect(screen.queryByRole('menuitem', { name: 'Change theme' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle theme' }));
+  expect(onThemeToggle).toHaveBeenCalledOnce();
 });
 
 test('external date commits replace drafts and navigate to the committed month', () => {

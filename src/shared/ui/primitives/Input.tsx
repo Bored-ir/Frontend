@@ -450,6 +450,8 @@ export type SelectFieldProps = {
   controlClassName?: string;
   valueClassName?: string;
   containerClassName?: string;
+  /** When set, the menu is a readable list instead of matching the trigger width. */
+  menuClassName?: string;
 };
 
 export function SelectField({
@@ -472,6 +474,7 @@ export function SelectField({
   controlClassName,
   valueClassName,
   containerClassName,
+  menuClassName,
 }: SelectFieldProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -585,10 +588,20 @@ export function SelectField({
                 entries[next]?.focus();
               }
             }}
-            style={{ ...panelStyle, width: 'var(--anchor-width)' }}
+            style={
+              menuClassName
+                ? {
+                    ...panelStyle,
+                    width: 'max-content',
+                    minWidth: 'max(12.5rem, var(--anchor-width))',
+                    maxWidth: 'min(18rem, 85vw)',
+                  }
+                : { ...panelStyle, width: 'var(--anchor-width)' }
+            }
             className={cn(
               'max-h-56 overflow-auto rounded-control border py-1',
               surface === 'glass' ? glassPanelStrongClass : 'border-border bg-surface shadow-md',
+              menuClassName,
             )}
           >
             {options.map((option) => {
@@ -602,13 +615,21 @@ export function SelectField({
                   aria-selected={selected}
                   tabIndex={-1}
                   className={cn(
-                    'flex w-full px-4 py-2.5 text-start text-control text-text transition-colors',
+                    'flex w-full text-start text-control text-text transition-colors',
                     'hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+                    menuClassName ? 'items-center gap-2 rounded-md px-3 py-2' : 'px-4 py-2.5',
                     selected && 'bg-primary-soft font-medium text-primary-foreground',
                   )}
                   onClick={() => selectValue(option.value)}
                 >
-                  {option.label}
+                  {menuClassName ? (
+                    <>
+                      <span className="min-w-0 flex-1">{option.label}</span>
+                      {selected ? <CheckIcon className="size-4 shrink-0 text-primary" /> : null}
+                    </>
+                  ) : (
+                    option.label
+                  )}
                 </button>
               );
             })}

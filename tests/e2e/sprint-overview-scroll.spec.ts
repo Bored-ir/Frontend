@@ -131,6 +131,7 @@ test('touch scrolling folds the overview and restores it at the top of the mobil
   const content = page.locator('.sprint-board-content');
   const fold = page.locator('.sprint-summary-fold');
   await expect(heading).toBeInViewport();
+  await page.getByRole('button', { name: 'Sprint details' }).click();
   await expect(fold.getByText('Story points & capacity', { exact: true })).toHaveCount(0);
   await expect(fold.getByText('45 / 56', { exact: true })).toHaveCount(0);
   await expect(fold.getByText('Workload', { exact: true })).toHaveCount(0);

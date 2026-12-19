@@ -1,3 +1,4 @@
+import { InviteLinkPanel } from './InviteLinkPanel';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../../shared/api/http';
@@ -57,6 +58,8 @@ export function InviteToBoardDialog({
   language: Language;
   onClose: () => void;
 }) {
+  const [method, setMethod] = useState<'phone' | 'link'>('phone');
+  const [generating, setGenerating] = useState(false);
   const formId = useId();
   const toast = useToast();
   const [phone, setPhone] = useState('');
@@ -68,7 +71,7 @@ export function InviteToBoardDialog({
   });
 
   function close() {
-    if (!submitting.current) onClose();
+    if (!generating && !submitting.current) onClose();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -108,47 +111,84 @@ export function InviteToBoardDialog({
       surface="glass"
       onClose={close}
       footer={
-        <>
-          <Button disabled={isPending} variant="ghost" onClick={close}>
-            {tr(language, 'Cancel', 'انصراف')}
-          </Button>
-          <Button disabled={isPending} type="submit" form={formId}>
-            {isPending
-              ? tr(language, 'Sending…', 'در حال ارسال…')
-              : tr(language, 'Send invitation', 'ارسال دعوت‌نامه')}
-          </Button>
-        </>
+        method === 'phone' && (
+          <>
+            <Button disabled={isPending} variant="ghost" onClick={close}>
+              {tr(language, 'Cancel', 'انصراف')}
+            </Button>
+            <Button disabled={isPending} type="submit" form={formId}>
+              {isPending
+                ? tr(language, 'Sending…', 'در حال ارسال…')
+                : tr(language, 'Send invitation', 'ارسال دعوت‌نامه')}
+            </Button>
+          </>
+        )
       }
     >
-      <form id={formId} className="space-y-3" noValidate onSubmit={(event) => void submit(event)}>
-        <PhoneInput
-          label={tr(language, 'Phone number', 'شماره تلفن')}
-          hint={tr(
-            language,
-            'Use the phone number registered to their KarBoard account.',
-            'شماره تلفن ثبت‌شده در حساب کاربورد فرد را وارد کنید.',
+      <div
+        role="group"
+        aria-label={tr(language, 'Invitation method', 'روش دعوت')}
+        className="mb-4 grid grid-cols-2 gap-1 rounded-control bg-surface-2 p-1"
+      >
+        {(['phone', 'link'] as const).map((option) => (
+          <Button
+            key={option}
+            size="sm"
+            className="min-h-10 px-1"
+            variant={method === option ? 'primary' : 'ghost'}
+            aria-pressed={method === option}
+            disabled={isPending || generating}
+            onClick={() => setMethod(option)}
+          >
+            {option === 'phone'
+              ? tr(language, 'By phone', 'با شماره تلفن')
+              : tr(language, 'Invite link', 'لینک دعوت')}
+          </Button>
+        ))}
+      </div>
+      <InviteLinkPanel
+        active={method === 'link'}
+        boardId={boardId}
+        language={language}
+        generating={generating}
+        setGenerating={setGenerating}
+      />
+      {method === 'phone' && (
+        <form id={formId} className="space-y-3" noValidate onSubmit={(event) => void submit(event)}>
+          <PhoneInput
+            label={tr(language, 'Phone number', 'شماره تلفن')}
+            hint={tr(
+              language,
+              'Use the phone number registered to their KarBoard account.',
+              'شماره تلفن ثبت‌شده در حساب کاربورد فرد را وارد کنید.',
+            )}
+            required
+            placeholder="09123456789"
+            autoComplete="off"
+            dir="ltr"
+            surface="glass"
+            disabled={isPending}
+            value={phone}
+            onChange={(event) => {
+              setPhone(event.target.value);
+              setPhoneError(undefined);
+              setRequestError(undefined);
+            }}
+            {...(phoneError ? { error: phoneError } : {})}
+          />
+          <span aria-live="polite" className="sr-only">
+            {phoneError}
+          </span>
+          {requestError && (
+            <InlineAlert
+              title={requestError}
+              tone="error"
+              surface="glass"
+              announcement="assertive"
+            />
           )}
-          required
-          placeholder="09123456789"
-          autoComplete="off"
-          dir="ltr"
-          surface="glass"
-          disabled={isPending}
-          value={phone}
-          onChange={(event) => {
-            setPhone(event.target.value);
-            setPhoneError(undefined);
-            setRequestError(undefined);
-          }}
-          {...(phoneError ? { error: phoneError } : {})}
-        />
-        <span aria-live="polite" className="sr-only">
-          {phoneError}
-        </span>
-        {requestError && (
-          <InlineAlert title={requestError} tone="error" surface="glass" announcement="assertive" />
-        )}
-      </form>
+        </form>
+      )}
     </Modal>
   );
 }

@@ -1,3 +1,4 @@
+import { authHref } from '../../../../shared/hooks/usePathname';
 import { useEffect, useRef } from 'react';
 
 import type { Language } from '../../../../shared/config/locale';
@@ -140,7 +141,7 @@ export function LoginForm({ className, authApi, language = 'en', onSuccess }: Lo
             onChange={(event) => form.setRememberMe(event.target.checked)}
           />
           <a
-            href="/reset-password"
+            href={authHref('/reset-password')}
             className="text-sm font-medium text-primary-foreground underline-offset-2 hover:underline"
           >
             {copy.forgotPassword}
@@ -169,7 +170,7 @@ export function LoginForm({ className, authApi, language = 'en', onSuccess }: Lo
         </div>
         <div className="flex justify-center">
           <a
-            href="/signup"
+            href={authHref('/signup')}
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary-foreground underline-offset-2 hover:underline"
           >
             {copy.createAnAccount}

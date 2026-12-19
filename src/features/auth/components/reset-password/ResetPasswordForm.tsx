@@ -1,3 +1,4 @@
+import { authHref } from '../../../../shared/hooks/usePathname';
 import { useEffect, useRef } from 'react';
 
 import type { Language } from '../../../../shared/config/locale';
@@ -272,7 +273,7 @@ export function ResetPasswordForm({
 
       <p className="mt-5 text-center text-sm sm:mt-6">
         <a
-          href="/login"
+          href={authHref('/login')}
           className="font-semibold text-primary-foreground underline-offset-2 hover:underline"
         >
           {copy.returnToLogin}

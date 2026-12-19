@@ -3,7 +3,7 @@ import '../login/login-page.css';
 import authDarkWaves from '../../../../assets/images/auth-dark-waves.jpg';
 import loginMarbleWaves from '../../../../assets/images/login-marble-waves.jpg';
 import { cn } from '../../../../shared/lib/cn';
-import { navigate } from '../../../../shared/hooks/usePathname';
+import { authHref, navigate } from '../../../../shared/hooks/usePathname';
 import { useTheme } from '../../../../shared/hooks/useTheme';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import { useAuthLanguage } from '../../hooks/useAuthLanguage';
@@ -39,7 +39,10 @@ export function ResetPasswordPage() {
             )}
           >
             <div className="order-1 flex w-full min-w-0 justify-center lg:order-2 lg:w-auto lg:justify-end">
-              <ResetPasswordForm language={language} onSuccessNavigate={() => navigate('/login')} />
+              <ResetPasswordForm
+                language={language}
+                onSuccessNavigate={() => navigate(authHref('/login'))}
+              />
             </div>
             <ResetPasswordHero
               className="order-2 w-full min-w-0 lg:order-1 lg:pt-2"

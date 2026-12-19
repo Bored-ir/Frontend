@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
+import type { ProfileTheme } from '../../config/theme';
 import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
@@ -13,6 +14,9 @@ type HeaderActionsProps = {
   surface: 'solid' | 'glass';
   user: AccountIdentity;
   onThemeToggle: () => void;
+  profileTheme?: ProfileTheme;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
+  themeControlsDisabled?: boolean;
   onLanguageToggle: () => void;
   children?: ReactNode;
   notifications?: ReactNode;
@@ -28,6 +32,7 @@ export function HeaderActions({
   surface,
   user,
   onThemeToggle,
+  themeControlsDisabled = false,
   onLanguageToggle,
   onViewProfile,
   onLogout,
@@ -48,6 +53,7 @@ export function HeaderActions({
       id: 'theme',
       label: theme === 'light' ? (fa ? 'حالت تیره' : 'Dark mode') : fa ? 'حالت روشن' : 'Light mode',
       icon: theme === 'light' ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />,
+      disabled: themeControlsDisabled,
       onSelect: onThemeToggle,
     };
     const languageToggle: DropdownItem = {
@@ -66,11 +72,22 @@ export function HeaderActions({
           },
         ]
       : [];
+
     return {
       desktop: [profile, ...logout],
       mobile: [profile, themeToggle, languageToggle, ...logout],
     };
-  }, [fa, theme, onViewProfile, onLogout, onThemeToggle, onLanguageToggle, showLogout]);
+  }, [
+    fa,
+    theme,
+    themeControlsDisabled,
+    onThemeToggle,
+    onLanguageToggle,
+    onViewProfile,
+    onLogout,
+    showLogout,
+  ]);
+
   const avatar = (
     <Avatar name={user.name} {...(user.avatarSrc ? { src: user.avatarSrc } : {})} size="md" />
   );
@@ -84,6 +101,7 @@ export function HeaderActions({
         size="icon"
         surface={surface}
         aria-label={fa ? 'تغییر تم' : 'Toggle theme'}
+        disabled={themeControlsDisabled}
         onClick={onThemeToggle}
       >
         {theme === 'light' ? <MoonIcon className="size-5" /> : <SunIcon className="size-5" />}
