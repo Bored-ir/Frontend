@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, mkdtempDisposable, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { preview } from 'vite';
@@ -21,13 +22,33 @@ const report = z.object({
 });
 
 async function sample(url: URL, label: string) {
+  // Use the same browser launcher as E2E. Chromium owns the ephemeral port,
+  // so concurrent runs cannot race to claim it.
+  await using profile = await mkdtempDisposable(resolve(tmpdir(), 'karboard-lighthouse-'));
+  const context = await chromium.launchPersistentContext(profile.path, {
+    headless: true,
+    args: ['--remote-debugging-port=0'],
+  });
+  try {
+    const endpoint = await readFile(resolve(profile.path, 'DevToolsActivePort'), 'utf8');
+    const port = z
+      .number()
+      .check(z.int(), z.gte(1), z.lte(65535))
+      .parse(Number(endpoint.split('\n')[0]));
+    return await audit(url, label, port);
+  } finally {
+    await context.close();
+  }
+}
+
+async function audit(url: URL, label: string, port: number) {
   const path = resolve(output, label + '.json');
   await run(
     process.execPath,
     [
       resolve('node_modules/lighthouse/cli/index.js'),
       url.href,
-      '--chrome-flags=--headless --disable-extensions',
+      '--port=' + port,
       '--only-categories=performance',
       '--quiet',
       '--output=json',
@@ -36,7 +57,6 @@ async function sample(url: URL, label: string) {
     {
       windowsHide: true,
       timeout: 90000,
-      env: { ...process.env, CHROME_PATH: chromium.executablePath() },
     },
   );
   return report.parse(JSON.parse(await readFile(path, 'utf8')));

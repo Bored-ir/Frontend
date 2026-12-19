@@ -25,8 +25,10 @@ percentile LCP, INP and CLS by device class from approved field data.
 ### Repeatable Lighthouse run
 
 After `bun run build` and `bun run test:e2e:install`, run `bun run check:performance` without
-other browser workloads. The pinned Lighthouse CLI launches Playwright Chromium against a Vite
-preview bound to loopback. A local middleware returns a synthetic anonymous API response. Each
+other browser workloads. Playwright launches a fresh headless Chromium profile for each audit.
+The pinned Lighthouse CLI connects to the loopback port Chromium records in that profile's
+`DevToolsActivePort` file. The browser and profile are cleaned up after each audit, including
+on failure. Vite preview runs on loopback with a synthetic anonymous API response. Each
 route gets three fresh mobile performance audits. The command prints median score, LCP and
 total blocking time in milliseconds, and unitless CLS. Reports are in `test-results/lighthouse/`.
 The workflow retains these reports for seven days. Audit errors fail CI. A score below 95
