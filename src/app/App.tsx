@@ -5,6 +5,9 @@ import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks
 import { AppLoading } from './layouts/AppLoading';
 import { SprintBoardPage } from './pages/SprintBoardRoute';
 
+const InvitationPage = lazy(() =>
+  import('./pages/InvitationPage').then((m) => ({ default: m.InvitationPage })),
+);
 const SignupPage = lazy(() =>
   import('../features/auth/components/signup/SignupPage').then((m) => ({ default: m.SignupPage })),
 );
@@ -69,6 +72,14 @@ export function App() {
 
   if (pathname === '/login' || pathname === '/' || pathname === '') {
     return <LoginPage />;
+  }
+
+  if (pathname === '/invite' || pathname.startsWith('/invite/')) {
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <InvitationPage key={pathname} path={pathname} />
+      </Suspense>
+    );
   }
 
   if (pathname === '/signup' || pathname === '/register') {

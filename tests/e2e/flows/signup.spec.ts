@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('signup page posts register after send-otp and links to login', async ({ page }) => {
+import { installCatalogMocks } from '../catalog-mocks';
+
+async function register(page: Page, invitationPath?: string) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -64,7 +66,10 @@ test('signup page posts register after send-otp and links to login', async ({ pa
     });
   });
 
-  await page.goto('/signup');
+  if (invitationPath) {
+    await page.goto(invitationPath);
+    await page.getByRole('button', { name: 'Create an account' }).click();
+  } else await page.goto('/signup');
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Get started with/i })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Captcha challenge' })).toBeVisible();
@@ -85,6 +90,10 @@ test('signup page posts register after send-otp and links to login', async ({ pa
 
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Account created')).toBeVisible({ timeout: 5000 });
+  return errors;
+}
+test('signup page posts register after send-otp and links to login', async ({ page }) => {
+  const errors = await register(page);
   await expect(page).toHaveURL(/\/login$/, { timeout: 5000 });
 
   await page.goto('/login');
@@ -92,5 +101,21 @@ test('signup page posts register after send-otp and links to login', async ({ pa
     'href',
     '/signup',
   );
+  expect(errors).toEqual([]);
+});
+test('signup and login preserve the invitation until confirmation', async ({ page }) => {
+  const path = '/invite/' + 'a'.repeat(43);
+  await installCatalogMocks(page);
+  const errors = await register(page, path);
+  await expect(page).toHaveURL('/login#returnTo=' + encodeURIComponent(path));
+  await expect(page.getByRole('link', { name: /Create an account/i })).toHaveAttribute(
+    'href',
+    '/signup#returnTo=' + encodeURIComponent(path),
+  );
+  await page.getByLabel('PHONE NUMBER', { exact: true }).fill('09123334444');
+  await page.getByLabel('PASSWORD', { exact: true }).fill('Secret12!');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL(path);
+  await expect(page.getByRole('button', { name: 'Join board' })).toBeVisible();
   expect(errors).toEqual([]);
 });
