@@ -127,7 +127,9 @@ export function SprintTaskCard({
             </span>
           )}
         </div>
-        {people && people.length > 0 && <AvatarGroup people={people} max={2} />}
+        {people && people.length > 0 && (
+          <AvatarGroup className="sprint-task-card__people" people={people} max={2} />
+        )}
       </div>
     </article>
   );

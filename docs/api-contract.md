@@ -343,7 +343,7 @@ nullable actor names and board categories retain null. Contract mismatches show 
 | Create board          | `POST /api/boards/create/`                 | `{ workspace_id, name, description?, sprint_duration_days?, category?, icon_id? }` | Full `Board`; map **workspace_id** to workspaceId                                                                                                                       |
 | Open board            | `GET /api/boards/{id}/`                    | none                                                                               | Full Board with workspace_id, owner, current_sprint_number, sprint_started_at, sprint_duration_days, category, icon_id, timestamps, is_archived                         |
 | Board progress        | `GET /api/boards/{id}/status/`             | none (default selected sprint)                                                     | board_id, board_name, nullable board_category, sprint_number; board_progress and sprint_progress with total_cards, completed_cards, percentage                          |
-| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results; event id, board_id, actor_id, nullable actor_display_name, action, optional field/value/description strings, created_at                     |
+| Board activity        | `GET /api/boards/{id}/activities/`         | `limit` (1–100), `offset` (starts at 0)                                            | count/limit/offset/results with actor, target, change and timestamp fields as described below                                                                           |
 | Refresh               | `POST /api/accounts/refresh/`              | none                                                                               | `{ access }` plus the rotated cookie when enabled. A missing, invalid or expired cookie returns 401.                                                                    |
 | Logout                | `POST /api/accounts/logout/`               | none                                                                               | `{ message }`. The server revokes and clears the cookie. Local session and private cache clear even when server logout is unconfirmed.                                  |
 
@@ -399,6 +399,38 @@ The Activity Logs route loads all activity for its board in pages of 50. The wor
 keeps its five-record preview. The dashboard's `manageable` label controls visibility and access
 in the Sprint Workspace. The activity endpoint still permits authorized board members to read
 board activity. The endpoint has no sprint filter.
+
+The [activity serializer](https://github.com/Bored-ir/Backend/blob/develop/boards/serializers/activity_serializers.py)
+returns event `id`, `board_id`, `actor_id`, nullable `actor_display_name`, `action`,
+`created_at`, and where available `field_name`, `description`, `target_type`, `target_id`,
+`old_value` and `new_value`. Values include native scalars, nulls and lists as well as legacy
+serialized strings. The client accepts missing actor identity. It resolves numeric assignees
+against `GET /api/boards/{id}/members/` by account `member_id` and retains historical names.
+The English board timeline displays the API `description` directly when available, with
+structured formatting for missing messages, repeated action codes and recognized legacy
+field or numeric assignee messages. Persian uses localized action and change descriptions.
+Both calendar pickers produce date-only values for the same inclusive local date filter.
+
+The [board activity view](https://github.com/Bored-ir/Backend/blob/develop/boards/views/activity_views.py)
+accepts only `limit` and `offset`. It lacks actor, action and inclusive date bounds
+(proposed parameters `actor_id`, `action`, `date_from`, `date_to`). The client sends none of
+those parameters. Ordinary browsing requests only the batches needed for navigation. Activating a filter loads
+the remaining pages, deduplicates by event ID, then applies actor name, action group and
+inclusive browser-local calendar dates before displaying 10 entries per page.
+The unfiltered timeline uses the API count and shows 10 entries per page. It caches batches of
+50 by board and session. Jumping from page 1 to 13 requests offset 100 directly, skipping 50.
+Changing a filter resets the visible page. Returning from a target restores the saved page. Failures
+block filtered results until retry. This costs a full read on large boards. Offset pagination
+has no snapshot token, so concurrent writes can change results during the scan.
+Filters and scroll position use the session and board scoped in-memory query cache.
+
+A card's display key is `KB-{card_number}` within its board. The stable `id` remains the
+API and `/boards/{boardId}?sprint={sprint_number}&task={id}` identity. Local demo cards
+use their fixture sequence. API search stays server-driven. Logs join card targets to
+`GET /api/boards/{id}/cards/` for the current public number, title and sprint. The activity
+DTO has no historical `card_number` or `sprint_number`. Older events without target IDs
+cannot be linked safely. Deleted, archived or inaccessible cards stay unlinked. Board
+links stay within the validated board. See the [event writer](https://github.com/Bored-ir/Backend/blob/develop/boards/services/activity_service.py).
 
 Creation rules: workspace names trim to 1–150 characters; board names to 1–255. Category is free text
 up to 100 characters, not a fabricated enum. Sprint duration is integer 1–365, default 14; localized

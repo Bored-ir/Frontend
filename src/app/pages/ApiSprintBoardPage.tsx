@@ -196,6 +196,7 @@ function ApiBoard({
   }
 
   const returnSearch = new URLSearchParams(url.search);
+  returnSearch.delete('task');
   if (sprintNumber !== undefined && requestedSprint === null)
     returnSearch.set('sprint', String(sprintNumber));
   const search = returnSearch.size ? `?${returnSearch}` : '';

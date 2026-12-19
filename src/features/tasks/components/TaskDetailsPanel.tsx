@@ -413,7 +413,7 @@ export function TaskDetailsPanel({
                 )}
               </div>
               <p className="card-details-keyline">
-                <bdi>{formatTaskKey(current.backendId)}</bdi>
+                <bdi>{formatTaskKey(current)}</bdi>
                 {sprintNumber !== undefined
                   ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}`
                   : ''}

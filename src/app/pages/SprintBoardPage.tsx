@@ -1,3 +1,4 @@
+import { navigate } from '../../shared/hooks/usePathname';
 import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
@@ -205,6 +206,7 @@ export function SprintBoardView({
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const capabilities = api?.capabilities ?? boardCapabilities(mode);
+  const [showStats, setShowStats] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
@@ -303,16 +305,24 @@ export function SprintBoardView({
     setChooseColumn(chooseColumn);
     setCreateTarget(columnId);
   }
+  function changeSelection(id: string | null) {
+    setSelectedId(id);
+    if (!apiMode) return;
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('task', id);
+    else url.searchParams.delete('task');
+    navigate(url.pathname + url.search + url.hash, { replace: true });
+  }
   function selectTask(task: SprintTask) {
     setDetailsRequested(true);
-    setSelectedId(task.id);
+    changeSelection(task.id);
   }
   async function setCardArchived(id: string, archived: boolean) {
     if (!board.archiveTask) {
       throw new Error(tr(locale, 'Archive is not available.', 'بایگانی در دسترس نیست.'));
     }
     await board.archiveTask(id, archived);
-    if (archived && selectedId === id) setSelectedId(null);
+    if (archived && selectedId === id) changeSelection(null);
   }
   function archiveCard(task: SprintTask) {
     void setCardArchived(task.id, true)
@@ -379,7 +389,7 @@ export function SprintBoardView({
             columns={columnOptions}
             people={board.data.people}
             locale={locale}
-            onClose={() => setSelectedId(null)}
+            onClose={() => changeSelection(null)}
             getReturnFocus={getCardReturnFocus}
             onUpdate={async (id, changes) => {
               await board.updateTask(id, changes);
@@ -463,7 +473,7 @@ export function SprintBoardView({
                     .deleteTask(deleteTask.id)
                     .then(() => {
                       setDeleteTask(null);
-                      setSelectedId(null);
+                      changeSelection(null);
                     })
                     .catch((error: unknown) =>
                       setDeleteError(error instanceof Error ? error.message : 'Could not delete.'),
@@ -540,6 +550,7 @@ export function SprintBoardView({
               statusRef.current?.scrollIntoView({ block: 'start' });
             },
             onProgress: () => {
+              setShowStats(true);
               if (overviewCollapsed) expandOverview();
               else summaryRef.current?.scrollIntoView({ block: 'start' });
             },
@@ -579,6 +590,7 @@ export function SprintBoardView({
         ref={contentRef}
         className="sprint-board-content"
         data-overview-collapsed={overviewCollapsed}
+        data-show-stats={showStats}
         style={boardBackgroundStyle}
       >
         <SprintBoardHeader
@@ -663,6 +675,15 @@ export function SprintBoardView({
             />
           }
         />
+        <button
+          type="button"
+          className="sprint-stats-toggle"
+          aria-expanded={showStats}
+          onClick={() => setShowStats(!showStats)}
+        >
+          {locale === 'fa' ? 'جزئیات اسپرینت' : 'Sprint details'}{' '}
+          <span aria-hidden="true">{showStats ? '−' : '+'}</span>
+        </button>
         {apiMode && api ? (
           <ApiBoardOverview
             api={api}
