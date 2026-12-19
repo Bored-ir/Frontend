@@ -91,15 +91,19 @@ export const statusSchema = z.object({
   board_progress: progressSchema,
   sprint_progress: progressSchema,
 });
+const activityScalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const activityValue = z.union([activityScalar, z.array(activityScalar)]).optional();
 export const activitySchema = z.object({
   id: entityId,
   board_id: entityId,
-  actor_id: entityId,
+  actor_id: entityId.nullable(),
+  target_type: z.string().nullish(),
+  target_id: entityId.nullish(),
   actor_display_name: z.string().nullable(),
   action: z.string(),
   field_name: z.string().optional(),
-  old_value: z.string().optional(),
-  new_value: z.string().optional(),
+  old_value: activityValue,
+  new_value: activityValue,
   description: z.string().optional(),
   created_at: timestamp,
 });

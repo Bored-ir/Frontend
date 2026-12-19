@@ -9,6 +9,31 @@ const event: TimelineEntry = {
 };
 
 describe('activity actions', () => {
+  it('resolves legacy numeric assignees without exposing identifiers and keeps stored names', () => {
+    const entry = {
+      ...event,
+      action: 'card.updated.assignee',
+      oldValue: '[700, 888]',
+      newValue: ['Ali', null],
+      names: new Map([[700, 'Sara']]),
+      description: "Updated assignees of card 'Release': removed 700.",
+    };
+    expect(presentActivity(entry, 'fa')).toMatchObject({
+      detail: { before: ['Sara', 'عضو ناشناس'], after: ['Ali'] },
+    });
+    expect(JSON.stringify(presentActivity(entry, 'en'))).not.toContain('700');
+  });
+  it('localizes board settings, booleans and singular story point fields', () => {
+    expect(
+      presentActivity(
+        { ...event, action: 'board.updated.is_public', oldValue: true, newValue: false },
+        'fa',
+      ),
+    ).toMatchObject({ detail: { label: 'دسترسی', before: ['عمومی'], after: ['خصوصی'] } });
+    expect(
+      presentActivity({ ...event, action: 'card.updated.story_point', newValue: 3 }, 'en').detail,
+    ).toMatchObject({ label: 'Story points · New value' });
+  });
   it.each([
     ['card.created', 'created a task'],
     ['card_created', 'created a task'],

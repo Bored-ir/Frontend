@@ -403,6 +403,112 @@ test('mocked activity timeline requests only permission-gated board pages and re
   }
 });
 
+test('mocked logs scan later pages, resolve names and restore filters and scroll after a task link', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  const card = { ...testCard, board_id: 21, board_list_id: 6, checklist: null };
+  await page.route('**/api/boards/21/cards/', (route) => route.fulfill({ json: [card] }));
+  await page.route('**/api/boards/21/lists/**', (route) =>
+    route.fulfill({ json: { board: { ...testKanban.board, id: 21 }, lists: [testList] } }),
+  );
+  await page.route('**/api/boards/cards/10001/**', (route) =>
+    route.fulfill({ json: route.request().url().endsWith('/10001/') ? card : [] }),
+  );
+  const offsets: number[] = [];
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    ...activity,
+    id: i + 2,
+    action: 'board.created',
+    target_type: 'board',
+    target_id: 21,
+  }));
+  let fail = true;
+  await page.route('**/api/boards/21/activities/**', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+    offsets.push(offset);
+    if (offset && fail) {
+      fail = false;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    const results = offset
+      ? [
+          {
+            ...activity,
+            actor_display_name: 'Later user',
+            action: 'card.updated.assignee',
+            target_type: 'card',
+            target_id: 10001,
+            old_value: [9999],
+            new_value: [700],
+            description: "Updated assignees of card 'Server task': added 700.",
+          },
+          { ...activity, id: 52, action: 'card.deleted', target_type: 'card', target_id: 10002 },
+        ]
+      : rows;
+    return route.fulfill({ json: { count: 52, limit: 50, offset, results } });
+  });
+  await loginToCatalog(page, '/boards/21/logs?sprint=8&lang=en');
+  const timeline = page.getByRole('region', { name: 'Activity timeline' });
+  await expect(timeline.getByRole('listitem')).toHaveCount(50);
+  const actor = page.getByLabel('Actor name');
+  await actor.fill('Later');
+  await expect(timeline.getByRole('alert')).toBeVisible();
+  await expect(timeline.getByRole('listitem')).toHaveCount(0);
+  await timeline.getByRole('button', { name: 'Retry' }).click();
+  await expect(timeline.getByRole('listitem')).toHaveCount(1);
+  expect(offsets).toEqual([0, 50, 50]);
+  await expect(timeline).toContainText('Unassigned member');
+  await expect(timeline).toContainText('Unknown member');
+  await expect(timeline).not.toContainText('700');
+  await page.getByLabel('From date').fill('2030-01-01');
+  await expect(timeline).toContainText('No matching activity');
+  await page.getByLabel('To date').fill('2029-01-01');
+  await expect(page.getByRole('alert')).toContainText('End date');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(timeline.getByText('Task unavailable')).toBeVisible();
+  await page.getByLabel('Event type').click();
+  await page.getByRole('option', { name: 'Assignment' }).click();
+  await expect(timeline.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await actor.fill('user');
+  await timeline.getByRole('link', { name: /KB-101/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toContainText('KB-101');
+  await expect(page).toHaveURL(/boards\/21\?sprint=3&lang=en&task=10001/);
+  await page.goBack();
+  await expect(actor).toHaveValue('user');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  const board = timeline.getByRole('link').nth(25);
+  await board.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const position = () =>
+    page.evaluate(
+      (mobile) =>
+        mobile ? window.scrollY : document.getElementById('sprint-workspace')?.scrollTop,
+      isMobile,
+    );
+  const top = await position();
+  expect(top).toBeGreaterThan(200);
+  await board.click();
+  await expect(page).toHaveURL('/boards/21?sprint=8&lang=en');
+  await page.goBack();
+  await expect.poll(position).toBe(top);
+});
+
+test('activity permission revocation removes earlier private rows', async ({ page }) => {
+  await installCatalogMocks(page);
+  await page.route('**/api/boards/21/activities/**', (route) => {
+    const offset = new URL(route.request().url()).searchParams.get('offset');
+    return offset === '0'
+      ? route.fulfill({ json: { count: 2, limit: 50, offset: 0, results: [activity] } })
+      : route.fulfill({ status: 403, json: {} });
+  });
+  await loginToCatalog(page, '/boards/21/logs?sprint=3&lang=en');
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect(page.getByRole('alert')).toContainText('Activity logs require');
+  await expect(page.getByRole('region', { name: 'Activity timeline' })).toHaveCount(0);
+});
+
 test('mocked view-only access hides Logs and denies the direct route', async ({
   page,
   isMobile,

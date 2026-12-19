@@ -1,8 +1,14 @@
+import { taskPriorityConfig, taskPriorityValues } from '../../shared/lib/task-priority';
 import { tr, type Language } from '../../shared/config/locale';
 
 export type TimelineEntry = {
   id: number;
   actor: string | null;
+  actorId?: number | null;
+  targetId?: number | null | undefined;
+  targetType?: string | null | undefined;
+  names?: ReadonlyMap<number, string>;
+  target?: { href?: string; label: string; title?: string };
   action: string;
   description?: string | undefined;
   field?: string | undefined;
@@ -21,10 +27,26 @@ const fieldLabels = {
   story_points: ['Story points', 'امتیاز وظیفه'],
   labels: ['Labels', 'برچسب‌ها'],
   title: ['Title', 'عنوان'],
+  sprint_number: ['Sprint', 'اسپرینت'],
+  current_sprint_number: ['Current sprint', 'اسپرینت فعلی'],
+  sprint_duration_days: ['Sprint duration', 'مدت اسپرینت'],
+  sprint_started_at: ['Sprint start', 'شروع اسپرینت'],
+  is_archived: ['Archive status', 'وضعیت بایگانی'],
+  is_public: ['Visibility', 'دسترسی'],
+  icon_id: ['Icon', 'نماد'],
+  cover_image_id: ['Cover image', 'تصویر جلد'],
+  content: ['Content', 'محتوا'],
+  category: ['Category', 'دسته‌بندی'],
+  name: ['Name', 'نام'],
+  role: ['Role', 'نقش'],
+  position: ['Position', 'جایگاه'],
 } as const;
 
 const fieldAliases = new Map([
   ['status', 'board_list'],
+  ['story_point', 'story_points'],
+  ['assignee_ids', 'assignee'],
+  ['assignee_id', 'assignee'],
   ['assignees', 'assignee'],
 ]);
 
@@ -59,6 +81,34 @@ const phrases = {
   deleted: ['deleted an item', 'موردی را حذف کرد'],
   moved: ['moved an item', 'موردی را جابه‌جا کرد'],
   updated: ['updated an item', 'موردی را به‌روزرسانی کرد'],
+  'board.created': ['created the board', 'برد را ایجاد کرد'],
+  'board.updated': ['updated the board', 'برد را به‌روزرسانی کرد'],
+  'board.member_role_changed': ['changed a member’s role', 'نقش یک عضو را تغییر داد'],
+  'board.member_removed': ['removed a member', 'یک عضو را حذف کرد'],
+  'board.member_joined': ['joined the board', 'به برد پیوست'],
+  'board.member_left': ['left the board', 'برد را ترک کرد'],
+  'board.label.created': ['created a label', 'برچسبی ایجاد کرد'],
+  'board.label.updated': ['updated a label', 'برچسبی را ویرایش کرد'],
+  'board.label.deleted': ['deleted a label', 'برچسبی را حذف کرد'],
+  'list.created': ['created a list', 'فهرستی ایجاد کرد'],
+  'list.updated.name': ['renamed a list', 'نام فهرستی را تغییر داد'],
+  'list.deleted': ['deleted a list', 'فهرستی را حذف کرد'],
+  'card.comment.created': ['added a comment', 'نظری ثبت کرد'],
+  'card.comment.updated': ['edited a comment', 'نظری را ویرایش کرد'],
+  'card.comment.deleted': ['deleted a comment', 'نظری را حذف کرد'],
+  'card.attachment.uploaded': ['added an attachment', 'پیوستی اضافه کرد'],
+  'card.attachment.deleted': ['deleted an attachment', 'پیوستی را حذف کرد'],
+  'card.checklist.created': ['created a checklist', 'چک‌لیستی ایجاد کرد'],
+  'card.checklist.updated': ['renamed a checklist', 'نام چک‌لیستی را تغییر داد'],
+  'card.checklist.deleted': ['deleted a checklist', 'چک‌لیستی را حذف کرد'],
+  'card.checklist.item.created': ['added a checklist item', 'موردی به چک‌لیست افزود'],
+  'card.checklist.item.deleted': ['deleted a checklist item', 'موردی از چک‌لیست حذف کرد'],
+  'card.checklist.item.completed': ['completed a checklist item', 'موردی از چک‌لیست را تکمیل کرد'],
+  'card.checklist.item.reopened': ['reopened a checklist item', 'موردی از چک‌لیست را بازگشایی کرد'],
+  'card.checklist.item.updated.content': [
+    'edited a checklist item',
+    'موردی از چک‌لیست را ویرایش کرد',
+  ],
   unknown: ['performed an activity', 'فعالیتی انجام داد'],
 } as const;
 
@@ -104,20 +154,9 @@ function actionPhrase(action: string, field: string, change: Change): Phrase {
     }
     return 'card.updated';
   }
-  switch (action) {
-    case 'card_created': // Legacy spelling used by the workspace preview.
-    case 'card.created':
-      return 'card.created';
-    case 'card.deleted':
-    case 'card.moved':
-    case 'created':
-    case 'deleted':
-    case 'moved':
-    case 'updated':
-      return action;
-    default:
-      return 'unknown';
-  }
+  if (action.startsWith('board.updated.')) return 'board.updated';
+  if (action === 'card_created') return 'card.created';
+  return Object.hasOwn(phrases, action) ? (action as Phrase) : 'unknown';
 }
 
 function activityDate(value: string, locale: Language) {
@@ -158,9 +197,12 @@ const unavailableValue = Symbol('unreadable structure');
 
 function scalarValue(value: unknown, field: string, locale: Language): string | undefined {
   if (value == null) return undefined;
-  const state =
-    typeof value === 'boolean' || field === 'is_completed' ? completionValue(value) : undefined;
-  if (state !== undefined)
+  const state = completionValue(value);
+  if (state !== undefined && field === 'is_public')
+    return state ? tr(locale, 'Public', 'عمومی') : tr(locale, 'Private', 'خصوصی');
+  if (state !== undefined && field === 'is_archived')
+    return state ? tr(locale, 'Archived', 'بایگانی‌شده') : tr(locale, 'Active', 'فعال');
+  if (state !== undefined && (field === 'is_completed' || typeof value === 'boolean'))
     return state ? tr(locale, 'Completed', 'تکمیل‌شده') : tr(locale, 'Incomplete', 'تکمیل‌نشده');
   if (typeof value === 'string') {
     const content = value.trim();
@@ -169,6 +211,10 @@ function scalarValue(value: unknown, field: string, locale: Language): string | 
       /^(?:null|none)$/i.test(content)
     )
       return undefined;
+    if (field === 'priority' && locale === 'fa') {
+      const priority = taskPriorityValues.find((key) => key === content.toLowerCase());
+      if (priority) return taskPriorityConfig[priority].fa;
+    }
     if (field === 'due_date') return activityDate(content, locale) ?? (content || undefined);
     return content || undefined;
   }
@@ -245,6 +291,7 @@ function activityDetail(
   )
     return undefined;
 
+  if (change.oldValue === null && change.newValue === null) return undefined;
   if (field === 'description') {
     return hasTitle || phrase !== 'card.updated.description'
       ? { kind: 'note', text: tr(locale, 'Description updated', 'توضیحات به‌روزرسانی شد') }
@@ -303,9 +350,21 @@ function repeatsValues(description: string, { oldValue, newValue }: Change) {
   );
 }
 
+function assigneeNames(value: unknown, names: TimelineEntry['names'], locale: Language) {
+  if (value === undefined) return undefined;
+  const decoded = typeof value === 'string' ? decodeStructuredValue(value.trim()) : value;
+  return (Array.isArray(decoded) ? decoded : [decoded]).map((item: unknown) => {
+    if (typeof item === 'string' && /^(null|none)$/i.test(item.trim())) return null;
+    if (typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item.trim())))
+      return names?.get(Number(item)) || tr(locale, 'Unknown member', 'عضو ناشناس');
+    if (item === 'Unknown member') return tr(locale, 'Unknown member', 'عضو ناشناس');
+    return item;
+  });
+}
+
 export function presentActivity(entry: TimelineEntry, locale: Language): PresentedActivity {
   const code = entry.action.trim().toLowerCase();
-  const actionField = code.startsWith('card.updated.') ? code.slice('card.updated.'.length) : '';
+  const actionField = /^(?:card|board)\.updated\.(.+)$/.exec(code)?.[1] ?? '';
   const field = fieldKey(
     entry.field?.trim() || actionField || (code === 'card.moved' ? 'board_list' : ''),
   );
@@ -315,10 +374,14 @@ export function presentActivity(entry: TimelineEntry, locale: Language): Present
     oldValue: entry.oldValue === undefined ? task?.oldValue : entry.oldValue,
     newValue: entry.newValue === undefined ? task?.newValue : entry.newValue,
   };
+  if (field === 'assignee' && (change.oldValue != null || change.newValue != null)) {
+    change.oldValue = assigneeNames(change.oldValue, entry.names, locale);
+    change.newValue = assigneeNames(change.newValue, entry.names, locale);
+  }
   const phrase = actionPhrase(code, field, change);
   const [english, persian] = phrases[phrase];
   const detail =
-    !task && repeatsValues(description, change)
+    !task && !entry.targetType && field !== 'assignee' && repeatsValues(description, change)
       ? undefined
       : activityDetail(change, phrase, field, locale, Boolean(task));
   const descriptionKey = comparableText(description);
@@ -337,7 +400,11 @@ export function presentActivity(entry: TimelineEntry, locale: Language): Present
     ? titleInChange
       ? undefined
       : { kind: 'title', text: task.title }
-    : description && !repeated
+    : description &&
+        !repeated &&
+        field !== 'assignee' &&
+        !(entry.targetType && entry.targetType !== 'member' && phrase !== 'unknown') &&
+        !(entry.targetType === 'member' && entry.target)
       ? { kind: 'description', text: description }
       : undefined;
 

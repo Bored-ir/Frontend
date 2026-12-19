@@ -1,4 +1,5 @@
-import { Fragment, useMemo } from 'react';
+import { AppLink } from '../../shared/ui/navigation/AppLink';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { tr, type Language } from '../../shared/config/locale';
 import { glassPanelClass } from '../../shared/ui/glass';
 import { Avatar } from '../../shared/ui/primitives/Avatar';
@@ -11,11 +12,20 @@ import {
   type TimelineEntry,
 } from './activity-presentation';
 
-type TimelineRow = PresentedActivity & { id: number; createdAt: string; time: string };
+type TimelineRow = PresentedActivity & {
+  id: number;
+  createdAt: string;
+  time: string;
+  target: TimelineEntry['target'];
+};
 
 type Props = {
   locale: Language;
   boardName: string;
+  boardHref: string | undefined;
+  filters: ReactNode;
+  filtered: boolean;
+  invalid: boolean;
   entries: TimelineEntry[];
   loading: boolean;
   loadingMore: boolean;
@@ -29,6 +39,10 @@ type Props = {
 export function ActivityLogsPage({
   locale,
   boardName,
+  boardHref,
+  filters,
+  filtered,
+  invalid,
   entries,
   loading,
   loadingMore,
@@ -52,6 +66,7 @@ export function ActivityLogsPage({
       const row = {
         ...presentActivity(entry, locale),
         id: entry.id,
+        target: entry.target,
         createdAt: entry.createdAt,
         time: formatTime.format(date),
       };
@@ -70,13 +85,25 @@ export function ActivityLogsPage({
             {tr(locale, 'Activity Logs', 'گزارش فعالیت‌ها')}
           </h1>
           <p className="mt-1 text-sm wrap-anywhere text-text-muted">
-            <bdi>{boardName}</bdi>
+            {boardHref ? (
+              <AppLink
+                href={boardHref}
+                className="text-primary-foreground underline underline-offset-2"
+              >
+                <bdi>{boardName}</bdi>
+              </AppLink>
+            ) : (
+              <bdi>{boardName}</bdi>
+            )}
           </p>
         </div>
         <Badge className="border border-glass-border bg-glass-strong">
-          {tr(locale, 'All board activity', 'همهٔ فعالیت‌های برد')}
+          {filtered
+            ? tr(locale, 'Filtered activity', 'فعالیت‌های فیلترشده')
+            : tr(locale, 'All board activity', 'همهٔ فعالیت‌های برد')}
         </Badge>
       </header>
+      {filters}
       <section
         className={`${glassPanelClass} rounded-glass px-4 sm:px-6`}
         aria-label={tr(locale, 'Activity timeline', 'گاه‌شمار فعالیت‌ها')}
@@ -86,13 +113,15 @@ export function ActivityLogsPage({
             {tr(locale, 'Loading activity…', 'در حال بارگذاری فعالیت‌ها…')}
           </p>
         )}
-        {!loading && !error && !entries.length && (
+        {!invalid && !loading && !error && !entries.length && (
           <p className="py-6 text-sm text-text-muted" role="status">
-            {tr(
-              locale,
-              'No activity has been recorded on this board yet.',
-              'هنوز فعالیتی برای این برد ثبت نشده است.',
-            )}
+            {filtered
+              ? tr(locale, 'No matching activity.', 'فعالیت مطابقی پیدا نشد.')
+              : tr(
+                  locale,
+                  'No activity has been recorded on this board yet.',
+                  'هنوز فعالیتی برای این برد ثبت نشده است.',
+                )}
           </p>
         )}
         {Array.from(groups, ([day, records]) => (
@@ -192,6 +221,23 @@ function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }
               <bdi>{subject.text}</bdi>
             </p>
           )}
+          {entry.target &&
+            (entry.target.href ? (
+              <AppLink
+                className="inline-block rounded py-1 text-primary-foreground underline underline-offset-2 focus-visible:shadow-focus"
+                href={entry.target.href}
+              >
+                <bdi>{entry.target.label}</bdi>
+                {!subject && entry.target.title && entry.target.label !== entry.target.title && (
+                  <>
+                    {' '}
+                    · <bdi>{entry.target.title}</bdi>
+                  </>
+                )}
+              </AppLink>
+            ) : (
+              <p className="text-xs text-text-muted">{entry.target.label}</p>
+            ))}
           {detail && <ActivityDetail detail={detail} locale={locale} />}
         </div>
       </div>

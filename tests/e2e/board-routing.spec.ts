@@ -113,6 +113,8 @@ test('mocked workspace board card opens its Sprint Board and lists directly', as
   await tile.click({ position: { x: 4, y: 4 } });
   await expect(page).toHaveURL('/boards/21?sprint=3');
   await expect(page.getByRole('heading', { name: /^Software Engineering/ })).toBeVisible();
+  if (test.info().project.use.isMobile)
+    await page.getByRole('button', { name: 'Sprint details' }).click();
   await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Back to workspace', exact: true }).click();

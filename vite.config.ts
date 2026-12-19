@@ -77,6 +77,11 @@ export default defineConfig({
             { name: 'validation', test: /node_modules\/zod\// },
             { name: 'query', test: /node_modules\/@tanstack\// },
             { name: 'drag', test: /node_modules\/(@dnd-kit|@preact)\// },
+            // Share one lazy chunk for the board archive and access dialogs.
+            {
+              name: 'board-settings',
+              test: /\/boards\/components\/settings\/Board(Archive|Visibility|Collaborators)Modal\.tsx$/,
+            },
             // Combine frequently shared primitives without pulling every overlay into login.
             { name: 'common', test: /\/src\/shared\//, minShareCount: 8 },
           ],
