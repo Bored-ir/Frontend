@@ -167,7 +167,7 @@ test('closes the editor after a successful patch and refreshes the displayed pro
   expect(await screen.findByRole('heading', { name: 'Current user' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Full Name' }), {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Full Name' }), {
     target: { value: 'Updated user' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { Language } from '../../../../shared/config/locale';
@@ -189,34 +189,30 @@ function TaskCard({
 }
 
 /** Reference-style sprint board with live card motion; footprint stays fixed. */
-export function AnimatedSprintBoard({
-  className,
-  language = 'en',
-}: {
-  className?: string;
-  language?: Language;
-}) {
+export function AnimatedSprintBoard({ language }: { language: Language }) {
   const copy = authCopy(language);
-  const reduceMotion = useReducedMotion();
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
-  const [pulseId, setPulseId] = useState<string | null>(INITIAL_TASKS[1]?.id ?? null);
-
+  const reduceMotion = usePrefersReducedMotion();
+  const [frame, setFrame] = useState<{
+    tasks: DemoTask[];
+    previous: DemoTask[];
+    pulseId: string | undefined;
+  }>({ tasks: INITIAL_TASKS, previous: [], pulseId: INITIAL_TASKS[1]?.id });
+  const { tasks, previous, pulseId } = frame;
   useEffect(() => {
     if (reduceMotion) return;
-
     const timer = window.setInterval(() => {
-      setTasks((current) => {
-        const moving = current.find((task) => task.column === 'todo') ?? current[0];
-        if (!moving) return current;
-        const nextColumn = NEXT_COLUMN[moving.column];
-        const movedId = moving.id;
-        window.setTimeout(() => setPulseId(movedId), 0);
-        return current.map((task) =>
-          task.id === moving.id ? { ...task, column: nextColumn } : task,
-        );
+      setFrame(({ tasks }) => {
+        const moving = tasks.find((task) => task.column === 'todo') ?? tasks[0];
+        if (!moving) return { tasks, previous: [], pulseId: undefined };
+        return {
+          previous: tasks,
+          pulseId: moving.id,
+          tasks: tasks.map((task) =>
+            task.id === moving.id ? { ...task, column: NEXT_COLUMN[moving.column] } : task,
+          ),
+        };
       });
     }, 3800);
-
     return () => window.clearInterval(timer);
   }, [reduceMotion]);
 
@@ -229,9 +225,10 @@ export function AnimatedSprintBoard({
     return COLUMN_META.map((column) => ({
       ...column,
       ...titles[column.id],
+      previousTask: previous.find((task) => task.column === column.id),
       task: tasks.find((task) => task.column === column.id) ?? null,
     }));
-  }, [copy.columnDoing, copy.columnDoingShort, copy.columnDone, copy.columnTodo, tasks]);
+  }, [copy.columnDoing, copy.columnDoingShort, copy.columnDone, copy.columnTodo, previous, tasks]);
 
   return (
     <section
@@ -240,7 +237,6 @@ export function AnimatedSprintBoard({
         'login-sprint-board login-float-delayed w-full rounded-[1.25rem] border border-glass-border',
         'bg-glass shadow-md backdrop-blur-sm',
         'p-3 min-[400px]:p-4 sm:p-5',
-        className,
       )}
     >
       <header className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
@@ -279,26 +275,40 @@ export function AnimatedSprintBoard({
             {/* Fixed column body: live card slot + ghost rows keep height stable */}
             <div className="flex h-[11rem] flex-col gap-2 min-[400px]:h-[11.5rem] sm:h-[12.25rem]">
               <div className="relative h-[7.25rem] shrink-0 min-[400px]:h-[7.5rem] sm:h-[8rem]">
-                <AnimatePresence initial={false} mode="sync">
-                  {column.task ? (
-                    <motion.div
-                      key={column.task.id}
-                      className="absolute inset-0"
-                      layout={false}
-                      initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      {...(reduceMotion ? {} : { exit: { opacity: 0, y: -10, scale: 0.97 } })}
-                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                {!reduceMotion &&
+                  column.previousTask &&
+                  column.previousTask.id !== column.task?.id && (
+                    <div
+                      key={column.previousTask.id}
+                      aria-hidden
+                      className="absolute inset-0 pointer-events-none login-card-leave"
                     >
                       <TaskCard
-                        task={column.task}
-                        active={!reduceMotion && pulseId === column.task.id}
-                        tagLabel={copy[column.task.tagKey]}
+                        task={column.previousTask}
+                        tagLabel={copy[column.previousTask.tagKey]}
                         shippedLabel={copy.metaShipped}
                       />
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
+                    </div>
+                  )}
+                {column.task && (
+                  <div
+                    key={column.task.id}
+                    className={cn(
+                      'absolute inset-0',
+                      !reduceMotion &&
+                        previous.length > 0 &&
+                        column.task.id !== column.previousTask?.id &&
+                        'login-card-enter',
+                    )}
+                  >
+                    <TaskCard
+                      task={column.task}
+                      active={!reduceMotion && pulseId === column.task.id}
+                      tagLabel={copy[column.task.tagKey]}
+                      shippedLabel={copy.metaShipped}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col gap-1.5">

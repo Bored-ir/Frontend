@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { LoadingStatus } from '../../../shared/ui/feedback/LoadingStatus';
+import { lazy, Suspense, useState } from 'react';
 
 import { ApiHttpError } from '../../../shared/api/http';
 import { useSession } from '../../../shared/api/session';
@@ -9,14 +10,19 @@ import { mapProfile, useProfile, useUpdateProfile } from '../profile';
 import type { ProfileEditValues, UserProfile } from '../types/profile';
 
 import { AccountSecurityCard } from './AccountSecurityCard';
-import { ChangePasswordModal } from './ChangePasswordModal';
-import { EditProfileModal } from './EditProfileModal';
 import { ProfileDetailsCard } from './ProfileDetailsCard';
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 import { ProfilePageLayout } from './ProfilePageLayout';
 import { ProfileLanguageProvider } from './ProfileLanguageProvider';
-import { useProfileText } from './profile-language';
+import { useProfileLanguage, useProfileText } from './profile-language';
 import type { ProfileLanguage } from './profile-language-context';
+
+const EditProfileModal = lazy(() =>
+  import('./EditProfileModal').then((m) => ({ default: m.EditProfileModal })),
+);
+const ChangePasswordModal = lazy(() =>
+  import('./ChangePasswordModal').then((m) => ({ default: m.ChangePasswordModal })),
+);
 
 const emptyProfile: UserProfile = {
   fullName: 'Account',
@@ -60,11 +66,13 @@ export function ProfilePage({
         onEditProfileOpen={() => setEditProfileOpen(true)}
       />
       {editProfileOpen && profileQuery.data ? (
-        <EditProfileModal
-          profile={profile}
-          onClose={() => setEditProfileOpen(false)}
-          onSave={handleProfileSave}
-        />
+        <Suspense fallback={<LoadingStatus language={language} />}>
+          <EditProfileModal
+            profile={profile}
+            onClose={() => setEditProfileOpen(false)}
+            onSave={handleProfileSave}
+          />
+        </Suspense>
       ) : null}
     </>
   );
@@ -100,6 +108,7 @@ function ProfileContent({
   onEditProfileOpen: () => void;
 }) {
   const t = useProfileText();
+  const language = useProfileLanguage();
 
   if (sessionStatus !== 'authenticated') {
     return (
@@ -176,7 +185,11 @@ function ProfileContent({
         </h2>
         <AccountSecurityCard onChangePassword={onChangePasswordOpen} />
       </section>
-      {changePasswordOpen ? <ChangePasswordModal onClose={onChangePasswordClose} /> : null}
+      {changePasswordOpen ? (
+        <Suspense fallback={<LoadingStatus language={language} />}>
+          <ChangePasswordModal onClose={onChangePasswordClose} />
+        </Suspense>
+      ) : null}
     </>
   );
 }
