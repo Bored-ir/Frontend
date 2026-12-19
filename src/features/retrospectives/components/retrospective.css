@@ -108,15 +108,16 @@
   max-inline-size: 100%;
 }
 
-.retro-sprint-select__trigger > svg {
+.retro-sprint-select__trigger > .material-symbol {
   position: absolute;
   inset-inline-end: 0.65rem;
   color: #7c5ce6;
 }
 
-.retro-field-icon {
-  inline-size: 1rem;
-  block-size: 1rem;
+.material-symbol.retro-field-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  font-size: 1.25rem;
   flex: 0 0 auto;
   color: #7c5ce6;
 }
@@ -171,6 +172,17 @@
   inset-inline-start: 0.65rem;
   inset-block-start: 50%;
   transform: translateY(-50%);
+}
+
+.material-symbol.retro-sprint-date__icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  font-size: 1rem;
+}
+
+[dir='rtl'] .retro-sprint-date__icon {
+  inset-inline-start: auto;
+  inset-inline-end: 0.65rem;
 }
 
 .retro-sprint-date bdi {
@@ -359,10 +371,11 @@
   outline-offset: 2px;
 }
 
-.retro-thought-card__pin svg,
-.retro-thought-card__delete svg {
+.retro-thought-card__pin .material-symbol,
+.retro-thought-card__delete .material-symbol {
   inline-size: 100%;
   block-size: 100%;
+  font-size: 1.25rem;
 }
 
 .retro-thought-card__avatar {
@@ -386,19 +399,12 @@
   padding: 0;
 }
 
-.retro-review-action svg {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-}
-
 .retro-review-action__icon {
   color: #fff;
-  stroke: #fff;
 }
 
 [data-theme='dark'] .retro-review-action__icon {
   color: #000;
-  stroke: #000;
 }
 
 [data-theme='dark'] .retro-review-action:first-child {
@@ -432,9 +438,10 @@
   color: var(--kb-primary);
 }
 
-.retro-visibility-action svg {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
+.retro-visibility-action .material-symbol {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  font-size: 1.25rem;
 }
 
 .retro-review-actions .retro-review-action + .retro-review-action {
@@ -691,7 +698,7 @@
   text-overflow: ellipsis;
 }
 
-.retro-api .retro-category-tab svg {
+.retro-api .retro-category-tab .material-symbol {
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
@@ -739,9 +746,10 @@
     cursor: grab;
   }
 
-  .retro-entry-drag-handle svg {
+  .retro-entry-drag-handle .material-symbol {
     inline-size: 1rem;
     block-size: 1rem;
+    font-size: 1rem;
   }
 }
 

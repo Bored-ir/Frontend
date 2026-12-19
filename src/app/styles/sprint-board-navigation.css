@@ -28,6 +28,10 @@
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
+.sprint-sidebar[data-collapsed='true'] .sidebar-link__icon .material-symbol {
+  font-size: 1.25rem;
+  line-height: 1;
+}
 .sprint-sidebar[data-collapsed='true'] .sidebar-link[aria-current]::after {
   display: none;
 }

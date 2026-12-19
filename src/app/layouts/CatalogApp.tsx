@@ -106,6 +106,13 @@ function AuthenticatedShell() {
     setBoardWorkspace(workspace);
     setBoardOpen(true);
   }
+  function toggleLanguage() {
+    const next = language === 'en' ? 'fa' : 'en';
+    setLanguage(next);
+    document.documentElement.lang = next;
+    document.documentElement.dir = next === 'fa' ? 'rtl' : 'ltr';
+    window.localStorage.setItem('tak-ray-language', next);
+  }
   const activeId =
     pathname === '/profile' || memberProfileMatch
       ? ''
@@ -203,7 +210,7 @@ function AuthenticatedShell() {
               theme={theme}
               language={language}
               onThemeToggle={toggleTheme}
-              onLanguageToggle={() => setLanguage((value) => (value === 'en' ? 'fa' : 'en'))}
+              onLanguageToggle={toggleLanguage}
               user={identity}
               onLogout={() => {
                 void signOut();

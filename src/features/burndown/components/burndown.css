@@ -250,8 +250,9 @@
 .burndown-static-access-icon,
 .burndown-filter-icon,
 .burndown-date-icon {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  font-size: 1.25rem;
   flex: 0 0 auto;
   color: #7c5ce6;
 }
@@ -291,8 +292,21 @@
   transform: translateY(-50%);
 }
 
-.burndown-date-field > span {
+.burndown-date-icon {
+  inset-inline-end: auto;
+}
+
+[dir='rtl'] .burndown-static-access-icon,
+[dir='rtl'] .burndown-filter-icon {
+  inset-inline-start: auto;
+  inset-inline-end: 0.65rem;
+}
+
+.burndown-date-field > .sprint-calendar-chip-label,
+.burndown-date-field > span:not(.material-symbol) {
+  display: block;
   inline-size: 100%;
+  min-inline-size: 0;
   overflow: hidden;
   color: inherit;
   font: inherit;

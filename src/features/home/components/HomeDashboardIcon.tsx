@@ -1,24 +1,11 @@
 import type { SVGProps } from 'react';
 import { homeIconCodes, homeIconRegistry, type HomeIconCode } from '../lib/dashboard-icon-registry';
+import { MaterialSymbol } from '../../../shared/ui/primitives/MaterialSymbol';
 
 export { type HomeIconCode } from '../lib/dashboard-icon-registry';
 
 export function BoardsGridIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      aria-hidden="true"
-      {...props}
-    >
-      <rect x="1.5" y="1.5" width="5" height="5" />
-      <rect x="9.5" y="1.5" width="5" height="3.5" />
-      <rect x="1.5" y="9.5" width="5" height="3.5" />
-      <rect x="9.5" y="8" width="5" height="5" />
-    </svg>
-  );
+  return <MaterialSymbol name="dashboard" className={props.className} />;
 }
 
 export function HomeGlyph({
@@ -27,21 +14,32 @@ export function HomeGlyph({
   ...props
 }: { code: string; filled?: boolean } & SVGProps<SVGSVGElement>) {
   const iconCode = homeIconCodes.includes(code as HomeIconCode) ? (code as HomeIconCode) : 'folder';
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      <path d={homeIconRegistry[iconCode].path} />
-    </svg>
-  );
+  const symbol = homeSymbols[iconCode];
+  return <MaterialSymbol name={symbol} filled={filled} className={props.className} />;
 }
+
+const homeSymbols: Record<HomeIconCode, string> = {
+  'graduation-cap': 'school',
+  terminal: 'terminal',
+  flask: 'science',
+  sparkles: 'auto_awesome',
+  board: 'view_kanban',
+  mobile: 'smartphone',
+  globe: 'language',
+  eye: 'visibility',
+  calendar: 'calendar_month',
+  folder: 'folder',
+  star: 'star',
+  chart: 'insert_chart',
+  code: 'code',
+  palette: 'palette',
+  lightbulb: 'lightbulb',
+  rocket: 'rocket_launch',
+  briefcase: 'business_center',
+  music: 'music_note',
+  camera: 'photo_camera',
+  heart: 'favorite',
+};
 
 export function HomeIcon({
   code,
