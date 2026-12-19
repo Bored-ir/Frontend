@@ -1192,3 +1192,44 @@
   --text-xs: calc(0.75rem * var(--activity-scale));
   --spacing: calc(0.25rem * var(--activity-scale));
 }
+
+.activity-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--kb-glass-border);
+  color: var(--kb-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.activity-pages button {
+  width: auto;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+}
+.activity-pages [aria-current] {
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .activity-pages,
+  .activity-pages button {
+    scroll-margin-block-end: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .activity-pages {
+    gap: 0;
+    margin-inline: -1rem;
+  }
+  .activity-pages button {
+    min-width: 2rem;
+    height: 2rem;
+    padding-inline: 0.125rem;
+  }
+}

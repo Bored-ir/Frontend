@@ -1,23 +1,20 @@
 import { AppLink } from '../../shared/ui/navigation/AppLink';
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { tr, type Language } from '../../shared/config/locale';
 import { glassPanelClass } from '../../shared/ui/glass';
 import { Avatar } from '../../shared/ui/primitives/Avatar';
 import { Badge } from '../../shared/ui/primitives/Badge';
 import { Button } from '../../shared/ui/primitives/Button';
-import { ArrowRightIcon } from '../../shared/ui/primitives/icons';
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from '../../shared/ui/primitives/icons';
 import {
   presentActivity,
   type PresentedActivity,
   type TimelineEntry,
 } from './activity-presentation';
-
-type TimelineRow = PresentedActivity & {
-  id: number;
-  createdAt: string;
-  time: string;
-  target: TimelineEntry['target'];
-};
 
 type Props = {
   locale: Language;
@@ -28,11 +25,11 @@ type Props = {
   invalid: boolean;
   entries: TimelineEntry[];
   loading: boolean;
-  loadingMore: boolean;
+  page: number;
   busy: boolean;
   error: boolean;
-  hasMore: boolean;
-  onLoadMore: () => void;
+  last: number;
+  onPageChange: (page: number) => void;
   onRetry: () => void;
 };
 
@@ -45,37 +42,30 @@ export function ActivityLogsPage({
   invalid,
   entries,
   loading,
-  loadingMore,
+  page,
   busy,
   error,
-  hasMore,
-  onLoadMore,
+  last,
+  onPageChange,
   onRetry,
 }: Props) {
-  const intlLocale = locale === 'fa' ? 'fa-IR' : 'en-US';
-  const groups = useMemo(() => {
-    const formatDay = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'long' });
-    const formatTime = new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' });
-    const groups = new Map<string, TimelineRow[]>();
-    const sorted = [...entries].sort(
-      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id,
-    );
-    for (const entry of sorted) {
-      const date = new Date(entry.createdAt);
-      const day = formatDay.format(date);
-      const row = {
-        ...presentActivity(entry, locale),
-        id: entry.id,
-        target: entry.target,
-        createdAt: entry.createdAt,
-        time: formatTime.format(date),
-      };
-      const group = groups.get(day);
-      if (group) group.push(row);
-      else groups.set(day, [row]);
+  const timeline = useRef<HTMLElement>(null);
+  function changePage(next: number) {
+    if (next > page) {
+      timeline.current?.focus();
+      timeline.current?.scrollIntoView();
     }
-    return groups;
-  }, [entries, intlLocale, locale]);
+    onPageChange(next);
+  }
+  const formatDay = new Intl.DateTimeFormat(locale, { dateStyle: 'long' });
+  const formatTime = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+  const groups = new Map<string, TimelineEntry[]>();
+  for (const entry of entries) {
+    const day = formatDay.format(new Date(entry.createdAt));
+    const group = groups.get(day);
+    if (group) group.push(entry);
+    else groups.set(day, [entry]);
+  }
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
@@ -105,6 +95,8 @@ export function ActivityLogsPage({
       </header>
       {filters}
       <section
+        ref={timeline}
+        tabIndex={-1}
         className={`${glassPanelClass} activity-timeline rounded-glass px-4 sm:px-6`}
         aria-label={tr(locale, 'Activity timeline', 'گاه‌شمار فعالیت‌ها')}
       >
@@ -137,7 +129,12 @@ export function ActivityLogsPage({
               className="relative before:absolute before:inset-y-5 before:start-1 before:w-px before:bg-primary/25"
             >
               {records.map((entry) => (
-                <ActivityRow key={entry.id} locale={locale} entry={entry} />
+                <ActivityRow
+                  key={entry.id}
+                  locale={locale}
+                  entry={entry}
+                  time={formatTime.format(new Date(entry.createdAt))}
+                />
               ))}
             </ol>
           </div>
@@ -152,37 +149,91 @@ export function ActivityLogsPage({
             </Button>
           </div>
         )}
-        {hasMore && !error && (
-          <div className="flex justify-center border-t border-border/40 py-4">
-            <Button
-              size="sm"
-              variant="outline"
-              surface="glass"
-              loading={loadingMore}
-              disabled={busy}
-              onClick={onLoadMore}
-            >
-              {tr(locale, 'Load more', 'نمایش موارد بیشتر')}
-            </Button>
-          </div>
+        {last > 1 && !invalid && !error && !loading && (
+          <ActivityPagination
+            locale={locale}
+            page={page}
+            last={last}
+            busy={busy}
+            onChange={changePage}
+          />
         )}
       </section>
-      <p className="sr-only" role="status">
-        {loadingMore
-          ? tr(locale, 'Loading more activity…', 'در حال بارگذاری فعالیت‌های بیشتر…')
-          : entries.length > 0 &&
-            tr(
-              locale,
-              `${entries.length} activities loaded`,
-              `${new Intl.NumberFormat(intlLocale).format(entries.length)} فعالیت بارگذاری شد`,
-            )}
-      </p>
     </div>
   );
 }
 
-function ActivityRow({ locale, entry }: { locale: Language; entry: TimelineRow }) {
-  const { actor, action, subject, detail, createdAt, time, target } = entry;
+function ActivityPagination({
+  locale,
+  page,
+  last,
+  busy,
+  onChange,
+}: {
+  locale: Language;
+  page: number;
+  last: number;
+  busy: boolean;
+  onChange: (page: number) => void;
+}) {
+  const start = Math.max(2, Math.min(page - 1, last - 3));
+  const numbers = [1];
+  for (let i = start; i < last && i < start + 3; i++) numbers.push(i);
+  numbers.push(last);
+  return (
+    <nav aria-label={tr(locale, 'Activity pages', 'صفحه‌های فعالیت')} className="activity-pages">
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled={busy || page === 1}
+        aria-label={tr(locale, 'Previous', 'قبلی')}
+        onClick={() => onChange(page - 1)}
+      >
+        <ChevronLeftIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
+      </Button>
+      {numbers.map((number, index) => {
+        const current = number === page;
+        const label = number.toLocaleString(locale);
+        return (
+          <Fragment key={number}>
+            {number - (numbers[index - 1] ?? 0) > 1 && <span aria-hidden="true">…</span>}
+            <Button
+              size="icon"
+              variant={current ? 'primary' : 'ghost'}
+              aria-current={current ? 'page' : undefined}
+              aria-label={tr(locale, `Page ${label}`, `صفحهٔ ${label}`)}
+              disabled={busy}
+              onClick={() => onChange(number)}
+            >
+              {label}
+            </Button>
+          </Fragment>
+        );
+      })}
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled={busy || page === last}
+        aria-label={tr(locale, 'Next', 'بعدی')}
+        onClick={() => onChange(page + 1)}
+      >
+        <ChevronRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
+      </Button>
+    </nav>
+  );
+}
+
+function ActivityRow({
+  locale,
+  entry,
+  time,
+}: {
+  locale: Language;
+  entry: TimelineEntry;
+  time: string;
+}) {
+  const { actor, action, subject, detail } = presentActivity(entry, locale);
+  const { createdAt, target } = entry;
   return (
     <li className="group relative ps-4 before:absolute before:start-0 before:top-5 before:size-2 before:rounded-full before:bg-primary/65 sm:ps-6">
       <div className="flex items-start gap-2.5 border-b border-border/35 py-2.5 text-sm group-last:border-b-0 sm:gap-3">

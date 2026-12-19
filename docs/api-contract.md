@@ -414,9 +414,12 @@ Both calendar pickers produce date-only values for the same inclusive local date
 The [board activity view](https://github.com/Bored-ir/Backend/blob/develop/boards/views/activity_views.py)
 accepts only `limit` and `offset`. It lacks actor, action and inclusive date bounds
 (proposed parameters `actor_id`, `action`, `date_from`, `date_to`). The client sends none of
-those parameters. Ordinary browsing requests one page at a time. Activating a filter loads
+those parameters. Ordinary browsing requests only the batches needed for navigation. Activating a filter loads
 the remaining pages, deduplicates by event ID, then applies actor name, action group and
-inclusive browser-local calendar dates before displaying groups of 50 matches. Failures
+inclusive browser-local calendar dates before displaying 10 entries per page.
+The unfiltered timeline uses the API count and shows 10 entries per page. It caches batches of
+50 by board and session. Jumping from page 1 to 13 requests offset 100 directly, skipping 50.
+Changing a filter resets the visible page. Returning from a target restores the saved page. Failures
 block filtered results until retry. This costs a full read on large boards. Offset pagination
 has no snapshot token, so concurrent writes can change results during the scan.
 Filters and scroll position use the session and board scoped in-memory query cache.

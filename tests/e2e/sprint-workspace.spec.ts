@@ -316,7 +316,7 @@ test('mocked activity timeline requests only permission-gated board pages and re
   });
   const rows = Array.from({ length: 50 }, (_, index) => ({
     ...activity,
-    id: index + 1,
+    id: 50 - index,
     action: 'card.updated.priority',
     description:
       index === 0
@@ -387,17 +387,36 @@ test('mocked activity timeline requests only permission-gated board pages and re
     await expect(updatedRow).not.toContainText('updated a task');
     await expect(updatedRow.locator('time')).toHaveCSS('font-size', '13.8px');
     await expect(timeline).not.toContainText('card.updated.priority');
-    await expect(timeline.getByRole('listitem')).toHaveCount(50);
+    await expect(timeline.getByRole('listitem')).toHaveCount(10);
     await expect(timeline.getByRole('heading', { name: 'November 14, 2026' })).toBeVisible();
-    const more = timeline.getByRole('button', { name: 'Load more' });
-    await more.click();
+    const next = timeline.getByRole('button', { name: 'Next', exact: true });
+    const previous = timeline.getByRole('button', { name: 'Previous' });
+    await expect(previous).toBeDisabled();
+    for (let n = 2; n <= 5; n++) {
+      await next.click();
+      await expect(timeline).toBeFocused();
+      await expect(
+        timeline.getByRole('button', { name: `Page ${n}`, exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(timeline.getByRole('listitem')).toHaveCount(10);
+      await expect(message).toHaveCount(0);
+    }
+    expect(requested).toHaveLength(1);
+    await next.click();
     await expect(timeline.getByRole('alert')).toContainText('Activity could not be loaded');
-    await expect(more).toHaveCount(0);
+    await expect(next).toHaveCount(0);
     await timeline.getByRole('button', { name: 'Retry' }).click();
-    await expect(timeline.getByRole('listitem')).toHaveCount(51);
+    await expect(timeline.getByRole('listitem')).toHaveCount(1);
     await expect(timeline.locator('bdi').filter({ hasText: /^Unknown actor$/ })).toBeVisible();
     await expect(timeline.getByRole('heading', { name: 'November 13, 2026' })).toBeVisible();
-    await expect(more).toHaveCount(0);
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(timeline.getByRole('button', { name: 'Page 5', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(timeline.getByRole('listitem')).toHaveCount(10);
+    await expect(timeline).not.toContainText('Unknown actor');
     expect(requested).toEqual([
       ['50', '0'],
       ['50', '50'],
@@ -463,7 +482,7 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   });
   await loginToCatalog(page, '/boards/21/logs?sprint=8&lang=en');
   const timeline = page.getByRole('region', { name: 'Activity timeline' });
-  await expect(timeline.getByRole('listitem')).toHaveCount(50);
+  await expect(timeline.getByRole('listitem')).toHaveCount(10);
   const actor = page.getByLabel('Actor name');
   await actor.fill('Later');
   await expect(timeline.getByRole('alert')).toBeVisible();
@@ -489,6 +508,12 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   await pickDate('From date', 'Saturday, November 14, 2026');
   await expect(timeline.getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear filters' }).click();
+  const next = timeline.getByRole('button', { name: 'Next', exact: true });
+  await expect(timeline.getByRole('button', { name: 'Page 1', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await timeline.getByRole('button', { name: 'Page 6' }).click();
   await expect(timeline.getByText('Task unavailable')).toBeVisible();
   await page.getByLabel('Event type').click();
   await page.getByRole('option', { name: 'Assignment' }).click();
@@ -501,7 +526,14 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   await page.goBack();
   await expect(actor).toHaveValue('user');
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  const board = timeline.getByRole('link').nth(25);
+  await actor.fill('Test Member');
+  await next.click();
+  await expect(timeline.getByRole('button', { name: 'Page 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(timeline.getByRole('listitem')).toHaveCount(10);
+  const board = timeline.getByRole('link').nth(8);
   await board.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const position = () =>
     page.evaluate(
@@ -514,7 +546,81 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   await board.click();
   await expect(page).toHaveURL('/boards/21?sprint=8&lang=en');
   await page.goBack();
+  await expect(timeline.getByRole('button', { name: 'Page 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(actor).toHaveValue('Test Member');
   await expect.poll(position).toBe(top);
+  await actor.fill('Later');
+  await expect(timeline.getByRole('listitem')).toHaveCount(1);
+  await expect(next).toHaveCount(0);
+});
+
+test('activity number buttons jump to distant batches and keep both ends visible', async ({
+  page,
+  isMobile,
+}) => {
+  await installCatalogMocks(page);
+  if (isMobile) await page.setViewportSize({ width: 320, height: 812 });
+  const offsets: number[] = [];
+  await page.route('**/api/boards/21/activities/**', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+    offsets.push(offset);
+    const count = 123;
+    const results = Array.from({ length: Math.min(50, count - offset) }, (_, index) => ({
+      ...activity,
+      id: count - offset - index,
+      description: `Event ${count - offset - index}`,
+    }));
+    return route.fulfill({ json: { count, limit: 50, offset, results } });
+  });
+  await loginToCatalog(page, '/boards/21/logs?sprint=8&lang=en');
+  const nav = page.getByRole('navigation', { name: 'Activity pages' });
+  const jump = (n: number) => nav.getByRole('button', { name: `Page ${n}`, exact: true });
+  await expect(nav.getByRole('button')).toHaveText(['', '1', '2', '3', '4', '13', '']);
+  await jump(13).click();
+  await expect(page.getByText('Event 1', { exact: true })).toBeVisible();
+  expect(offsets).toEqual([0, 100]);
+  await jump(1).click();
+  await expect(page.getByText('Event 123', { exact: true })).toBeVisible();
+  await jump(4).click();
+  await jump(5).click();
+  await jump(6).click();
+  await expect(nav.getByRole('button')).toHaveText(['', '1', '5', '6', '7', '13', '']);
+  await expect(jump(6)).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByText('…')).toHaveCount(2);
+  expect(offsets).toEqual([0, 100, 50]);
+  await jump(1).click();
+  await jump(2).click();
+  await jump(1).click();
+  await expect(jump(1)).toHaveAttribute('aria-current', 'page');
+  expect(offsets).toEqual([0, 100, 50]);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const main = document.getElementById('sprint-workspace');
+        const el =
+          main && getComputedStyle(main).overflowY !== 'visible' ? main : document.documentElement;
+        return Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop);
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+  expect(
+    await nav.evaluate((el) =>
+      Array.from(el.querySelectorAll('button')).every((button) => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        );
+      }),
+    ),
+  ).toBe(true);
+  expect(
+    await nav.evaluate(
+      (el) => new Set(Array.from(el.querySelectorAll('button'), (b) => b.offsetTop)).size,
+    ),
+  ).toBe(1);
 });
 
 test('activity permission revocation removes earlier private rows', async ({ page }) => {
@@ -522,11 +628,18 @@ test('activity permission revocation removes earlier private rows', async ({ pag
   await page.route('**/api/boards/21/activities/**', (route) => {
     const offset = new URL(route.request().url()).searchParams.get('offset');
     return offset === '0'
-      ? route.fulfill({ json: { count: 2, limit: 50, offset: 0, results: [activity] } })
+      ? route.fulfill({
+          json: {
+            count: 51,
+            limit: 50,
+            offset: 0,
+            results: Array.from({ length: 50 }, (_, id) => ({ ...activity, id: id + 1 })),
+          },
+        })
       : route.fulfill({ status: 403, json: {} });
   });
   await loginToCatalog(page, '/boards/21/logs?sprint=3&lang=en');
-  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('button', { name: 'Page 6' }).click();
   await expect(page.getByRole('alert')).toContainText('Activity logs require');
   await expect(page.getByRole('region', { name: 'Activity timeline' })).toHaveCount(0);
 });
@@ -576,7 +689,7 @@ test('mocked empty activity timeline keeps the board-wide label', async ({ page 
   await loginToCatalog(page, '/boards/21/logs?sprint=3');
   await expect(page.getByText('All board activity')).toBeVisible();
   await expect(page.getByText('No activity has been recorded on this board yet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
 });
 
 test('Activity Logs demo exercises sample pagination, retry, empty and access states locally', async ({
@@ -609,9 +722,16 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   await expect(completion.getByText('Incomplete', { exact: true })).toBeVisible();
   await expect(completion.getByText('Completed', { exact: true })).toBeVisible();
   await expect(completion).not.toContainText('is_completed');
-  await timeline.getByRole('button', { name: 'Load more' }).click();
-  await expect(timeline.getByRole('listitem')).toHaveCount(12);
-  await expect(timeline.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+  await timeline.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(timeline.getByRole('button', { name: 'Page 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  await expect(completion).toHaveCount(0);
+  await expect(timeline.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await timeline.getByRole('button', { name: 'Previous' }).click();
+  await expect(completion).toBeVisible();
 
   async function show(name: string) {
     await page.getByRole('button', { name: 'Demo state', exact: true }).click();
@@ -623,12 +743,17 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   await expect(timeline.getByRole('alert')).toBeVisible();
   await timeline.getByRole('button', { name: 'Retry' }).click();
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
-  await show('Load more error');
-  await timeline.getByRole('button', { name: 'Load more' }).click();
+  await show('Next page error');
+  await timeline.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(timeline.getByRole('alert')).toBeVisible();
   await expect(timeline.getByRole('listitem')).toHaveCount(6);
   await timeline.getByRole('button', { name: 'Retry' }).click();
-  await expect(timeline.getByRole('listitem')).toHaveCount(12);
+  await expect(timeline.getByRole('button', { name: 'Page 2', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(timeline.getByRole('listitem')).toHaveCount(6);
+  await expect(completion).toHaveCount(0);
   await show('Empty timeline');
   await expect(
     timeline.getByText('No activity has been recorded on this board yet.'),
@@ -650,6 +775,12 @@ test('Activity Logs demo exercises sample pagination, retry, empty and access st
   await expect(calendar.getByRole('columnheader').first()).toHaveAccessibleName('شنبه');
   await page.keyboard.press('Escape');
   await expect(from).toBeFocused();
+  const persianTimeline = page.getByRole('region', { name: 'گاه‌شمار فعالیت‌ها' });
+  await persianTimeline.getByRole('button', { name: 'بعدی' }).click();
+  await expect(
+    persianTimeline.getByRole('button', { name: 'صفحهٔ ۲', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
+  await persianTimeline.getByRole('button', { name: 'قبلی' }).click();
   const move = page.getByRole('listitem').filter({ hasText: 'بازبینی طراحی API' });
   await expect(move.getByText('وظیفه‌ای جابه‌جا کرد', { exact: true })).toBeVisible();
   const previous = await move.getByText('In review', { exact: true }).boundingBox();
