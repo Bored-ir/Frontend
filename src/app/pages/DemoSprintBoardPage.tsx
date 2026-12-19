@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { isTheme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
@@ -9,11 +10,16 @@ import { SprintBoardView } from './SprintBoardPage';
 import { useDemoSprintBoard } from '../../features/boards/hooks/useDemoSprintBoard';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import type { BoardLocale } from '../../features/boards/types/board-types';
-import { DemoActivityLogs } from '../../features/activity-logs/DemoActivityLogs';
 import {
   SprintWorkspaceLayout,
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
+
+const DemoActivityLogs = lazy(() =>
+  import('../../features/activity-logs/DemoActivityLogs').then((m) => ({
+    default: m.DemoActivityLogs,
+  })),
+);
 
 const demoAccount = { name: 'Aria Chen', description: 'Staff Engineer · Sample' };
 
@@ -62,7 +68,9 @@ export function DemoSprintBoardPage({
     <>
       {showLogs ? (
         <SprintWorkspaceLayout {...chrome}>
-          <DemoActivityLogs boardName={boardName} locale={locale} />
+          <Suspense fallback={<LoadingStatus language={locale} />}>
+            <DemoActivityLogs boardName={boardName} locale={locale} />
+          </Suspense>
         </SprintWorkspaceLayout>
       ) : (
         <SprintBoardView board={board} mode="demo" filters={filters} chrome={chrome} />

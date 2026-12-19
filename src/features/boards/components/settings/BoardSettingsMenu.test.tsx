@@ -101,7 +101,7 @@ function renderMenu({
 }
 
 describe('BoardSettingsMenu', () => {
-  test('owner sees all settings items including Delete board and can edit collaborator roles', () => {
+  test('owner sees all settings items including Delete board and can edit collaborator roles', async () => {
     renderMenu({ isOwner: true });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
@@ -115,13 +115,13 @@ describe('BoardSettingsMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Delete board' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Collaborators' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Collaborators' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Collaborators' }));
     expect(dialog.getByText('Alice Owner', { selector: 'p' })).toBeVisible();
     expect(dialog.getByText('Owner')).toBeVisible();
     expect(dialog.getByLabelText('Role for Bob Member')).toBeVisible();
   });
 
-  test('non-owner does not see Delete board and cannot edit collaborator roles', () => {
+  test('non-owner does not see Delete board and cannot edit collaborator roles', async () => {
     renderMenu({ isOwner: false, canManageBackground: false });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
@@ -129,22 +129,22 @@ describe('BoardSettingsMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Visibility: Private' })).toBeVisible();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Collaborators' }));
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Collaborators' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Collaborators' }));
     expect(dialog.getByText('Bob Member', { selector: 'p' })).toBeVisible();
     expect(dialog.queryByLabelText('Role for Bob Member')).not.toBeInTheDocument();
   });
 
-  test('archive items lists cards only and has no lists tab', () => {
+  test('archive items lists cards only and has no lists tab', async () => {
     renderMenu({ isOwner: true });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive Items' }));
 
-    const archive = within(screen.getByRole('dialog', { name: 'Archive Items' }));
+    const archive = within(await screen.findByRole('dialog', { name: 'Archive Items' }));
     expect(archive.queryByRole('tab', { name: 'Archived lists' })).not.toBeInTheDocument();
     expect(archive.getByText('No archived cards')).toBeVisible();
   });
 
-  test('ordinary members can view appearance but cannot upload or change backgrounds', () => {
+  test('ordinary members can view appearance but cannot upload or change backgrounds', async () => {
     renderMenu({
       isOwner: false,
       canEditBoard: false,
@@ -155,7 +155,7 @@ describe('BoardSettingsMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Appearance' }));
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Board appearance' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Board appearance' }));
     expect(
       dialog.getByText('Only the board owner or an admin can change the background.'),
     ).toBeVisible();
@@ -163,28 +163,28 @@ describe('BoardSettingsMenu', () => {
     expect(dialog.getByRole('radio', { name: 'Default' })).toBeDisabled();
   });
 
-  test('owner can open visibility and choose public or private', () => {
+  test('owner can open visibility and choose public or private', async () => {
     renderMenu({ isOwner: true });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Visibility: Private' }));
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Board visibility' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Board visibility' }));
     expect(dialog.getByRole('radio', { name: /Private/ })).toBeChecked();
     expect(dialog.getByRole('radio', { name: /Public/ })).toBeEnabled();
   });
 
-  test('members can view visibility as read-only', () => {
+  test('members can view visibility as read-only', async () => {
     renderMenu({ isOwner: false, canEditBoard: false, canManageBackground: false });
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Visibility: Private' }));
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Board visibility' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Board visibility' }));
     expect(dialog.getByText('Only the board owner can change visibility.')).toBeVisible();
     expect(dialog.getByRole('radio', { name: /Private/ })).toBeChecked();
     expect(dialog.getByRole('radio', { name: /Public/ })).toBeDisabled();
   });
 
-  test('admins can upload a custom board background', () => {
+  test('admins can upload a custom board background', async () => {
     renderMenu({
       isOwner: false,
       canEditBoard: true,
@@ -195,7 +195,7 @@ describe('BoardSettingsMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Appearance' }));
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Board appearance' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Board appearance' }));
     expect(dialog.getByRole('button', { name: 'Upload picture' })).toBeVisible();
     expect(dialog.getByRole('radio', { name: 'Default' })).toBeEnabled();
   });

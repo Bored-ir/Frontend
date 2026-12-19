@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CreateTaskModal } from '../../features/tasks/public-api';
+import { CreateTaskModal } from '../../features/tasks/components/CreateTaskModal';
 import { cn } from '../../shared/lib/cn';
 import { glassPanelClass, type UiSurface } from '../../shared/ui/glass';
 import { BurndownChart, type BurndownData } from '../../shared/ui/charts/BurndownChart';

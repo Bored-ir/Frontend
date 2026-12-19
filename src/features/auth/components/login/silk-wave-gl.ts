@@ -20,9 +20,7 @@ export const defaultSilkWaveParams: SilkWaveParams = {
 };
 
 export type SilkWaveController = {
-  setParams: (params: Partial<SilkWaveParams>) => void;
-  setImage: (image: HTMLImageElement) => void;
-  resize: () => void;
+  resize: (width: number, height: number) => void;
   destroy: () => void;
 };
 
@@ -129,8 +127,8 @@ function createProgram(gl: WebGLRenderingContext): WebGLProgram {
  * Lightweight WebGL silk-wave wallpaper. Returns null when WebGL is unavailable.
  */
 export function createSilkWaveBackground(
-  canvas: HTMLCanvasElement,
-  image: HTMLImageElement,
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  image: HTMLImageElement | ImageBitmap,
   initialParams: Partial<SilkWaveParams> = {},
 ): SilkWaveController | null {
   const gl = canvas.getContext('webgl', {
@@ -143,13 +141,11 @@ export function createSilkWaveBackground(
   });
   if (!gl) return null;
 
-  let params: SilkWaveParams = { ...defaultSilkWaveParams, ...initialParams };
+  const params: SilkWaveParams = { ...defaultSilkWaveParams, ...initialParams };
   let destroyed = false;
   let frameId = 0;
-  let texture: WebGLTexture | null = null;
-  let imageWidth = image.naturalWidth || 1;
-  let imageHeight = image.naturalHeight || 1;
-
+  const imageWidth = 'naturalWidth' in image ? image.naturalWidth : image.width;
+  const imageHeight = 'naturalHeight' in image ? image.naturalHeight : image.height;
   let program: WebGLProgram;
   try {
     program = createProgram(gl);
@@ -182,45 +178,30 @@ export function createSilkWaveBackground(
     phase: gl.getUniformLocation(program, 'uPhase'),
   };
 
-  const uploadTexture = (next: HTMLImageElement) => {
-    if (!next.complete || next.naturalWidth === 0) return;
-    imageWidth = next.naturalWidth;
-    imageHeight = next.naturalHeight;
-    if (!texture) {
-      texture = gl.createTexture();
-      if (!texture) return;
-    }
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, next);
-  };
-
-  uploadTexture(image);
-
-  const resize = () => {
+  const texture = gl.createTexture();
+  if (!texture) {
+    gl.deleteBuffer(buffer);
+    gl.deleteProgram(program);
+    return null;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  const resize = (width: number, height: number) => {
     if (destroyed) return;
-    const parent = canvas.parentElement;
-    const cssWidth = Math.max(1, parent?.clientWidth ?? canvas.clientWidth);
-    const cssHeight = Math.max(1, parent?.clientHeight ?? canvas.clientHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.floor(cssWidth * dpr);
-    const height = Math.floor(cssHeight * dpr);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    canvas.style.width = `${cssWidth}px`;
-    canvas.style.height = `${cssHeight}px`;
     gl.viewport(0, 0, width, height);
   };
 
   const render = (now: number) => {
     if (destroyed) return;
-    resize();
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.enableVertexAttribArray(aPosition);
@@ -237,30 +218,20 @@ export function createSilkWaveBackground(
     gl.uniform1f(uniforms.intensity, params.intensity);
     gl.uniform1f(uniforms.phase, params.phase);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    frameId = window.requestAnimationFrame(render);
+    frameId = requestAnimationFrame(render);
   };
 
-  resize();
-  frameId = window.requestAnimationFrame(render);
-
+  resize(canvas.width, canvas.height);
+  render(performance.now());
   return {
-    setParams(next) {
-      params = { ...params, ...next };
-    },
-    setImage(next) {
-      uploadTexture(next);
-    },
     resize,
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      window.cancelAnimationFrame(frameId);
-      if (texture) gl.deleteTexture(texture);
-      texture = null;
+      cancelAnimationFrame(frameId);
+      gl.deleteTexture(texture);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
-      // Do not call WEBGL_lose_context: React Strict Mode remounts the same
-      // canvas and needs to reuse the existing context.
     },
   };
 }
