@@ -551,3 +551,33 @@ ideal/actual calculations.
 Both pages use the protected transport and session-scoped private queries. Writes reconcile their
 canonical response before refresh. A failed read after a successful write can be retried without
 replaying the mutation. CSV handling shares authentication, abort, timeout, and JSON error handling.
+
+## CSV to Card staging
+
+The backend's supplied `csv-to-card-report.html` is authoritative for the staging import flow.
+All requests use the shared protected transport. `GET /api/boards/{board_id}/my-role/` controls
+whether the CSV navigation link is shown (`can_manage === true`); the page also handles direct
+navigation and backend 403 responses. This UI check does not replace backend authorization.
+
+| Method         | Path                                              | Frontend use                                                                       |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| GET            | `/api/boards/import/template/`                    | Download the backend-provided CSV Blob and use `Content-Disposition` when exposed. |
+| POST           | `/api/boards/{board_id}/imported-cards/import/`   | Send the original file as multipart field `file`; the browser sets the boundary.   |
+| GET            | `/api/boards/{board_id}/imported-cards/`          | Read the complete staging list in backend order.                                   |
+| PATCH / DELETE | `/api/boards/imported-cards/{imported_card_id}/`  | Edit supported staging fields or delete a staging row.                             |
+| GET            | `/api/boards/{board_id}/lists/`                   | Reuse the board list query for transfer destinations.                              |
+| POST           | `/api/boards/{board_id}/imported-cards/transfer/` | Transfer selected IDs atomically into one board list.                              |
+
+CSV parsing and validation remain backend responsibilities. The documented file constraints are
+UTF-8, `.csv`, a required `Title` column, at most 50 MB and 1,000 data rows. Successful import
+responses include counts, row errors (`line`, `field`, `message`) and imported staging records;
+subsequent uploads append to staging, so the page refreshes the complete staging list after upload.
+File-level HTTP 400 errors are displayed separately from row errors. Imported cards stay distinct
+from real board cards until the transfer endpoint succeeds. A successful transfer clears selected
+IDs, reloads staging, and invalidates the board query; failures retain the selection.
+
+`ImportedCard` has its own frontend schema and patch type. Supported edits are title, description,
+priority, story points, due date, existing `label_ids`, new `label_names`, checklist item strings,
+and `assignee_ids`. Existing member, label, list, authentication and error-query infrastructure is
+reused where available. No frontend CSV parser, fixture fallback, or client-side real-card creation
+is used.

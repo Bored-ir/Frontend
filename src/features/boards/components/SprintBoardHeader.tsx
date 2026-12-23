@@ -46,12 +46,12 @@ export type SprintBoardTopbarControls = {
   onMyWorkChange: (enabled: boolean) => void;
   onSearchToggle: () => void;
   onCreate: () => void;
-  onCreateFromCsv?: () => void;
 };
 type TopbarProps = {
   user: AccountIdentity;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
+  pageActions?: ReactNode;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef?: Ref<HTMLInputElement> | undefined;
   locale: BoardLocale;
@@ -100,6 +100,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
   const {
     apiMode,
     boardControls,
+    pageActions,
     navigationToggleRef,
     searchRef,
     locale,
@@ -146,13 +147,12 @@ export function SprintBoardTopbar(props: TopbarProps) {
       data-board-controls={Boolean(boardControls) || undefined}
       dir={direction}
     >
-      {!boardControls && navigationToggle}
       <div
         className="app-header app-header--glass sprint-topbar-panel"
         data-search-open={boardControls?.searchOpen}
         dir={direction}
       >
-        {boardControls && navigationToggle}
+        {navigationToggle}
         <AppLink
           href="/home"
           aria-label="KarBoard"
@@ -240,6 +240,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
             )
           }
         >
+          {pageActions}
           {boardControls && (
             <>
               <SprintCycleSwitch
@@ -247,32 +248,15 @@ export function SprintBoardTopbar(props: TopbarProps) {
                 myWork={boardControls.myWork}
                 onChange={boardControls.onMyWorkChange}
               />
-              <DropdownMenu
-                label={copy.create}
-                align="end"
-                trigger={
-                  <Button
-                    className="sprint-topbar-create board-gradient-button"
-                    leadingIcon={<PlusIcon className="size-4" />}
-                    aria-label={copy.create}
-                    disabled={!boardControls.canCreate}
-                  >
-                    <span>{copy.create}</span>
-                  </Button>
-                }
-                items={[
-                  { id: 'single', label: copy.createOne, onSelect: boardControls.onCreate },
-                  ...(boardControls.onCreateFromCsv
-                    ? [
-                        {
-                          id: 'csv',
-                          label: copy.createCsv,
-                          onSelect: boardControls.onCreateFromCsv,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
+              <Button
+                className="sprint-topbar-create board-gradient-button"
+                leadingIcon={<PlusIcon className="size-4" />}
+                aria-label={copy.create}
+                onClick={boardControls.onCreate}
+                disabled={!boardControls.canCreate}
+              >
+                <span>{copy.create}</span>
+              </Button>
             </>
           )}
         </HeaderActions>

@@ -270,18 +270,6 @@ export function TaskDetailsPanel({
       dir={fa ? 'rtl' : 'ltr'}
       headerActions={
         <>
-          <SelectField
-            disabled={readOnly}
-            surface="glass"
-            label={fa ? 'وضعیت' : 'Status'}
-            containerClassName="card-details-status"
-            controlClassName="card-details-status-control"
-            valueClassName="whitespace-normal break-words text-start"
-            menuClassName="card-details-status-menu"
-            value={current.columnId}
-            options={columns.map((column) => ({ value: column.id, label: column.name }))}
-            onValueChange={(columnId) => update({ columnId })}
-          />
           <div className="card-details-topbar-end">
             <DropdownMenu
               label={fa ? 'گزینه‌های کارت' : 'Card actions'}
@@ -354,6 +342,18 @@ export function TaskDetailsPanel({
           <>
             <div className="card-details-lead">
               <div className="card-details-title-block">
+                <SelectField
+                  disabled={readOnly}
+                  surface="glass"
+                  label={fa ? 'وضعیت' : 'Status'}
+                  containerClassName="card-details-status"
+                  controlClassName="card-details-status-control"
+                  valueClassName="whitespace-normal break-words text-start"
+                  menuClassName="card-details-status-menu"
+                  value={current.columnId}
+                  options={columns.map((column) => ({ value: column.id, label: column.name }))}
+                  onValueChange={(columnId) => update({ columnId })}
+                />
                 <Checkbox
                   label={fa ? 'تکمیل کارت' : 'Complete card'}
                   hideLabel
@@ -411,13 +411,13 @@ export function TaskDetailsPanel({
                     {current.title}
                   </button>
                 )}
+                <p className="card-details-keyline">
+                  <bdi>{formatTaskKey(current.backendId)}</bdi>
+                  {sprintNumber !== undefined
+                    ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}`
+                    : ''}
+                </p>
               </div>
-              <p className="card-details-keyline">
-                <bdi>{formatTaskKey(current.backendId)}</bdi>
-                {sprintNumber !== undefined
-                  ? ` · ${fa ? 'اسپرینت' : 'Sprint'} ${sprintNumber}`
-                  : ''}
-              </p>
             </div>
             {status}
             {!readOnly && (

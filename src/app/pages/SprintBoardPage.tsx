@@ -1,5 +1,4 @@
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
-import { CsvCardImportModal } from '../../features/tasks/components/CsvCardImportModal';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
@@ -195,7 +194,6 @@ export function SprintBoardView({
   );
   const [createTarget, setCreateTarget] = useState<string | null>(null);
   const [chooseColumn, setChooseColumn] = useState(false);
-  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [template, setTemplate] = useState<TaskInput | undefined>();
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
   const [activeColumn, setActiveColumn] = useState(
@@ -494,7 +492,6 @@ export function SprintBoardView({
           if (!searchOpen) focusSearch();
         },
         onCreate: () => openCreate(board.columns[0]?.id ?? '', true),
-        ...(apiMode ? { onCreateFromCsv: () => setCsvImportOpen(true) } : {}),
       }}
       boardActions={{
         canCreate,
@@ -518,31 +515,6 @@ export function SprintBoardView({
       }}
       overlays={overlays}
     >
-      {apiMode && (
-        <CsvCardImportModal
-          open={csvImportOpen}
-          onClose={() => setCsvImportOpen(false)}
-          locale={locale}
-          columns={board.columns.flatMap((column) => [
-            { id: column.id, name: column.name },
-            { id: column.id, name: column.persian },
-          ])}
-          members={(api?.members.data ?? []).map((member) => ({
-            id: String(member.member_id),
-            name: member.display_name,
-          }))}
-          labels={(api?.labels.data ?? []).map((label) => ({
-            id: String(label.id),
-            name: label.name,
-          }))}
-          canCreateColumns={capabilities.listWrites}
-          onCreateColumn={board.addColumn}
-          {...(api ? { onRefreshColumns: api.refreshColumns } : {})}
-          onCreate={async (input) => {
-            await board.createTask(input);
-          }}
-        />
-      )}
       <div
         ref={contentRef}
         className="sprint-board-content"

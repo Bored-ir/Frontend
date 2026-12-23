@@ -1,0 +1,100 @@
+.csv-imported-card-form .task-form-control {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.csv-imported-card-form .task-form-control > span {
+  color: var(--kb-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.csv-imported-card-form .csv-imported-label-chip {
+  display: inline-flex;
+  width: fit-content;
+  inline-size: fit-content;
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  border: 1px solid var(--kb-border);
+  border-radius: 999px;
+  background: var(--kb-surface);
+  padding: 0.25rem 0.75rem;
+  color: var(--kb-text);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.csv-imported-card-form .task-form-label-add {
+  width: fit-content;
+  inline-size: fit-content;
+  flex: 0 0 auto;
+}
+
+.csv-imported-card-form .csv-imported-label-input {
+  width: min(10rem, 100%);
+  inline-size: min(10rem, 100%);
+  max-width: 100%;
+  flex: 0 1 10rem;
+}
+
+.csv-imported-card-form .task-form-label-option[aria-pressed='true'] {
+  border-color: var(--kb-primary);
+  background: var(--kb-primary-soft);
+  color: var(--kb-primary-foreground);
+}
+
+.csv-imported-card-form .task-due-date-picker,
+.csv-imported-card-form .task-assignees-popover {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.csv-imported-card-form .task-due-date-picker > button,
+.csv-imported-card-form .task-assignees-popover > button {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.csv-imported-card-form .task-due-date-picker > button {
+  block-size: var(--spacing-field);
+  min-block-size: var(--spacing-field);
+  align-self: stretch;
+}
+
+.csv-imported-card-form .task-assignees-popover > button {
+  block-size: auto;
+  min-block-size: var(--spacing-field);
+  align-items: center;
+  overflow: visible;
+}
+
+.csv-imported-card-form .task-assignees-popover > button > svg {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.csv-imported-card-form .task-assignees-popover > button > .task-assignees-value {
+  width: auto;
+  inline-size: auto;
+  height: auto;
+  block-size: auto;
+  min-width: 0;
+  min-inline-size: 0;
+  flex: 1 1 0%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.csv-imported-assignees-panel {
+  width: var(--anchor-width);
+  inline-size: var(--anchor-width);
+}

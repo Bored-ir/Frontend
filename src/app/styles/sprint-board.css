@@ -87,27 +87,18 @@
 }
 .sprint-topbar {
   flex-shrink: 0;
-}
-.sprint-topbar[data-board-controls] {
   padding-inline: calc(var(--sprint-workspace-inset) + var(--sprint-column-inline-padding))
     var(--sprint-workspace-inset);
-}
-.sprint-topbar[data-board-controls] .sprint-topbar-panel {
-  /* The panel follows the columns, while its controls line up with the catalog header. */
-  padding-inline-end: calc(
-    var(--app-header-inset) + var(--app-header-slot-inset) - var(--sprint-workspace-inset)
-  );
 }
 .sprint-topbar[data-board-controls] .sprint-navigation-toggle {
   flex-shrink: 0;
 }
-@media (min-width: 768px) {
-  .sprint-board[data-navigation-open='true'] .sprint-topbar:not([data-board-controls]) {
-    /* Keep the header panel aligned as the sidebar width changes. */
-    column-gap: calc(
-      var(--kb-desktop-header-offset) - var(--kb-navigation-width) - var(--spacing-icon-button)
-    );
-  }
+.sprint-csv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
 }
 .sprint-global-search kbd {
   display: none;

@@ -204,6 +204,15 @@ export function FileTextIcon(props: IconProps) {
   );
 }
 
+export function CsvFileIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M14 3H7.5A1.5 1.5 0 0 0 6 4.5v15A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V8.5L14 3Z" />
+      <path d="M141 3v5.5h5.5M9 12h6M9 15h6M9 18h2" />
+    </svg>
+  );
+}
+
 export function ChevronLeftIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -232,6 +241,14 @@ export function UploadIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
       <path d="M12 16V5M8 8l4-4 4 4M5 19h14" />
+    </svg>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 5v11M8 12l4 4 4-4M5 19h14" />
     </svg>
   );
 }
