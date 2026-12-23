@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react';
 import { useDroppable } from '@dnd-kit/react';
@@ -40,6 +40,134 @@ function downloadName(value: string | null) {
     : plain;
   name = name?.split(/[\\/]/).at(-1)?.trim();
   return name || 'template.csv';
+}
+
+function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
+  const fa = locale === 'fa';
+  const titleId = useId();
+
+  return (
+    <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'}>
+      <section
+        aria-labelledby={titleId}
+        className="space-y-2 rounded-control border border-border border-s-4 border-s-primary bg-surface p-4 text-text"
+      >
+        <h2 id={titleId} className="font-semibold text-primary">
+          {fa ? 'راهنمای تبدیل فایل به کارت' : 'How to turn your CSV file into cards'}
+        </h2>
+        <div className="space-y-1.5 text-xs leading-4 sm:space-y-2 sm:text-sm sm:leading-5">
+          <p>
+            {fa
+              ? 'با این قابلیت می‌توانید به‌جای ساختن تک‌تک کارت‌ها، اطلاعات چند کار را یک‌جا از طریق یک فایل وارد کنید.'
+              : 'This feature lets you create multiple cards at once by importing a file, instead of creating each card manually.'}
+          </p>
+          <p>
+            {fa
+              ? 'قالب را دانلود کنید، اطلاعات کارها را وارد و فایل را بارگذاری کنید؛ سپس کارت‌های دلخواه را به صف انتقال بکشید و «انتقال» را بزنید.'
+              : 'Download the template, add your task details, and upload it. Then drag the cards you want to the Transfer tray and click Transfer.'}
+          </p>
+          <details>
+            <summary className="cursor-pointer font-medium underline decoration-dotted underline-offset-2">
+              {fa ? 'نکاتی برای آماده‌سازی فایل' : 'A few things to know before uploading'}
+            </summary>
+            <div className="mt-2 space-y-2">
+              <p>
+                {fa
+                  ? 'ابتدا قالب نمونه را دانلود کنید، اطلاعات کارهای خود را در آن وارد کنید و سپس فایل را بارگذاری کنید. کارت‌های واردشده در بخش «کارت‌های واردشده» نمایش داده می‌شوند. می‌توانید کارت‌های موردنظرتان را به «صف انتقال» بکشید و با انتخاب دکمه «انتقال»، آن‌ها را به برد خود اضافه کنید.'
+                  : 'First, download the sample template, fill it in with your task details, and upload the completed file. Your imported cards will appear in the Imported cards section. Drag the cards you want to add into the Transfer tray, then click Transfer to add them to your board.'}
+              </p>
+              <ul className="grid list-disc gap-x-6 gap-y-1 ps-5 sm:grid-cols-2">
+                <li>
+                  {fa ? (
+                    <>
+                      فایل باید با فرمت CSV ذخیره شده باشد. اگر اطلاعاتتان را در Excel وارد می‌کنید،
+                      هنگام ذخیره‌سازی، فرمت CSV را انتخاب کنید.
+                    </>
+                  ) : (
+                    'Your file must be saved in CSV format. If you use Excel, choose CSV when saving your file.'
+                  )}
+                </li>
+                <li>
+                  {fa ? (
+                    <>
+                      ستون <code dir="ltr">Title</code> برای عنوان کار الزامی است؛ سایر ستون‌ها
+                      اختیاری هستند.
+                    </>
+                  ) : (
+                    <>
+                      The <code dir="ltr">Title</code> column is required because every card needs a
+                      title. All other columns are optional.
+                    </>
+                  )}
+                </li>
+                <li>
+                  {fa ? (
+                    <>
+                      اولویت هر کار را با یکی از مقادیر <code dir="ltr">high</code>،{' '}
+                      <code dir="ltr">medium</code> یا <code dir="ltr">low</code> مشخص کنید. اگر این
+                      قسمت خالی باشد، اولویت متوسط در نظر گرفته می‌شود.
+                    </>
+                  ) : (
+                    <>
+                      Use <code dir="ltr">high</code>, <code dir="ltr">medium</code>, or{' '}
+                      <code dir="ltr">low</code> to set a task&apos;s priority. If left blank, the
+                      priority will be set to Medium.
+                    </>
+                  )}
+                </li>
+                <li>
+                  {fa ? (
+                    <>
+                      اگر یک کار چند برچسب دارد، آن‌ها را با <code dir="ltr">;</code> از هم جدا
+                      کنید. برای جدا کردن موارد چک‌لیست نیز از <code dir="ltr">|</code> استفاده
+                      کنید.
+                    </>
+                  ) : (
+                    <>
+                      If a task has multiple labels, separate them with <code dir="ltr">;</code>.
+                      Separate checklist items with <code dir="ltr">|</code>.
+                    </>
+                  )}
+                </li>
+                <li>
+                  {fa ? (
+                    <>
+                      تاریخ سررسید را با فرمت <code dir="ltr">YYYY-MM-DD</code> وارد کنید؛ مثلاً{' '}
+                      <code dir="ltr">2026-12-31</code>.
+                    </>
+                  ) : (
+                    <>
+                      Enter due dates in the <code dir="ltr">YYYY-MM-DD</code> format, for example,{' '}
+                      <code dir="ltr">2026-12-31</code>.
+                    </>
+                  )}
+                </li>
+              </ul>
+              <div>
+                <p className="font-medium">{fa ? 'محدودیت‌های فایل:' : 'File limits:'}</p>
+                <ul className="mt-1 flex flex-wrap gap-x-6 gap-y-1 ps-5">
+                  <li className="list-disc">
+                    {fa ? 'حداکثر حجم فایل: ۵۰ مگابایت' : 'Maximum file size: 50 MB'}
+                  </li>
+                  <li className="list-disc">
+                    {fa
+                      ? 'حداکثر تعداد ردیف اطلاعات: ۱۰۰۰ ردیف'
+                      : 'Maximum number of data rows: 1,000'}
+                  </li>
+                </ul>
+              </div>
+              <p>
+                <span className="font-semibold">{fa ? 'توصیه:' : 'Tip:'}</span>{' '}
+                {fa
+                  ? 'برای جلوگیری از اشتباه در نام ستون‌ها و ساختار فایل، بهتر است از قالب نمونه‌ای که در بالای صفحه قابل دانلود است استفاده کنید.'
+                  : 'We recommend downloading the sample template from the top of this page to make sure your file has the correct column names and structure.'}
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function StagingCard({
@@ -350,6 +478,7 @@ export function CsvToCardPage({
           aria-label={fa ? 'تبدیل CSV به کارت' : 'CSV to Card'}
         >
           <h1 className="text-xl font-semibold">{fa ? 'تبدیل CSV به کارت' : 'CSV to Card'}</h1>
+          <CsvPreparationGuide locale={locale} />
           {fileError && (
             <p role="alert" className="rounded-control border border-danger p-3 text-sm">
               {fileError}

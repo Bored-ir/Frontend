@@ -167,11 +167,61 @@ test('upload keeps backend row errors visible and provides the two header action
   expect(screen.getByText('Priority is invalid.')).toBeInTheDocument();
 });
 
-test('CSV header actions use Persian copy while retaining the same actions', () => {
+test('Persian users see the guide below the page title and before the transfer tray', () => {
   mockQueries([]);
-  mount('fa');
-  expect(screen.getByRole('button', { name: 'دانلود قالب' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'آپلود CSV' })).toBeInTheDocument();
+  const { container } = mount('fa');
+  const guidance = screen.getByText('راهنمای تبدیل فایل به کارت');
+  const main = container.querySelector('main');
+  expect(guidance).toBeVisible();
+  expect(main?.children[1]).toContainElement(guidance);
+  const notice = guidance.closest('[aria-labelledby]');
+  expect(notice?.parentElement).toHaveAttribute('dir', 'rtl');
+  expect(notice?.parentElement).toHaveAttribute('lang', 'fa');
+  expect(notice?.querySelector('details')).not.toHaveAttribute('open');
+  expect(
+    screen.getByText(
+      'قالب را دانلود کنید، اطلاعات کارها را وارد و فایل را بارگذاری کنید؛ سپس کارت‌های دلخواه را به صف انتقال بکشید و «انتقال» را بزنید.',
+    ),
+  ).toBeVisible();
+  fireEvent.click(screen.getByText('نکاتی برای آماده‌سازی فایل'));
+  expect(notice?.querySelector('details')).toHaveAttribute('open');
+  expect(notice?.querySelectorAll('li')).toHaveLength(7);
+  expect(notice).toHaveTextContent('با این قابلیت می‌توانید به‌جای ساختن تک‌تک کارت‌ها');
+  expect(notice).toHaveTextContent('ستون‌ها و ساختار فایل');
+  expect(notice).toHaveTextContent('حداکثر حجم فایل: ۵۰ مگابایت');
+  expect(notice).toHaveTextContent('حداکثر تعداد ردیف اطلاعات: ۱۰۰۰ ردیف');
+  expect(screen.queryByText('How to turn your CSV file into cards')).not.toBeInTheDocument();
+  expect(main?.children[2]).toHaveAttribute('aria-label', 'کارت‌های انتخاب‌شده برای انتقال');
+});
+
+test('English users see the English guide in LTR layout before the transfer tray', () => {
+  mockQueries([]);
+  const { container } = mount('en');
+  const guidance = screen.getByText('How to turn your CSV file into cards');
+  const main = container.querySelector('main');
+  const notice = guidance.closest('[aria-labelledby]');
+
+  expect(guidance).toBeVisible();
+  expect(main?.children[1]).toContainElement(guidance);
+  expect(notice?.parentElement).toHaveAttribute('dir', 'ltr');
+  expect(notice?.parentElement).toHaveAttribute('lang', 'en');
+  expect(notice).toHaveClass('bg-surface', 'border-border', 'border-s-primary', 'text-text');
+  expect(notice).not.toHaveClass('bg-info-soft', 'border-info', 'text-info-foreground');
+  expect(guidance).toHaveClass('text-primary');
+  expect(notice?.querySelector('details')).not.toHaveAttribute('open');
+  expect(
+    screen.getByText(
+      'Download the template, add your task details, and upload it. Then drag the cards you want to the Transfer tray and click Transfer.',
+    ),
+  ).toBeVisible();
+  fireEvent.click(screen.getByText('A few things to know before uploading'));
+  expect(notice?.querySelector('details')).toHaveAttribute('open');
+  expect(notice).toHaveTextContent('This feature lets you create multiple cards at once');
+  expect(notice).toHaveTextContent('Your file must be saved in CSV format.');
+  expect(notice).toHaveTextContent('Maximum file size: 50 MB');
+  expect(notice).toHaveTextContent('Maximum number of data rows: 1,000');
+  expect(screen.queryByText('راهنمای تبدیل فایل به کارت')).not.toBeInTheDocument();
+  expect(main?.children[2]).toHaveAttribute('aria-label', 'Selected cards for transfer');
 });
 
 test('file-level upload failures are shown without parsing the selected CSV in the page', async () => {
@@ -234,9 +284,9 @@ test('dragging moves a staging card into the tray once and removing it restores 
     'flex-nowrap',
     'overflow-x-auto',
   );
-  expect(container.querySelector('.grid')?.className).toContain(
-    'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]',
-  );
+  expect(
+    container.querySelector('[aria-label="All imported staging cards"] .grid')?.className,
+  ).toContain('grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]');
   const lower = screen.getByRole('region', { name: 'All imported staging cards' });
   expect(within(lower).queryByLabelText('Imported card: Imported card')).not.toBeInTheDocument();
   expect(within(lower).getByLabelText('Imported card: Second staging card')).toBeInTheDocument();
