@@ -1,6 +1,5 @@
-import { formatTaskCardDate } from '../../tasks/public-api';
+import { formatTaskCardDate, formatTaskKey } from '../../tasks/public-api';
 import { taskPriorityConfig } from '../../../shared/lib/task-priority';
-import { formatTaskKey } from '../../tasks/public-api';
 import type { Ref } from 'react';
 import { BoardColumnSlot, BoardStatusTab, BoardTaskSlot } from './BoardDragTargets';
 import type { SprintTask, TaskPerson } from '../../tasks/public-api';
@@ -227,7 +226,7 @@ export function BoardColumns({
                       (task.assigneeIds ?? [task.assigneeId]).includes(person.id),
                     );
                     const checked = task.checklist.filter((item) => item.completed).length;
-                    const taskKey = formatTaskKey(task.cardNumber ?? task.backendId);
+                    const taskKey = formatTaskKey(task);
                     const taskActions =
                       locale === 'fa' ? `عملیات وظیفهٔ ${taskKey}` : `Actions for ${taskKey}`;
                     return (

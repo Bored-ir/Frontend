@@ -9,6 +9,32 @@ const event: TimelineEntry = {
 };
 
 describe('activity actions', () => {
+  it('resolves legacy numeric assignees without exposing identifiers and keeps stored names', () => {
+    const entry = {
+      ...event,
+      action: 'card.updated.assignee',
+      source: 'api' as const,
+      oldValue: '[700, 888]',
+      newValue: ['Ali', null],
+      names: new Map([[700, 'Sara']]),
+      description: "Updated assignees of card 'Release': removed 700.",
+    };
+    expect(presentActivity(entry, 'fa')).toMatchObject({
+      detail: { before: ['Sara', 'عضو ناشناس'], after: ['Ali'] },
+    });
+    expect(JSON.stringify(presentActivity(entry, 'en'))).not.toContain('700');
+  });
+  it('localizes board settings, booleans and singular story point fields', () => {
+    expect(
+      presentActivity(
+        { ...event, action: 'board.updated.is_public', oldValue: true, newValue: false },
+        'fa',
+      ),
+    ).toMatchObject({ detail: { label: 'دسترسی', before: ['عمومی'], after: ['خصوصی'] } });
+    expect(
+      presentActivity({ ...event, action: 'card.updated.story_point', newValue: 3 }, 'en').detail,
+    ).toMatchObject({ label: 'Story points · New value' });
+  });
   it.each([
     ['card.created', 'created a task'],
     ['card_created', 'created a task'],
@@ -180,6 +206,33 @@ describe('activity fields and values', () => {
 });
 
 describe('activity descriptions', () => {
+  it('uses the English API message once and keeps Persian changes structured', () => {
+    const description = "Updated assignees of card 'Login': added Ali; removed Sara.";
+    const entry: TimelineEntry = {
+      ...event,
+      source: 'api',
+      targetType: 'card',
+      action: 'card.updated.assignee',
+      oldValue: ['Sara'],
+      newValue: ['Ali'],
+      description,
+    };
+    expect(presentActivity(entry, 'en')).toEqual({
+      actor: event.actor,
+      action: description,
+      subject: undefined,
+      detail: undefined,
+    });
+    expect(presentActivity(entry, 'fa')).toMatchObject({
+      action: 'مسئولان وظیفه‌ای را تغییر داد',
+      detail: { before: ['Sara'], after: ['Ali'] },
+      subject: undefined,
+    });
+    expect(presentActivity({ ...entry, description: '  ' }, 'en')).toMatchObject({
+      action: 'changed task assignees',
+      detail: { before: ['Sara'], after: ['Ali'] },
+    });
+  });
   it('extracts a task title with an apostrophe and shows the normalized transition once', () => {
     const entry = {
       ...event,

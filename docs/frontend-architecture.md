@@ -16,7 +16,7 @@ reference. Both support English/LTR and Persian/RTL. Document theme/lang/dir app
 local directory filters are in the URL with debounced, cancelable API reads. Minor screenshot copy
 was adapted to available API fields; assumptions are in the [product reference](product/catalog.md).
 
-`App` routes validated `/boards/:id` paths directly to the lazy Sprint Board route, passing the ID
+`App` routes validated `/boards/:id` paths directly to the Sprint Board route, passing the ID
 explicitly and resetting local state when it changes. These paths require a session and preserve
 their return destination through login; query parameters cannot switch them to demo mode or another
 board. The legacy `/sprint-board?board=<id>` entry and explicit demo route remain available.
@@ -41,6 +41,43 @@ one token refresh with an optional rotation. It retries unauthorized calls once,
 rejects account-race responses and does not retry failed writes. Feature schemas validate network
 inputs. Signup/reset endpoints and marketing pages are preserved. See [API contract](api-contract.md)
 and [known gaps](api-gaps.md).
+
+## Production loading boundaries
+
+The login form and the small Sprint Board route selector load with the app. Keeping the selector
+available lets the router start the correct board import without waiting for another script.
+Signup, password recovery, each catalog page, each board mode and both sprint reports load
+independently. The catalog shell keeps its navigation mounted while page content loads.
+
+The login and recovery illustration reserves its layout and begins loading within 100 CSS pixels
+of the viewport. The auth wallpaper starts with the displayed image. A dedicated worker receives
+an ImageBitmap and an OffscreenCanvas, draws the original WebGL shader at the same resolution
+and responds to resize messages. If transfer or worker startup fails, the same renderer uses a
+fresh canvas on the main thread. A browser without WebGL keeps the static image. Unmount and
+reduced motion dispose the worker or renderer and remove resize listeners. Reduced motion
+keeps that same image and stops the illustration's timer. The Persian font remains scoped by
+Unicode range with swap to avoid a font transfer on Latin-only pages.
+
+On direct board visits, `scripts/board-preload.ts` emits preload hints for the selected mode's
+static JS and CSS dependencies. The script runs during HTML parsing. It never imports dynamic
+children, requests API data, or decides access. A signed-out visitor to a board URL can download
+public board code before authentication resolves. Keep this selector aligned with
+`SprintBoardRoute` and the path parser. In-app transitions still use Vite's normal imports.
+Production CSP must permit the generated inline initializer and same-origin worker for the
+optimized paths. Server policy and deployment stay with the infrastructure team.
+
+The board loads creation, CSV import, settings dialogs and task details at first use.
+Keeping the details component mounted after it closes preserves drafts for the active board.
+Avoid re-exporting deferred dialogs through eagerly imported modules. CSS side effects can
+otherwise force a static request. The gallery imports the creation dialog directly.
+
+Vite groups React, query, validation and drag dependencies separately. Login and refresh use
+Zod Mini with the same nonempty access validation. Classic validators load with their consumers.
+The development gallery and report previews use development-only imports. Log pages and report
+styles load on demand. The production Tailwind scan excludes tests and gallery-only sources.
+The common chunk collects
+shared modules used by at least eight entry points to reduce small preload requests. Keep
+the drag group off the login path. See [production checks](testing.md#production-performance-checks).
 
 ## Sprint Board local prototype
 
@@ -219,8 +256,8 @@ client is created. UI-kit continues to share task forms without importing board 
 
 Board response/write schemas and date fields import `zod/mini` from the existing pinned Zod package.
 Functional constructors keep the same validation at network/form boundaries; the optimization removes
-unused validator method/locale code, not validation. No manual vendor chunks or speculative memoization
-are needed. Measured loaded script totals, including shared chunks, are in [testing](testing.md).
+unused validator method and locale code. See [production loading boundaries](#production-loading-boundaries)
+for the current chunk configuration and [testing](testing.md) for measurements.
 
 The API composition keys its board subtree by session scope **and** integer board ID. Explicit host
 account changes reset local board selection, dialogs and filters along with the existing private-cache

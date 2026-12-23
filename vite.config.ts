@@ -1,3 +1,4 @@
+import { boardPreload } from './scripts/board-preload.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { ProxyOptions } from 'vite';
@@ -38,7 +39,60 @@ const remoteApiProxy: ProxyOptions = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    {
+      name: 'production-tailwind-sources',
+      apply: 'build',
+      enforce: 'pre',
+      transform(code, id) {
+        if (
+          !id.endsWith('/app/styles/global.css') ||
+          this.environment.config.define?.['import.meta.env.DEV'] === 'true'
+        )
+          return;
+        // The separate gallery preview build still needs its example-only utilities.
+        return (
+          code +
+          `
+          @source not '../pages/*KitDemoPage.tsx';
+          @source not '../pages/*Examples.tsx';
+          @source not '../pages/*-preview';
+          @source not '../../features/*/dev';
+          `
+        );
+      },
+    },
+    react(),
+    tailwindcss(),
+    boardPreload(),
+  ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// },
+            { name: 'validation-classic', test: /node_modules\/zod\/v4\/classic\//, priority: 1 },
+            { name: 'validation', test: /node_modules\/zod\// },
+            { name: 'query', test: /node_modules\/@tanstack\// },
+            { name: 'drag', test: /node_modules\/(@dnd-kit|@preact)\// },
+            // Keep related dialogs and OTP forms lazy while sharing their module overhead.
+            {
+              name: 'auth-forms',
+              test: /\/auth\/(components\/(signup|reset-password)|hooks\/use(Signup|ResetPassword))/,
+            },
+            {
+              name: 'board-settings',
+              test: /\/boards\/components\/settings\/(Board(Archive|Visibility|Collaborators|Export)|EditBoard|DeleteBoard)Modal\.tsx$/,
+            },
+            // Combine frequently shared primitives without pulling every overlay into login.
+            { name: 'common', test: /\/src\/shared\//, minShareCount: 8 },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     strictPort: true,

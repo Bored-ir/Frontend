@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { getApiBaseUrl } from '../config/env';
 import {
   clearSession,
@@ -104,7 +104,7 @@ export async function runCookieRequest<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-const refreshSchema = z.object({ access: z.string().min(1) });
+const refreshSchema = z.object({ access: z.string().check(z.minLength(1)) });
 let refreshing: { revision: number; promise: Promise<void> } | null = null;
 function refreshAccess(revision: number): Promise<void> {
   if (refreshing?.revision === revision) return refreshing.promise;

@@ -42,3 +42,28 @@ test('login return validation accepts only the supported nested board routes', (
     expect(loginDestination()).toBe('/home');
   }
 });
+
+test('only exact, local invitation destinations survive auth redirects', () => {
+  const path = '/invite/' + '-_a'.padEnd(43, '0');
+  for (const prefix of ['/login?returnTo=', '/login#returnTo=']) {
+    window.history.replaceState({}, '', prefix + encodeURIComponent(path));
+    expect(loginDestination()).toBe(path);
+    for (const bad of [
+      path + 'a',
+      path.slice(0, -1),
+      path + '?next=//evil.test',
+      path + '#extra',
+      path + '/extra',
+      path + '/../home',
+      '//evil.test' + path,
+      '/\\evil.test' + path,
+      '/%2f' + path,
+      '/invite/%2e%2e/home',
+      '/invite/a%2Fb',
+      'https://evil.test' + path,
+    ]) {
+      window.history.replaceState({}, '', prefix + encodeURIComponent(bad));
+      expect(loginDestination()).toBe('/home');
+    }
+  }
+});

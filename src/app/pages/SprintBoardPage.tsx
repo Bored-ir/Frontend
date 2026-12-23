@@ -1,3 +1,5 @@
+import { navigate } from '../../shared/hooks/usePathname';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
@@ -18,18 +20,11 @@ import { boardKeys } from '../../features/boards/hooks/useBoardQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSessionSnapshot, useSession } from '../../shared/api/session';
 import { parseEntityId } from '../../shared/hooks/usePathname';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../shared/ui/feedback/toast-context';
 import { Button } from '../../shared/ui/primitives/Button';
 import { Modal } from '../../shared/ui/overlays/Modal';
-import {
-  CreateTaskModal,
-  TaskDetailsPanel,
-  ApiTaskDetailsPanel,
-  type SprintTask,
-  type TaskInput,
-  type TaskAssignmentRoster,
-} from '../../features/tasks/public-api';
+import type { SprintTask, TaskInput, TaskAssignmentRoster } from '../../features/tasks/public-api';
 import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
 import { useSprintOverview } from '../../features/boards/hooks/useSprintOverview';
@@ -52,6 +47,24 @@ import { boardCopy } from '../../features/boards/lib/board-copy';
 import { tr } from '../../shared/config/locale';
 import type { BoardColumn, SprintBoardController } from '../../features/boards/types/board-types';
 import '../styles/sprint-board-interactions.css';
+
+const CreateTaskModal = lazy(() =>
+  import('../../features/tasks/components/CreateTaskModal').then((m) => ({
+    default: m.CreateTaskModal,
+  })),
+);
+
+const TaskDetailsPanel = lazy(() =>
+  import('../../features/tasks/components/TaskDetailsPanel').then((m) => ({
+    default: m.TaskDetailsPanel,
+  })),
+);
+const ApiTaskDetailsPanel = lazy(() =>
+  import('../../features/tasks/components/ApiTaskDetailsPanel').then((m) => ({
+    default: m.ApiTaskDetailsPanel,
+  })),
+);
+
 
 export function SprintBoardView({
   board,
@@ -189,11 +202,15 @@ export function SprintBoardView({
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const capabilities = api?.capabilities ?? boardCapabilities(mode);
+  const [showStats, setShowStats] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
+  // Once mounted, the panel owns drafts across close and reopen.
+  const [detailsRequested, setDetailsRequested] = useState(selectedId !== null);
   const [createTarget, setCreateTarget] = useState<string | null>(null);
   const [chooseColumn, setChooseColumn] = useState(false);
+
   const [template, setTemplate] = useState<TaskInput | undefined>();
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
   const [activeColumn, setActiveColumn] = useState(
@@ -284,15 +301,24 @@ export function SprintBoardView({
     setChooseColumn(chooseColumn);
     setCreateTarget(columnId);
   }
+  function changeSelection(id: string | null) {
+    setSelectedId(id);
+    if (!apiMode) return;
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('task', id);
+    else url.searchParams.delete('task');
+    navigate(url.pathname + url.search + url.hash, { replace: true });
+  }
   function selectTask(task: SprintTask) {
-    setSelectedId(task.id);
+    setDetailsRequested(true);
+    changeSelection(task.id);
   }
   async function setCardArchived(id: string, archived: boolean) {
     if (!board.archiveTask) {
       throw new Error(tr(locale, 'Archive is not available.', 'بایگانی در دسترس نیست.'));
     }
     await board.archiveTask(id, archived);
-    if (archived && selectedId === id) setSelectedId(null);
+    if (archived && selectedId === id) changeSelection(null);
   }
   function archiveCard(task: SprintTask) {
     void setCardArchived(task.id, true)
@@ -315,103 +341,115 @@ export function SprintBoardView({
   const canCreate = capabilities.taskWrites && !api?.pending;
   const overlays = (
     <>
-      <DetailsPanel
-        boardId={board.data.boardId}
-        capabilities={capabilities}
-        assignmentRoster={assignmentRoster}
-        onComplete={board.completeTask}
-        {...(board.archiveTask && capabilities.taskWrites ? { onArchive: archiveCard } : {})}
-        onChecklist={async (id, action) => {
-          if (board.editChecklist) await board.editChecklist(id, action);
-        }}
-        onEditComment={async (id, commentId, content) => {
-          if (board.editComment) await board.editComment(id, commentId, content);
-        }}
-        onDeleteComment={async (id, commentId) => {
-          if (board.deleteComment) await board.deleteComment(id, commentId);
-        }}
-        {...(apiMode
-          ? {
-              onEdit: (task: SprintTask) => {
-                setEditingTask(task.id);
-                setTemplate(task);
-                setChooseColumn(false);
-                setCreateTarget(task.columnId);
-              },
-              onDelete: (task: SprintTask) => {
-                setDeleteError('');
-                setDeleteTask(task);
-              },
+      {detailsRequested && (
+        <Suspense fallback={<LoadingStatus language={locale} />}>
+          <DetailsPanel
+            boardId={board.data.boardId}
+            capabilities={capabilities}
+            assignmentRoster={assignmentRoster}
+            onComplete={board.completeTask}
+            {...(board.archiveTask && capabilities.taskWrites ? { onArchive: archiveCard } : {})}
+            onChecklist={async (id, action) => {
+              if (board.editChecklist) await board.editChecklist(id, action);
+            }}
+            onEditComment={async (id, commentId, content) => {
+              if (board.editComment) await board.editComment(id, commentId, content);
+            }}
+            onDeleteComment={async (id, commentId) => {
+              if (board.deleteComment) await board.deleteComment(id, commentId);
+            }}
+            {...(apiMode
+              ? {
+                  onEdit: (task: SprintTask) => {
+                    setEditingTask(task.id);
+                    setTemplate(task);
+                    setChooseColumn(false);
+                    setCreateTarget(task.columnId);
+                  },
+                  onDelete: (task: SprintTask) => {
+                    setDeleteError('');
+                    setDeleteTask(task);
+                  },
+                }
+              : {})}
+            mutationPending={api?.pending ?? false}
+            readOnly={!capabilities.taskWrites}
+            sprintNumber={
+              selectedTask?.sprintNumber ??
+              sprintNumber ??
+              board.data.sprintNumber ??
+              (apiMode ? undefined : 9)
             }
-          : {})}
-        mutationPending={api?.pending ?? false}
-        readOnly={!capabilities.taskWrites}
-        sprintNumber={
-          selectedTask?.sprintNumber ??
-          sprintNumber ??
-          board.data.sprintNumber ??
-          (apiMode ? undefined : 9)
-        }
-        task={selectedTask}
-        open={Boolean(selectedTask)}
-        columns={columnOptions}
-        people={board.data.people}
-        locale={locale}
-        onClose={() => setSelectedId(null)}
-        getReturnFocus={getCardReturnFocus}
-        onUpdate={async (id, changes) => {
-          await board.updateTask(id, changes);
-          if (changes.columnId) setActiveColumn(changes.columnId);
-        }}
-        onComment={board.addComment}
-        onDuplicate={(task) => {
-          setEditingTask(null);
-          setTemplate({
-            ...task,
-            title: `${task.title} (copy)`,
-            ...(apiMode ? { assigneeId: '', assigneeIds: [] } : {}),
-          });
-          setChooseColumn(false);
-          setCreateTarget(task.columnId);
-        }}
-      />
-      <CreateTaskModal
-        sprintNumber={sprintNumber ?? board.data.sprintNumber ?? (apiMode ? undefined : 9)}
-        activeSprint={sprintNumber === undefined || sprintNumber === board.data.sprintNumber}
-        disabled={!capabilities.taskWrites}
-        editing={Boolean(editingTask)}
-        {...(assignmentRoster
-          ? { apiOptions: { labels: api?.labels.data ?? [], roster: assignmentRoster } }
-          : {})}
-        showColumn={chooseColumn}
-        open={createTarget !== null}
-        presentation="sprint"
-        onClose={() => {
-          setCreateTarget(null);
-          setEditingTask(null);
-          setTemplate(undefined);
-        }}
-        columns={columnOptions}
-        initialColumnId={createTarget ?? board.columns[0]?.id ?? ''}
-        people={board.data.people}
-        {...(template ? { initialTask: template } : {})}
-        locale={locale}
-        onCreate={async (input) => {
-          if (editingTask) {
-            const { assigneeId, assigneeIds = assigneeId ? [assigneeId] : [], ...changes } = input;
-            const originalIds =
-              template?.assigneeIds ?? (template?.assigneeId ? [template.assigneeId] : []);
-            const assignmentChanged =
-              originalIds.length !== assigneeIds.length ||
-              assigneeIds.some((id) => !originalIds.includes(id));
-            await board.updateTask(
-              editingTask,
-              assignmentChanged ? { ...changes, assigneeIds } : changes,
-            );
-          } else await board.createTask(input);
-          setActiveColumn(input.columnId);
-        }}
-      />
+            task={selectedTask}
+            open={Boolean(selectedTask)}
+            columns={columnOptions}
+            people={board.data.people}
+            locale={locale}
+            onClose={() => changeSelection(null)}
+            getReturnFocus={getCardReturnFocus}
+            onUpdate={async (id, changes) => {
+              await board.updateTask(id, changes);
+              if (changes.columnId) setActiveColumn(changes.columnId);
+            }}
+            onComment={board.addComment}
+            onDuplicate={(task) => {
+              setEditingTask(null);
+              setTemplate({
+                ...task,
+                title: `${task.title} (copy)`,
+                ...(apiMode ? { assigneeId: '', assigneeIds: [] } : {}),
+              });
+              setChooseColumn(false);
+              setCreateTarget(task.columnId);
+            }}
+          />
+        </Suspense>
+      )}
+      {createTarget !== null && (
+        <Suspense fallback={<LoadingStatus language={locale} />}>
+          <CreateTaskModal
+            sprintNumber={sprintNumber ?? board.data.sprintNumber ?? (apiMode ? undefined : 9)}
+            activeSprint={sprintNumber === undefined || sprintNumber === board.data.sprintNumber}
+            disabled={!capabilities.taskWrites}
+            editing={Boolean(editingTask)}
+            {...(assignmentRoster
+              ? { apiOptions: { labels: api?.labels.data ?? [], roster: assignmentRoster } }
+              : {})}
+            showColumn={chooseColumn}
+            open
+            presentation="sprint"
+            onClose={() => {
+              setCreateTarget(null);
+              setEditingTask(null);
+              setTemplate(undefined);
+            }}
+            columns={columnOptions}
+            initialColumnId={createTarget}
+            people={board.data.people}
+            {...(template ? { initialTask: template } : {})}
+            locale={locale}
+            onCreate={async (input) => {
+              if (editingTask) {
+                const {
+                  assigneeId,
+                  assigneeIds = assigneeId ? [assigneeId] : [],
+                  ...changes
+                } = input;
+                const originalIds =
+                  template?.assigneeIds ?? (template?.assigneeId ? [template.assigneeId] : []);
+                const assignmentChanged =
+                  originalIds.length !== assigneeIds.length ||
+                  assigneeIds.some((id) => !originalIds.includes(id));
+                await board.updateTask(
+                  editingTask,
+                  assignmentChanged ? { ...changes, assigneeIds } : changes,
+                );
+              } else await board.createTask(input);
+              setActiveColumn(input.columnId);
+            }}
+          />
+        </Suspense>
+      )}
       <Modal
         open={Boolean(deleteTask)}
         title={locale === 'fa' ? 'حذف وظیفه' : 'Delete task'}
@@ -431,7 +469,7 @@ export function SprintBoardView({
                     .deleteTask(deleteTask.id)
                     .then(() => {
                       setDeleteTask(null);
-                      setSelectedId(null);
+                      changeSelection(null);
                     })
                     .catch((error: unknown) =>
                       setDeleteError(error instanceof Error ? error.message : 'Could not delete.'),
@@ -492,6 +530,7 @@ export function SprintBoardView({
           if (!searchOpen) focusSearch();
         },
         onCreate: () => openCreate(board.columns[0]?.id ?? '', true),
+
       }}
       boardActions={{
         canCreate,
@@ -507,6 +546,7 @@ export function SprintBoardView({
               statusRef.current?.scrollIntoView({ block: 'start' });
             },
             onProgress: () => {
+              setShowStats(true);
               if (overviewCollapsed) expandOverview();
               else summaryRef.current?.scrollIntoView({ block: 'start' });
             },
@@ -515,10 +555,12 @@ export function SprintBoardView({
       }}
       overlays={overlays}
     >
+
       <div
         ref={contentRef}
         className="sprint-board-content"
         data-overview-collapsed={overviewCollapsed}
+        data-show-stats={showStats}
         style={boardBackgroundStyle}
       >
         <SprintBoardHeader
@@ -603,6 +645,15 @@ export function SprintBoardView({
             />
           }
         />
+        <button
+          type="button"
+          className="sprint-stats-toggle"
+          aria-expanded={showStats}
+          onClick={() => setShowStats(!showStats)}
+        >
+          {locale === 'fa' ? 'جزئیات اسپرینت' : 'Sprint details'}{' '}
+          <span aria-hidden="true">{showStats ? '−' : '+'}</span>
+        </button>
         {apiMode && api ? (
           <ApiBoardOverview
             api={api}

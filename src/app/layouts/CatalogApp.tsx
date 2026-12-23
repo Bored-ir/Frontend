@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { getSession, useSession } from '../../shared/api/session';
 import { tr, type Language } from '../../shared/config/locale';
 import { useTheme } from '../../shared/hooks/useTheme';
@@ -9,11 +10,8 @@ import { SidebarIcon } from '../../shared/ui/primitives/icons';
 import { Modal } from '../../shared/ui/overlays/Modal';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { useToast } from '../../shared/ui/feedback/toast-context';
-import { HomePage, CreateWorkspaceModal, type HomeDestination } from '../../features/home/home';
+import { CreateWorkspaceModal, type HomeDestination } from '../../features/home/home';
 import { useWorkspaces, useCreateWorkspace } from '../../features/catalog/catalog';
-import { WorkspacesPage } from '../../features/catalog/WorkspacesPage';
-import { BoardsPage } from '../../features/catalog/BoardsPage';
-import { WorkspacePage } from '../../features/catalog/WorkspacePage';
 import { CreateBoardModal } from '../../features/catalog/components/CreateBoardModal';
 import { FavoritesProvider } from '../../features/favorites/favorites';
 import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
@@ -23,9 +21,32 @@ import './catalog-shell.css';
 import { SessionGate } from './SessionGate';
 import { ProfileDialog } from './ProfileDialog';
 import { AppSidebar } from './AppSidebar';
-import { NotificationsPage } from '../../features/notification';
-import { ProfilePage } from '../../features/profile/components/ProfilePage';
-import { OtherUserProfilePage } from '../../features/profile/components/OtherUserProfilePage';
+
+const HomePage = lazy(() =>
+  import('../../features/home/HomePage').then((m) => ({ default: m.HomePage })),
+);
+const WorkspacesPage = lazy(() =>
+  import('../../features/catalog/WorkspacesPage').then((m) => ({ default: m.WorkspacesPage })),
+);
+const BoardsPage = lazy(() =>
+  import('../../features/catalog/BoardsPage').then((m) => ({ default: m.BoardsPage })),
+);
+const WorkspacePage = lazy(() =>
+  import('../../features/catalog/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
+);
+const ProfilePage = lazy(() =>
+  import('../../features/profile/components/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const OtherUserProfilePage = lazy(() =>
+  import('../../features/profile/components/OtherUserProfilePage').then((m) => ({
+    default: m.OtherUserProfilePage,
+  })),
+);
+const NotificationsPage = lazy(() =>
+  import('../../features/notification/pages/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  })),
+);
 
 function readLanguage(): Language {
   return localStorage.getItem('tak-ray-language') === 'fa' ? 'fa' : 'en';
@@ -266,7 +287,9 @@ function AuthenticatedShell() {
             tabIndex={-1}
             className="catalog-shell-main min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 xl:px-8"
           >
-            <div className="mx-auto w-full max-w-[1600px]">{content}</div>
+            <div className="mx-auto w-full max-w-[1600px]">
+              <Suspense fallback={<LoadingStatus language={language} />}>{content}</Suspense>
+            </div>
           </main>
         </div>
       </div>

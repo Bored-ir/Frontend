@@ -418,6 +418,7 @@ export function TaskDetailsPanel({
                     : ''}
                 </p>
               </div>
+
             </div>
             {status}
             {!readOnly && (
