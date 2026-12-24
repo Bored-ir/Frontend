@@ -29,7 +29,7 @@ for (const demo of [
 
     const response = await page.goto(new URL(demo.path, uiKitPreviewOrigin).href);
     expect(response?.ok()).toBe(true);
-    await expect(page).toHaveTitle('KarBoard');
+    await expect(page).toHaveTitle('KarBoard — Work together. Move forward.');
     await expect(page.getByRole('heading', { level: 1, name: demo.heading })).toBeVisible();
     await expect(page.getByRole('heading', { name: '3. Form components' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -66,8 +66,16 @@ for (const demo of [
   });
 }
 
-test('root opens login and unknown routes remain explicit', async ({ page }) => {
+test('root opens the landing page and unknown routes remain explicit', async ({ page }) => {
   await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: /Move forward\./ })).toBeVisible();
+  const banner = page.getByRole('banner');
+  const loginLink = banner.getByRole('link', { name: 'Log in', exact: true });
+  if (!(await loginLink.isVisible())) {
+    await banner.getByRole('button', { name: 'Open menu' }).click();
+  }
+  await loginLink.click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await page.goto('/missing-page');

@@ -4,9 +4,10 @@ Start at `/login`; successful login opens `/home`. The authenticated app include
 board directories, workspace overview, board details and device-local favorites. See the
 [presentation walkthrough](docs/presentation.md) for the suggested route order and API/demo boundaries.
 
-The interactive Sprint Board prototype is available at `/sprint-board?mode=demo`. Add `&theme=dark`,
-`&theme=light`, `&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments
-and checklists reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
+The interactive demo is available at `/sprint-board?mode=demo`. From that sample workspace you can
+open Home, My Boards, Burndown, Retrospective, and Activity Logs. Add `&theme=dark`, `&theme=light`,
+`&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments and checklists
+reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
 authenticated session for board/task writes, independent completion/reopening, checklists and comments.
 The complete roster loads separately; assignment additions await documented roster user IDs. See the
 [Sprint Board guide](docs/product/sprint-board.md) and [API gaps](docs/api-gaps.md).
@@ -69,7 +70,7 @@ bun run dev
 - Full-height sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
   light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
   in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
-- `/` redirects to `/login`.
+- `/` opens the public KarBoard landing page. Login remains at `/login`.
 
 Both demos use the original shared controls, tokens and theme toggle. See the
 [component guide](src/shared/ui/README.md). Import shared components directly and supply content

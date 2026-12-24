@@ -1,7 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 
 import { LoginPage } from '../features/auth/components/login/LoginPage';
-import { navigate, parseSprintWorkspacePath, usePathname } from '../shared/hooks/usePathname';
+import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
+import { SignupPage } from '../features/auth/components/signup/SignupPage';
+import { LandingPage } from '../features/landing/LandingPage';
+import { parseSprintWorkspacePath, useLocation } from '../shared/hooks/usePathname';
+import { isDemoLocation } from './pages/demo-href';
 import { AppLoading } from './layouts/AppLoading';
 import { SprintBoardPage } from './pages/SprintBoardRoute';
 
@@ -59,18 +63,39 @@ const uiKitPreviews = import.meta.env.DEV
     })()
   : undefined;
 
+const SprintBoardPage = lazy(() =>
+  import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
+);
+const DemoCatalogPage = lazy(() =>
+  import('./pages/DemoCatalogPage').then((module) => ({ default: module.DemoCatalogPage })),
+);
+
 /**
  * Lightweight client routing without a router package.
  */
 export function App() {
-  const pathname = usePathname();
-  useEffect(() => {
-    if (pathname === '/' || pathname === '') {
-      navigate('/login');
-    }
-  }, [pathname]);
+  const location = useLocation();
+  const pathname = location.split('?')[0] ?? '/';
+  const demoCatalog =
+    isDemoLocation(location) &&
+    (pathname === '/home' ||
+      pathname === '/workspaces' ||
+      pathname === '/boards' ||
+      pathname === '/boards/starred');
 
-  if (pathname === '/login' || pathname === '/' || pathname === '') {
+  if (pathname === '/' || pathname === '') {
+    return <LandingPage />;
+  }
+
+  if (demoCatalog) {
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <DemoCatalogPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/login') {
     return <LoginPage />;
   }
 

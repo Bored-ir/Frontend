@@ -97,7 +97,15 @@ test('navigation expansion reuses the full sidebar, dismisses safely and returns
   await expect(nav.locator('.floating-sidebar')).toHaveCount(1);
   await expect(
     nav.getByRole('navigation', { name: 'Workspace', exact: true }).getByRole('link'),
-  ).toHaveText(['Sprint Board', 'Activity Logs']);
+  ).toHaveText([
+    'Home',
+    'My Boards',
+    'Sprint Board',
+    'Retrospective',
+    'Burndown Chart',
+    'Activity Logs',
+    'Landing page',
+  ]);
   await nav.getByRole('button', { name: 'Profile menu' }).click();
   await page.getByRole('menuitem', { name: 'View profile', exact: true }).click();
   const profile = page.getByRole('dialog', { name: 'View profile', exact: true });
