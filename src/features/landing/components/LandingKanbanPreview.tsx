@@ -14,12 +14,9 @@ import { selectBoardTasks, useBoardFilters } from '../../boards/hooks/useBoardFi
 import { useLandingDemoSprintBoard } from '../hooks/useLandingDemoSprintBoard';
 import { boardCapabilities } from '../../boards/lib/board-capabilities';
 import type { BoardColumn, SprintBoardData } from '../../boards/types/board-types';
-import {
-  CreateTaskModal,
-  TaskDetailsPanel,
-  type SprintTask,
-  type TaskInput,
-} from '../../tasks/public-api';
+import { CreateTaskModal } from '../../tasks/components/CreateTaskModal';
+import { TaskDetailsPanel } from '../../tasks/components/TaskDetailsPanel';
+import type { SprintTask, TaskInput } from '../../tasks/public-api';
 import { landingCopy } from '../landing-copy';
 import { createLandingSprintPreviewFixture } from '../landing-preview-fixture';
 import '../../../app/styles/sprint-board.css';

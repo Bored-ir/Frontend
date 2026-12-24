@@ -561,10 +561,15 @@ test('mocked card members include unassigned roster entries, preserve assignment
     .locator('.card-details-title-block')
     .getByRole('button', { name: 'Save', exact: true })
     .click();
+  await expect(details.getByRole('button', { name: 'Title only', exact: true })).toBeVisible();
+  await expect.poll(() => state.writes.at(-1)?.body).toMatchObject({ title: 'Title only' });
   expect(state.writes.at(-1)?.body).not.toHaveProperty('assignee_ids');
   await expect(details.locator('[title="Server assignee"]')).toBeVisible();
   await expect(details.locator('[title="Second assignee"]')).toBeVisible();
-  await details.getByRole('button', { name: 'Add member', exact: true }).click();
+  const addMember = details.getByRole('button', { name: 'Add member', exact: true });
+  await expect(addMember).not.toHaveAttribute('aria-disabled', 'true');
+  await addMember.click();
+  await expect(picker).toBeVisible();
   await expect(picker.getByRole('button', { name: /Second assignee/ })).toBeVisible();
   const gate = Promise.withResolvers<void>();
   state.holdNextUpdate(gate.promise);

@@ -96,11 +96,11 @@ test('renders the current profile from the API through the shared profile layout
   expect(screen.getByText('KarBoard')).toBeVisible();
 });
 
-test('renders the public landing page at /', () => {
+test('renders the public landing page at /', async () => {
   window.history.pushState({}, '', '/');
   renderApp();
 
-  expect(screen.getByRole('heading', { level: 1, name: /Move forward\./ })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: /Move forward\./ })).toBeVisible();
   const siteHeader = document.querySelector('.landing-nav');
   if (!(siteHeader instanceof HTMLElement)) throw new Error('Landing header was not found');
   const banner = within(siteHeader);

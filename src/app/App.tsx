@@ -1,13 +1,14 @@
 import { lazy, Suspense } from 'react';
 
 import { LoginPage } from '../features/auth/components/login/LoginPage';
-import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
-import { SignupPage } from '../features/auth/components/signup/SignupPage';
-import { LandingPage } from '../features/landing/LandingPage';
 import { parseSprintWorkspacePath, useLocation } from '../shared/hooks/usePathname';
 import { isDemoLocation } from './pages/demo-href';
 import { AppLoading } from './layouts/AppLoading';
 import { SprintBoardPage } from './pages/SprintBoardRoute';
+
+const LandingPage = lazy(() =>
+  import('../features/landing/LandingPage').then((module) => ({ default: module.LandingPage })),
+);
 
 const InvitationPage = lazy(() =>
   import('./pages/InvitationPage').then((m) => ({ default: m.InvitationPage })),
@@ -63,9 +64,6 @@ const uiKitPreviews = import.meta.env.DEV
     })()
   : undefined;
 
-const SprintBoardPage = lazy(() =>
-  import('./pages/SprintBoardRoute').then((module) => ({ default: module.SprintBoardPage })),
-);
 const DemoCatalogPage = lazy(() =>
   import('./pages/DemoCatalogPage').then((module) => ({ default: module.DemoCatalogPage })),
 );
@@ -84,7 +82,11 @@ export function App() {
       pathname === '/boards/starred');
 
   if (pathname === '/' || pathname === '') {
-    return <LandingPage />;
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <LandingPage />
+      </Suspense>
+    );
   }
 
   if (demoCatalog) {
