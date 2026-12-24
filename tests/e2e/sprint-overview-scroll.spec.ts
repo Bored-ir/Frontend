@@ -5,9 +5,7 @@ const columnsSelector = '.sprint-columns';
 
 async function boardGeometry(page: Page) {
   return page.locator(columnsSelector).evaluate((columns) => {
-    const card = columns.querySelector(
-      '.sprint-column-slot[data-mobile-active="true"] .sprint-task-card',
-    );
+    const card = columns.querySelector('.sprint-sortable-task .sprint-task-card');
     const cardBounds = card?.getBoundingClientRect();
     return {
       top: columns.getBoundingClientRect().top + window.scrollY,
@@ -49,6 +47,7 @@ test('wheel folds the overview immediately and restores it only at the top on de
     await test.step(`${width}px viewport`, async () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(boardUrl);
+      await page.evaluate(() => document.fonts.ready);
       const content = page.locator('.sprint-board-content');
       const heading = page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true });
       const fold = page.locator('.sprint-summary-fold');

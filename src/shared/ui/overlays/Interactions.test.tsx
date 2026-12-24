@@ -57,8 +57,7 @@ test('menu enters enabled items, supports End and returns focus after selection'
   expect(trigger).toHaveFocus();
 });
 
-test('account theme submenu marks the selected theme and sends the chosen family', () => {
-  const onProfileThemeChange = vi.fn();
+test('account menu omits theme family controls and header toggle remains available', () => {
   const onThemeToggle = vi.fn();
   render(
     <HeaderActions
@@ -67,8 +66,6 @@ test('account theme submenu marks the selected theme and sends the chosen family
       surface="solid"
       user={{ name: 'Jordan Lee' }}
       onThemeToggle={onThemeToggle}
-      profileTheme="theme_1"
-      onProfileThemeChange={onProfileThemeChange}
       onLanguageToggle={() => undefined}
       showNotifications={false}
       showLogout={false}
@@ -76,13 +73,7 @@ test('account theme submenu marks the selected theme and sends the chosen family
   );
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Account menu' })[0]!);
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Change theme' }));
-
-  const submenu = screen.getByRole('menu', { name: 'Change theme' });
-  expect(within(submenu).getByRole('menuitemradio', { name: 'Warm Stone' })).toBeChecked();
-  fireEvent.click(within(submenu).getByRole('menuitemradio', { name: 'Cosmic Blue' }));
-
-  expect(onProfileThemeChange).toHaveBeenCalledWith('theme_2');
+  expect(screen.queryByRole('menuitem', { name: 'Change theme' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Toggle theme' }));
   expect(onThemeToggle).toHaveBeenCalledOnce();
 });

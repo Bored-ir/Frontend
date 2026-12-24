@@ -171,9 +171,10 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
         const source = chart.getByText('View source data', { exact: true });
         await source.click();
         await expect(chart.getByRole('row', { name: 'Day 4 20 Not observed 23' })).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          `${theme} at ${width}px`,
+        ).toBe(true);
         if (width !== 768)
           await chart.screenshot({
             path: testInfo.outputPath(theme + '-' + width + '-chart.png'),
@@ -274,9 +275,8 @@ for (const path of ['/ui-kit', '/ui-kit-glass']) {
           expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(313);
           await page.keyboard.press('Escape');
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        expect(fits).toBe(true);
         if (width === 393 || width === 1440) {
           await page.locator('[data-advanced-kit]').screenshot({
             path: testInfo.outputPath(theme + '-' + width + '-advanced.png'),

@@ -1,5 +1,5 @@
 import { authHref } from '../../../../shared/hooks/usePathname';
-import { useEffect, useRef, type SVGProps } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
@@ -7,6 +7,7 @@ import { toPersianDigits } from '../../../../shared/lib/normalize-digits';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { glassPanelClass } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
+import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primitives/icons';
 import { PasswordInput, PhoneInput, TextInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
@@ -26,44 +27,12 @@ type ResetPasswordFormProps = {
   onSuccessNavigate?: () => void;
 };
 
-type MiniIconProps = SVGProps<SVGSVGElement>;
-
-function RefreshIcon(props: MiniIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M18 3v5h-5M6 21v-5h5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+function RefreshIcon({ className }: { className?: string }) {
+  return <MaterialSymbol name="refresh" className={className} />;
 }
 
-function ShieldIcon(props: MiniIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M12 3 5 6v5c0 5 3.2 8.4 7 9.5 3.8-1.1 7-4.5 7-9.5V6l-7-3Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m9.5 12 1.8 1.8L15 10"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+function ShieldIcon({ className }: { className?: string }) {
+  return <MaterialSymbol name="verified_user" className={className} />;
 }
 
 const fieldLabelClass =

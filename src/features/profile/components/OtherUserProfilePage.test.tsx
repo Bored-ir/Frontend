@@ -70,9 +70,9 @@ test('loads member profile, protected files and shared board icons from the API'
   expect(screen.getByText('A member bio')).toBeInTheDocument();
   expect(screen.queryByText('Phone Number')).not.toBeInTheDocument();
   const boardName = screen.getByText('Research Board');
-  expect(boardName.parentElement?.querySelector('svg path')).toHaveAttribute(
-    'd',
-    'm9 7-5 5 5 5m6-10 5 5-5 5',
+  expect(boardName.parentElement?.querySelector('.material-symbol')).toHaveAttribute(
+    'data-symbol',
+    'code',
   );
   const avatar = await screen.findByTitle('Jordan Lee');
   expect(avatar.querySelector('img')?.src).toMatch(/^blob:/);

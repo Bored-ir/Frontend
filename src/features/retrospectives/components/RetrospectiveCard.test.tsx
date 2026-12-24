@@ -47,6 +47,14 @@ async function advanceTimers(milliseconds: number) {
   });
 }
 
+function reactionGlyph(label: string): HTMLElement {
+  const glyph = screen
+    .getByRole('button', { name: label })
+    .querySelector<HTMLElement>('.material-symbol');
+  if (!glyph) throw new Error(`Missing Material Symbol glyph for ${label}`);
+  return glyph;
+}
+
 describe('Retrospective reaction users', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
@@ -135,35 +143,29 @@ describe('Retrospective reaction users', () => {
 
   it('outlines inactive reactions and fills the selected Like or Dislike icon', () => {
     renderCard({ ...sampleCard, reactions: {} });
-    const like = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
-    const dislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+    const like = reactionGlyph('Like: 3');
+    const dislike = reactionGlyph('Dislike: 1');
 
-    expect(like).toHaveAttribute('fill', 'none');
-    expect(like).toHaveAttribute('stroke', 'currentColor');
-    expect(dislike).toHaveAttribute('fill', 'none');
-    expect(dislike).toHaveAttribute('stroke', 'currentColor');
-    expect(dislike?.querySelector('path')?.getAttribute('d')).toBe(
-      like?.querySelector('path')?.getAttribute('d'),
-    );
-    expect(dislike?.querySelector('path')).toHaveAttribute('transform', 'rotate(180 12 12)');
+    expect(like).toHaveAttribute('data-symbol', 'thumb_up');
+    expect(dislike).toHaveAttribute('data-symbol', 'thumb_down');
+    expect(like).not.toHaveAttribute('data-filled');
+    expect(dislike).not.toHaveAttribute('data-filled');
 
     cleanup();
     renderCard({ ...sampleCard, reactions: { owner: 'like' } });
-    const selectedLike = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
-    const inactiveDislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+    const selectedLike = reactionGlyph('Like: 3');
+    const inactiveDislike = reactionGlyph('Dislike: 1');
 
-    expect(selectedLike).toHaveAttribute('fill', 'currentColor');
-    expect(selectedLike).toHaveAttribute('stroke', 'currentColor');
-    expect(inactiveDislike).toHaveAttribute('fill', 'none');
+    expect(selectedLike).toHaveAttribute('data-filled', 'true');
+    expect(inactiveDislike).not.toHaveAttribute('data-filled');
 
     cleanup();
     renderCard({ ...sampleCard, reactions: { owner: 'dislike' } });
-    const inactiveLike = screen.getByRole('button', { name: 'Like: 3' }).querySelector('svg');
-    const selectedDislike = screen.getByRole('button', { name: 'Dislike: 1' }).querySelector('svg');
+    const inactiveLike = reactionGlyph('Like: 3');
+    const selectedDislike = reactionGlyph('Dislike: 1');
 
-    expect(inactiveLike).toHaveAttribute('fill', 'none');
-    expect(selectedDislike).toHaveAttribute('fill', 'currentColor');
-    expect(selectedDislike).toHaveAttribute('stroke', 'currentColor');
+    expect(inactiveLike).not.toHaveAttribute('data-filled');
+    expect(selectedDislike).toHaveAttribute('data-filled', 'true');
   });
 
   it('renders moderation only for an Owner and keeps pending and rejected entries hidden from Developers', () => {

@@ -27,9 +27,9 @@ export function ContributionTable({
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className="overflow-x-auto rounded-control border border-border"
+      className="w-full min-w-0 max-w-full overflow-x-auto rounded-control border border-border [contain:inline-size]"
     >
-      <table className="w-full text-sm text-text">
+      <table className="w-full min-w-[32rem] text-sm text-text">
         <caption className="p-3 text-start font-semibold">{caption}</caption>
         <thead className="bg-surface-2 text-xs text-text-muted">
           <tr>

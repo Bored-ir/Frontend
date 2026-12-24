@@ -141,6 +141,13 @@ test('mocked Board and Workspace keep header controls in place in both direction
         if (fa) expect(theme.x + theme.width).toBeLessThan(create.x);
         else expect(create.x + create.width).toBeLessThan(theme.x);
       }
+      await header.getByRole('button', { name: accountButton, exact: true }).click();
+      const menu = page.getByRole('menu', { name: accountButton, exact: true });
+      await expect(menu).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: /^(Dark mode|Light mode|حالت تیره|حالت روشن)$/ }),
+      ).toHaveCount(0);
+      await page.keyboard.press('Escape');
     }
     await page
       .getByRole('link', {
@@ -275,7 +282,8 @@ test('mocked Board account retains profile and sign-out while production UI kit 
     .getByRole('button', { name: 'Profile menu', exact: true })
     .click();
   const menu = page.getByRole('menu', { name: 'Profile menu', exact: true });
-  await expect(menu.getByRole('menuitem')).toHaveText(['View profile', 'Log out']);
+  // Menu icons are ligature glyphs, so match the label inside the row text.
+  await expect(menu.getByRole('menuitem')).toHaveText([/View profile/, /Log out/]);
   await expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeEnabled();
   await menu.getByRole('menuitem', { name: 'View profile' }).click();
   await expect(page.getByRole('dialog', { name: 'Your profile', exact: true })).toBeVisible();

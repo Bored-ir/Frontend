@@ -80,10 +80,7 @@ test('network failure is shown without sample records or fake counts', async () 
 });
 test('uses a stable folder glyph when the icon code is unknown', () => {
   const { container } = render(<HomeIcon code="not-in-registry" />);
-  expect(container.querySelector('path')).toHaveAttribute(
-    'd',
-    'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z',
-  );
+  expect(container.querySelector('.material-symbol')).toHaveAttribute('data-symbol', 'folder');
 });
 
 test.each([

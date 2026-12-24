@@ -1,5 +1,6 @@
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
-import { DashboardIcon } from '../../../shared/ui/primitives/icons';
+import { DashboardIcon, SettingsIcon } from '../../../shared/ui/primitives/icons';
+import { LogOutIcon, UserIcon } from '../../../shared/ui/navigation/HeaderIcons';
 import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import {
   previewGroups,
@@ -63,16 +64,19 @@ export function PreviewSidebar({
         items: [
           {
             id: 'profile',
+            icon: <UserIcon className="size-4" />,
             label: state.rtl ? 'مشاهدهٔ پروفایل نمونه' : 'View sample profile',
             onSelect: onProfile,
           },
           {
             id: 'settings',
+            icon: <SettingsIcon className="size-4" />,
             label: state.rtl ? 'تنظیمات' : 'Settings',
             onSelect: () => update({ view: 'settings' }),
           },
           {
             id: 'logout',
+            icon: <LogOutIcon className="size-4" />,
             label: state.rtl
               ? 'خروج (در پیش‌نمایش در دسترس نیست)'
               : 'Sign out (unavailable in preview)',

@@ -1,6 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
 import type { ProfileTheme } from '../../config/theme';
-import { profileThemePalettes } from '../../config/palettes';
 import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
@@ -15,7 +14,7 @@ type HeaderActionsProps = {
   surface: 'solid' | 'glass';
   user: AccountIdentity;
   onThemeToggle: () => void;
-  profileTheme: ProfileTheme;
+  profileTheme?: ProfileTheme;
   onProfileThemeChange?: (theme: ProfileTheme) => void;
   themeControlsDisabled?: boolean;
   onLanguageToggle: () => void;
@@ -33,8 +32,6 @@ export function HeaderActions({
   surface,
   user,
   onThemeToggle,
-  profileTheme,
-  onProfileThemeChange,
   themeControlsDisabled = false,
   onLanguageToggle,
   onViewProfile,
@@ -45,79 +42,52 @@ export function HeaderActions({
   showLogout = true,
 }: HeaderActionsProps) {
   const fa = language === 'fa';
-  const profileItems = useMemo<DropdownItem[]>(
-    () => [
-      {
-        id: 'profile',
-        label: fa ? 'مشاهدهٔ پروفایل' : 'View profile',
-        icon: <UserIcon className="size-4" />,
-        onSelect: onViewProfile ?? (() => navigate('/profile')),
-      },
-      ...(onProfileThemeChange
-        ? [
-            {
-              id: 'theme-picker',
-              label: fa ? 'تغییر تم' : 'Change theme',
-              disabled: themeControlsDisabled,
-              children: profileThemePalettes.map(({ id, name, light, dark }) => ({
-                id,
-                label: fa ? name.fa : name.en,
-                checked: profileTheme === id,
-                icon: (
-                  <span
-                    aria-hidden="true"
-                    className="size-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: theme === 'light' ? light.primary : dark.primary }}
-                  />
-                ),
-                onSelect: () => onProfileThemeChange(id),
-              })),
-            },
-          ]
-        : []),
-      ...(showLogout
-        ? [
-            {
-              id: 'logout',
-              label: fa ? 'خروج از حساب کاربری' : 'Log out',
-              icon: <LogOutIcon className="size-4" />,
-              ...(onLogout ? { onSelect: onLogout } : {}),
-            },
-          ]
-        : []),
-    ],
-    [
-      fa,
-      onViewProfile,
-      onLogout,
-      showLogout,
-      profileTheme,
-      onProfileThemeChange,
-      theme,
-      themeControlsDisabled,
-    ],
-  );
-  const mobileAccountItems = useMemo<DropdownItem[]>(
-    () => [
-      ...profileItems.slice(0, 1),
-      {
-        id: 'theme',
-        label:
-          theme === 'light' ? (fa ? 'حالت تیره' : 'Dark mode') : fa ? 'حالت روشن' : 'Light mode',
-        icon: theme === 'light' ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />,
-        disabled: themeControlsDisabled,
-        onSelect: onThemeToggle,
-      },
-      {
-        id: 'language',
-        label: fa ? 'تغییر زبان به انگلیسی' : 'Switch language to Persian',
-        icon: <LanguageIcon className="size-4" />,
-        onSelect: onLanguageToggle,
-      },
-      ...profileItems.slice(1),
-    ],
-    [theme, fa, onThemeToggle, onLanguageToggle, profileItems, themeControlsDisabled],
-  );
+  const accountItems = useMemo(() => {
+    const profile: DropdownItem = {
+      id: 'profile',
+      label: fa ? 'مشاهدهٔ پروفایل' : 'View profile',
+      icon: <UserIcon className="size-4" />,
+      onSelect: onViewProfile ?? (() => navigate('/profile')),
+    };
+    const themeToggle: DropdownItem = {
+      id: 'theme',
+      label: theme === 'light' ? (fa ? 'حالت تیره' : 'Dark mode') : fa ? 'حالت روشن' : 'Light mode',
+      icon: theme === 'light' ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />,
+      disabled: themeControlsDisabled,
+      onSelect: onThemeToggle,
+    };
+    const languageToggle: DropdownItem = {
+      id: 'language',
+      label: fa ? 'تغییر زبان به انگلیسی' : 'Switch language to Persian',
+      icon: <LanguageIcon className="size-4" />,
+      onSelect: onLanguageToggle,
+    };
+    const logout: DropdownItem[] = showLogout
+      ? [
+          {
+            id: 'logout',
+            label: fa ? 'خروج از حساب کاربری' : 'Log out',
+            icon: <LogOutIcon className="size-4" />,
+            ...(onLogout ? { onSelect: onLogout } : {}),
+          },
+        ]
+      : [];
+
+    return {
+      desktop: [profile, ...logout],
+      mobile: [profile, themeToggle, languageToggle, ...logout],
+    };
+  }, [
+    fa,
+    theme,
+    themeControlsDisabled,
+    onThemeToggle,
+    onLanguageToggle,
+    onViewProfile,
+    onLogout,
+    showLogout,
+  ]);
+
   const avatar = (
     <Avatar name={user.name} {...(user.avatarSrc ? { src: user.avatarSrc } : {})} size="md" />
   );
@@ -150,7 +120,7 @@ export function HeaderActions({
       <DropdownMenu
         className="header-desktop-account"
         label={fa ? 'منوی حساب کاربری' : 'Account menu'}
-        items={profileItems}
+        items={accountItems.desktop}
         trigger={
           <button type="button" className="header-avatar-trigger">
             {avatar}
@@ -160,7 +130,7 @@ export function HeaderActions({
       <DropdownMenu
         className="header-mobile-account"
         label={fa ? 'منوی حساب کاربری' : 'Account menu'}
-        items={mobileAccountItems}
+        items={accountItems.mobile}
         trigger={
           <button type="button" className="header-avatar-trigger">
             {avatar}

@@ -149,6 +149,10 @@
   display: flex;
   flex-shrink: 0;
 }
+.sidebar-link__icon .material-symbol {
+  font-size: 1.125rem;
+  line-height: 1;
+}
 .sidebar-link__icon svg {
   inline-size: 1.125rem;
   block-size: 1.125rem;

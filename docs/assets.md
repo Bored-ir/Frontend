@@ -1,5 +1,23 @@
 # Assets and licensing
 
+## Google Material Symbols migration — 2026-12-16
+
+UI icons use Google Material Symbols Outlined through the shared `MaterialSymbol` component and
+the `Material Symbols Outlined` variable font served by Google Fonts. The stylesheet requests only
+the glyph names used by the app. It uses FILL 0/1, weight 400, grade 0 and optical size 20 for a
+consistent outline and selected filled states. This is an explicit runtime font CDN exception for
+the requested Google icon system; the font is not self-hosted, so icon rendering requires access to
+Google Fonts. Product controls carry their own localized accessible labels; decorative glyphs are
+hidden from assistive technology. Directional controls use RTL-aware rotation where their meaning
+changes with reading direction. Source: Google Fonts Material Symbols; Google licenses the icons
+under Apache-2.0. The CSS API subsets by a sorted `icon_names` list to reduce the font response.
+
+Replaced icons include the shared action/status/navigation set, home shortcuts and dynamic home
+icons, workspace and board accent icons, favorites, calendar, burndown summary/access/export, retro
+reaction/access/pin icons, header controls and auth feature icons. The KarBoard brand mark, avatar
+initials, chart geometry, CAPTCHA artwork, and decorative illustrations are not icon glyphs and
+remain as authored assets.
+
 The Sprint Board uses the user-supplied `Design-references/board-page/sprint board collage.png`
 as its visual specification. It remains byte-preserved, untracked and excluded from the bundle.
 No photographic avatar, font, image or icon package was downloaded. Board avatars retain the kit's

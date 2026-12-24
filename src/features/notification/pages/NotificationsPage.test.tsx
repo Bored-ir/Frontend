@@ -42,6 +42,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function expectIconGlyph(button: HTMLElement, glyph: string) {
+  const symbol = button.querySelector<HTMLElement>('.material-symbol');
+  expect(symbol).toHaveAttribute('aria-hidden', 'true');
+  expect(symbol).toHaveAttribute('data-symbol', glyph);
+}
+
 function BoardRoster() {
   const roster = useBoardMembers(42);
   return (
@@ -116,7 +122,7 @@ test('maps the title, inviter and board and preserves other notification cards a
   expect(screen.getByText('Card Assigned')).toBeVisible();
   expect(screen.getByText(card.message)).toBeVisible();
   expect(screen.getAllByRole('button', { name: 'Accept invitation' })).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Accept invitation' })).toHaveTextContent('');
+  expectIconGlyph(screen.getByRole('button', { name: 'Accept invitation' }), 'check');
 
   const cardRow = screen.getByRole('button', { name: /A card needs your attention/ });
   fireEvent.click(cardRow);
@@ -141,8 +147,8 @@ test.each(['accept', 'reject'] as const)(
     const popup = within(await screen.findByRole('dialog', { name: 'Notifications' }));
     const accept = popup.getByRole('button', { name: 'Accept invitation' });
     const reject = popup.getByRole('button', { name: 'Reject invitation' });
-    expect(accept).toHaveTextContent('');
-    expect(reject).toHaveTextContent('');
+    expectIconGlyph(accept, 'check');
+    expectIconGlyph(reject, 'close');
     fireEvent.click(action === 'accept' ? accept : reject);
     fireEvent.click(action === 'accept' ? reject : accept);
     await waitFor(() => expect(requests.writes).toEqual([`/api/boards/invitations/12/${action}/`]));

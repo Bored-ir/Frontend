@@ -142,7 +142,11 @@ for (const language of ['en', 'fa'] as const) {
       await expectPhoto(account, 1);
       await account.press('ArrowDown');
       const menu = page.getByRole('menu', { name: menuName });
-      await expect(menu.getByRole('menuitem')).toHaveText([viewProfile, logout]);
+      // Menu icons are ligature glyphs, so match the label inside the row text.
+      await expect(menu.getByRole('menuitem')).toHaveText([
+        new RegExp(viewProfile),
+        new RegExp(logout),
+      ]);
       await expect(menu.getByRole('menuitem', { name: viewProfile })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(account).toBeFocused();
@@ -181,8 +185,8 @@ for (const language of ['en', 'fa'] as const) {
       await expectPhoto(collapsed, 1);
       await collapsed.press('ArrowDown');
       await expect(page.getByRole('menu', { name: menuName }).getByRole('menuitem')).toHaveText([
-        viewProfile,
-        logout,
+        new RegExp(viewProfile),
+        new RegExp(logout),
       ]);
       await page.keyboard.press('Escape');
       await expect(collapsed).toBeFocused();
@@ -198,7 +202,8 @@ test('mocked profile upload, replacement at the same URL and deletion update acc
   const media = await mockProfile(page, session, null);
   await loginToCatalog(page);
   const header = headerAccount(page);
-  const initials = (account: Locator) => account.locator('span[aria-hidden="true"]');
+  const initials = (account: Locator) =>
+    account.locator('span[aria-hidden="true"]:not(.material-symbol)').first();
   await expect(initials(header)).toHaveText('TM');
   await header.click();
   await page.getByRole('menuitem', { name: 'View profile' }).click();
@@ -298,9 +303,13 @@ test('mocked reports reuse the current photo and a second account falls back aft
   const account = await sidebarAccount(page, 'sprint', isMobile);
   await expect.poll(() => next.reads).toBe(1);
   await expect(account.locator('.sidebar-profile__name')).toHaveText('Next User');
-  await expect(account.locator('span[aria-hidden="true"]')).toHaveText('NU');
+  await expect(
+    account.locator('span[aria-hidden="true"]:not(.material-symbol)').first(),
+  ).toHaveText('NU');
   await expect(account.locator('img')).toHaveCount(0);
   if (isMobile) await page.keyboard.press('Escape');
-  await expect(header.locator('span[aria-hidden="true"]')).toHaveText('NU');
+  await expect(header.locator('span[aria-hidden="true"]:not(.material-symbol)').first()).toHaveText(
+    'NU',
+  );
   await expect(header.locator('img')).toHaveCount(0);
 });
