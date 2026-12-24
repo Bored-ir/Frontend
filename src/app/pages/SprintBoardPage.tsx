@@ -65,7 +65,6 @@ const ApiTaskDetailsPanel = lazy(() =>
   })),
 );
 
-
 export function SprintBoardView({
   board,
   chrome,
@@ -530,7 +529,6 @@ export function SprintBoardView({
           if (!searchOpen) focusSearch();
         },
         onCreate: () => openCreate(board.columns[0]?.id ?? '', true),
-
       }}
       boardActions={{
         canCreate,
@@ -555,7 +553,6 @@ export function SprintBoardView({
       }}
       overlays={overlays}
     >
-
       <div
         ref={contentRef}
         className="sprint-board-content"
