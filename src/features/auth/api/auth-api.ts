@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import {
   beginSignOut,
   clearSession,
@@ -45,7 +45,7 @@ export type LoginRequestDto = {
 
 const loginResponseSchema = z.object({
   message: z.string(),
-  access: z.string().min(1),
+  access: z.string().check(z.minLength(1)),
 });
 export type LoginResponseDto = z.infer<typeof loginResponseSchema>;
 

@@ -15,7 +15,7 @@ type ArchivedCard = {
   id: string;
   title: string;
   listName: string;
-  taskKey: string;
+  taskKey: string | undefined;
 };
 
 function restoreError(error: unknown, language: Language) {
@@ -83,13 +83,13 @@ export function BoardArchiveModal({
           id: String(card.id),
           title: card.title,
           listName: listName(card.board_list_id),
-          taskKey: formatTaskKey(card.card_number ?? card.id),
+          taskKey: card.card_number === undefined ? undefined : formatTaskKey(card.card_number),
         }))
     : demoCards.map((card) => ({
         id: card.id,
         title: card.title,
         listName: listName(card.columnId),
-        taskKey: formatTaskKey(card.cardNumber ?? card.backendId),
+        taskKey: formatTaskKey(card),
       }));
 
   async function handleRestore(id: string) {
@@ -179,8 +179,11 @@ export function BoardArchiveModal({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-text">{card.title}</p>
                   <p className="mt-0.5 text-xs text-text-muted">
-                    <bdi>{card.taskKey}</bdi>
-                    {' · '}
+                    {card.taskKey && (
+                      <>
+                        <bdi>{card.taskKey}</bdi> ·{' '}
+                      </>
+                    )}
                     {card.listName}
                   </p>
                 </div>

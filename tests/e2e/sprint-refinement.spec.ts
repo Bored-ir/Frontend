@@ -158,7 +158,7 @@ test('minimum-width columns scroll locally on an overflowing board', async ({ pa
   const widths = await page
     .locator('.sprint-column-slot')
     .evaluateAll((nodes) => nodes.map((node) => node.clientWidth));
-  expect(widths.every((width) => width === 160)).toBe(true);
+  expect(widths.every((width) => width === 260)).toBe(true);
   await viewport.hover();
   await page.mouse.wheel(400, 0);
   await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
@@ -318,6 +318,7 @@ for (const theme of ['dark', 'light']) {
         expect(buttons.every((button) => button.height >= 24)).toBe(true);
         if (width < 768) {
           await details.getByRole('button', { name: 'بستن جزئیات کارت', exact: true }).click();
+          await page.locator('.sprint-stats-toggle').click();
           const summary = page.locator('.sprint-mobile-summary');
           await expect(
             summary.getByText('امتیاز تکمیل‌شده', { exact: true }).first(),

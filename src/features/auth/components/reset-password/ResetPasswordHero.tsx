@@ -1,7 +1,7 @@
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { authCopy } from '../../lib/auth-copy';
-import { AnimatedSprintBoard } from '../login/AnimatedSprintBoard';
+import { SprintBoardIllustration } from '../login/SprintBoardIllustration';
 
 type ResetPasswordHeroProps = {
   className?: string;
@@ -34,10 +34,7 @@ export function ResetPasswordHero({ className, language = 'en' }: ResetPasswordH
         </p>
       </div>
 
-      <AnimatedSprintBoard
-        className="mx-auto w-full max-w-xl lg:mx-0 lg:max-w-none"
-        language={language}
-      />
+      <SprintBoardIllustration language={language} />
     </div>
   );
 }

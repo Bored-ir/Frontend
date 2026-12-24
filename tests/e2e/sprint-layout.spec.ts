@@ -211,11 +211,11 @@ test('columns share space up to their maximum width with or without the card mod
             overflows: node.scrollWidth > node.clientWidth,
           };
         });
-        const expected = Math.min(288, Math.max(160, geometry.widthPerColumn));
+        const expected = Math.min(288, Math.max(260, geometry.widthPerColumn));
         for (const actual of geometry.widths) expect(Math.abs(actual - expected)).toBeLessThan(1);
         for (const card of geometry.cardWidths)
           expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
-        expect(geometry.overflows).toBe(geometry.widthPerColumn < 160);
+        expect(geometry.overflows).toBe(geometry.widthPerColumn < 260);
         if (width === 1440 && detailsOpen)
           await page.screenshot({
             path: test.info().outputPath(`reference-board-${locale}.png`),

@@ -19,6 +19,12 @@ import {
 import { navigate } from '../../shared/hooks/usePathname';
 import { demoCatalogHref, demoSprintHref } from './demo-href';
 
+const DemoActivityLogs = lazy(() =>
+  import('../../features/activity-logs/DemoActivityLogs').then((m) => ({
+    default: m.DemoActivityLogs,
+  })),
+);
+
 const demoAccount = { name: 'Aria Chen', description: 'Staff Engineer · Sample' };
 
 export function DemoSprintBoardPage({

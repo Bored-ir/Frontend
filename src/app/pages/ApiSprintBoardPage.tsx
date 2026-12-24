@@ -19,7 +19,6 @@ import {
   SprintWorkspaceLayout,
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
-import { ActivityLogsRoute } from './ActivityLogsRoute';
 import { ProfileDialog } from '../layouts/ProfileDialog';
 import { ApiError } from '../../shared/api/http';
 import { useApiSession, useSession } from '../../shared/api/session';
@@ -38,6 +37,11 @@ import { isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { sprintCalendar } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { AppLoading } from '../layouts/AppLoading';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
+
+const ActivityLogsRoute = lazy(() =>
+  import('./ActivityLogsRoute').then((m) => ({ default: m.ActivityLogsRoute })),
+);
 
 const ApiRetrospectivePage = lazy(() =>
   import('../../features/retrospectives/components/ApiRetrospectivePage').then((module) => ({
@@ -192,6 +196,7 @@ function ApiBoard({
   }
 
   const returnSearch = new URLSearchParams(url.search);
+  returnSearch.delete('task');
   if (sprintNumber !== undefined && requestedSprint === null)
     returnSearch.set('sprint', String(sprintNumber));
   const search = returnSearch.size ? `?${returnSearch}` : '';
@@ -264,7 +269,9 @@ function ApiBoard({
           )}
           {page === 'logs' &&
             (canViewLogs ? (
-              <ActivityLogsRoute boardId={boardId} boardName={board.name} locale={locale} />
+              <Suspense fallback={<LoadingStatus language={locale} />}>
+                <ActivityLogsRoute boardId={boardId} boardName={board.name} locale={locale} />
+              </Suspense>
             ) : (
               <ActivityAccessState
                 locale={locale}

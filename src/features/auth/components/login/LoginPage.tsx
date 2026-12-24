@@ -3,7 +3,7 @@ import './login-page.css';
 import authDarkWaves from '../../../../assets/images/auth-dark-waves.jpg';
 import loginMarbleWaves from '../../../../assets/images/login-marble-waves.jpg';
 import { cn } from '../../../../shared/lib/cn';
-import { navigate, loginDestination } from '../../../../shared/hooks/usePathname';
+import { navigate, loginDestination, invitationToken } from '../../../../shared/hooks/usePathname';
 import { useTheme } from '../../../../shared/hooks/useTheme';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import { useAuthLanguage } from '../../hooks/useAuthLanguage';
@@ -44,7 +44,13 @@ export function LoginPage() {
             )}
           >
             <div className="order-1 flex w-full min-w-0 justify-center lg:order-2 lg:w-auto lg:justify-end">
-              <LoginForm language={language} onSuccess={() => navigate(loginDestination())} />
+              <LoginForm
+                language={language}
+                onSuccess={() => {
+                  const destination = loginDestination();
+                  navigate(destination, { replace: !!invitationToken(destination) });
+                }}
+              />
             </div>
             <LoginHero className="order-2 w-full min-w-0 lg:order-1 lg:pt-2" language={language} />
           </div>

@@ -106,7 +106,7 @@ const states = [
   { value: 'loading', en: 'Loading timeline', fa: 'بارگذاری گاه‌شمار' },
   { value: 'empty', en: 'Empty timeline', fa: 'گاه‌شمار خالی' },
   { value: 'request-error', en: 'Initial request error', fa: 'خطای درخواست اولیه' },
-  { value: 'pagination-error', en: 'Load more error', fa: 'خطای بارگذاری موارد بیشتر' },
+  { value: 'pagination-error', en: 'Next page error', fa: 'خطای صفحهٔ بعد' },
   { value: 'checking-access', en: 'Checking access', fa: 'بررسی دسترسی' },
   { value: 'access-error', en: 'Access check error', fa: 'خطای بررسی دسترسی' },
   { value: 'restricted', en: 'Restricted access', fa: 'دسترسی محدود' },

@@ -72,7 +72,7 @@ export function selectBoardTasks(
         (!filters.category || task.category === filters.category) &&
         (filters.storyPoint === null || task.points === filters.storyPoint) &&
         (!filters.myWork || task.assigneeId === '1') &&
-        `${formatTaskKey(task.backendId)} ${task.title} ${task.category} ${assignee?.name ?? ''}`
+        `${formatTaskKey(task)} ${task.title} ${task.category} ${assignee?.name ?? ''}`
           .toLocaleLowerCase()
           .includes(filters.query.trim().toLocaleLowerCase())
       );

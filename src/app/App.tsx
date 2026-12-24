@@ -1,7 +1,5 @@
 import { lazy, Suspense } from 'react';
 
-import { RetrospectivePreview } from '../features/retrospectives/dev/RetrospectivePreview';
-import { BurndownPreview } from '../features/burndown/dev/BurndownPreview';
 import { LoginPage } from '../features/auth/components/login/LoginPage';
 import { ResetPasswordPage } from '../features/auth/components/reset-password/ResetPasswordPage';
 import { SignupPage } from '../features/auth/components/signup/SignupPage';
@@ -9,12 +7,35 @@ import { LandingPage } from '../features/landing/LandingPage';
 import { parseSprintWorkspacePath, useLocation } from '../shared/hooks/usePathname';
 import { isDemoLocation } from './pages/demo-href';
 import { AppLoading } from './layouts/AppLoading';
+import { SprintBoardPage } from './pages/SprintBoardRoute';
+
+const InvitationPage = lazy(() =>
+  import('./pages/InvitationPage').then((m) => ({ default: m.InvitationPage })),
+);
+const SignupPage = lazy(() =>
+  import('../features/auth/components/signup/SignupPage').then((m) => ({ default: m.SignupPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('../features/auth/components/reset-password/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
 
 const CatalogApp = lazy(() =>
   import('./layouts/CatalogApp').then((module) => ({ default: module.CatalogApp })),
 );
 const uiKitPreviews = import.meta.env.DEV
   ? (() => {
+      const RetrospectivePreview = lazy(() =>
+        import('../features/retrospectives/dev/RetrospectivePreview').then((m) => ({
+          default: m.RetrospectivePreview,
+        })),
+      );
+      const BurndownPreview = lazy(() =>
+        import('../features/burndown/dev/BurndownPreview').then((m) => ({
+          default: m.BurndownPreview,
+        })),
+      );
       const UiKitDemoPage = lazy(() =>
         import('./pages/UiKitDemoPage').then((module) => ({ default: module.UiKitDemoPage })),
       );
@@ -32,6 +53,8 @@ const uiKitPreviews = import.meta.env.DEV
         })),
       );
       return new Map([
+        ['/dev/retrospective', <RetrospectivePreview />],
+        ['/dev/burndown', <BurndownPreview />],
         ['/ui-kit', <UiKitDemoPage />],
         ['/ui-kit-glass', <GlassKitDemoPage />],
         ['/ui-kit-header', <HeaderPreviewPage />],
@@ -76,20 +99,34 @@ export function App() {
     return <LoginPage />;
   }
 
+  if (pathname === '/invite' || pathname.startsWith('/invite/')) {
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <InvitationPage key={pathname} path={pathname} />
+      </Suspense>
+    );
+  }
+
   if (pathname === '/signup' || pathname === '/register') {
-    return <SignupPage />;
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <SignupPage />
+      </Suspense>
+    );
   }
 
   if (pathname === '/reset-password' || pathname === '/forgot-password') {
-    return <ResetPasswordPage />;
+    return (
+      <Suspense fallback={<AppLoading />}>
+        <ResetPasswordPage />
+      </Suspense>
+    );
   }
 
   const sprintWorkspace = parseSprintWorkspacePath(pathname);
   if (pathname === '/sprint-board' || sprintWorkspace) {
     return (
-      <Suspense fallback={<AppLoading board />}>
-        <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
-      </Suspense>
+      <SprintBoardPage key={sprintWorkspace?.boardId ?? 'sprint-board'} route={sprintWorkspace} />
     );
   }
 
@@ -113,14 +150,6 @@ export function App() {
   const uiKitPreview = uiKitPreviews?.get(pathname);
   if (uiKitPreview) {
     return <Suspense fallback={<AppLoading />}>{uiKitPreview}</Suspense>;
-  }
-
-  if (import.meta.env.DEV && pathname === '/dev/retrospective') {
-    return <RetrospectivePreview />;
-  }
-
-  if (import.meta.env.DEV && pathname === '/dev/burndown') {
-    return <BurndownPreview />;
   }
 
   return (

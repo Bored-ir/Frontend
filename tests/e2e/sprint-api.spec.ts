@@ -281,6 +281,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
   const header = page.locator('.sprint-board-heading');
+  if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
   await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
   await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
   await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 11.*24, 2026/);
@@ -350,7 +351,7 @@ test('mocked API search, filters and clearing refetch the board and retain card 
   await search.fill('missing');
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(cardDetails(page)).toContainText('KB-10001');
+  await expect(cardDetails(page)).toContainText('KB-101');
   await closeCardDetails(cardDetails(page));
   const header = page.locator('.sprint-board-heading');
   const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
@@ -468,11 +469,13 @@ for (const [sprintStatus, remaining] of [
 ] as const) {
   test(`mocked API header timeline shows ${remaining ?? 'no date or count'} with an empty description`, async ({
     page,
+    isMobile,
   }) => {
     await mockBoard(page, { description: '  ', sprintStatus });
     await navigateToBoard(page, '/sprint-board?board=42');
     const header = page.locator('.sprint-board-heading');
     await expect(header.getByRole('heading', { level: 1 })).toBeVisible();
+    if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
     await expect(header.locator('.sprint-heading-description')).toHaveCount(0);
     if (remaining) {
       await expect(header.getByText(remaining, { exact: true })).toBeVisible();
@@ -717,6 +720,8 @@ test('mocked empty board and Persian RTL render without fabricated columns or pr
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const header = page.locator('.sprint-board-heading');
+  if (test.info().project.use.isMobile)
+    await page.getByRole('button', { name: 'جزئیات اسپرینت' }).click();
   await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۵:۱۸');
   await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect
@@ -955,6 +960,166 @@ test('mocked unsupported API writes remain inert through pointer, keyboard, menu
   await expect(page.getByRole('dialog', { name: /Create task/ })).toHaveCount(0);
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
 });
+
+test('mocked archive uses public keys and keeps access dialogs available on demand', async ({
+  page,
+}) => {
+  const scripts: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script' && request.url().includes('/board-settings-'))
+      scripts.push(request.url());
+  });
+  await mockBoard(page);
+  const archived = { board_id: 42, board_list_id: 6, is_archived: true };
+  await page.route('**/api/boards/42/cards/', (route) =>
+    route.fulfill({
+      json: [
+        { ...archived, id: 10021, title: 'Retired', card_number: 321 },
+        { ...archived, id: 10022, title: 'Legacy' },
+      ],
+    }),
+  );
+  await navigateToBoard(page, '/boards/42');
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await expect(settings).toBeVisible();
+  expect(scripts).toHaveLength(0);
+  for (const [item, title] of [
+    ['Archive Items', 'Archive Items'],
+    ['Visibility: Private', 'Board visibility'],
+    ['Collaborators', 'Collaborators'],
+  ] as const) {
+    await settings.click();
+    await page.getByRole('menuitem', { name: item }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog).toBeVisible();
+    if (item === 'Archive Items') {
+      await expect(dialog).toContainText('KB-321');
+      await expect(dialog).toContainText('Legacy');
+      await expect(dialog).not.toContainText(/KB-1002[12]/);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  expect(scripts).toHaveLength(1);
+});
+for (const boardId of [42, 43]) {
+  test(`public card key survives a direct link and refresh on board ${boardId}`, async ({
+    page,
+  }) => {
+    const card = { ...testCard, id: 10000 + boardId, card_number: 101 };
+    await mockBoard(page, { allowRefresh: true });
+    await page.route(`**/api/boards/${boardId}/`, (route) =>
+      route.fulfill({ json: { ...testBoard, id: boardId } }),
+    );
+    await page.route(`**/api/boards/${boardId}/status/**`, (route) =>
+      route.fulfill({ json: { ...testStatus, board_id: boardId } }),
+    );
+    await page.route(`**/api/boards/${boardId}/filters/**`, (route) =>
+      route.fulfill({ json: { ...testFilterOptions, board_id: boardId } }),
+    );
+    await page.route(`**/api/boards/${boardId}/lists/**`, (route) =>
+      route.fulfill({
+        json: {
+          board: { ...testKanban.board, id: boardId },
+          lists: [{ ...testList, cards: [card] }],
+        },
+      }),
+    );
+    await page.route(`**/api/boards/cards/${card.id}/`, (route) =>
+      route.fulfill({
+        json: { ...card, board_id: boardId, board_list_id: testList.id, checklist: null },
+      }),
+    );
+    await page.route(`**/api/boards/cards/${card.id}/checklists/`, (route) =>
+      route.fulfill({ json: [] }),
+    );
+    const path = `/boards/${boardId}?sprint=3&task=${card.id}`;
+    for (const open of [() => page.goto(path), () => page.reload()]) {
+      const response = page.waitForResponse((r) =>
+        r.url().endsWith(`/api/boards/cards/${card.id}/`),
+      );
+      await open();
+      await expect(page.locator('.sprint-task-card__key')).toHaveText('KB-101');
+      await response;
+      await expect(cardDetails(page)).toContainText('KB-101');
+      await expect(cardDetails(page)).not.toContainText(`KB-${card.id}`);
+    }
+    await closeCardDetails(cardDetails(page));
+    await expect(page).toHaveURL(`/boards/${boardId}?sprint=3`);
+    await page.getByRole('button', { name: card.title, exact: true }).click();
+    await expect(page).toHaveURL(path);
+  });
+}
+for (const lang of ['en', 'fa']) {
+  test(`dense board ${lang} keeps controls inside narrow cards`, async ({ page }) => {
+    await mockBoard(page, {
+      positions: [0, 1, 2, 3, 4, 5, 6],
+      cards: [
+        {
+          ...testCard,
+          card_number: 12345678,
+          title:
+            lang === 'fa'
+              ? 'بررسی طراحی کارت و برنامه‌ریزی برای انتشار نسخه جدید'
+              : 'Review the release plan and verify dashboard navigation',
+          is_completed: true,
+          completed_at: testCard.updated_at,
+          labels: [
+            { id: 2, name: 'Engineering' },
+            { id: 3, name: 'Release' },
+            { id: 4, name: 'QA-LongUnbrokenLabelForTesting' },
+          ],
+          assignees: [...testCard.assignees, { id: 9, display_name: 'Creator' }],
+        },
+        { ...testCard, id: 10002, position: 3 },
+      ],
+    });
+    await navigateToBoard(
+      page,
+      `/sprint-board?board=42&lang=${lang}&theme=${lang === 'fa' ? 'dark' : 'light'}`,
+    );
+    const card = page.locator('.sprint-task-card').first();
+
+    for (const width of [320, 375, 768, 1440]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(card).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(card.getByRole('checkbox')).toBeChecked();
+      await expect(card.locator('input + span')).toHaveCSS('background-color', 'rgb(33, 110, 78)');
+      const geometry = await card.evaluate((node) => {
+        const bounds = node.getBoundingClientRect();
+        const controls = Array.from(
+          node.querySelectorAll(
+            'button,input,.sprint-priority,.sprint-task-card__key,.sprint-task-label,.sprint-task-card__metadata,.sprint-task-card__people',
+          ),
+        ).map((el) => el.getBoundingClientRect());
+        return {
+          inside: controls.every(
+            (r) => r.left >= bounds.left - 1 && r.right <= bounds.right + 1 && r.width > 0,
+          ),
+          overlap: controls.some((a, i) =>
+            controls
+              .slice(i + 1)
+              .some(
+                (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+              ),
+          ),
+          bottom: node.querySelector('h4')?.getBoundingClientRect().bottom,
+          overflow: node.scrollWidth - node.clientWidth,
+        };
+      });
+      expect(geometry.inside).toBe(true);
+      expect(geometry.overlap).toBe(false);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      if (width === 375) expect(geometry.bottom).toBeLessThan(720);
+      if (width >= 768)
+        await expect(page.locator('.sprint-column-slot').first()).toHaveCSS('min-width', '260px');
+      await card.locator('.sprint-task-card__actions button').click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+}
 
 test('mocked completed cards use server completion regardless of list name', async ({ page }) => {
   await mockBoard(page);
