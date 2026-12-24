@@ -263,7 +263,7 @@ API composition/schema chunk, and an API visit does not request the fixture/redu
 The application-wide `ApiProvider` remains mounted once; no additional QueryClient/cache or HTTP
 client is created. UI-kit continues to share task forms without importing board API schemas/hooks.
 
-Board response/write schemas and date fields import `zod/mini` from the existing pinned Zod package.
+Response/write schemas and date fields import `zod/mini` from the existing pinned Zod package.
 Functional constructors keep the same validation at network/form boundaries; the optimization removes
 unused validator method and locale code. See [production loading boundaries](#production-loading-boundaries)
 for the current chunk configuration and [testing](testing.md) for measurements.

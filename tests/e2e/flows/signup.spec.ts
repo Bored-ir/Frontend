@@ -11,6 +11,7 @@ async function register(page: Page, invitationPath?: string) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        provider: 'local',
         captcha_key: 'e2e-captcha-key',
         captcha_image: 'https://api.karboard.fpna.ir/captcha/image/e2e-captcha-key/',
       }),

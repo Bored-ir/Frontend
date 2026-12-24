@@ -90,7 +90,11 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       });
     }
     if (path === '/api/accounts/captcha/')
-      return respond({ captcha_key: 'test-key', captcha_image: '/captcha/test.svg' });
+      return respond({
+        provider: 'local',
+        captcha_key: 'test-key',
+        captcha_image: '/captcha/test.svg',
+      });
     expect(request.headers().authorization).toBe(`Bearer ${state.access}`);
     if (path === '/api/boards/notifications/') return respond([]);
     if (path === '/api/accounts/profile/') return respond({ ...profile, ...profilePreferences });

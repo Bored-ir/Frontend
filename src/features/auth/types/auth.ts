@@ -11,17 +11,27 @@ export type RegisterCredentials = {
   otp: string;
 };
 
+export type CaptchaProof =
+  | { provider: 'turnstile'; captchaToken: string }
+  | { provider: 'local'; captchaKey: string; captchaValue: string };
+
 export type SendOtpCredentials = {
   phone: string;
-  captchaKey: string;
-  captchaValue: string;
+} & CaptchaProof;
+
+export type TurnstileCaptchaChallenge = {
+  provider: 'turnstile';
+  siteKey: string;
 };
 
-export type CaptchaChallenge = {
+export type LocalCaptchaChallenge = {
+  provider: 'local';
   captchaKey: string;
   /** Same-origin or absolute URL for the challenge image. */
   captchaImageUrl: string;
 };
+
+export type CaptchaChallenge = TurnstileCaptchaChallenge | LocalCaptchaChallenge;
 
 export type AuthUser = {
   id: string;
@@ -61,7 +71,7 @@ export type SendOtpSuccess = { ok: true; phone: string };
 
 export type SendOtpFailure = {
   ok: false;
-  code: 'invalid_input' | 'validation' | 'network';
+  code: 'invalid_input' | 'validation' | 'network' | 'captcha_fallback';
   message: string;
 };
 
@@ -79,7 +89,7 @@ export type FetchCaptchaResult = FetchCaptchaSuccess | FetchCaptchaFailure;
 
 export type ForgotPasswordCredentials = {
   phone: string;
-};
+} & CaptchaProof;
 
 export type VerifyPasswordOtpCredentials = {
   phone: string;
@@ -96,7 +106,7 @@ export type ForgotPasswordSuccess = { ok: true; phone: string };
 
 export type ForgotPasswordFailure = {
   ok: false;
-  code: 'invalid_input' | 'validation' | 'network';
+  code: 'invalid_input' | 'validation' | 'network' | 'captcha_fallback';
   message: string;
 };
 

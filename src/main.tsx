@@ -5,7 +5,10 @@ import { ApiProvider } from './app/providers/ApiProvider';
 import { App } from './app/App';
 import { AppErrorBoundary } from './app/AppErrorBoundary';
 import { restoreSession } from './shared/api/http';
+import { redirectLoopbackIpToLocalhost } from './shared/lib/dev-localhost-origin';
 import './app/styles/global.css';
+
+redirectLoopbackIpToLocalhost();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The application root element is missing.');

@@ -181,7 +181,7 @@ passing lint does not resolve it. Direct pins and the API integration's manifest
 are preserved exactly. No dependency was added or upgraded during this follow-up. Frozen installation
 passes with Bun 1.4.4; advisory verification remains failed and must not be called a clean audit.
 
-Zod 4.6.7 now uses its supported `zod/mini` export in board schemas/adapters and task date validation.
+Zod 4.6.7 now uses its supported `zod/mini` export in board, catalog, profile, home, retrospective, burndown, and task schemas/adapters.
 The [official Mini documentation](https://zod.dev/packages/mini) describes the functional,
 tree-shakable API. This reuses the same package, owner, MIT license and runtime role; no parallel
 validator or dependency graph is introduced. Constraints, strict write objects, response parsing,
