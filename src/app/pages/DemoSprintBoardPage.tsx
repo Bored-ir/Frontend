@@ -1,19 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { isTheme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
 import { Avatar } from '../../shared/ui/primitives/Avatar';
 import { Modal } from '../../shared/ui/overlays/Modal';
-import { boardCopy } from '../../features/boards/lib/board-copy';
-import { SprintBoardView } from './SprintBoardPage';
+import { boardCopy, sprintPageLabels } from '../../features/boards/lib/board-copy';
+import { DemoSprintBoardView } from './DemoSprintBoardView';
 import { useDemoSprintBoard } from '../../features/boards/hooks/useDemoSprintBoard';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { DemoActivityLogs } from '../../features/activity-logs/DemoActivityLogs';
+import { BurndownPage } from '../../features/burndown/components/BurndownPage';
+import { RetrospectivePage } from '../../features/retrospectives/components/RetrospectivePage';
 import {
-  SprintWorkspaceLayout,
-  type SprintWorkspaceChrome,
-} from '../layouts/SprintWorkspaceLayout';
+  DemoSprintWorkspaceLayout,
+  type DemoSprintWorkspaceChrome,
+} from './DemoSprintWorkspaceLayout';
+import { navigate } from '../../shared/hooks/usePathname';
+import { demoCatalogHref, demoSprintHref } from './demo-href';
 
 const demoAccount = { name: 'Aria Chen', description: 'Staff Engineer · Sample' };
 
@@ -29,16 +33,18 @@ export function DemoSprintBoardPage({
   const board = useDemoSprintBoard();
   const filters = useBoardFilters();
   const [profileOpen, setProfileOpen] = useState(false);
-  const { pathname, searchParams } = new URL(location, window.location.origin);
+  const [sprintNumber, setSprintNumber] = useState<number | undefined>(9);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { searchParams } = new URL(location, window.location.origin);
   const queryTheme = searchParams.get('theme');
   const { theme, toggleTheme } = useTheme(isTheme(queryTheme) ? queryTheme : undefined);
   const copy = boardCopy[locale];
   const boardName = board.data.workspace;
-  const showLogs = searchParams.get('view') === 'logs';
-  searchParams.delete('view');
-  const boardHref = `${pathname}?${searchParams}`;
-  searchParams.set('view', 'logs');
-  const chrome: SprintWorkspaceChrome = {
+  const view = searchParams.get('view');
+  const activePage =
+    view === 'logs' || view === 'burndown' || view === 'retrospective' ? view : 'board';
+  const chrome: DemoSprintWorkspaceChrome = {
     account: {
       ...demoAccount,
       description: tr(locale, demoAccount.description, 'مهندس ارشد · نمونه'),
@@ -46,26 +52,88 @@ export function DemoSprintBoardPage({
     apiMode: false,
     locale,
     navigation: {
-      activePage: showLogs ? 'logs' : 'board',
-      links: { board: boardHref, logs: `${pathname}?${searchParams}` },
+      activePage,
+      links: {
+        board: demoSprintHref(location),
+        retrospective: demoSprintHref(location, 'retrospective'),
+        burndown: demoSprintHref(location, 'burndown'),
+        logs: demoSprintHref(location, 'logs'),
+      },
+      catalogLinks: {
+        home: demoCatalogHref('/home', location),
+        boards: demoCatalogHref('/boards', location),
+      },
+      landingHref: '/',
     },
     theme,
-    title: showLogs
-      ? tr(locale, 'Activity Logs demo', 'نسخهٔ نمایشی گزارش فعالیت‌ها')
-      : copy.sprint,
-    sprint: { boardName, number: board.data.sprintNumber },
+    title: activePage === 'board' ? copy.sprint : sprintPageLabels[locale][activePage],
+    sprint: {
+      boardName,
+      number: sprintNumber,
+      currentNumber: 9,
+      onChange: setSprintNumber,
+    },
+    brandHref: demoCatalogHref('/home', location),
     onLocale,
     onProfile: () => setProfileOpen(true),
     onTheme: toggleTheme,
   };
+  useEffect(() => {
+    if (activePage === 'board') return;
+    function searchShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+        searchRef.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', searchShortcut);
+    return () => document.removeEventListener('keydown', searchShortcut);
+  }, [activePage]);
   return (
     <>
-      {showLogs ? (
-        <SprintWorkspaceLayout {...chrome}>
-          <DemoActivityLogs boardName={boardName} locale={locale} />
-        </SprintWorkspaceLayout>
+      {activePage === 'board' ? (
+        <DemoSprintBoardView board={board} mode="demo" filters={filters} chrome={chrome} />
       ) : (
-        <SprintBoardView board={board} mode="demo" filters={filters} chrome={chrome} />
+        <DemoSprintWorkspaceLayout
+          {...chrome}
+          searchRef={searchRef}
+          searchControls={{
+            query: filters.query,
+            searchOpen,
+            onQuery: filters.setQuery,
+            onSearchToggle: () => {
+              setSearchOpen((open) => !open);
+              if (!searchOpen) searchRef.current?.focus();
+            },
+            onSearchSubmit: () => navigate(demoSprintHref(location)),
+          }}
+        >
+          {activePage === 'logs' ? (
+            <DemoActivityLogs boardName={boardName} locale={locale} />
+          ) : null}
+          {activePage === 'burndown' ? (
+            <BurndownPage
+              configuration={{
+                theme,
+                role: 'admin',
+                pageState: 'normal',
+                language: locale,
+              }}
+              sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
+            />
+          ) : null}
+          {activePage === 'retrospective' ? (
+            <RetrospectivePage
+              theme={theme}
+              role="owner"
+              pageState="normal"
+              language={locale}
+              sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
+            />
+          ) : null}
+        </DemoSprintWorkspaceLayout>
       )}
       <Modal
         open={profileOpen}
