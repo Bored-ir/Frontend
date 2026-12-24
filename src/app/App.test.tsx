@@ -18,7 +18,7 @@ function renderApp() {
 
 beforeAll(async () => {
   // Transform the gallery modules in setup. The lazy route still suspends on first render.
-  await import('./pages/UiKitDemoPage');
+  await Promise.all([import('./pages/UiKitDemoPage'), import('../features/landing/LandingPage')]);
 });
 
 afterEach(() => {
@@ -100,7 +100,9 @@ test('renders the public landing page at /', async () => {
   window.history.pushState({}, '', '/');
   renderApp();
 
-  expect(await screen.findByRole('heading', { level: 1, name: /Move forward\./ })).toBeVisible();
+  expect(
+    await screen.findByRole('heading', { level: 1, name: /Move forward\./ }, { timeout: 4_000 }),
+  ).toBeVisible();
   const siteHeader = document.querySelector('.landing-nav');
   if (!(siteHeader instanceof HTMLElement)) throw new Error('Landing header was not found');
   const banner = within(siteHeader);

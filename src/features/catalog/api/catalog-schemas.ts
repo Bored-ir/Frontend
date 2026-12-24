@@ -1,10 +1,10 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
-export const entityId = z.number().int().positive().safe();
-const count = z.number().int().nonnegative();
+export const entityId = z.int().check(z.positive());
+const count = z.int().check(z.nonnegative());
 const timestamp = z.iso.datetime({ offset: true });
 // Keep unknown numeric icons intact; the rendering registry supplies a fallback.
-const iconId = z.number().int();
+const iconId = z.int();
 export const workspaceListSchema = z.object({
   id: entityId,
   name: z.string(),
@@ -13,7 +13,7 @@ export const workspaceListSchema = z.object({
   board_count: count,
   created_at: timestamp,
 });
-export const workspaceDetailSchema = workspaceListSchema.omit({ board_count: true }).extend({
+export const workspaceDetailSchema = z.extend(z.omit(workspaceListSchema, { board_count: true }), {
   is_archived: z.boolean(),
   updated_at: timestamp,
 });
@@ -41,21 +41,21 @@ export const dashboardSchema = z.object({
 export const sidebarBoardSchema = z.object({
   id: entityId,
   name: z.string(),
-  description: z.string().optional(),
-  icon_id: iconId.optional(),
+  description: z.optional(z.string()),
+  icon_id: z.optional(iconId),
   workspace: entityId,
   owner: entityId,
   created_at: timestamp,
   updated_at: timestamp,
-  current_sprint_number: count.optional(),
-  sprint_started_at: timestamp.optional(),
-  sprint_duration_days: count.optional(),
-  sprint_capacity: count.nullable().optional(),
-  category: z.string().optional(),
-  is_active: z.boolean().optional(),
-  is_archived: z.boolean().optional(),
-  next_card_number: count.optional(),
-  favorite_by: z.array(entityId).optional(),
+  current_sprint_number: z.optional(count),
+  sprint_started_at: z.optional(timestamp),
+  sprint_duration_days: z.optional(count),
+  sprint_capacity: z.optional(z.nullable(count)),
+  category: z.optional(z.string()),
+  is_active: z.optional(z.boolean()),
+  is_archived: z.optional(z.boolean()),
+  next_card_number: z.optional(count),
+  favorite_by: z.optional(z.array(entityId)),
 });
 export const boardSchema = z.object({
   id: entityId,
@@ -76,35 +76,37 @@ export const progressSchema = z
   .object({
     total_cards: count,
     completed_cards: count,
-    percentage: z.number().min(0).max(100),
+    percentage: z.number().check(z.minimum(0), z.maximum(100)),
   })
-  .refine(
-    (value) => value.completed_cards <= value.total_cards,
-    'Completed cards exceed total cards.',
+  .check(
+    z.refine(
+      (value) => value.completed_cards <= value.total_cards,
+      'Completed cards exceed total cards.',
+    ),
   );
 // Validate the consumed projection. Timing/capacity fields are not used for workspace metrics.
 export const statusSchema = z.object({
   board_id: entityId,
   board_name: z.string(),
-  board_category: z.string().nullable(),
+  board_category: z.nullable(z.string()),
   sprint_number: count,
   board_progress: progressSchema,
   sprint_progress: progressSchema,
 });
 const activityScalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const activityValue = z.union([activityScalar, z.array(activityScalar)]).optional();
+const activityValue = z.optional(z.union([activityScalar, z.array(activityScalar)]));
 export const activitySchema = z.object({
   id: entityId,
   board_id: entityId,
-  actor_id: entityId.nullable(),
-  target_type: z.string().nullish(),
-  target_id: entityId.nullish(),
-  actor_display_name: z.string().nullable(),
+  actor_id: z.nullable(entityId),
+  target_type: z.nullish(z.string()),
+  target_id: z.nullish(entityId),
+  actor_display_name: z.nullable(z.string()),
   action: z.string(),
-  field_name: z.string().optional(),
+  field_name: z.optional(z.string()),
   old_value: activityValue,
   new_value: activityValue,
-  description: z.string().optional(),
+  description: z.optional(z.string()),
   created_at: timestamp,
 });
 export const activityPageSchema = z.object({
@@ -114,17 +116,17 @@ export const activityPageSchema = z.object({
   results: z.array(activitySchema),
 });
 export const workspaceCreateSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a workspace name.').max(150),
-  description: z.string().trim().optional(),
-  icon_id: z.number().int().min(1).max(20).default(1),
+  name: z.string().check(z.trim(), z.minLength(1, 'Enter a workspace name.'), z.maxLength(150)),
+  description: z.optional(z.string().check(z.trim())),
+  icon_id: z._default(z.int().check(z.minimum(1), z.maximum(20)), 1),
 });
 export const boardCreateSchema = z.object({
   workspace_id: entityId,
-  name: z.string().trim().min(1, 'Enter a board name.').max(255),
-  description: z.string().trim().optional(),
-  category: z.string().trim().max(100).optional(),
-  sprint_duration_days: z.number().int().min(1).max(365).default(14),
-  icon_id: z.number().int().min(1).max(20).default(1),
+  name: z.string().check(z.trim(), z.minLength(1, 'Enter a board name.'), z.maxLength(255)),
+  description: z.optional(z.string().check(z.trim())),
+  category: z.optional(z.string().check(z.trim(), z.maxLength(100))),
+  sprint_duration_days: z._default(z.int().check(z.minimum(1), z.maximum(365)), 14),
+  icon_id: z._default(z.int().check(z.minimum(1), z.maximum(20)), 1),
 });
 export type WorkspaceListDto = z.infer<typeof workspaceListSchema>;
 export type WorkspaceDetailDto = z.infer<typeof workspaceDetailSchema>;

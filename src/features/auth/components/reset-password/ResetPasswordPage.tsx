@@ -21,7 +21,7 @@ export function ResetPasswordPage() {
   return (
     <div className="login-toast-scope" lang={language} dir={language === 'fa' ? 'rtl' : 'ltr'}>
       <ToastProvider language={language}>
-        <main className="relative z-[1] min-h-dvh min-w-0 overflow-x-clip text-text">
+        <main className="relative z-[1] min-h-dvh min-w-0 overflow-x-visible text-text">
           <LoginWaveBackground key={theme} imageSrc={waveSrc} />
           <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
             <AuthLanguageToggle language={language} onToggle={toggleLanguage} />

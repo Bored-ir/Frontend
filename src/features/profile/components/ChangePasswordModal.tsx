@@ -1,12 +1,13 @@
-import { CaptchaChallenge } from '../../auth/components/signup/CaptchaChallenge';
+import { CaptchaFields } from '../../auth/components/signup/CaptchaFields';
 import { useResetPasswordForm } from '../../auth/hooks/useResetPasswordForm';
 import { formatOtpExpiry } from '../../auth/lib/validate-reset-password';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { LockIcon, PhoneIcon } from '../../../shared/ui/primitives/icons';
 import { OtpInput } from '../../../shared/ui/primitives/OtpInput';
-import { PasswordInput, PhoneInput, TextInput } from '../../../shared/ui/primitives/Input';
+import { PasswordInput, PhoneInput } from '../../../shared/ui/primitives/Input';
 import { useProfileLanguage, useProfileText } from './profile-language';
+import '../../auth/components/login/login-page.css';
 
 type ChangePasswordModalProps = {
   onClose: () => void;
@@ -89,28 +90,22 @@ export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
           <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
             {t('Captcha verification')}
           </p>
-          <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
-            <CaptchaChallenge
-              challenge={form.captcha}
-              loading={form.isLoadingCaptcha}
-              onRefresh={() => void form.refreshCaptcha()}
-              disabled={busy || form.status === 'success'}
-            />
-            <TextInput
-              label={t('Captcha code')}
-              surface="glass"
-              density="auth"
-              name="captcha"
-              value={form.captchaInput}
-              onChange={(event) => form.setCaptchaInput(event.target.value)}
-              placeholder={t('ENTER CODE ABOVE')}
-              autoComplete="off"
-              {...(form.errors.captcha ? { error: t(form.errors.captcha) } : {})}
-              disabled={disabled || form.isLoadingCaptcha || form.status === 'success'}
-              leading={<LockIcon className="size-4 text-text-muted" />}
-              containerClassName={`${fieldLabelClass} [&_label]:sr-only`}
-            />
-          </div>
+          <CaptchaFields
+            challenge={form.captcha}
+            loading={form.isLoadingCaptcha}
+            onRefresh={() => void form.refreshCaptcha()}
+            disabled={disabled}
+            captchaInput={form.captchaInput}
+            onCaptchaInputChange={form.setCaptchaInput}
+            onCaptchaTokenChange={form.setCaptchaToken}
+            resetNonce={form.captchaResetNonce}
+            language={language}
+            inputPlaceholder={t('ENTER CODE ABOVE')}
+            inputLabel={t('Captcha code')}
+            localLayoutClassName="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]"
+            fieldLabelClassName={fieldLabelClass}
+            {...(form.errors.captcha ? { captchaError: form.errors.captcha } : {})}
+          />
         </div>
 
         {form.otpSent && form.otpSecondsLeft > 0 ? (

@@ -11,6 +11,7 @@ afterEach(() => {
 
 function captchaResponse() {
   return Response.json({
+    provider: 'local',
     captcha_key: 'captcha-key',
     captcha_image: 'http://api.karboard.fpna.ir/captcha/image/captcha-key/',
   });
@@ -64,15 +65,20 @@ test('completes password reset through the Auth API flow', async () => {
   expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
     'GET /api/accounts/captcha/',
     'POST /api/accounts/password/forgot/',
+    'GET /api/accounts/captcha/',
     'POST /api/accounts/password/verify-otp/',
     'POST /api/accounts/password/reset/',
   ]);
-  expect(JSON.parse(String(requests[1]?.body))).toEqual({ phone: '09123456789' });
-  expect(JSON.parse(String(requests[2]?.body))).toEqual({
+  expect(JSON.parse(String(requests[1]?.body))).toEqual({
+    phone: '09123456789',
+    captcha_key: 'captcha-key',
+    captcha_value: 'ABCD',
+  });
+  expect(JSON.parse(String(requests[3]?.body))).toEqual({
     phone: '09123456789',
     otp: '123456',
   });
-  expect(JSON.parse(String(requests[3]?.body))).toEqual({
+  expect(JSON.parse(String(requests[4]?.body))).toEqual({
     phone: '09123456789',
     password: 'StrongPass9!',
     password_confirm: 'StrongPass9!',
