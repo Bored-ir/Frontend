@@ -111,13 +111,17 @@ function LandingCollaborationDemo({ language }: { language: Language }) {
           <ActivityLogsPage
             locale={language}
             boardName={landingBoardName}
+            boardHref={undefined}
+            filters={null}
+            filtered={false}
+            invalid={false}
             entries={visibleActivity}
             loading={false}
-            loadingMore={false}
+            page={1}
             busy={false}
             error={false}
-            hasMore={false}
-            onLoadMore={ignoreRetry}
+            last={1}
+            onPageChange={ignoreRetry}
             onRetry={ignoreRetry}
           />
         </div>

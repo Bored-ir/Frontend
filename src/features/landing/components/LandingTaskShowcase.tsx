@@ -5,7 +5,8 @@ import { CalendarIcon, CheckIcon, SprintIcon } from '../../../shared/ui/primitiv
 import { SprintTaskCard } from '../../boards/components/SprintTaskCard';
 import { categoryClass } from '../../boards/lib/board-copy';
 import { taskPriorityConfig } from '../../../shared/lib/task-priority';
-import { formatTaskCardDate, formatTaskKey, TaskDetailsPanel } from '../../tasks/public-api';
+import { formatTaskCardDate, formatTaskKey } from '../../tasks/public-api';
+import { TaskDetailsPanel } from '../../tasks/components/TaskDetailsPanel';
 import { createAttachmentFromFile } from '../../tasks/lib/create-attachment';
 import type { CardAttachment, TaskLabelColor } from '../../tasks/lib/card-defaults';
 import { labelColorStyles } from '../../tasks/lib/label-colors';

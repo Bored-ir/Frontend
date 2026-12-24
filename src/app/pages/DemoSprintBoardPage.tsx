@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { isTheme } from '../../shared/config/theme';
 import { tr } from '../../shared/config/locale';
@@ -9,21 +10,27 @@ import { DemoSprintBoardView } from './DemoSprintBoardView';
 import { useDemoSprintBoard } from '../../features/boards/hooks/useDemoSprintBoard';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import type { BoardLocale } from '../../features/boards/types/board-types';
-import { DemoActivityLogs } from '../../features/activity-logs/DemoActivityLogs';
-import { BurndownPage } from '../../features/burndown/components/BurndownPage';
-import { RetrospectivePage } from '../../features/retrospectives/components/RetrospectivePage';
+const DemoActivityLogs = lazy(() =>
+  import('../../features/activity-logs/DemoActivityLogs').then((m) => ({
+    default: m.DemoActivityLogs,
+  })),
+);
+const BurndownPage = lazy(() =>
+  import('../../features/burndown/components/BurndownPage').then((m) => ({
+    default: m.BurndownPage,
+  })),
+);
+const RetrospectivePage = lazy(() =>
+  import('../../features/retrospectives/components/RetrospectivePage').then((m) => ({
+    default: m.RetrospectivePage,
+  })),
+);
 import {
   DemoSprintWorkspaceLayout,
   type DemoSprintWorkspaceChrome,
 } from './DemoSprintWorkspaceLayout';
 import { navigate } from '../../shared/hooks/usePathname';
 import { demoCatalogHref, demoSprintHref } from './demo-href';
-
-const DemoActivityLogs = lazy(() =>
-  import('../../features/activity-logs/DemoActivityLogs').then((m) => ({
-    default: m.DemoActivityLogs,
-  })),
-);
 
 const demoAccount = { name: 'Aria Chen', description: 'Staff Engineer · Sample' };
 
@@ -116,29 +123,31 @@ export function DemoSprintBoardPage({
             onSearchSubmit: () => navigate(demoSprintHref(location)),
           }}
         >
-          {activePage === 'logs' ? (
-            <DemoActivityLogs boardName={boardName} locale={locale} />
-          ) : null}
-          {activePage === 'burndown' ? (
-            <BurndownPage
-              configuration={{
-                theme,
-                role: 'admin',
-                pageState: 'normal',
-                language: locale,
-              }}
-              sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
-            />
-          ) : null}
-          {activePage === 'retrospective' ? (
-            <RetrospectivePage
-              theme={theme}
-              role="owner"
-              pageState="normal"
-              language={locale}
-              sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
-            />
-          ) : null}
+          <Suspense fallback={<LoadingStatus language={locale} />}>
+            {activePage === 'logs' ? (
+              <DemoActivityLogs boardName={boardName} locale={locale} />
+            ) : null}
+            {activePage === 'burndown' ? (
+              <BurndownPage
+                configuration={{
+                  theme,
+                  role: 'admin',
+                  pageState: 'normal',
+                  language: locale,
+                }}
+                sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
+              />
+            ) : null}
+            {activePage === 'retrospective' ? (
+              <RetrospectivePage
+                theme={theme}
+                role="owner"
+                pageState="normal"
+                language={locale}
+                sprintSelection={{ number: sprintNumber, onChange: setSprintNumber }}
+              />
+            ) : null}
+          </Suspense>
         </DemoSprintWorkspaceLayout>
       )}
       <Modal
