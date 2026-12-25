@@ -37,7 +37,7 @@ export type DemoSprintNavigation = {
   landingHref: string;
 };
 
-const pageIcons = {
+const pageIcons: Partial<Record<SprintPage, typeof BoardIcon>> = {
   board: BoardIcon,
   retrospective: CommentIcon,
   burndown: ChartIcon,
@@ -146,7 +146,7 @@ export function DemoSprintBoardNavigation({
             ...sprintPages.flatMap((id) => {
               const href = navigation.links[id];
               const Icon = pageIcons[id];
-              return href
+              return href && Icon
                 ? [{ id, href, label: sprintPageLabels[locale][id], icon: <Icon /> }]
                 : [];
             }),

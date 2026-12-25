@@ -140,10 +140,12 @@
 
 .card-details-title-block {
   display: flex;
+  width: 100%;
+  min-width: 0;
   align-items: center;
   gap: 0.65rem;
   padding: 0;
-  flex-shrink: 0;
+  overflow: hidden;
 }
 
 .card-details-title-block > label,
@@ -172,6 +174,9 @@
   padding: 0;
   border: 0;
   background: transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .card-details-title-block .card-details-title-input {
@@ -188,12 +193,17 @@
   box-shadow: var(--kb-focus-ring);
 }
 
+.card-details-title-block > form {
+  flex-wrap: nowrap;
+}
+
 .card-details-keyline {
   margin: 0;
   padding: 0;
   color: var(--kb-text-muted);
   font-size: 0.75rem;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .card-details-columns {
@@ -263,7 +273,7 @@
 
 .card-details-side {
   flex: 1 1 auto;
-  background: color-mix(in srgb, var(--kb-surface-2) 70%, var(--kb-surface));
+  background: transparent;
 }
 
 .card-details-quick {

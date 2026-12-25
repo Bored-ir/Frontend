@@ -12,12 +12,14 @@ export function TaskDueDateField({
   locale,
   onChange,
   surface = 'glass',
+  triggerClassName,
 }: {
   value: string | null;
   readOnly?: boolean;
   locale: 'en' | 'fa';
   onChange: (value: string | null) => void | Promise<void>;
   surface?: UiSurface;
+  triggerClassName?: string;
 }) {
   const fa = locale === 'fa';
   const valueId = useId();
@@ -59,6 +61,7 @@ export function TaskDueDateField({
         <Button
           variant="outline"
           surface={surface}
+          className={triggerClassName}
           disabled={readOnly}
           aria-label={fa ? 'تاریخ و زمان مهلت' : 'Due date-time'}
           aria-describedby={valueId}

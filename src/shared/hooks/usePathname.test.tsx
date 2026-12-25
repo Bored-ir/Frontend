@@ -21,6 +21,7 @@ test('query-only navigation is observable without a document reload and external
 test('login return validation accepts only the supported nested board routes', () => {
   for (const path of [
     '/boards/12',
+    '/boards/12/csv-to-card?sprint=3',
     '/boards/12/retrospective?sprint=3&lang=fa',
     '/boards/12/burndown?sprint=3',
     '/boards/12/logs?sprint=3&focus=activity',
@@ -33,6 +34,7 @@ test('login return validation accepts only the supported nested board routes', (
     '/boards/-3/logs',
     '/boards/12/roadmap',
     '/boards/12/logs/extra',
+    '/boards/12/csv-to-card/extra',
     '//outside.example/boards/12/logs',
     '/boards/12/%2Flogs',
   ]) {

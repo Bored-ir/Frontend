@@ -6,8 +6,8 @@ import { gzipSync } from 'node:zlib';
 const budgets = {
   initialJs: 150_000,
   initialCss: 21_000,
-  totalJs: 437_000,
-  totalCss: 43_500,
+  totalJs: 445_000,
+  totalCss: 45_000,
 };
 
 export async function checkBundleBudget(dist: string) {

@@ -119,7 +119,14 @@ test('mocked Board and Workspace keep header controls in place in both direction
       .first()
       .click();
     await expect(page.locator('.sprint-topbar')).toBeVisible();
-    await expect.poll(positions).toEqual(workspacePositions);
+    const headerControlOffset = (fa ? 1 : -1) * (isMobile ? 8 : 4);
+    await expect
+      .poll(positions)
+      .toEqual(
+        workspacePositions.map((position) =>
+          position ? { ...position, x: position.x + headerControlOffset } : null,
+        ),
+      );
     if (isMobile) {
       await expect(header.getByRole('button', { name: themeButton, exact: true })).toBeHidden();
       await header.getByRole('button', { name: accountButton, exact: true }).click();

@@ -20,6 +20,7 @@ import {
   ChartIcon,
   ChecklistIcon,
   CommentIcon,
+  CsvFileIcon,
   SprintIcon,
   SidebarIcon,
   XIcon,
@@ -44,6 +45,7 @@ const pageIcons = {
   retrospective: CommentIcon,
   burndown: ChartIcon,
   logs: ChecklistIcon,
+  'csv-to-card': CsvFileIcon,
 };
 
 export function SprintBoardNavigation({

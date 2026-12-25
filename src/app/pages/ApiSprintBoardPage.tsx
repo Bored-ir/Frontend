@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
@@ -37,6 +37,8 @@ import { isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { sprintCalendar } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { AppLoading } from '../layouts/AppLoading';
+import { CsvToCardPage } from '../../features/csv-to-card/components/CsvToCardPage';
+import { useCsvBoardRole } from '../../features/csv-to-card/hooks/useCsvToCardQueries';
 import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 
 const ActivityLogsRoute = lazy(() =>
@@ -67,6 +69,8 @@ function ApiBoard({
   locale: BoardLocale;
   onLocale: () => void;
 }) {
+  const [hasRenderedWorkspace, setHasRenderedWorkspace] = useState(false);
+  const [lastChrome, setLastChrome] = useState<SprintWorkspaceChrome | null>(null);
   const url = new URL(location, window.location.origin);
   const queryTheme = url.searchParams.get('theme');
   const themePreferences = useProfileTemplate();
@@ -76,6 +80,7 @@ function ApiBoard({
   );
   const toast = useToast();
   const metadata = useBoard(boardId);
+  const csvRole = useCsvBoardRole(boardId);
   const board = metadata.data;
   const dashboard = useDashboard();
   const canViewLogs =
@@ -88,7 +93,7 @@ function ApiBoard({
   const status = useBoardStatus(
     boardId,
     requestedSprint ?? boardCurrent ?? undefined,
-    page !== 'logs' && Boolean(board),
+    page !== 'logs' && page !== 'csv-to-card' && Boolean(board),
   );
   const currentSprint = status.data?.calculated_current_sprint_number ?? boardCurrent;
   const sprintNumber = requestedSprint ?? currentSprint ?? undefined;
@@ -115,6 +120,20 @@ function ApiBoard({
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutBusy = useRef(false);
   const reportedPreferenceError = useRef<Error | null>(null);
+  const rememberWorkspace = useCallback((next: SprintWorkspaceChrome) => {
+    setLastChrome((current) => {
+      if (
+        current?.title === next.title &&
+        current.locale === next.locale &&
+        current.theme === next.theme &&
+        current.navigation.activePage === next.navigation.activePage &&
+        current.sprint.number === next.sprint.number
+      )
+        return current;
+      return next;
+    });
+    setHasRenderedWorkspace(true);
+  }, []);
   useEffect(() => {
     if (!themePreferences.error) {
       reportedPreferenceError.current = null;
@@ -177,7 +196,30 @@ function ApiBoard({
   function selectProfileTheme(profileTheme: ProfileTheme) {
     void saveThemePreferences(profileTheme, theme);
   }
-  if (metadata.isPending || findingCurrent) return <AppLoading board />;
+  if (metadata.isPending || findingCurrent) {
+    if (!lastChrome) return <AppLoading board />;
+    const retainedLinks: SprintWorkspaceChrome['navigation']['links'] = {};
+    const retainedSearch = url.searchParams.toString();
+    for (const target of sprintPages) {
+      if (lastChrome.navigation.links[target])
+        retainedLinks[target] = sprintWorkspaceHref(
+          boardId,
+          target,
+          retainedSearch ? `?${retainedSearch}` : '',
+        );
+    }
+    return (
+      <SprintWorkspaceLayout
+        {...lastChrome}
+        sprint={{ ...lastChrome.sprint, number: requestedSprint ?? lastChrome.sprint.number }}
+        navigation={{ activePage: page, links: retainedLinks }}
+      >
+        <p role="status" className="p-6">
+          {tr(locale, 'Loading workspace…', 'در حال بارگذاری فضای کاری…')}
+        </p>
+      </SprintWorkspaceLayout>
+    );
+  }
   if (
     !board ||
     (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
@@ -202,7 +244,10 @@ function ApiBoard({
   const search = returnSearch.size ? `?${returnSearch}` : '';
   const links: SprintWorkspaceChrome['navigation']['links'] = {};
   for (const target of sprintPages) {
-    if (target !== 'logs' || canViewLogs)
+    if (
+      (target !== 'logs' || canViewLogs) &&
+      (target !== 'csv-to-card' || csvRole.data?.can_manage)
+    )
       links[target] = sprintWorkspaceHref(boardId, target, search);
   }
   const chrome: SprintWorkspaceChrome = {
@@ -235,18 +280,27 @@ function ApiBoard({
     onTheme: toggleThemePreference,
     onProfileThemeChange: selectProfileTheme,
   };
-
   return (
     <>
-      {page === 'board' ? (
+      {page === 'csv-to-card' ? (
+        <>
+          <RememberWorkspace chrome={chrome} onReady={rememberWorkspace} />
+          <CsvToCardPage boardId={boardId} chrome={chrome} />
+        </>
+      ) : page === 'board' ? (
         <ApiKanban
           boardId={boardId}
           chrome={chrome}
           sprintNumber={sprintNumber}
           dashboardManageable={canViewLogs}
+          keepWorkspaceVisible={hasRenderedWorkspace}
+          onWorkspaceReady={() => {
+            rememberWorkspace(chrome);
+          }}
         />
       ) : (
         <SprintWorkspaceLayout {...chrome}>
+          <RememberWorkspace chrome={chrome} onReady={rememberWorkspace} />
           {(page === 'retrospective' || page === 'burndown') && (
             <SprintReports
               key={sprintNumber ?? 'no-sprint'}
@@ -365,11 +419,15 @@ function ApiKanban({
   chrome,
   sprintNumber,
   dashboardManageable,
+  keepWorkspaceVisible,
+  onWorkspaceReady,
 }: {
   boardId: number;
   chrome: SprintWorkspaceChrome;
   sprintNumber: number | undefined;
   dashboardManageable: boolean;
+  keepWorkspaceVisible: boolean;
+  onWorkspaceReady: () => void;
 }) {
   const filters = useBoardFilters();
   const api = useSprintBoard(boardId, filters.request, {
@@ -377,8 +435,19 @@ function ApiKanban({
     dashboardManageable,
     myWork: filters.myWork,
   });
+  useEffect(() => {
+    if (api.controller) onWorkspaceReady();
+  }, [api.controller, onWorkspaceReady]);
   if (api.loading && !api.controller && !api.authenticationRequired && !api.error)
-    return <AppLoading board />;
+    return keepWorkspaceVisible ? (
+      <SprintWorkspaceLayout {...chrome}>
+        <p role="status" className="p-6">
+          {tr(chrome.locale, 'Loading board…', 'در حال بارگذاری برد…')}
+        </p>
+      </SprintWorkspaceLayout>
+    ) : (
+      <AppLoading board />
+    );
   if (
     api.authenticationRequired ||
     !api.controller ||
@@ -407,6 +476,17 @@ function ApiKanban({
   );
 }
 
+function RememberWorkspace({
+  chrome,
+  onReady,
+}: {
+  chrome: SprintWorkspaceChrome;
+  onReady: (chrome: SprintWorkspaceChrome) => void;
+}) {
+  useEffect(() => onReady(chrome), [chrome, onReady]);
+  return null;
+}
+
 function ChooseBoard({ locale }: { locale: BoardLocale }) {
   const query = useBoards();
   const session = useApiSession();
@@ -433,7 +513,7 @@ function ChooseBoard({ locale }: { locale: BoardLocale }) {
         {query.data?.map((board) => (
           <li key={board.id}>
             <AppLink
-              className="inline-block break-words py-2 text-primary underline focus-visible:outline"
+              className="inline-block wrap-break-word py-2 text-primary underline focus-visible:outline"
               href={`/boards/${board.id}${locale === 'fa' ? '?lang=fa' : ''}`}
             >
               {board.name}
