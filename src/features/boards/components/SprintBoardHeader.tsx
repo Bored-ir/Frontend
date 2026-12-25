@@ -11,6 +11,7 @@ import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import type { AccountIdentity } from '../../../shared/ui/navigation/header-types';
 import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
+import type { ProfileTheme } from '../../../shared/config/theme';
 import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
@@ -45,12 +46,12 @@ export type SprintBoardTopbarControls = {
   onMyWorkChange: (enabled: boolean) => void;
   onSearchToggle: () => void;
   onCreate: () => void;
-  onCreateFromCsv?: () => void;
 };
 type TopbarProps = {
   user: AccountIdentity;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
+  pageActions?: ReactNode;
   navigationToggleRef: Ref<HTMLButtonElement>;
   searchRef?: Ref<HTMLInputElement> | undefined;
   locale: BoardLocale;
@@ -58,6 +59,9 @@ type TopbarProps = {
   navigationOpen: boolean;
   onNavigation: () => void;
   onTheme: () => void;
+  profileTheme?: ProfileTheme;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
+  themeControlsDisabled?: boolean;
   onLocale: () => void;
   onProfile: () => void;
   onLogout?: (() => void) | undefined;
@@ -96,6 +100,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
   const {
     apiMode,
     boardControls,
+    pageActions,
     navigationToggleRef,
     searchRef,
     locale,
@@ -103,6 +108,9 @@ export function SprintBoardTopbar(props: TopbarProps) {
     navigationOpen,
     onNavigation,
     onTheme,
+    profileTheme = 'theme_1',
+    onProfileThemeChange,
+    themeControlsDisabled,
     onLocale,
     onProfile,
     onLogout,
@@ -139,13 +147,12 @@ export function SprintBoardTopbar(props: TopbarProps) {
       data-board-controls={Boolean(boardControls) || undefined}
       dir={direction}
     >
-      {!boardControls && navigationToggle}
       <div
         className="app-header app-header--glass sprint-topbar-panel"
         data-search-open={boardControls?.searchOpen}
         dir={direction}
       >
-        {boardControls && navigationToggle}
+        {navigationToggle}
         <AppLink
           href="/home"
           aria-label="KarBoard"
@@ -206,6 +213,9 @@ export function SprintBoardTopbar(props: TopbarProps) {
           surface="glass"
           user={props.user}
           onThemeToggle={onTheme}
+          profileTheme={profileTheme}
+          {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
+          {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
           onLanguageToggle={onLocale}
           onViewProfile={onProfile}
           showLogout={Boolean(onLogout)}
@@ -230,6 +240,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
             )
           }
         >
+          {pageActions}
           {boardControls && (
             <>
               <SprintCycleSwitch
@@ -237,32 +248,15 @@ export function SprintBoardTopbar(props: TopbarProps) {
                 myWork={boardControls.myWork}
                 onChange={boardControls.onMyWorkChange}
               />
-              <DropdownMenu
-                label={copy.create}
-                align="end"
-                trigger={
-                  <Button
-                    className="sprint-topbar-create board-gradient-button"
-                    leadingIcon={<PlusIcon className="size-4" />}
-                    aria-label={copy.create}
-                    disabled={!boardControls.canCreate}
-                  >
-                    <span>{copy.create}</span>
-                  </Button>
-                }
-                items={[
-                  { id: 'single', label: copy.createOne, onSelect: boardControls.onCreate },
-                  ...(boardControls.onCreateFromCsv
-                    ? [
-                        {
-                          id: 'csv',
-                          label: copy.createCsv,
-                          onSelect: boardControls.onCreateFromCsv,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
+              <Button
+                className="sprint-topbar-create board-gradient-button"
+                leadingIcon={<PlusIcon className="size-4" />}
+                aria-label={copy.create}
+                onClick={boardControls.onCreate}
+                disabled={!boardControls.canCreate}
+              >
+                <span>{copy.create}</span>
+              </Button>
             </>
           )}
         </HeaderActions>

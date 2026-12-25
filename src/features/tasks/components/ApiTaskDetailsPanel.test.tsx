@@ -93,4 +93,9 @@ test('card details shell loads detail and comments for an open sprint card', () 
   expect(screen.getByRole('heading', { name: 'Steps' })).toBeInTheDocument();
   expect(screen.getByText('Step')).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Comments and activity' })).toBeInTheDocument();
+  const titleRow = document.querySelector('.card-details-title-block');
+  expect(titleRow).toBeInTheDocument();
+  expect(titleRow?.querySelector('.card-details-status')).toBeInTheDocument();
+  expect(titleRow?.querySelector('.card-details-keyline')).toBeInTheDocument();
+  expect(titleRow?.querySelector('input[type="checkbox"]')).toBeInTheDocument();
 });

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { getApiBaseUrl } from '../config/env';
 import {
   clearSession,
@@ -27,7 +27,7 @@ export type HttpRequestOptions = {
   timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
-  response?: 'csv';
+  response?: 'csv' | 'download';
 };
 export class ApiError extends ApiHttpError {
   constructor(
@@ -76,6 +76,21 @@ async function readCsv(response: Response) {
     );
   return new Blob([await response.arrayBuffer()], { type: 'text/csv;charset=utf-8' });
 }
+async function readDownload(response: Response) {
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (contentType === 'application/json' || contentType?.endsWith('+json'))
+    throw new ApiError(
+      'The server returned an invalid file response.',
+      response.status,
+      'invalid-response',
+    );
+  return {
+    blob: new Blob([await response.arrayBuffer()], {
+      type: contentType ?? 'application/octet-stream',
+    }),
+    contentDisposition: response.headers.get('content-disposition'),
+  };
+}
 
 // Order responses that can write the same browser cookie, including rotation and revocation.
 let pendingCookieRequest: Promise<unknown> | undefined;
@@ -89,7 +104,7 @@ export async function runCookieRequest<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-const refreshSchema = z.object({ access: z.string().min(1) });
+const refreshSchema = z.object({ access: z.string().check(z.minLength(1)) });
 let refreshing: { revision: number; promise: Promise<void> } | null = null;
 function refreshAccess(revision: number): Promise<void> {
   if (refreshing?.revision === revision) return refreshing.promise;
@@ -161,7 +176,11 @@ export async function apiRequest<T = unknown>(
   const headers = new Headers(options.headers);
   headers.set(
     'Accept',
-    options.response === 'csv' ? 'text/csv, application/json' : 'application/json',
+    options.response === 'csv'
+      ? 'text/csv, application/json'
+      : options.response === 'download'
+        ? '*/*, application/json'
+        : 'application/json',
   );
   headers.delete('Authorization');
   const formDataBody =
@@ -212,7 +231,9 @@ export async function apiRequest<T = unknown>(
     const data =
       response.ok && options.response === 'csv'
         ? await readCsv(response)
-        : await readBody(response);
+        : response.ok && options.response === 'download'
+          ? await readDownload(response)
+          : await readBody(response);
     checkCancellation();
     if (
       protectedRequest &&

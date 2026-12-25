@@ -1,5 +1,125 @@
 # Frontend verification
 
+## Production performance checks
+
+`bun run build` checks the emitted files with `scripts/bundle-budget.ts`. It sums per-file gzip
+sizes in decimal bytes using the pinned Bun runtime. The initial limits are 150,000 JS and 21,000
+CSS bytes for scripts, module preloads and stylesheets referenced by Vite's production HTML.
+All emitted JS and CSS under `dist/assets` have separate totals of 437,000 and 43,500 bytes.
+These limits allow small changes against the measured production build, including the public
+landing page and demo workspace. A missing category or an overrun fails the build. Investigate
+imports and inspect the generated HTML before changing budgets, Vite asset paths or preloading
+behavior.
+
+The HTML budget covers unconditional script and stylesheet links. It excludes conditional
+board hints, dynamic route requests, worker scripts loaded on demand, images, fonts and API responses. Check the
+network panel on a cold navigation, including lazy routes and their first interactions.
+`tests/e2e/lazy-loading.spec.ts` checks deferred board dialogs, editor reuse, and the auth
+illustration with and without motion. The development gallery has a separate build.
+
+For browser comparisons use the same local server, compression, synthetic session responses
+and browser version for both builds. Run performance samples separately from the test suite.
+Record viewport, throttling, route, theme and number of cold loads. Lighthouse performance
+scores and total blocking time are lab diagnostics. Real-user assessment requires 75th
+percentile LCP, INP and CLS by device class from approved field data.
+
+### Repeatable Lighthouse run
+
+After `bun run build` and `bun run test:e2e:install`, run `bun run check:performance` without
+other browser workloads. Playwright launches a fresh headless Chromium profile for each audit.
+The pinned Lighthouse CLI connects to the loopback port Chromium records in that profile's
+`DevToolsActivePort` file. The browser and profile are cleaned up after each audit, including
+on failure. Vite preview runs on loopback with a synthetic anonymous API response. Each
+route gets three fresh mobile performance audits. The command prints median score, LCP and
+total blocking time in milliseconds, and unitless CLS. Reports are in `test-results/lighthouse/`.
+The workflow retains these reports for seven days. Audit errors fail CI. A score below 95
+produces a warning while runner variability is evaluated. Size limits remain enforced at build time.
+
+### Second optimization pass on 2026-12-19
+
+The second pass starts from the first working tree below. Bun 1.4.4 measured individual
+gzip responses from the production build on Windows. The static HTML budget counts unconditional
+links. The per-route observations below also include conditionally preloaded board resources.
+
+| Output in bytes  | First pass | Second pass |
+| ---------------- | ---------: | ----------: |
+| Initial JS gzip  |    142,314 |     130,184 |
+| Initial CSS gzip |     19,340 |      15,306 |
+| All JS gzip      |    375,607 |     382,310 |
+| All CSS gzip     |     36,664 |      37,875 |
+
+Moving report styles out of the initial stylesheet improves the first load. Independent CSS
+responses compress less efficiently in aggregate. The worker and main-thread fallback both
+include renderer code. The resulting build stays within all four budgets.
+
+At 1440 × 900 with Playwright catalog mocks, direct navigation to `/boards/21` transferred
+231,012 JS bytes and 24,986 CSS bytes, down from 240,120 and 29,020. The board used 21 scripts
+instead of 20. Home transferred 172,877 JS bytes and 18,970 CSS bytes. These measurements
+use Node gzip and Chromium Resource Timing. The mock session does not measure production latency.
+
+The three-run mobile Lighthouse medians on Vite preview with Chromium 156 cleared the
+95 target. Login scored 100 with 904 ms LCP and zero blocking time. The demo board scored
+96 with 2,856 ms LCP and 28 ms blocking time. Both recorded zero CLS. Board LCP still
+exceeded 2.5 seconds. The earlier Lighthouse run used a different local server, so the
+score changes cannot be attributed entirely to the frontend.
+
+Under the same direct mobile throttling as the first pass, median LCP across three cold
+loads was 1.18 s for login, 1.47 s for signup and 1.86 s for the demo board. All nine loads
+recorded zero CLS. These local tests provide no field INP or live API measurements.
+
+The final four-worker Chromium run passed 335 tests with five skips in 4.5 minutes.
+An earlier run timed out opening the mobile rename dialog in `sprint-materials.spec.ts`.
+The unchanged case passed eight isolated repeats and the full rerun. The cause remains unknown.
+
+### First optimization pass on 2026-12-19
+
+Windows, Bun 1.4.4, production builds against `develop` at `0d33372`. The table uses Bun gzip
+for direct comparison with the build gate. Splitting feature styles reduces the board's initial
+CSS transfer but adds compression overhead across all CSS files.
+
+| Output in bytes          |  Baseline |   Updated |
+| ------------------------ | --------: | --------: |
+| Minified JS              | 1,246,938 | 1,128,921 |
+| HTML-referenced JS gzip  |   190,750 |   142,314 |
+| All JS gzip              |   390,261 |   375,607 |
+| HTML-referenced CSS gzip |    19,170 |    19,340 |
+| All CSS gzip             |    34,696 |    36,664 |
+
+Lighthouse 13.9.0 ran independently of the project dependencies with Chromium 156 and its
+default mobile performance simulation. Medians of three cold runs per build on a local gzip
+server with a synthetic anonymous session follow. Both routes recorded zero CLS. Login's
+simulated LCP rose even as blocking time fell. The board remains above 2.5 seconds in this
+simulation. Neither route reached the proposed 95 point target.
+
+| Route                     | Performance before / after | LCP before / after | Total blocking time before / after |
+| ------------------------- | -------------------------: | -----------------: | ---------------------------------: |
+| `/login`                  |                    74 / 88 |      0.91 / 1.52 s |                      1479 / 443 ms |
+| `/sprint-board?mode=demo` |                    88 / 93 |      3.77 / 3.18 s |                        101 / 56 ms |
+
+Separate Chromium cold navigations used a 390 × 844 light viewport, 4× CPU slowdown,
+100 ms latency and 1.6 Mbps download. Measured median LCP over three loads changed from
+1.69 to 1.37 s on login, 1.66 to 1.65 s on signup and 2.97 to 2.32 s on the demo board.
+These timings use direct throttling and differ from Lighthouse's simulation. With reduced
+motion, form and illustration bounds matched the baseline at 390 × 844 and 1440 × 900 in
+Persian RTL and 768 × 1024 in English. No horizontal overflow occurred. Only the Persian
+cases requested the font.
+
+The following JS sizes use browser Resource Timing encoded body bytes with Node 26 gzip.
+Authenticated routes used the repository's catalog mocks at 1440 × 900 with cache disabled.
+Smaller transfers can involve more requests. For example, the authenticated board went
+from 14 scripts to 20. Production caching, API latency and real-user vitals remain unverified.
+
+| Route                     |  Before |   After |
+| ------------------------- | ------: | ------: |
+| Login                     | 189,072 | 143,612 |
+| Signup                    | 189,072 | 147,604 |
+| Demo board                | 323,926 | 229,155 |
+| Home                      | 243,441 | 178,125 |
+| Workspaces                | 243,441 | 176,117 |
+| Board with mocked session | 331,230 | 240,120 |
+| Profile                   | 243,441 | 181,138 |
+| Notifications             | 243,441 | 174,783 |
+
 ## Consolidated repair verification (2026-11-16)
 
 The existing presentation fixes, stashed list-save repairs and overlapping signup fixes are

@@ -18,7 +18,7 @@ function renderApp() {
 
 beforeAll(async () => {
   // Transform the gallery modules in setup. The lazy route still suspends on first render.
-  await import('./pages/UiKitDemoPage');
+  await Promise.all([import('./pages/UiKitDemoPage'), import('../features/landing/LandingPage')]);
 });
 
 afterEach(() => {
@@ -86,12 +86,41 @@ test('renders the current profile from the API through the shared profile layout
     bio: 'A profile loaded from the API.',
     skills: 'TypeScript',
     resume: null,
+    theme: 'theme_1',
+    theme_mode: 'light',
   });
 
   expect(await screen.findByRole('heading', { level: 1, name: 'API Current User' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Account & Security' })).toBeVisible();
   expect(screen.getByText('KarBoard')).toBeVisible();
+});
+
+test('renders the public landing page at /', async () => {
+  window.history.pushState({}, '', '/');
+  renderApp();
+
+  expect(
+    await screen.findByRole('heading', { level: 1, name: /Move forward\./ }, { timeout: 4_000 }),
+  ).toBeVisible();
+  const siteHeader = document.querySelector('.landing-nav');
+  if (!(siteHeader instanceof HTMLElement)) throw new Error('Landing header was not found');
+  const banner = within(siteHeader);
+  expect(banner.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+  expect(banner.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+});
+
+test('renders the sample home page for demo catalog routes', async () => {
+  window.history.pushState({}, '', '/home?mode=demo');
+  renderApp();
+
+  expect(
+    await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Aria Chen/ }),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'My Boards' })).toHaveAttribute(
+    'href',
+    '/boards?mode=demo',
+  );
 });
 
 test('renders the login page at /login', () => {
@@ -111,11 +140,11 @@ test('renders the login page at /login', () => {
   ).toBeVisible();
 });
 
-test('renders the signup page at /signup', () => {
+test('renders the signup page at /signup', async () => {
   window.history.pushState({}, '', '/signup');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Get started with/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
@@ -124,11 +153,11 @@ test('renders the signup page at /signup', () => {
   ).toBeVisible();
 });
 
-test('renders the reset password page at /reset-password', () => {
+test('renders the reset password page at /reset-password', async () => {
   window.history.pushState({}, '', '/reset-password');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeVisible();
   expect(screen.getByRole('heading', { name: /Recover access/i })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Reset password' })).toBeVisible();
   expect(screen.getByRole('link', { name: /Return to KarBoard Login/i })).toHaveAttribute(

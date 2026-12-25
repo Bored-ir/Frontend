@@ -4,9 +4,10 @@ Start at `/login`; successful login opens `/home`. The authenticated app include
 board directories, workspace overview, board details and device-local favorites. See the
 [presentation walkthrough](docs/presentation.md) for the suggested route order and API/demo boundaries.
 
-The interactive Sprint Board prototype is available at `/sprint-board?mode=demo`. Add `&theme=dark`,
-`&theme=light`, `&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments
-and checklists reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
+The interactive demo is available at `/sprint-board?mode=demo`. From that sample workspace you can
+open Home, My Boards, Burndown, Retrospective, and Activity Logs. Add `&theme=dark`, `&theme=light`,
+`&lang=fa` or `&task=101` to inspect reference states. Demo lists, tasks, comments and checklists
+reset on reload. `/boards/:id` and `/sprint-board?board=<id>` use the shared
 authenticated session for board/task writes, independent completion/reopening, checklists and comments.
 The complete roster loads separately; assignment additions await documented roster user IDs. See the
 [Sprint Board guide](docs/product/sprint-board.md) and [API gaps](docs/api-gaps.md).
@@ -69,7 +70,7 @@ bun run dev
 - Full-height sidebar designs: <http://127.0.0.1:5173/ui-kit-sidebars> — five switchable variations,
   light/dark modes, compact expansion, mobile preview and Persian/RTL. Open it with **Sidebar designs**
   in the `/ui-kit` header. See [the design guide](docs/product/sidebar-designs.md).
-- `/` redirects to `/login`.
+- `/` opens the public KarBoard landing page. Login remains at `/login`.
 
 Both demos use the original shared controls, tokens and theme toggle. See the
 [component guide](src/shared/ui/README.md). Import shared components directly and supply content
@@ -81,25 +82,32 @@ Use `./scripts/dev.ps1 -Port 5174` when a second local preview is needed. HMR st
 
 ## Commands
 
-| Command                                   | Behavior                                                               |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `bun run dev`                             | Vite development server explicitly under Bun.                          |
-| `bun run format:check` / `bun run format` | Check formatting / deliberately format owned files.                    |
-| `bun run lint`                            | ESLint correctness and React rules, zero warnings.                     |
-| `bun run typecheck`                       | Strict application and tooling TypeScript checks.                      |
-| `bun run test:unit`                       | Non-watch Vitest component and hygiene tests.                          |
-| `bun run test:e2e:install`                | Download pinned Chromium and video helper.                             |
-| `bun run build`                           | Typecheck, production build and removal of output reservation markers. |
-| `bun run test:e2e`                        | Desktop/mobile product and internal UI kit browser checks.             |
-| `bun run preview`                         | Local `dist/` preview on port 4173.                                    |
-| `bun run check:hygiene`                   | Dependency records, markers, ignores and candidate/artifact checks.    |
-| `bun run check`                           | Format, lint, unit, build (including types), E2E and hygiene.          |
+| Command                                   | Behavior                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `bun run dev`                             | Vite development server explicitly under Bun.                        |
+| `bun run format:check` / `bun run format` | Check formatting / deliberately format owned files.                  |
+| `bun run lint`                            | ESLint correctness and React rules, zero warnings.                   |
+| `bun run typecheck`                       | Strict application and tooling TypeScript checks.                    |
+| `bun run test:unit`                       | Non-watch Vitest component and hygiene tests.                        |
+| `bun run test:e2e:install`                | Download pinned Chromium and video helper.                           |
+| `bun run build`                           | Typecheck, build, remove reservation markers and check gzip budgets. |
+| `bun run check:performance`               | Run mobile Lighthouse against the built login page and demo board.   |
+| `bun run test:e2e`                        | Desktop/mobile product and internal UI kit browser checks.           |
+| `bun run preview`                         | Local `dist/` preview on port 4173.                                  |
+| `bun run check:hygiene`                   | Dependency records, markers, ignores and candidate/artifact checks.  |
+| `bun run check`                           | Format, lint, unit, build (including types), E2E and hygiene.        |
 
 Before the first full check, run `bun run test:e2e:install`. Browser downloads require network.
 Supported Linux machines may also need Playwright system libraries. If a managed browser download
 is unavailable, `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` or `msedge` explicitly uses that installed browser;
 the default remains pinned Playwright Chromium. Build before running standalone E2E or preview.
 `bun audit` is a separate network-dependent advisory check.
+
+Run `bun run check:performance` after building and provisioning the pinned Chromium browser.
+It runs separately after `bun run check` in CI. The six local audits write JSON reports to
+`test-results/lighthouse/`. The next Playwright run clears this directory. See
+[production performance checks](docs/testing.md#production-performance-checks) for the limits
+and interpretation.
 
 The [frontend CI workflow](.github/workflows/frontend.yml) runs these gates with pinned runtimes,
 default Chromium and mandatory candidate/history hygiene. Hosted execution and required-check

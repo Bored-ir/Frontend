@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark']) {
       });
       await expect(active).toBeVisible();
       await expect(active).toHaveAttribute('aria-current', 'page');
-      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(2);
+      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(7);
       await expect(navigation.locator('.sidebar-link__label')).toHaveCount(0);
       const railGeometry = await sidebar.evaluate((node) => {
         const bounds = node.getBoundingClientRect();
@@ -211,11 +211,11 @@ test('columns share space up to their maximum width with or without the card mod
             overflows: node.scrollWidth > node.clientWidth,
           };
         });
-        const expected = Math.min(288, Math.max(160, geometry.widthPerColumn));
+        const expected = Math.min(288, Math.max(260, geometry.widthPerColumn));
         for (const actual of geometry.widths) expect(Math.abs(actual - expected)).toBeLessThan(1);
         for (const card of geometry.cardWidths)
           expect(Math.abs(card.actual - card.expected)).toBeLessThan(1);
-        expect(geometry.overflows).toBe(geometry.widthPerColumn < 160);
+        expect(geometry.overflows).toBe(geometry.widthPerColumn < 260);
         if (width === 1440 && detailsOpen)
           await page.screenshot({
             path: test.info().outputPath(`reference-board-${locale}.png`),
@@ -243,8 +243,13 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   await expectHeaderAlignment(page.locator('.sprint-columns'));
   await opener.click();
   await expect(drawer.locator('.sidebar-link__label')).toHaveText([
+    'Home',
+    'My Boards',
     'Sprint Board',
+    'Retrospective',
+    'Burndown Chart',
     'Activity Logs',
+    'Landing page',
   ]);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();

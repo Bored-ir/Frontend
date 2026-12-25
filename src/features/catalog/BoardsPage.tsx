@@ -135,7 +135,7 @@ export function BoardsPage({
           <EmptyState
             icon={
               starred && (
-                <span className="relative rounded-xl border border-glass-border bg-glass-field p-5 text-warning-foreground">
+                <span className="relative rounded-xl border border-glass-border bg-glass-field p-5 text-primary">
                   <StarGlyph filled className="size-12" />
                   <span className="absolute -end-1 -top-1 rounded-full bg-primary px-1.5 text-sm text-on-primary">
                     +

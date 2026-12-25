@@ -136,10 +136,6 @@ export function CardActivityFeed({
         <p className="text-sm text-text-muted">
           {fa ? 'جزئیات فعالیت پنهان است.' : 'Activity details are hidden.'}
         </p>
-      ) : timeline.length === 0 ? (
-        <p className="text-sm text-text-muted">
-          {fa ? 'گفت‌وگو را شروع کنید.' : 'Start the conversation.'}
-        </p>
       ) : (
         timeline.map((entry) => {
           if (entry.kind === 'activity') {

@@ -11,7 +11,8 @@ export function refreshBoardMembership(
   return Promise.all([
     ...(boardId === null
       ? []
-      : [client.invalidateQueries({ queryKey: [...boardKeys.detail(scope, boardId), 'members'] })]),
+      : [client.invalidateQueries({ queryKey: boardKeys.detail(scope, boardId) })]),
+    client.invalidateQueries({ queryKey: ['workspaces', scope] }),
     client.invalidateQueries({ queryKey: boardKeys.all(scope), exact: true }),
     client.invalidateQueries({ queryKey: [...privateKey(revision), 'dashboard'] }),
     client.invalidateQueries({ queryKey: [...privateKey(revision), 'workspaces'] }),

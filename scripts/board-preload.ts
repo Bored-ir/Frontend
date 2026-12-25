@@ -1,0 +1,62 @@
+import type { Plugin } from 'vite';
+
+// Start static board downloads while the entry module is loading. Session and
+// permission checks still own rendering and all API requests.
+export function boardPreload(): Plugin {
+  return {
+    name: 'board-preload',
+    apply: 'build',
+    transformIndexHtml(html, { bundle }) {
+      if (!bundle) return;
+      const files = Object.values(bundle);
+      function dependencies(name: string) {
+        const assets = new Set<string>();
+        function visit(file: string) {
+          const chunk = bundle?.[file];
+          if (
+            !chunk ||
+            chunk.type !== 'chunk' ||
+            assets.has(file) ||
+            html.includes('"/' + file + '"')
+          )
+            return;
+          assets.add(file);
+          for (const css of chunk.viteMetadata?.importedCss ?? []) assets.add(css);
+          for (const dependency of chunk.imports) visit(dependency);
+        }
+        const entry = files.find((file) => file.type === 'chunk' && file.name === name);
+        if (entry) visit(entry.fileName);
+        return [...assets];
+      }
+      const api = dependencies('ApiSprintBoardPage');
+      const demo = dependencies('DemoSprintBoardPage');
+      return [
+        {
+          tag: 'script',
+          injectTo: 'head',
+          children: `
+{
+  const path = location.pathname;
+  const legacy = path === '/sprint-board';
+  if (legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs))?[/]?$/.test(path)) {
+    const demo = legacy && new URLSearchParams(location.search).get('mode') === 'demo';
+    const files = demo ? ${JSON.stringify(demo)} : ${JSON.stringify(api)};
+    for (const file of files) {
+      const link = document.createElement('link');
+      if (file.endsWith('.css')) {
+        link.rel = 'preload';
+        link.as = 'style';
+      } else {
+        link.rel = 'modulepreload';
+      }
+      link.crossOrigin = 'anonymous';
+      link.href = '/' + file;
+      document.head.append(link);
+    }
+  }
+}`,
+        },
+      ];
+    },
+  };
+}

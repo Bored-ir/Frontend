@@ -21,11 +21,13 @@ export function parseEntityId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
-export const sprintPages = ['board', 'retrospective', 'burndown', 'logs'] as const;
+export const sprintPages = ['board', 'retrospective', 'burndown', 'logs', 'csv-to-card'] as const;
 export type SprintPage = (typeof sprintPages)[number];
 
 export function parseSprintWorkspacePath(pathname: string) {
-  const match = /^\/boards\/([^/]+)(?:\/(retrospective|burndown|logs))?\/?$/.exec(pathname);
+  const match = /^\/boards\/([^/]+)(?:\/(retrospective|burndown|logs|csv-to-card))?\/?$/.exec(
+    pathname,
+  );
   const boardId = parseEntityId(match?.[1]);
   const page = sprintPages.find((entry) => entry === match?.[2]) ?? 'board';
   return boardId === null ? null : { boardId, page };
@@ -35,12 +37,30 @@ export function sprintWorkspaceHref(boardId: number, page: SprintPage, search: s
   return `/boards/${boardId}${page === 'board' ? '' : `/${page}`}${search}`;
 }
 
+// Backend secrets.token_urlsafe(32) produces 43 unpadded base64url characters.
+export function invitationToken(path: string) {
+  return /^\/invite\/([A-Za-z0-9_-]{43})$/.exec(path)?.[1] ?? null;
+}
+
+// Fragments survive reloads without sending the return path to the auth page server.
+export function authHref(
+  path: '/login' | '/signup' | '/reset-password',
+  destination = loginDestination(),
+) {
+  return invitationToken(destination)
+    ? path + '#returnTo=' + encodeURIComponent(destination)
+    : path;
+}
+
 export function loginDestination() {
-  const value = new URLSearchParams(window.location.search).get('returnTo');
+  const fragment = new URLSearchParams(window.location.hash.slice(1)).get('returnTo');
+  const value = fragment ?? new URLSearchParams(window.location.search).get('returnTo');
+  if (value && invitationToken(value)) return value;
+  if (fragment !== null || value?.startsWith('/invite/')) return '/home';
   if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\r\n\t#]/.test(value))
     return '/home';
   const url = new URL(value, window.location.origin);
-  if (url.origin !== window.location.origin) return '/home';
+  if (url.origin !== window.location.origin || url.pathname !== value.split('?')[0]) return '/home';
   const staticRoute = [
     '/home',
     '/workspaces',

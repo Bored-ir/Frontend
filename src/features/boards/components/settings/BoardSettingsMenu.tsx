@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { LoadingStatus } from '../../../../shared/ui/feedback/LoadingStatus';
+import { lazy, Suspense, useState } from 'react';
 import { tr, type Language } from '../../../../shared/config/locale';
 import { DropdownMenu, type DropdownItem } from '../../../../shared/ui/overlays/DropdownMenu';
 import { Button } from '../../../../shared/ui/primitives/Button';
@@ -19,13 +20,28 @@ import type { BoardThemeValue } from '../../lib/board-theme';
 import type { SprintTask } from '../../../tasks/public-api';
 import type { BoardColumn, SprintBoardData } from '../../types/board-types';
 import { InviteToBoardDialog } from '../InviteToBoardDialog';
-import { BoardAppearanceModal } from './BoardAppearanceModal';
-import { BoardArchiveModal } from './BoardArchiveModal';
-import { BoardCollaboratorsModal } from './BoardCollaboratorsModal';
-import { BoardExportModal } from './BoardExportModal';
-import { BoardVisibilityModal } from './BoardVisibilityModal';
-import { DeleteBoardModal } from './DeleteBoardModal';
-import { EditBoardModal } from './EditBoardModal';
+
+const BoardAppearanceModal = lazy(() =>
+  import('./BoardAppearanceModal').then((m) => ({ default: m.BoardAppearanceModal })),
+);
+const BoardArchiveModal = lazy(() =>
+  import('./BoardArchiveModal').then((m) => ({ default: m.BoardArchiveModal })),
+);
+const BoardCollaboratorsModal = lazy(() =>
+  import('./BoardCollaboratorsModal').then((m) => ({ default: m.BoardCollaboratorsModal })),
+);
+const BoardExportModal = lazy(() =>
+  import('./BoardExportModal').then((m) => ({ default: m.BoardExportModal })),
+);
+const BoardVisibilityModal = lazy(() =>
+  import('./BoardVisibilityModal').then((m) => ({ default: m.BoardVisibilityModal })),
+);
+const DeleteBoardModal = lazy(() =>
+  import('./DeleteBoardModal').then((m) => ({ default: m.DeleteBoardModal })),
+);
+const EditBoardModal = lazy(() =>
+  import('./EditBoardModal').then((m) => ({ default: m.EditBoardModal })),
+);
 
 type ActiveDialog =
   | 'edit'
@@ -170,103 +186,104 @@ export function BoardSettingsMenu({
       <DropdownMenu
         label={copy.settings}
         trigger={
-          <Button variant="outline" size="sm" aria-label={copy.settings} title={copy.settings}>
+          <Button
+            variant="outline"
+            size="icon"
+            className="sprint-settings-trigger"
+            aria-label={copy.settings}
+            title={copy.settings}
+          >
             <SettingsIcon className="size-4" />
           </Button>
         }
         items={items}
       />
 
-      {dialog === 'edit' && apiMode && canEditBoard && (
-        <EditBoardModal
-          boardId={boardId}
-          data={data}
-          isOwner={isOwner}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'appearance' && (
-        <BoardAppearanceModal
-          language={language}
-          selected={boardTheme}
-          onSelect={onBoardThemeChange}
-          {...(canManageBackground && !isArchived && onUploadBackground
-            ? { onUpload: onUploadBackground }
-            : {})}
-          {...(canManageBackground && !isArchived && onRemoveBackground
-            ? { onRemoveCustom: onRemoveBackground }
-            : {})}
-          canManageBackground={canManageBackground && !isArchived}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'collaborators' && (
-        <BoardCollaboratorsModal
-          boardId={boardId}
-          ownerId={ownerId}
-          isOwner={isOwner}
-          apiMode={apiMode}
-          isArchived={isArchived}
-          roster={roster}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'invite' && canInvite && (
-        <InviteToBoardDialog
-          boardId={boardId}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'visibility' && apiMode && (
-        <BoardVisibilityModal
-          boardId={boardId}
-          isPublic={isPublic}
-          canEdit={isOwner && !isArchived}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'export' && (
-        <BoardExportModal
-          apiMode={apiMode}
-          data={data}
-          columns={columns}
-          currentSprint={currentSprint}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'archive' && (
-        <BoardArchiveModal
-          boardId={boardId}
-          apiMode={apiMode}
-          columns={columns}
-          {...(archivedCards ? { demoCards: archivedCards } : {})}
-          canRestore={canRestoreCards && !isArchived}
-          language={language}
-          {...(onRestoreCard ? { onRestore: onRestoreCard } : {})}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {dialog === 'delete' && apiMode && isOwner && (
-        <DeleteBoardModal
-          boardId={boardId}
-          boardName={boardName}
-          workspaceId={workspaceId}
-          language={language}
-          onClose={() => setDialog(null)}
-        />
-      )}
+      <Suspense fallback={<LoadingStatus language={language} />}>
+        {dialog === 'edit' && apiMode && canEditBoard && (
+          <EditBoardModal
+            boardId={boardId}
+            data={data}
+            isOwner={isOwner}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'appearance' && (
+          <BoardAppearanceModal
+            language={language}
+            selected={boardTheme}
+            onSelect={onBoardThemeChange}
+            {...(canManageBackground && !isArchived && onUploadBackground
+              ? { onUpload: onUploadBackground }
+              : {})}
+            {...(canManageBackground && !isArchived && onRemoveBackground
+              ? { onRemoveCustom: onRemoveBackground }
+              : {})}
+            canManageBackground={canManageBackground && !isArchived}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'collaborators' && (
+          <BoardCollaboratorsModal
+            boardId={boardId}
+            ownerId={ownerId}
+            isOwner={isOwner}
+            apiMode={apiMode}
+            isArchived={isArchived}
+            roster={roster}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'invite' && canInvite && (
+          <InviteToBoardDialog
+            boardId={boardId}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'visibility' && apiMode && (
+          <BoardVisibilityModal
+            boardId={boardId}
+            isPublic={isPublic}
+            canEdit={isOwner && !isArchived}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'export' && (
+          <BoardExportModal
+            apiMode={apiMode}
+            data={data}
+            columns={columns}
+            currentSprint={currentSprint}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'archive' && (
+          <BoardArchiveModal
+            boardId={boardId}
+            apiMode={apiMode}
+            columns={columns}
+            {...(archivedCards ? { demoCards: archivedCards } : {})}
+            canRestore={canRestoreCards && !isArchived}
+            language={language}
+            {...(onRestoreCard ? { onRestore: onRestoreCard } : {})}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'delete' && apiMode && isOwner && (
+          <DeleteBoardModal
+            boardId={boardId}
+            boardName={boardName}
+            workspaceId={workspaceId}
+            language={language}
+            onClose={() => setDialog(null)}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

@@ -152,3 +152,108 @@ test('logout waits for cookie rotation and rejects the late access token', async
   expect(getAccessToken()).toBeNull();
   expect(getSession().status).toBe('anonymous');
 });
+
+test('retries captcha once after a network failure', async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(
+      Response.json({ provider: 'turnstile', site_key: '0x4AAAAAAG1OTOiKOsY06pn5' }),
+    );
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(authApi.fetchCaptcha()).resolves.toEqual({
+    ok: true,
+    challenge: { provider: 'turnstile', siteKey: '0x4AAAAAAG1OTOiKOsY06pn5' },
+  });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('parses Turnstile and local captcha challenges from the live provider field', async () => {
+  const { parseCaptchaChallenge } = await import('./auth-api');
+  expect(
+    parseCaptchaChallenge({ provider: 'turnstile', site_key: '0x4AAAAAAG1OTOiKOsY06pn5' }),
+  ).toEqual({ provider: 'turnstile', siteKey: '0x4AAAAAAG1OTOiKOsY06pn5' });
+  expect(
+    parseCaptchaChallenge({
+      provider: 'local',
+      captcha_key: 'abc',
+      captcha_image: 'http://api.karboard.fpna.ir/captcha/image/abc/',
+    }),
+  ).toEqual({
+    provider: 'local',
+    captchaKey: 'abc',
+    captchaImageUrl: '/captcha/image/abc/',
+  });
+  expect(parseCaptchaChallenge({ captcha_key: 'abc', captcha_image: '/captcha/image/abc/' })).toBe(
+    null,
+  );
+});
+
+test('send-otp and forgot-password post the captcha proof for the active provider', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+    const path = String(input);
+    if (path === '/api/accounts/send-otp/' || path === '/api/accounts/password/forgot/') {
+      return Response.json({ phone: '09120000000' }, { status: 201 });
+    }
+    return Response.json({ detail: 'Unexpected request.' }, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  expect(
+    (
+      await authApi.sendOtp({
+        phone: '09120000000',
+        provider: 'turnstile',
+        captchaToken: 'widget-token',
+      })
+    ).ok,
+  ).toBe(true);
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+    phone: '09120000000',
+    captcha_token: 'widget-token',
+  });
+
+  expect(
+    (
+      await authApi.forgotPassword({
+        phone: '09120000000',
+        provider: 'local',
+        captchaKey: 'local-key',
+        captchaValue: 'AB CD',
+      })
+    ).ok,
+  ).toBe(true);
+  expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({
+    phone: '09120000000',
+    captcha_key: 'local-key',
+    captcha_value: 'ABCD',
+  });
+});
+
+test('maps Turnstile unavailability to a local captcha fallback', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        {
+          message: 'The CAPTCHA service is temporarily unavailable. Please try again.',
+          fallback_provider: 'local',
+        },
+        { status: 503 },
+      ),
+    ),
+  );
+
+  await expect(
+    authApi.sendOtp({
+      phone: '09120000000',
+      provider: 'turnstile',
+      captchaToken: 'widget-token',
+    }),
+  ).resolves.toEqual({
+    ok: false,
+    code: 'captcha_fallback',
+    message: 'The CAPTCHA service is temporarily unavailable. Please try again.',
+  });
+});

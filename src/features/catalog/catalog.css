@@ -11,19 +11,6 @@
   min-inline-size: min(100%, 14rem);
 }
 
-.catalog-select {
-  min-block-size: 2.75rem;
-  max-inline-size: 100%;
-  padding-inline: 0.75rem;
-  color: var(--kb-text);
-  font-size: 0.8125rem;
-}
-
-.catalog-select option {
-  background: var(--kb-surface);
-  color: var(--kb-text);
-}
-
 .catalog-filter:hover {
   background-color: var(--kb-glass-strong);
 }

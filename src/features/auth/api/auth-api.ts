@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import {
   beginSignOut,
   clearSession,
@@ -7,6 +7,7 @@ import {
   getSession,
 } from '../../../shared/api/session';
 import { ApiHttpError, apiRequest, runCookieRequest } from '../../../shared/api/http';
+import { captchaRequestBody } from '../lib/captcha';
 import { normalizeOtpDigits } from '../lib/validate-signup';
 import { normalizePhoneDigits } from '../lib/validate-login';
 import type {
@@ -45,21 +46,41 @@ export type LoginRequestDto = {
 
 const loginResponseSchema = z.object({
   message: z.string(),
-  access: z.string().min(1),
+  access: z.string().check(z.minLength(1)),
 });
 export type LoginResponseDto = z.infer<typeof loginResponseSchema>;
 
-/** Observed live GET /api/accounts/captcha/ body (schema response body is incomplete). */
-export type CaptchaResponseDto = {
+const turnstileCaptchaSchema = z.object({
+  provider: z.literal('turnstile'),
+  site_key: z.string().check(z.minLength(1)),
+});
+
+const localCaptchaSchema = z.object({
+  provider: z.literal('local'),
+  captcha_key: z.string().check(z.minLength(1)),
+  captcha_image: z.string().check(z.minLength(1)),
+});
+
+const captchaResponseSchema = z.discriminatedUnion('provider', [
+  turnstileCaptchaSchema,
+  localCaptchaSchema,
+]);
+
+/** Live GET /api/accounts/captcha/ body. Provider selects Turnstile or the local image fallback. */
+export type CaptchaResponseDto = z.infer<typeof captchaResponseSchema>;
+
+export type TurnstileCaptchaRequestDto = {
+  captcha_token: string;
+};
+
+export type LocalCaptchaRequestDto = {
   captcha_key: string;
-  captcha_image: string;
+  captcha_value: string;
 };
 
 export type SendOtpRequestDto = {
   phone: string;
-  captcha_key: string;
-  captcha_value: string;
-};
+} & (TurnstileCaptchaRequestDto | LocalCaptchaRequestDto);
 
 export type SendOtpResponseDto = {
   phone: string;
@@ -80,7 +101,7 @@ export type RegisterResponseDto = {
 
 export type ForgotPasswordRequestDto = {
   phone: string;
-};
+} & (TurnstileCaptchaRequestDto | LocalCaptchaRequestDto);
 
 export type ForgotPasswordResponseDto = {
   phone: string;
@@ -153,11 +174,41 @@ function toRegisterUser(dto: RegisterResponseDto): AuthUser {
   };
 }
 
-function toChallenge(dto: CaptchaResponseDto): CaptchaChallenge {
+export function parseCaptchaChallenge(value: unknown): CaptchaChallenge | null {
+  const parsed = captchaResponseSchema.safeParse(value);
+  if (!parsed.success) return null;
+  if (parsed.data.provider === 'turnstile') {
+    return { provider: 'turnstile', siteKey: parsed.data.site_key };
+  }
   return {
-    captchaKey: dto.captcha_key,
-    captchaImageUrl: toCaptchaImageUrl(dto.captcha_image),
+    provider: 'local',
+    captchaKey: parsed.data.captcha_key,
+    captchaImageUrl: toCaptchaImageUrl(parsed.data.captcha_image),
   };
+}
+
+function isLocalCaptchaFallback(error: ApiHttpError): boolean {
+  return error.status === 503 && error.body?.fallback_provider === 'local';
+}
+
+function mapCaptchaHttpFailure(
+  error: unknown,
+  invalidFallback: string,
+): {
+  code: 'invalid_input' | 'network' | 'captcha_fallback';
+  message: string;
+} | null {
+  if (!(error instanceof ApiHttpError)) return null;
+  if (isLocalCaptchaFallback(error)) {
+    return {
+      code: 'captcha_fallback',
+      message: failureMessage(
+        error,
+        'The CAPTCHA service is temporarily unavailable. Please try again.',
+      ),
+    };
+  }
+  return mapHttpFailure(error, invalidFallback);
 }
 
 function failureMessage(error: ApiHttpError, fallback: string): string {
@@ -233,41 +284,47 @@ export const authApi: AuthApi = {
 
   async fetchCaptcha(): Promise<FetchCaptchaResult> {
     const captchaUnavailable = 'Could not load captcha. Please try again.';
-    try {
-      const dto = await apiRequest<CaptchaResponseDto>('/api/accounts/captcha/', {
-        method: 'GET',
-      });
-      if (!dto?.captcha_key || !dto?.captcha_image) {
+    const requestChallenge = async (): Promise<FetchCaptchaResult> => {
+      try {
+        const dto = await apiRequest<unknown>('/api/accounts/captcha/', {
+          method: 'GET',
+        });
+        const challenge = parseCaptchaChallenge(dto);
+        if (!challenge) {
+          return {
+            ok: false,
+            code: 'network',
+            message: captchaUnavailable,
+          };
+        }
+        return { ok: true, challenge };
+      } catch (error) {
+        if (error instanceof ApiHttpError && error.status === 0) {
+          return {
+            ok: false,
+            code: 'network',
+            message: 'Could not reach the server. Check your connection and try again.',
+          };
+        }
         return {
           ok: false,
           code: 'network',
           message: captchaUnavailable,
         };
       }
-      return { ok: true, challenge: toChallenge(dto) };
-    } catch (error) {
-      if (error instanceof ApiHttpError && error.status === 0) {
-        return {
-          ok: false,
-          code: 'network',
-          message: 'Could not reach the server. Check your connection and try again.',
-        };
-      }
-      return {
-        ok: false,
-        code: 'network',
-        message: captchaUnavailable,
-      };
-    }
+    };
+
+    const first = await requestChallenge();
+    // The local Vite proxy occasionally drops the captcha GET with a socket hang up.
+    if (first.ok) return first;
+    return requestChallenge();
   },
 
   async sendOtp(credentials: SendOtpCredentials): Promise<SendOtpResult> {
     const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
     const body: SendOtpRequestDto = {
       phone,
-      captcha_key: credentials.captchaKey,
-      // django-simple-captcha compares the raw typed value (ignore spaces users may add).
-      captcha_value: credentials.captchaValue.replace(/\s+/g, ''),
+      ...captchaRequestBody(credentials),
     };
 
     try {
@@ -277,7 +334,7 @@ export const authApi: AuthApi = {
       });
       return { ok: true, phone: dto.phone || phone };
     } catch (error) {
-      const mapped = mapHttpFailure(error, 'Could not send the SMS code. Try again.');
+      const mapped = mapCaptchaHttpFailure(error, 'Could not send the SMS code. Try again.');
       if (mapped) return { ok: false, ...mapped };
       return {
         ok: false,
@@ -337,7 +394,10 @@ export const authApi: AuthApi = {
 
   async forgotPassword(credentials: ForgotPasswordCredentials): Promise<ForgotPasswordResult> {
     const phone = normalizePhoneDigits(credentials.phone).replace(/^\+/, '');
-    const body: ForgotPasswordRequestDto = { phone };
+    const body: ForgotPasswordRequestDto = {
+      phone,
+      ...captchaRequestBody(credentials),
+    };
 
     try {
       const dto = await apiRequest<ForgotPasswordResponseDto>('/api/accounts/password/forgot/', {
@@ -346,7 +406,7 @@ export const authApi: AuthApi = {
       });
       return { ok: true, phone: dto.phone || phone };
     } catch (error) {
-      const mapped = mapHttpFailure(error, 'Could not send the reset SMS. Try again.');
+      const mapped = mapCaptchaHttpFailure(error, 'Could not send the reset SMS. Try again.');
       if (mapped) return { ok: false, ...mapped };
       return {
         ok: false,

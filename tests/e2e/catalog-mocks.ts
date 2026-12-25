@@ -20,6 +20,16 @@ import {
   testKanban,
   testStatus,
 } from '../../src/features/boards/api/board-test-fixtures';
+import {
+  isProfileTheme,
+  isTheme,
+  type ProfileTheme,
+  type Theme,
+} from '../../src/shared/config/theme';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 // Synthetic JWT-shaped value for deterministic browser tests. No live credentials are used.
 export async function installCatalogMocks(page: Page, accountId = 1) {
@@ -27,6 +37,10 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
   const cookieAttributes = 'Path=/api/accounts/; HttpOnly; SameSite=Lax';
   let generation = 0;
   let refreshCookie: string | null = null;
+  let profilePreferences: { theme: ProfileTheme; theme_mode: Theme } = {
+    theme: isProfileTheme(profile.theme) ? profile.theme : 'theme_1',
+    theme_mode: isTheme(profile.theme_mode) ? profile.theme_mode : 'light',
+  };
   const state = {
     workspaces: [workspaceList],
     boards: [boardDetail, { ...boardDetail, id: 22, name: secondBoard.name, icon_id: 3 }],
@@ -76,10 +90,25 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       });
     }
     if (path === '/api/accounts/captcha/')
-      return respond({ captcha_key: 'test-key', captcha_image: '/captcha/test.svg' });
+      return respond({
+        provider: 'local',
+        captcha_key: 'test-key',
+        captcha_image: '/captcha/test.svg',
+      });
     expect(request.headers().authorization).toBe(`Bearer ${state.access}`);
     if (path === '/api/boards/notifications/') return respond([]);
-    if (path === '/api/accounts/profile/') return respond(profile);
+    if (path === '/api/accounts/profile/') return respond({ ...profile, ...profilePreferences });
+    if (path === '/api/accounts/profile/template/' && request.method() === 'PATCH') {
+      const body: unknown = request.postDataJSON();
+      if (!isRecord(body) || !isProfileTheme(body.theme) || !isTheme(body.theme_mode))
+        return respond({ detail: 'Invalid theme preference.' }, 400);
+      profilePreferences = {
+        theme: body.theme,
+        theme_mode: body.theme_mode,
+      };
+      state.writes.push({ path, body });
+      return respond(profilePreferences);
+    }
     if (request.method() === 'POST') {
       const body: unknown = request.postDataJSON();
       state.writes.push({ path, body });
@@ -173,7 +202,7 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       return respond({ ...workspaceDetail, ...workspace });
     }
     const boardMatch =
-      /^\/api\/boards\/(\d+)\/(status\/|activities\/|lists\/|filters\/|members\/|card-labels\/)?$/.exec(
+      /^\/api\/boards\/(\d+)\/(status\/|activities\/|cards\/|lists\/|filters\/|members\/|card-labels\/|my-role\/)?$/.exec(
         path,
       );
     if (boardMatch) {
@@ -181,6 +210,15 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       const board = state.boards.find((item) => item.id === id);
       if (!board) return respond({ detail: 'Board not found' }, 404);
       if (boardMatch[2] === 'card-labels/') return respond([]);
+      if (boardMatch[2] === 'my-role/') {
+        const canManage = id !== 22;
+        return respond({
+          board_id: id,
+          role: canManage ? 'admin' : 'observer',
+          can_manage: canManage,
+        });
+      }
+      if (boardMatch[2] === 'cards/') return respond([]);
       if (boardMatch[2] === 'members/') return respond(testMembers);
       if (boardMatch[2] === 'lists/')
         return respond({

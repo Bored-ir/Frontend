@@ -1,4 +1,5 @@
 @import 'tailwindcss' source('../../');
+@source not '../../**/*.test.{ts,tsx}';
 
 @font-face {
   font-family: 'Vazirmatn';
@@ -95,8 +96,7 @@
 }
 
 @layer base {
-  :root,
-  [data-theme='light'] {
+  :root {
     /* Warm Stone — Light (design sheet) */
     --kb-bg: #faf6f1;
     --kb-surface: #ffffff;
@@ -163,7 +163,7 @@
     color-scheme: light;
   }
 
-  [data-theme='dark'] {
+  :root[data-theme='dark'] {
     /* Graphite Sunset — Dark (design sheet) */
     --kb-bg: #151821;
     --kb-surface: #1e2230;
@@ -224,6 +224,117 @@
     color-scheme: dark;
   }
 
+  /* Theme families are opt-in through the account template selector. Theme 1 keeps
+     the existing UI kit palette; themes 2 and 3 follow the approved palette sheet. */
+  [data-profile-theme='theme_2'][data-theme='dark'] {
+    --kb-bg: #0b1020;
+    --kb-surface: #121a2f;
+    --kb-surface-2: #182443;
+    --kb-border: #2a3b66;
+    --kb-text: #eaf1ff;
+    --kb-text-muted: #b8c4e2;
+    --kb-primary: #2f80ff;
+    --kb-primary-hover: #4a91ff;
+    --kb-primary-active: #2563eb;
+    --kb-primary-soft: color-mix(in srgb, #2f80ff 20%, #121a2f);
+    --kb-primary-foreground: var(--kb-accent);
+    --kb-secondary: #6c63ff;
+    --kb-accent: #23c7ff;
+    --kb-accent-2: #8b5cf6;
+    --kb-accent-3: #4da3ff;
+    --kb-focus-ring: #2f80ff;
+    --kb-overlay: rgb(4 9 24 / 0.62);
+    --kb-tooltip: #0b1020;
+    --kb-glass-text-muted: #c4d2f0;
+    --kb-glass-orb: rgb(47 128 255 / 0.24);
+    --kb-glass-orb-accent: rgb(35 199 255 / 0.2);
+    --kb-glass-scene:
+      radial-gradient(ellipse at 8% 12%, rgb(108 99 255 / 0.4), transparent 48%),
+      radial-gradient(ellipse at 92% 46%, rgb(35 199 255 / 0.24), transparent 45%),
+      radial-gradient(ellipse at 38% 100%, rgb(77 163 255 / 0.2), transparent 52%),
+      linear-gradient(145deg, #101a35, #101c33 60%, #172342);
+  }
+  [data-profile-theme='theme_2'][data-theme='light'] {
+    --kb-bg: #f6f8ff;
+    --kb-surface: #ffffff;
+    --kb-surface-2: #eef3ff;
+    --kb-border: #c8d6f2;
+    --kb-text: #1d2a44;
+    --kb-text-muted: #53627e;
+    --kb-primary: #2563eb;
+    --kb-primary-hover: #1d4ed8;
+    --kb-primary-active: #1e40af;
+    --kb-primary-soft: color-mix(in srgb, #2563eb 12%, white);
+    --kb-primary-foreground: var(--kb-primary-active);
+    --kb-secondary: #4f8cff;
+    --kb-accent: #7cb3ff;
+    --kb-accent-2: #a7c8ff;
+    --kb-accent-3: #5b7cfa;
+    --kb-focus-ring: #2563eb;
+    --kb-glass-text-muted: #53627e;
+    --kb-glass-orb: rgb(37 99 235 / 0.2);
+    --kb-glass-orb-accent: rgb(124 179 255 / 0.3);
+    --kb-glass-scene:
+      radial-gradient(ellipse at 8% 12%, rgb(79 140 255 / 0.42), transparent 48%),
+      radial-gradient(ellipse at 92% 46%, rgb(124 179 255 / 0.38), transparent 45%),
+      radial-gradient(ellipse at 38% 100%, rgb(91 124 250 / 0.26), transparent 52%),
+      linear-gradient(145deg, #eaf0ff, #f6f8ff 60%, #eaf3ff);
+  }
+  [data-profile-theme='theme_3'][data-theme='dark'] {
+    --kb-bg: #071a1f;
+    --kb-surface: #0d2830;
+    --kb-surface-2: #123944;
+    --kb-border: #24515f;
+    --kb-text: #e7fcf8;
+    --kb-text-muted: #b1d8d2;
+    --kb-primary: #12b8c8;
+    --kb-primary-hover: #36c8d5;
+    --kb-primary-active: #0e9aaa;
+    --kb-primary-soft: color-mix(in srgb, #12b8c8 20%, #0d2830);
+    --kb-primary-foreground: var(--kb-accent);
+    --kb-secondary: #1ed6a5;
+    --kb-accent: #5eead4;
+    --kb-accent-2: #7cffcb;
+    --kb-accent-3: #0ea5ab;
+    --kb-focus-ring: #5eead4;
+    --kb-overlay: rgb(2 15 18 / 0.64);
+    --kb-tooltip: #071a1f;
+    --kb-glass-text-muted: #c0e2dc;
+    --kb-glass-orb: rgb(18 184 200 / 0.22);
+    --kb-glass-orb-accent: rgb(30 214 165 / 0.2);
+    --kb-glass-scene:
+      radial-gradient(ellipse at 8% 12%, rgb(18 184 200 / 0.36), transparent 48%),
+      radial-gradient(ellipse at 92% 46%, rgb(30 214 165 / 0.24), transparent 45%),
+      radial-gradient(ellipse at 38% 100%, rgb(94 234 212 / 0.18), transparent 52%),
+      linear-gradient(145deg, #0b2028, #0c252b 60%, #102c2a);
+  }
+  [data-profile-theme='theme_3'][data-theme='light'] {
+    --kb-bg: #f4f8f3;
+    --kb-surface: #ffffff;
+    --kb-surface-2: #e9f2e7;
+    --kb-border: #c8d9c5;
+    --kb-text: #22352c;
+    --kb-text-muted: #5a6d63;
+    --kb-primary: #159a8c;
+    --kb-primary-hover: #128477;
+    --kb-primary-active: #0f766e;
+    --kb-primary-soft: color-mix(in srgb, #159a8c 12%, white);
+    --kb-primary-foreground: var(--kb-primary-active);
+    --kb-secondary: #43bfae;
+    --kb-accent: #7bd3c0;
+    --kb-accent-2: #a5e2d6;
+    --kb-accent-3: #0f766e;
+    --kb-focus-ring: #159a8c;
+    --kb-glass-text-muted: #526b61;
+    --kb-glass-orb: rgb(21 154 140 / 0.2);
+    --kb-glass-orb-accent: rgb(123 211 192 / 0.34);
+    --kb-glass-scene:
+      radial-gradient(ellipse at 8% 12%, rgb(67 191 174 / 0.4), transparent 48%),
+      radial-gradient(ellipse at 92% 46%, rgb(123 211 192 / 0.4), transparent 45%),
+      radial-gradient(ellipse at 38% 100%, rgb(165 226 214 / 0.3), transparent 52%),
+      linear-gradient(145deg, #e8f4ed, #f4f8f3 60%, #e8f4f1);
+  }
+
   * {
     box-sizing: border-box;
   }
@@ -276,16 +387,15 @@
 }
 
 @supports (backdrop-filter: blur(1px)) {
-  :root,
-  [data-theme='light'] {
-    --kb-glass: rgb(255 255 255 / 0.42);
-    --kb-glass-field: rgb(255 255 255 / 0.32);
-    --kb-glass-strong: rgb(255 255 255 / 0.76);
+  :root[data-theme='light'] {
+    --kb-glass: color-mix(in srgb, var(--kb-surface) 42%, transparent);
+    --kb-glass-field: color-mix(in srgb, var(--kb-surface) 32%, transparent);
+    --kb-glass-strong: color-mix(in srgb, var(--kb-surface) 76%, transparent);
   }
-  [data-theme='dark'] {
-    --kb-glass: rgb(30 34 48 / 0.48);
-    --kb-glass-field: rgb(15 18 30 / 0.32);
-    --kb-glass-strong: rgb(30 34 48 / 0.8);
+  :root[data-theme='dark'] {
+    --kb-glass: color-mix(in srgb, var(--kb-surface) 48%, transparent);
+    --kb-glass-field: color-mix(in srgb, var(--kb-surface-2) 32%, transparent);
+    --kb-glass-strong: color-mix(in srgb, var(--kb-surface) 80%, transparent);
   }
 }
 

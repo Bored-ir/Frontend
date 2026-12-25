@@ -24,6 +24,8 @@ const profileDto = {
   bio: 'A short bio',
   skills: 'React, TypeScript, ,',
   resume: 'https://api.example.test/media/current-resume.pdf?download=1',
+  theme: 'theme_1' as const,
+  theme_mode: 'light' as const,
 };
 
 const memberProfileResponse = {
@@ -47,6 +49,20 @@ test('requests and validates the authenticated current-user profile', async () =
   expect(request).toHaveBeenCalledWith('/api/accounts/profile/', {
     auth: 'protected',
     signal: controller.signal,
+  });
+});
+
+test('patches and validates the current user theme preferences', async () => {
+  const preferences = { theme: 'theme_2', theme_mode: 'dark' } as const;
+  const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(preferences);
+
+  await expect(profileApi.updateTheme(preferences.theme, preferences.theme_mode)).resolves.toEqual(
+    preferences,
+  );
+  expect(request).toHaveBeenCalledWith('/api/accounts/profile/template/', {
+    method: 'PATCH',
+    body: preferences,
+    auth: 'protected',
   });
 });
 
@@ -123,6 +139,9 @@ test('rejects malformed API profiles and unsafe media protocols', async () => {
   await expect(profileApi.current()).rejects.toBeInstanceOf(ProfileContractError);
 
   request.mockResolvedValue({ ...profileDto, member_since: 'not-a-date' });
+  await expect(profileApi.current()).rejects.toBeInstanceOf(ProfileContractError);
+
+  request.mockResolvedValue({ ...profileDto, theme: undefined });
   await expect(profileApi.current()).rejects.toBeInstanceOf(ProfileContractError);
 });
 

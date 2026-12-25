@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { apiRequest, type HttpRequestOptions } from '../../../shared/api/http';
 import { invalidResponse, validateResponse } from '../../../shared/api/validate-response';
 import * as schema from './retrospective-schemas';

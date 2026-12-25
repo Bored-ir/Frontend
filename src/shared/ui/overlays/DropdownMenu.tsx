@@ -1,6 +1,7 @@
 import {
   cloneElement,
   isValidElement,
+  useCallback,
   useId,
   useRef,
   useState,
@@ -23,6 +24,7 @@ export type DropdownItem = {
   disabled?: boolean;
   checked?: boolean;
   onSelect?: () => void;
+  children?: DropdownItem[];
 };
 export type DropdownMenuProps = {
   trigger: ReactNode;
@@ -51,16 +53,24 @@ export function DropdownMenu({
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const [entry, setEntry] = useState<'first' | 'last'>('first');
+  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const triggerId = useId();
   const panelStyle = useAnchoredPanel(open, rootRef, panelRef, align);
+  const setPopupOpen = useCallback(
+    (nextOpen: boolean) => {
+      setOpen(nextOpen);
+      if (!nextOpen) setOpenSubmenu(null);
+    },
+    [setOpen],
+  );
   const popup = usePopup(
     open,
     rootRef,
     panelRef,
-    setOpen,
+    setPopupOpen,
     entry === 'last' ? '[data-menu-last]' : enabledMenuItem,
   );
 
@@ -96,7 +106,7 @@ export function DropdownMenu({
     'aria-label': label,
     onClick: () => {
       setEntry('first');
-      setOpen((value) => !value);
+      setPopupOpen(!open);
     },
     onKeyDown: (event) => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -124,7 +134,10 @@ export function DropdownMenu({
       {trigger}
     </button>
   );
-  const lastEnabled = items.filter((item) => !item.disabled).at(-1)?.id;
+  const lastEnabled = items
+    .flatMap((item) => (item.children?.length ? item.children : [item]))
+    .filter((item) => !item.disabled)
+    .at(-1)?.id;
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
       {renderedTrigger}
@@ -141,34 +154,86 @@ export function DropdownMenu({
             className="z-[80] min-w-48 rounded-lg border border-border bg-surface p-1 shadow-md"
           >
             {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-                aria-checked={item.checked}
-                tabIndex={-1}
-                disabled={item.disabled}
-                data-menu-last={item.id === lastEnabled ? '' : undefined}
-                onClick={() => {
-                  item.onSelect?.();
-                  popup.close();
-                }}
-                className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm focus-visible:bg-surface-2 focus-visible:outline-none',
-                  item.danger
-                    ? 'text-danger-foreground hover:bg-danger-soft'
-                    : 'text-text hover:bg-surface-2',
-                  item.disabled && 'cursor-not-allowed opacity-50',
-                )}
-              >
-                {item.icon}
-                <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
-                  {item.label}
-                </span>
-                {item.checked && (
-                  <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
-                )}
-              </button>
+              <div key={item.id}>
+                <button
+                  type="button"
+                  role={
+                    item.children?.length
+                      ? 'menuitem'
+                      : item.checked === undefined
+                        ? 'menuitem'
+                        : 'menuitemradio'
+                  }
+                  aria-haspopup={item.children?.length ? 'menu' : undefined}
+                  aria-expanded={item.children?.length ? openSubmenu === item.id : undefined}
+                  aria-checked={item.children?.length ? undefined : item.checked}
+                  tabIndex={-1}
+                  disabled={item.disabled}
+                  data-menu-last={
+                    !item.children?.length && item.id === lastEnabled ? '' : undefined
+                  }
+                  onClick={() => {
+                    if (item.children?.length) {
+                      setOpenSubmenu((current) => (current === item.id ? null : item.id));
+                      return;
+                    }
+                    item.onSelect?.();
+                    popup.close();
+                  }}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm focus-visible:bg-surface-2 focus-visible:outline-none',
+                    item.danger
+                      ? 'text-danger-foreground hover:bg-danger-soft'
+                      : 'text-text hover:bg-surface-2',
+                    item.disabled && 'cursor-not-allowed opacity-50',
+                  )}
+                >
+                  {item.icon}
+                  <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
+                    {item.label}
+                  </span>
+                  {item.checked && (
+                    <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
+                  )}
+                  {item.children?.length ? (
+                    <span className="ms-auto" aria-hidden="true">
+                      ›
+                    </span>
+                  ) : null}
+                </button>
+                {item.children?.length && openSubmenu === item.id ? (
+                  <div
+                    role="menu"
+                    aria-label={item.label}
+                    className="ms-3 border-s border-border ps-1"
+                  >
+                    {item.children.map((child) => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        role={child.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                        aria-checked={child.checked}
+                        tabIndex={-1}
+                        disabled={child.disabled}
+                        data-menu-last={child.id === lastEnabled ? '' : undefined}
+                        onClick={() => {
+                          child.onSelect?.();
+                          popup.close();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-sm text-text hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
+                      >
+                        {child.icon}
+                        <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
+                          {child.label}
+                        </span>
+                        {child.checked && (
+                          <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ))}
           </div>
         </OverlayPortal>

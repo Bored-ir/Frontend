@@ -15,7 +15,7 @@ import {
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import type { SidebarAccount } from '../../shared/ui/navigation/sidebar-types';
 import type { BoardLocale } from '../../features/boards/types/board-types';
-import type { Theme } from '../../shared/config/theme';
+import type { ProfileTheme, Theme } from '../../shared/config/theme';
 import '../styles/sprint-board.css';
 import '../styles/sprint-board-navigation.css';
 
@@ -25,10 +25,13 @@ export type SprintWorkspaceChrome = {
   locale: BoardLocale;
   navigation: SprintNavigation;
   theme: Theme;
+  profileTheme?: ProfileTheme;
+  themeControlsDisabled?: boolean;
   title: string;
   sprint: SprintSidebarSelection;
   onLocale: () => void;
   onProfile: () => void;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
   onTheme: () => void;
 };
 
@@ -38,14 +41,18 @@ export function SprintWorkspaceLayout({
   locale,
   navigation,
   theme,
+  profileTheme,
+  themeControlsDisabled,
   title,
   sprint,
   onLocale,
   onProfile,
+  onProfileThemeChange,
   onTheme,
   children,
   overlays,
   boardControls,
+  pageActions,
   searchRef,
   boardActions,
   onEscape,
@@ -53,6 +60,7 @@ export function SprintWorkspaceLayout({
   children: ReactNode;
   overlays?: ReactNode;
   boardControls?: SprintBoardTopbarControls;
+  pageActions?: ReactNode;
   searchRef?: Ref<HTMLInputElement>;
   boardActions?: SprintBoardMobileActions;
   onEscape?: () => boolean;
@@ -131,8 +139,12 @@ export function SprintWorkspaceLayout({
           apiMode={apiMode}
           user={account}
           boardControls={boardControls}
+          pageActions={pageActions}
           locale={locale}
           theme={theme}
+          {...(profileTheme ? { profileTheme } : {})}
+          {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
+          {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
           navigationOpen={open}
           onNavigation={toggleNavigation}
           onTheme={onTheme}

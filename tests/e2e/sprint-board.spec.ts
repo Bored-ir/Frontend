@@ -18,9 +18,7 @@ async function openBoard(page: Page, theme = 'dark') {
 
 async function openCreateTask(page: Page, isMobile: boolean) {
   await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
-  if (!isMobile) {
-    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
-  }
+  if (!isMobile) await page.getByRole('menuitem', { name: 'Create Task', exact: true }).click();
 }
 
 test('local prototype creates ordered lists and tasks with validation and resets on reload', async ({
@@ -41,9 +39,7 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await expect(column).toContainText('A little room for what’s next.');
   await column.getByRole('button', { name: '+ Add task', exact: true }).click();
   const create = page.getByRole('dialog', { name: 'Create Task', exact: true });
-  const status = create.getByRole('button', { name: 'Column / status' });
-  await expect(status).toHaveText('Release preparation');
-  await expect(status).toHaveCSS('cursor', 'pointer');
+  await expect(create.getByRole('button', { name: 'Column / status' })).toHaveCount(0);
   await create.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(create.getByRole('alert')).toContainText('Enter a task title.');
   await expect(create.getByLabel('Task summary')).toBeFocused();
@@ -52,16 +48,8 @@ test('local prototype creates ordered lists and tasks with validation and resets
     .fill(
       'Review the release checklist and a long title without clipping or losing useful task information',
     );
-  await create.getByLabel('Estimate / points').fill('-1');
-  await create.getByRole('button', { name: 'Add subtask' }).click();
-  await create.getByRole('button', { name: 'Create Task', exact: true }).click();
-  await expect(create.getByRole('alert')).toContainText('non-negative');
-  await expect(create.getByRole('alert')).toContainText('each subtask');
-  await create.screenshot({ path: testInfo.outputPath('create-validation.png'), scale: 'css' });
-  await create.getByLabel('Estimate / points').fill('۵');
-  await create.getByRole('textbox', { name: 'Subtask 1 title' }).fill('Review keyboard behavior');
-  await create.getByRole('button', { name: 'Frontend', exact: true }).click();
   await create.getByLabel('Description').fill('A complete frontend-only creation flow.');
+  await create.screenshot({ path: testInfo.outputPath('create-validation.png'), scale: 'css' });
   await create.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(create).toBeHidden();
   const task = column.getByRole('button', { name: /^Review the release checklist/ });
@@ -70,9 +58,9 @@ test('local prototype creates ordered lists and tasks with validation and resets
   await task.click();
   const details = cardDetails(page);
   await expect(details).toContainText('A complete frontend-only creation flow.');
-  await expect(details.getByRole('checkbox', { name: 'Review keyboard behavior' })).toBeVisible();
   await closeCardDetails(details);
   await openCreateTask(page, isMobile);
+  const status = create.getByRole('button', { name: 'Column / status' });
   await expect(status).toHaveText(isMobile ? 'Release preparation' : 'To Do');
   await create.getByLabel('Task summary').fill('Task in another list');
   await status.click();

@@ -36,7 +36,7 @@ export function validateSignupPassword(
 }
 
 export function validateSignupCredentials(
-  credentials: RegisterCredentials & { captchaInput: string },
+  credentials: RegisterCredentials & { captchaInput: string; requireCaptcha?: boolean },
   language: Language = 'en',
 ): SignupFormErrors {
   const errors: SignupFormErrors = {};
@@ -63,7 +63,7 @@ export function validateSignupCredentials(
     errors.confirmPassword = copy.passwordsDoNotMatch;
   }
 
-  if (!credentials.captchaInput.trim()) {
+  if (credentials.requireCaptcha !== false && !credentials.captchaInput.trim()) {
     errors.captcha = copy.enterCaptcha;
   }
 

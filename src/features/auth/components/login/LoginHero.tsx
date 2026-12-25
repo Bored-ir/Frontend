@@ -1,7 +1,7 @@
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { authCopy } from '../../lib/auth-copy';
-import { AnimatedSprintBoard } from './AnimatedSprintBoard';
+import { SprintBoardIllustration } from './SprintBoardIllustration';
 
 type LoginHeroProps = {
   className?: string;
@@ -37,10 +37,7 @@ export function LoginHero({ className, language = 'en' }: LoginHeroProps) {
         </p>
       </div>
 
-      <AnimatedSprintBoard
-        className="mx-auto w-full max-w-xl lg:mx-0 lg:max-w-none"
-        language={language}
-      />
+      <SprintBoardIllustration language={language} />
     </div>
   );
 }

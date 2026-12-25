@@ -1,4 +1,4 @@
-import type { Theme } from '../../config/theme';
+import type { ProfileTheme, Theme } from '../../config/theme';
 
 export const headerVariants = ['minimal', 'layered', 'glass', 'compact', 'context'] as const;
 export type HeaderVariant = (typeof headerVariants)[number];
@@ -11,6 +11,9 @@ export type HeaderProps = {
   surface?: 'solid' | 'glass';
   theme?: Theme;
   onThemeToggle?: () => void;
+  profileTheme?: ProfileTheme;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
+  themeControlsDisabled?: boolean;
   language?: HeaderLanguage;
   onLanguageToggle?: () => void;
   user?: AccountIdentity;

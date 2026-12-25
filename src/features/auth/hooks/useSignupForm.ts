@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Language } from '../../../shared/config/locale';
 import { authApi } from '../api/auth-api';
 import { authCopy } from '../lib/auth-copy';
+import { buildCaptchaProof, validateCaptchaReady } from '../lib/captcha';
 import { OTP_TTL_SECONDS } from '../lib/otp-expiry';
 import { clampPhoneInput } from '../lib/validate-login';
 import {
   hasSignupErrors,
-  validateCaptchaInput,
   validateSignupCredentials,
   validateSignupPassword,
   validateSignupPhone,
@@ -42,6 +42,8 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
   const [confirmPassword, setConfirmPasswordState] = useState('');
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
   const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetNonce, setCaptchaResetNonce] = useState(0);
   const [otp, setOtp] = useState('');
   const [errors, setErrors] = useState<SignupFormErrors>({});
   const [status, setStatus] = useState<SignupFormStatus>('loading_captcha');
@@ -50,6 +52,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const captchaRequestId = useRef(0);
+  const captchaRef = useRef<CaptchaChallenge | null>(null);
 
   function setPhone(value: string) {
     setPhoneState(clampPhoneInput(value));
@@ -116,18 +119,30 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     if (requestId !== captchaRequestId.current) return;
 
     if (!result.ok) {
+      captchaRef.current = null;
       setCaptcha(null);
       setCaptchaInput('');
+      setCaptchaToken('');
       setStatus('error');
       // Do not set errors.form — that drives the "sign-up failed" toast. The captcha
       // field already shows an unavailable state; keep submit/OTP failures for toasts.
       return;
     }
 
-    // Replace challenge and clear the answer only when a new image is ready.
+    captchaRef.current = result.challenge;
     setCaptcha(result.challenge);
     setCaptchaInput('');
+    setCaptchaToken('');
     if (mode === 'blocking') setStatus('idle');
+  }
+
+  async function recoverCaptchaAfterSend(code?: string) {
+    setCaptchaToken('');
+    if (code === 'captcha_fallback' || captchaRef.current?.provider !== 'turnstile') {
+      await loadCaptcha('quiet');
+      return;
+    }
+    setCaptchaResetNonce((current) => current + 1);
   }
 
   useEffect(() => {
@@ -157,7 +172,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
   async function handleSendOtp() {
     const copy = authCopy(language);
     const phoneError = validateSignupPhone(phone, language);
-    const captchaError = validateCaptchaInput(captchaInput, language);
+    const captchaError = validateCaptchaReady(captcha, captchaInput, captchaToken, language);
     const passwordError = validateSignupPassword(password, language);
     const confirmError =
       confirmPassword && confirmPassword !== password ? copy.passwordsDoNotMatch : undefined;
@@ -172,8 +187,6 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
       return;
     }
 
-    const activeCaptcha = captcha;
-    const activeCaptchaValue = captchaInput;
     setErrors({
       ...(passwordError ? { password: passwordError } : {}),
       ...(confirmError ? { confirmPassword: confirmError } : {}),
@@ -182,8 +195,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
 
     const result = await api.sendOtp({
       phone,
-      captchaKey: activeCaptcha.captchaKey,
-      captchaValue: activeCaptchaValue,
+      ...buildCaptchaProof(captcha, captchaInput, captchaToken),
     });
 
     if (!result.ok) {
@@ -193,8 +205,10 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
       setOtpSent(false);
       setOtpExpiresAt(null);
       optionsRef.current.onOtpError?.(result.message);
-      // One-time server captcha — refresh image after failure only.
-      await loadCaptcha('quiet');
+      // Turnstile tokens are single-use. Local challenges are consumed by the API.
+      // A 503 fallback switches the next GET to the image captcha; do not auto-resubmit
+      // because the user still has to type that code.
+      await recoverCaptchaAfterSend(result.code);
       return;
     }
 
@@ -205,6 +219,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     setNowMs(Date.now());
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
+    await recoverCaptchaAfterSend();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -216,9 +231,15 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
         confirmPassword,
         otp,
         captchaInput,
+        requireCaptcha: !otpSent,
       },
       language,
     );
+    if (!otpSent) {
+      const captchaError = validateCaptchaReady(captcha, captchaInput, captchaToken, language);
+      if (captchaError) nextErrors.captcha = captchaError;
+      else delete nextErrors.captcha;
+    }
     if (hasSignupErrors(nextErrors)) {
       setErrors(nextErrors);
       setStatus('error');
@@ -242,7 +263,7 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
       setOtp('');
       setOtpSent(false);
       setOtpExpiresAt(null);
-      await loadCaptcha('quiet');
+      await recoverCaptchaAfterSend();
       return;
     }
 
@@ -265,6 +286,9 @@ export function useSignupForm(options: UseSignupFormOptions = {}) {
     captcha,
     captchaInput,
     setCaptchaInput,
+    captchaToken,
+    setCaptchaToken,
+    captchaResetNonce,
     refreshCaptcha,
     otp,
     setOtp,

@@ -2,7 +2,7 @@ import type { UiSurface } from '../glass';
 import { DropdownMenu } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
 import { Button } from '../primitives/Button';
-import { ChevronDownIcon, MoreIcon } from '../primitives/icons';
+import { ChevronDownIcon } from '../primitives/icons';
 import type { FloatingSidebarProps } from './sidebar-types';
 
 export function SidebarWorkspace({
@@ -75,9 +75,6 @@ export function SidebarProfile({
               </span>
             )}
           </span>
-          {profile.menuEnabled !== false && (
-            <MoreIcon className="size-4 shrink-0 text-text-muted" />
-          )}
         </>
       )}
     </>

@@ -3,7 +3,7 @@ import { cn } from '../../../../shared/lib/cn';
 import { OverlayPortal } from '../../../../shared/ui/overlays/OverlayPortal';
 import { useAnchoredPanel } from '../../../../shared/ui/overlays/useAnchoredPanel';
 import { usePopup } from '../../../../shared/ui/overlays/usePopup';
-import { PlusIcon, CheckIcon } from '../../../../shared/ui/primitives/icons';
+import { PlusIcon } from '../../../../shared/ui/primitives/icons';
 
 const CARD_ESTIMATE_OPTIONS = [1, 2, 3, 5, 8] as const;
 
@@ -71,45 +71,39 @@ export function CardEstimate({
               role="dialog"
               tabIndex={-1}
               aria-label={fa ? 'انتخاب برآورد' : 'Select estimate'}
-              className={cn('card-picker')}
+              className={cn('card-picker', 'card-estimate-picker')}
               style={panelStyle}
               onKeyDown={popup.onKeyDown}
             >
-              <ul className="card-picker-list">
+              <div className="card-estimate-options">
                 {CARD_ESTIMATE_OPTIONS.map((value) => {
                   const pressed = value === optionSelected;
                   return (
-                    <li key={value}>
-                      <button
-                        type="button"
-                        aria-pressed={pressed}
-                        onClick={() => {
-                          onChange(value);
-                          setOpen(false);
-                        }}
-                      >
-                        <span className="card-estimate-badge">{value}</span>
-                        {pressed ? <CheckIcon className="ms-auto size-4 text-primary" /> : null}
-                      </button>
-                    </li>
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={pressed}
+                      onClick={() => {
+                        onChange(value);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="card-estimate-badge">{value}</span>
+                    </button>
                   );
                 })}
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={!hasPoints}
-                    onClick={() => {
-                      onChange(null);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="text-sm text-text-muted">
-                      {fa ? 'بدون برآورد' : 'No estimate'}
-                    </span>
-                    {!hasPoints ? <CheckIcon className="ms-auto size-4 text-primary" /> : null}
-                  </button>
-                </li>
-              </ul>
+                <button
+                  type="button"
+                  className="card-estimate-clear"
+                  aria-pressed={!hasPoints}
+                  onClick={() => {
+                    onChange(null);
+                    setOpen(false);
+                  }}
+                >
+                  {fa ? 'بدون برآورد' : 'No estimate'}
+                </button>
+              </div>
             </div>
           </OverlayPortal>
         ) : null}

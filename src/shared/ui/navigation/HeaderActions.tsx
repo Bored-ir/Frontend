@@ -1,4 +1,6 @@
 import { type ReactNode, useMemo } from 'react';
+import type { ProfileTheme } from '../../config/theme';
+import { profileThemePalettes } from '../../config/palettes';
 import { navigate } from '../../hooks/usePathname';
 import { DropdownMenu, type DropdownItem } from '../overlays/DropdownMenu';
 import { Avatar } from '../primitives/Avatar';
@@ -13,6 +15,9 @@ type HeaderActionsProps = {
   surface: 'solid' | 'glass';
   user: AccountIdentity;
   onThemeToggle: () => void;
+  profileTheme: ProfileTheme;
+  onProfileThemeChange?: (theme: ProfileTheme) => void;
+  themeControlsDisabled?: boolean;
   onLanguageToggle: () => void;
   children?: ReactNode;
   notifications?: ReactNode;
@@ -28,6 +33,9 @@ export function HeaderActions({
   surface,
   user,
   onThemeToggle,
+  profileTheme,
+  onProfileThemeChange,
+  themeControlsDisabled = false,
   onLanguageToggle,
   onViewProfile,
   onLogout,
@@ -45,6 +53,28 @@ export function HeaderActions({
         icon: <UserIcon className="size-4" />,
         onSelect: onViewProfile ?? (() => navigate('/profile')),
       },
+      ...(onProfileThemeChange
+        ? [
+            {
+              id: 'theme-picker',
+              label: fa ? 'تغییر تم' : 'Change theme',
+              disabled: themeControlsDisabled,
+              children: profileThemePalettes.map(({ id, name, light, dark }) => ({
+                id,
+                label: fa ? name.fa : name.en,
+                checked: profileTheme === id,
+                icon: (
+                  <span
+                    aria-hidden="true"
+                    className="size-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: theme === 'light' ? light.primary : dark.primary }}
+                  />
+                ),
+                onSelect: () => onProfileThemeChange(id),
+              })),
+            },
+          ]
+        : []),
       ...(showLogout
         ? [
             {
@@ -56,7 +86,16 @@ export function HeaderActions({
           ]
         : []),
     ],
-    [fa, onViewProfile, onLogout, showLogout],
+    [
+      fa,
+      onViewProfile,
+      onLogout,
+      showLogout,
+      profileTheme,
+      onProfileThemeChange,
+      theme,
+      themeControlsDisabled,
+    ],
   );
   const mobileAccountItems = useMemo<DropdownItem[]>(
     () => [
@@ -66,6 +105,7 @@ export function HeaderActions({
         label:
           theme === 'light' ? (fa ? 'حالت تیره' : 'Dark mode') : fa ? 'حالت روشن' : 'Light mode',
         icon: theme === 'light' ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />,
+        disabled: themeControlsDisabled,
         onSelect: onThemeToggle,
       },
       {
@@ -76,7 +116,7 @@ export function HeaderActions({
       },
       ...profileItems.slice(1),
     ],
-    [theme, fa, onThemeToggle, onLanguageToggle, profileItems],
+    [theme, fa, onThemeToggle, onLanguageToggle, profileItems, themeControlsDisabled],
   );
   const avatar = (
     <Avatar name={user.name} {...(user.avatarSrc ? { src: user.avatarSrc } : {})} size="md" />
@@ -91,6 +131,7 @@ export function HeaderActions({
         size="icon"
         surface={surface}
         aria-label={fa ? 'تغییر تم' : 'Toggle theme'}
+        disabled={themeControlsDisabled}
         onClick={onThemeToggle}
       >
         {theme === 'light' ? <MoonIcon className="size-5" /> : <SunIcon className="size-5" />}

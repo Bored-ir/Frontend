@@ -3,7 +3,7 @@ import '../login/login-page.css';
 import authDarkWaves from '../../../../assets/images/auth-dark-waves.jpg';
 import loginMarbleWaves from '../../../../assets/images/login-marble-waves.jpg';
 import { cn } from '../../../../shared/lib/cn';
-import { navigate } from '../../../../shared/hooks/usePathname';
+import { authHref, navigate } from '../../../../shared/hooks/usePathname';
 import { useTheme } from '../../../../shared/hooks/useTheme';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import { useAuthLanguage } from '../../hooks/useAuthLanguage';
@@ -21,7 +21,7 @@ export function SignupPage() {
   return (
     <div className="login-toast-scope" lang={language} dir={language === 'fa' ? 'rtl' : 'ltr'}>
       <ToastProvider language={language}>
-        <main className="relative z-[1] min-h-dvh min-w-0 overflow-x-clip text-text">
+        <main className="relative z-[1] min-h-dvh min-w-0 overflow-x-visible text-text">
           <LoginWaveBackground key={theme} imageSrc={waveSrc} />
           <div className="absolute end-4 top-4 z-20 flex items-center gap-2 sm:end-6 sm:top-6">
             <AuthLanguageToggle language={language} onToggle={toggleLanguage} />
@@ -39,7 +39,10 @@ export function SignupPage() {
             )}
           >
             <div className="order-1 flex w-full min-w-0 justify-center lg:order-2 lg:w-auto lg:justify-end">
-              <SignupForm language={language} onSuccessNavigate={() => navigate('/login')} />
+              <SignupForm
+                language={language}
+                onSuccessNavigate={() => navigate(authHref('/login'))}
+              />
             </div>
             <SignupHero className="order-2 w-full min-w-0 lg:order-1 lg:pt-2" language={language} />
           </div>
