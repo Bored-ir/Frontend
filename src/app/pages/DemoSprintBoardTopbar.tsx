@@ -210,7 +210,7 @@ export function DemoSprintBoardTopbar({
                     <span>{copy.create}</span>
                   </Button>
                 }
-                items={[{ id: 'single', label: copy.createOne, onSelect: boardControls.onCreate }]}
+                items={[{ id: 'single', label: copy.create, onSelect: boardControls.onCreate }]}
               />
             </>
           )}
