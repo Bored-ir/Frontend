@@ -198,7 +198,7 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       return respond({ ...workspaceDetail, ...workspace });
     }
     const boardMatch =
-      /^\/api\/boards\/(\d+)\/(status\/|activities\/|cards\/|lists\/|filters\/|members\/|card-labels\/)?$/.exec(
+      /^\/api\/boards\/(\d+)\/(status\/|activities\/|cards\/|lists\/|filters\/|members\/|card-labels\/|my-role\/)?$/.exec(
         path,
       );
     if (boardMatch) {
@@ -206,6 +206,14 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
       const board = state.boards.find((item) => item.id === id);
       if (!board) return respond({ detail: 'Board not found' }, 404);
       if (boardMatch[2] === 'card-labels/') return respond([]);
+      if (boardMatch[2] === 'my-role/') {
+        const canManage = id !== 22;
+        return respond({
+          board_id: id,
+          role: canManage ? 'admin' : 'observer',
+          can_manage: canManage,
+        });
+      }
       if (boardMatch[2] === 'cards/') return respond([]);
       if (boardMatch[2] === 'members/') return respond(testMembers);
       if (boardMatch[2] === 'lists/')

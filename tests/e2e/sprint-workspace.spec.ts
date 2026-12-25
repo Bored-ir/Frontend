@@ -61,6 +61,7 @@ test('mocked workspace shares sprint selection, navigation and browser history',
     'Retrospective',
     'Burndown Chart',
     'Activity Logs',
+    'CSV to Card',
   ]);
   await expect(sidebar.getByRole('link', { name: 'Sprint Board', exact: true })).toHaveAttribute(
     'aria-current',
@@ -158,11 +159,11 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
   const destinations = [
     ['Sprint Board', '/boards/21'],
     ['Retrospective', '/boards/21/retrospective'],
-    ['Burndown', '/boards/21/burndown'],
+    ['Burndown Chart', '/boards/21/burndown'],
   ] as const;
   const board = bar.getByRole('link', { name: 'Sprint Board', exact: true });
   const retrospective = bar.getByRole('link', { name: 'Retrospective', exact: true });
-  const burndown = bar.getByRole('link', { name: 'Burndown', exact: true });
+  const burndown = bar.getByRole('link', { name: 'Burndown Chart', exact: true });
   const create = bar.getByRole('button', { name: 'Create Task', exact: true });
   const more = bar.getByRole('button', { name: 'More', exact: true });
   const drawer = page.getByRole('dialog', { name: 'Workspace', exact: true });
@@ -185,7 +186,7 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
     'Sprint Board',
     '',
     'Retrospective',
-    'Burndown',
+    'Burndown Chart',
   ]);
   await retrospective.click();
   await expect(page).toHaveURL('/boards/21/retrospective?lang=en&theme=dark&sprint=3');
@@ -200,6 +201,7 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
     'Retrospective',
     'Burndown Chart',
     'Activity Logs',
+    'CSV to Card',
   ]);
   await drawer.getByRole('button', { name: /Select sprint.*Sprint 3/ }).click();
   await drawer.getByRole('menuitemradio', { name: 'Sprint 2', exact: true }).click();
@@ -209,14 +211,14 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
 
   await burndown.click();
   await expect(page).toHaveURL('/boards/21/burndown?lang=en&theme=dark&sprint=2');
-  await expectLinks('Burndown', 2);
+  await expectLinks('Burndown Chart', 2);
   await expect(create).toHaveCount(0);
   await board.click();
   await expect(page).toHaveURL('/boards/21?lang=en&theme=dark&sprint=2');
   await expectLinks('Sprint Board', 2);
   await page.goBack();
   await expect(page).toHaveURL('/boards/21/burndown?lang=en&theme=dark&sprint=2');
-  await expectLinks('Burndown', 2);
+  await expectLinks('Burndown Chart', 2);
   await page.goForward();
   await expect(page).toHaveURL('/boards/21?lang=en&theme=dark&sprint=2');
   await expectLinks('Sprint Board', 2);
@@ -231,7 +233,7 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
         'برد اسپرینت',
         '',
         'بازنگری اسپرینت',
-        'فرسایش',
+        'نمودار پایش پیشرفت',
       ]);
       await expect(
         bottomBar.getByRole('link', { name: 'برد اسپرینت', exact: true }),
@@ -521,7 +523,7 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await actor.fill('user');
   await timeline.getByRole('link', { name: /KB-101/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Card details' })).toContainText('KB-101');
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toContainText('KB-10001');
   await expect(page).toHaveURL(/boards\/21\?sprint=3&lang=en&task=10001/);
   await page.goBack();
   await expect(actor).toHaveValue('user');
