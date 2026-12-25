@@ -13,7 +13,6 @@
 
 .csv-imported-card-form .csv-imported-label-chip {
   display: inline-flex;
-  width: fit-content;
   inline-size: fit-content;
   flex: 0 0 auto;
   max-width: 100%;
@@ -28,14 +27,7 @@
   overflow-wrap: anywhere;
 }
 
-.csv-imported-card-form .task-form-label-add {
-  width: fit-content;
-  inline-size: fit-content;
-  flex: 0 0 auto;
-}
-
 .csv-imported-card-form .csv-imported-label-input {
-  width: min(10rem, 100%);
   inline-size: min(10rem, 100%);
   max-width: 100%;
   flex: 0 1 10rem;
@@ -81,11 +73,8 @@
 }
 
 .csv-imported-card-form .task-assignees-popover > button > .task-assignees-value {
-  width: auto;
   inline-size: auto;
-  height: auto;
   block-size: auto;
-  min-width: 0;
   min-inline-size: 0;
   flex: 1 1 0%;
   overflow: visible;
@@ -95,6 +84,5 @@
 }
 
 .csv-imported-assignees-panel {
-  width: var(--anchor-width);
   inline-size: var(--anchor-width);
 }
