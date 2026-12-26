@@ -23,6 +23,10 @@ jobs:
       HYGIENE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
       HYGIENE_HEAD: ${{ github.sha }}
       HYGIENE_REQUIRE_HISTORY: '1'
+      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/production' && vars.FRONTEND_SENTRY_DSN || '' }}
+      VITE_SENTRY_ORIGIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/production' && vars.FRONTEND_SENTRY_ORIGIN || '' }}
+      VITE_SENTRY_ENVIRONMENT: production
+      VITE_SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - name: Check out candidate and history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +53,14 @@ jobs:
 
       - name: Validate deployment shell scripts
         run: bash -n deploy/deploy.sh deploy/poll-deploy.sh
+
+      - name: Configure synthetic monitoring for candidate builds
+        if: github.event_name != 'push' || github.ref != 'refs/heads/production'
+        run: |
+          echo 'VITE_SENTRY_DSN=https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@ingest.invalid/1' >> "$GITHUB_ENV"
+          echo 'VITE_SENTRY_ORIGIN=https://monitoring.invalid' >> "$GITHUB_ENV"
+          echo 'VITE_SENTRY_ENVIRONMENT=staging' >> "$GITHUB_ENV"
+          echo "VITE_SENTRY_RELEASE=$GITHUB_SHA" >> "$GITHUB_ENV"
 
       - name: Run required checks
         run: bun run check

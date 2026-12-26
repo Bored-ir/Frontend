@@ -1,9 +1,18 @@
-import { QueryClient, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, type Query } from '@tanstack/react-query';
+import { knownOperation, reportFailure } from '../monitoring/report';
 import { ApiError } from './http';
 import { getSession, subscribeSession } from './session';
 
 export function createQueryClient() {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) =>
+        reportFailure(error, 'query', knownOperation(query.meta?.operation)),
+    }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) =>
+        reportFailure(error, 'mutation', knownOperation(mutation.meta?.operation)),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30000,

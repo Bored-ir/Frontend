@@ -5,6 +5,7 @@ import {
   isAuthenticationRequired,
 } from '../../../shared/api/session';
 import { taskApi } from '../api/task-api';
+import { monitoringMeta } from '../../../shared/monitoring/report';
 import { normalizeTaskChecklists } from '../api/task-schemas';
 import type {
   CreateTaskDto,
@@ -35,7 +36,7 @@ export function useTaskDetails(boardId: number, id: number | null) {
     queryKey: taskKeys.detail(session.scope, boardId, id ?? 0),
     queryFn: ({ signal }) => taskApi.detail(boardId, id ?? 0, signal),
     enabled,
-    meta: { private: true },
+    meta: { private: true, ...monitoringMeta('task.load') },
   });
   const checklists = useQuery({
     queryKey: taskKeys.checklists(session.scope, boardId, id ?? 0),
@@ -114,6 +115,7 @@ export function useTaskOperations(
       );
   }
   const mutation = useMutation({
+    meta: monitoringMeta('task.write'),
     mutationFn: async (operation: Operation): Promise<TaskChange> => {
       switch (operation.type) {
         case 'create':
