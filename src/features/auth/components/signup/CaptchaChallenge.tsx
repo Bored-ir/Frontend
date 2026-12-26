@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+// import type { SVGProps } from 'react';
 import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
@@ -15,7 +15,7 @@ type CaptchaChallengeProps = {
   className?: string;
 };
 
-function RefreshIcon({ className }: { className?: string }) {
+export function RefreshIcon({ className }: { className?: string }) {
   return <MaterialSymbol name="refresh" className={className} />;
 }
 

@@ -152,11 +152,11 @@ test('upload keeps backend row errors visible and provides the two header action
     'px-control-px',
   );
   expect(
-    screen.getByRole('button', { name: 'Download Template' }).querySelector('svg path'),
-  ).toHaveAttribute('d', 'M12 5v11M8 12l4 4 4-4M5 19h14');
+    screen.getByRole('button', { name: 'Download Template' }).querySelector('.material-symbol'),
+  ).toHaveAttribute('data-symbol', 'download');
   expect(
-    screen.getByRole('button', { name: 'Upload CSV' }).querySelector('svg path'),
-  ).toHaveAttribute('d', 'M12 16V5M8 8l4-4 4 4M5 19h14');
+    screen.getByRole('button', { name: 'Upload CSV' }).querySelector('.material-symbol'),
+  ).toHaveAttribute('data-symbol', 'upload');
   expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Upload CSV'), {
     target: { files: [new File(['raw'], 'cards.csv')] },
