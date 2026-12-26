@@ -1,5 +1,6 @@
 import type { Language } from '../../../shared/config/locale';
 import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
+import { useNearViewport } from '../hooks/useNearViewport';
 import { landingCopy } from '../landing-copy';
 import { landingFooterProductLinks, landingSectionIds } from '../landing-sections';
 import { LandingButton } from './LandingButton';
@@ -12,6 +13,7 @@ export function LandingClose({
   language: Language;
   onLanguage: (language: Language) => void;
 }) {
+  const { ref, ready } = useNearViewport<HTMLButtonElement>();
   const copy = landingCopy(language);
   const year = new Date().getFullYear();
   const nextLanguage = language === 'fa' ? 'en' : 'fa';
@@ -64,6 +66,10 @@ export function LandingClose({
             <h2>{copy.footerLanguage}</h2>
             <button
               type="button"
+              ref={ref}
+              data-near={ready}
+              lang={nextLanguage}
+              dir={nextLanguage === 'fa' ? 'rtl' : 'ltr'}
               className="landing-footer-language"
               onClick={() => onLanguage(nextLanguage)}
             >

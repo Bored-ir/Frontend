@@ -1,15 +1,40 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { Language } from '../../../shared/config/locale';
+import { useNearViewport } from '../hooks/useNearViewport';
 import { landingCopy } from '../landing-copy';
 import { landingSectionIds } from '../landing-sections';
-import { LandingBurndownShowcase } from './LandingBurndownShowcase';
-import { LandingCollaborationShowcase } from './LandingCollaborationShowcase';
 import { LandingFaq } from './LandingFaq';
 import { LandingReveal } from './LandingReveal';
-import { LandingRetrospectiveShowcase } from './LandingRetrospectiveShowcase';
 import { LandingSectionCopy } from './LandingSectionCopy';
-import { LandingSprintShowcase } from './LandingSprintShowcase';
-import { LandingTaskShowcase } from './LandingTaskShowcase';
-import { LandingWorkspaceShowcase } from './LandingWorkspaceShowcase';
+
+const LandingBurndownShowcase = lazy(() =>
+  import('./LandingBurndownShowcase').then((m) => ({ default: m.LandingBurndownShowcase })),
+);
+const LandingCollaborationShowcase = lazy(() =>
+  import('./LandingCollaborationShowcase').then((m) => ({
+    default: m.LandingCollaborationShowcase,
+  })),
+);
+const LandingRetrospectiveShowcase = lazy(() =>
+  import('./LandingRetrospectiveShowcase').then((m) => ({
+    default: m.LandingRetrospectiveShowcase,
+  })),
+);
+const LandingSprintShowcase = lazy(() =>
+  import('./LandingSprintShowcase').then((m) => ({ default: m.LandingSprintShowcase })),
+);
+const LandingTaskShowcase = lazy(() =>
+  import('./LandingTaskShowcase').then((m) => ({ default: m.LandingTaskShowcase })),
+);
+const LandingWorkspaceShowcase = lazy(() =>
+  import('./LandingWorkspaceShowcase').then((m) => ({ default: m.LandingWorkspaceShowcase })),
+);
+
+function Preview({ children }: { children: ReactNode }) {
+  const { ref, ready } = useNearViewport<HTMLDivElement>();
+  const placeholder = <div ref={ref} className="landing-preview-placeholder" aria-hidden="true" />;
+  return ready ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder;
+}
 
 export function LandingShowcases({ language }: { language: Language }) {
   const copy = landingCopy(language);
@@ -75,7 +100,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             </ul>
           </div>
           <div className="landing-preview-wide">
-            <LandingWorkspaceShowcase language={language} />
+            <Preview>
+              <LandingWorkspaceShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
@@ -98,7 +125,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             ]}
           />
           <div className="landing-preview-compact">
-            <LandingTaskShowcase language={language} />
+            <Preview>
+              <LandingTaskShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
@@ -121,7 +150,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             ]}
           />
           <div className="landing-preview-standard">
-            <LandingSprintShowcase language={language} />
+            <Preview>
+              <LandingSprintShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
@@ -155,7 +186,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             </ul>
           </div>
           <div className="landing-preview-wide">
-            <LandingBurndownShowcase language={language} />
+            <Preview>
+              <LandingBurndownShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
@@ -189,7 +222,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             </ul>
           </div>
           <div className="landing-preview-wide landing-preview-layered">
-            <LandingCollaborationShowcase language={language} />
+            <Preview>
+              <LandingCollaborationShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
@@ -223,7 +258,9 @@ export function LandingShowcases({ language }: { language: Language }) {
             </ul>
           </div>
           <div className="landing-preview-wide">
-            <LandingRetrospectiveShowcase language={language} />
+            <Preview>
+              <LandingRetrospectiveShowcase language={language} />
+            </Preview>
           </div>
         </LandingReveal>
       </section>
