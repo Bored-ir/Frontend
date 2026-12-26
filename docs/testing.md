@@ -1,18 +1,28 @@
 # Frontend verification
 
+## Error delivery
+
+`src/app/monitoring.test.tsx` exercises the real SDK serializer against mocked fetch,
+React recovery, environment isolation, terminal retries and drop rules. Keep the existing
+RTL boundary, authentication and session tests in the required suite. Candidate CI builds
+use reserved .invalid hosts. `tests/e2e/monitoring.spec.ts` serves local preview responses
+through Playwright routing on the synthetic HTTPS origin and intercepts ingestion.
+Outside this configuration preview checks disabled delivery. Neither test verifies a live
+project. See [staging verification and budget evidence](error-monitoring.md).
+
 ## Production performance checks
 
 `bun run build` checks the emitted files with `scripts/bundle-budget.ts`. It sums per-file gzip
 sizes in decimal bytes using the pinned Bun runtime. The initial limits are 150,000 JS and 21,000
 CSS bytes for scripts, module preloads and stylesheets referenced by Vite's production HTML.
-All emitted JS and CSS under `dist/assets` have separate totals of 437,000 and 43,500 bytes.
+All emitted JS and CSS under `dist/assets` have separate totals of 445,000 and 45,000 bytes.
 These limits allow small changes against the measured production build, including the public
 landing page and demo workspace. A missing category or an overrun fails the build. Investigate
 imports and inspect the generated HTML before changing budgets, Vite asset paths or preloading
 behavior.
 
 The HTML budget covers unconditional script and stylesheet links. It excludes conditional
-board hints, dynamic route requests, worker scripts loaded on demand, images, fonts and API responses. Check the
+route hints, dynamic route requests, worker scripts loaded on demand, images, fonts and API responses. Check the
 network panel on a cold navigation, including lazy routes and their first interactions.
 `tests/e2e/lazy-loading.spec.ts` checks deferred board dialogs, editor reuse, and the auth
 illustration with and without motion. The development gallery has a separate build.
@@ -29,11 +39,12 @@ After `bun run build` and `bun run test:e2e:install`, run `bun run check:perform
 other browser workloads. Playwright launches a fresh headless Chromium profile for each audit.
 The pinned Lighthouse CLI connects to the loopback port Chromium records in that profile's
 `DevToolsActivePort` file. The browser and profile are cleaned up after each audit, including
-on failure. Vite preview runs on loopback with a synthetic anonymous API response. Each
-route gets three fresh mobile performance audits. The command prints median score, LCP and
-total blocking time in milliseconds, and unitless CLS. Reports are in `test-results/lighthouse/`.
-The workflow retains these reports for seven days. Audit errors fail CI. A score below 95
-produces a warning while runner variability is evaluated. Size limits remain enforced at build time.
+on failure. A bounded wait handles delayed publication of the Chromium port file.
+Vite preview uses anonymous or authenticated local fixtures. Each route gets three cold loads.
+Performance, accessibility and best practices apply to all six routes. Only the marketing
+root receives an SEO score. CI retains the raw reports and summary.json for seven days.
+Audit errors fail CI. Category targets produce warnings. Size limits remain enforced at build time.
+See [measurement details and deployment checks](performance-seo.md).
 
 ### Second optimization pass on 2026-12-19
 

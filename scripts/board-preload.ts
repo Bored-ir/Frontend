@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite';
 
-// Start static board downloads while the entry module is loading. Session and
+// Start route-specific downloads while the entry module is loading. Session and
 // permission checks still own rendering and all API requests.
 export function boardPreload(): Plugin {
   return {
@@ -28,6 +28,7 @@ export function boardPreload(): Plugin {
         if (entry) visit(entry.fileName);
         return [...assets];
       }
+      const landing = dependencies('LandingPage');
       const api = dependencies('ApiSprintBoardPage');
       const demo = dependencies('DemoSprintBoardPage');
       return [
@@ -38,9 +39,9 @@ export function boardPreload(): Plugin {
 {
   const path = location.pathname;
   const legacy = path === '/sprint-board';
-  if (legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs))?[/]?$/.test(path)) {
+  if (path === '/' || legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs|csv-to-card))?[/]?$/.test(path)) {
     const demo = legacy && new URLSearchParams(location.search).get('mode') === 'demo';
-    const files = demo ? ${JSON.stringify(demo)} : ${JSON.stringify(api)};
+    const files = path === '/' ? ${JSON.stringify(landing)} : demo ? ${JSON.stringify(demo)} : ${JSON.stringify(api)};
     for (const file of files) {
       const link = document.createElement('link');
       if (file.endsWith('.css')) {

@@ -41,6 +41,7 @@ export function LandingTaskShowcase({ language }: { language: Language }) {
             const taskKey = formatTaskKey(task.cardNumber ?? task.backendId);
             return (
               <SprintTaskCard
+                heading="h3"
                 key={task.id}
                 openRef={(element) => {
                   if (element) openers.current.set(task.id, element);

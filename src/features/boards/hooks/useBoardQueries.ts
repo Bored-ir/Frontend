@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { monitoringMeta } from '../../../shared/monitoring/report';
 import {
   getSessionSnapshot,
   isAuthenticationRequired,
@@ -45,7 +46,7 @@ function useBoardQuery<T>(
     queryKey: [...boardKeys.detail(session.scope, id), part],
     queryFn: ({ signal }) => load(id, signal),
     enabled: enabled && Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
-    meta: { private: true },
+    meta: { private: true, ...monitoringMeta('board.load') },
   });
 }
 export function useBoard(id: number, enabled = true) {

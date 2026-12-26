@@ -20,9 +20,14 @@ jobs:
     timeout-minutes: 35
     env:
       CI: 'true'
+      PUBLIC_SITE_ORIGIN: ${{ vars.PUBLIC_SITE_ORIGIN }}
       HYGIENE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
       HYGIENE_HEAD: ${{ github.sha }}
       HYGIENE_REQUIRE_HISTORY: '1'
+      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/production' && vars.FRONTEND_SENTRY_DSN || '' }}
+      VITE_SENTRY_ORIGIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/production' && vars.FRONTEND_SENTRY_ORIGIN || '' }}
+      VITE_SENTRY_ENVIRONMENT: production
+      VITE_SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - name: Check out candidate and history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,10 +55,18 @@ jobs:
       - name: Validate deployment shell scripts
         run: bash -n deploy/deploy.sh deploy/poll-deploy.sh
 
+      - name: Configure synthetic monitoring for candidate builds
+        if: github.event_name != 'push' || github.ref != 'refs/heads/production'
+        run: |
+          echo 'VITE_SENTRY_DSN=https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@ingest.invalid/1' >> "$GITHUB_ENV"
+          echo 'VITE_SENTRY_ORIGIN=https://monitoring.invalid' >> "$GITHUB_ENV"
+          echo 'VITE_SENTRY_ENVIRONMENT=staging' >> "$GITHUB_ENV"
+          echo "VITE_SENTRY_RELEASE=$GITHUB_SHA" >> "$GITHUB_ENV"
+
       - name: Run required checks
         run: bun run check
 
-      - name: Measure mobile Lighthouse performance
+      - name: Audit mobile Lighthouse performance, accessibility, best practices and public SEO
         run: bun run check:performance
 
       - name: Retain local Lighthouse reports
@@ -64,6 +77,19 @@ jobs:
           path: test-results/lighthouse/*.json
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Check crawler responses in the frontend container
+        run: |
+          set -euo pipefail
+          docker build -t karboard-indexing .
+          # Static requests only. Do not depend on upstream API DNS in this test.
+          id=$(docker run -d --add-host api.karboard.fpna.ir:127.0.0.1 -p 127.0.0.1::80 karboard-indexing)
+          trap 'docker rm -f "$id"' EXIT
+          address=$(docker port "$id" 80/tcp)
+          # Docker may reset connections while the Nginx entrypoint is still starting.
+          trap 'docker logs "$id"' ERR
+          curl --fail --retry 5 --retry-delay 1 --retry-all-errors "http://$address/healthz"
+          node scripts/check-indexing.ts "http://$address"
 
       - name: Upload production build
         if: github.event_name == 'push' && github.ref == 'refs/heads/production'

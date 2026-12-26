@@ -10,6 +10,7 @@ import type { TaskLabelColor } from '../../tasks/lib/card-defaults';
 import './sprint-task-card.css';
 
 type Props = {
+  heading?: 'h3' | 'h4';
   title: string;
   taskId: string;
   completed: boolean;
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export function SprintTaskCard({
+  heading: Heading = 'h4',
   title,
   taskId,
   completed,
@@ -79,7 +81,7 @@ export function SprintTaskCard({
             if (!completionPending) onCompletedChange?.(event.currentTarget.checked);
           }}
         />
-        <h4 className="sprint-task-card__title">
+        <Heading className="sprint-task-card__title">
           <button
             type="button"
             ref={openRef}
@@ -89,7 +91,7 @@ export function SprintTaskCard({
           >
             <bdi>{title}</bdi>
           </button>
-        </h4>
+        </Heading>
       </div>
       {progress && (
         <ProgressBar

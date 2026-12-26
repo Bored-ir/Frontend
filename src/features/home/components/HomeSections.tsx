@@ -50,7 +50,7 @@ export function ShortcutSection({
         <span className="inline-flex size-7 items-center justify-center rounded-md bg-primary text-on-primary">
           <HomeGlyph code="folder" className="size-4 text-on-primary" />
         </span>
-        <span className="flex items-center gap-1 text-sm font-semibold text-primary">
+        <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
           {copy.createWorkspace}
           <ArrowRightIcon className="size-3.5" />
         </span>
@@ -226,7 +226,7 @@ function SectionHeading({
       <button
         type="button"
         onClick={onAction}
-        className="shrink-0 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+        className="shrink-0 text-xs font-medium text-primary-foreground hover:underline focus-visible:outline-none focus-visible:shadow-focus"
       >
         {action} ›
       </button>

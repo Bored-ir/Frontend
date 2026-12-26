@@ -91,7 +91,7 @@ Use `./scripts/dev.ps1 -Port 5174` when a second local preview is needed. HMR st
 | `bun run test:unit`                       | Non-watch Vitest component and hygiene tests.                        |
 | `bun run test:e2e:install`                | Download pinned Chromium and video helper.                           |
 | `bun run build`                           | Typecheck, build, remove reservation markers and check gzip budgets. |
-| `bun run check:performance`               | Run mobile Lighthouse against the built login page and demo board.   |
+| `bun run check:performance`               | Audit six local routes and public SEO using mobile Lighthouse.       |
 | `bun run test:e2e`                        | Desktop/mobile product and internal UI kit browser checks.           |
 | `bun run preview`                         | Local `dist/` preview on port 4173.                                  |
 | `bun run check:hygiene`                   | Dependency records, markers, ignores and candidate/artifact checks.  |
@@ -104,7 +104,7 @@ the default remains pinned Playwright Chromium. Build before running standalone 
 `bun audit` is a separate network-dependent advisory check.
 
 Run `bun run check:performance` after building and provisioning the pinned Chromium browser.
-It runs separately after `bun run check` in CI. The six local audits write JSON reports to
+It runs separately after `bun run check` in CI. The 18 sequential local audits write JSON reports to
 `test-results/lighthouse/`. The next Playwright run clears this directory. See
 [production performance checks](docs/testing.md#production-performance-checks) for the limits
 and interpretation.
