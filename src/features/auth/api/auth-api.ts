@@ -6,7 +6,8 @@ import {
   establishSession,
   getSession,
 } from '../../../shared/api/session';
-import { ApiHttpError, apiRequest, runCookieRequest } from '../../../shared/api/http';
+import { ApiError, ApiHttpError, apiRequest, runCookieRequest } from '../../../shared/api/http';
+import { reportFailure } from '../../../shared/monitoring/report';
 import { captchaRequestBody } from '../lib/captcha';
 import { normalizeOtpDigits } from '../lib/validate-signup';
 import { normalizePhoneDigits } from '../lib/validate-login';
@@ -219,6 +220,7 @@ function mapHttpFailure(
   error: unknown,
   invalidFallback: string,
 ): { code: 'invalid_input' | 'network'; message: string } | null {
+  reportFailure(error, 'auth');
   if (!(error instanceof ApiHttpError)) return null;
   if (error.status === 0) {
     return {
@@ -255,6 +257,7 @@ export const authApi: AuthApi = {
 
         const parsed = loginResponseSchema.safeParse(response);
         if (!parsed.success) {
+          reportFailure(new ApiError('Invalid login response', 502, 'invalid-response'), 'auth');
           clearSession();
           return {
             ok: false,
@@ -284,13 +287,18 @@ export const authApi: AuthApi = {
 
   async fetchCaptcha(): Promise<FetchCaptchaResult> {
     const captchaUnavailable = 'Could not load captcha. Please try again.';
-    const requestChallenge = async (): Promise<FetchCaptchaResult> => {
+    const requestChallenge = async (attempt: 1 | 2): Promise<FetchCaptchaResult> => {
       try {
         const dto = await apiRequest<unknown>('/api/accounts/captcha/', {
           method: 'GET',
         });
         const challenge = parseCaptchaChallenge(dto);
         if (!challenge) {
+          if (attempt === 2)
+            reportFailure(
+              new ApiError('Invalid captcha response', 502, 'invalid-response'),
+              'auth',
+            );
           return {
             ok: false,
             code: 'network',
@@ -299,6 +307,7 @@ export const authApi: AuthApi = {
         }
         return { ok: true, challenge };
       } catch (error) {
+        if (attempt === 2) reportFailure(error, 'auth');
         if (error instanceof ApiHttpError && error.status === 0) {
           return {
             ok: false,
@@ -314,10 +323,10 @@ export const authApi: AuthApi = {
       }
     };
 
-    const first = await requestChallenge();
+    const first = await requestChallenge(1);
     // The local Vite proxy occasionally drops the captcha GET with a socket hang up.
     if (first.ok) return first;
-    return requestChallenge();
+    return requestChallenge(2);
   },
 
   async sendOtp(credentials: SendOtpCredentials): Promise<SendOtpResult> {

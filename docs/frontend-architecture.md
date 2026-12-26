@@ -177,8 +177,10 @@ bundling; Bun owns package installation and TypeScript orchestration. Node runs 
 behavior is verified under Node. Component tests use jsdom; production browser tests use Vite preview.
 
 App is wrapped in `AppErrorBoundary`, which focuses generic recovery copy, permits retry and
-supports Persian RTL/English. Caught render errors are not displayed or logged raw. Reporting
-transport remains pending an agreed service and tested sanitization; no account is provisioned.
+supports Persian RTL/English. Caught render errors are not displayed or logged raw.
+React 19 root handlers, browser listeners, terminal query and mutation callbacks and
+session/auth adapters feed [one allowlisted reporter](error-monitoring.md). Deployment
+configuration, privacy approval and remote verification remain pending.
 The Playwright wrapper owns Vite preview directly under Bun and closes it after runner success,
 failure or interruption; browser processes run under Node. The workflow adds required local gates
 and history validation to CI, pending hosted execution and human activation of branch rules.

@@ -5,9 +5,12 @@ import { ApiProvider } from './app/providers/ApiProvider';
 import { App } from './app/App';
 import { AppErrorBoundary } from './app/AppErrorBoundary';
 import { restoreSession } from './shared/api/http';
+import { monitoringConfig } from './shared/config/env';
+import { reactErrorHandlers, startMonitoring } from './shared/monitoring/sentry';
 import { redirectLoopbackIpToLocalhost } from './shared/lib/dev-localhost-origin';
 import './app/styles/global.css';
 
+startMonitoring(monitoringConfig());
 redirectLoopbackIpToLocalhost();
 
 const root = document.getElementById('root');
@@ -15,11 +18,7 @@ if (!root) throw new Error('The application root element is missing.');
 
 void restoreSession();
 
-createRoot(root, {
-  // The boundary presents recovery. Raw errors can contain private data; reporting is pending
-  // an approved scrubbed adapter (docs/decisions/0003-local-compliance.md).
-  onCaughtError: () => {},
-}).render(
+createRoot(root, reactErrorHandlers).render(
   <StrictMode>
     <AppErrorBoundary locale={document.documentElement.lang === 'fa' ? 'fa' : 'en'}>
       <ApiProvider>

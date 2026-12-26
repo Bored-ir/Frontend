@@ -1,0 +1,40 @@
+import { isCancelledError } from '@tanstack/react-query';
+import { ApiError, ApiHttpError } from '../api/http';
+import type { Source } from './report';
+
+export function classify(error: unknown, source: Source) {
+  if (error instanceof ApiHttpError) {
+    if (error instanceof ApiError && error.kind === 'invalid-response') return 'InvalidResponse';
+    if (error instanceof ApiError && error.kind !== 'http') return;
+    const status = error.status;
+    if (!Number.isInteger(status) || status < 500 || status > 599) return;
+    if (status === 503 && error.body?.fallback_provider === 'local') return;
+    return status;
+  }
+  if (error instanceof Error && ['ContractError', 'ProfileContractError'].includes(error.name))
+    return 'InvalidResponse';
+  if (isCancelledError(error)) return;
+  if (
+    error instanceof Error &&
+    [
+      'AbortError',
+      'TimeoutError',
+      'CanceledError',
+      'CancelledError',
+      'ZodError',
+      '$ZodError',
+    ].includes(error.name)
+  )
+    return;
+  if (
+    ['rejection', 'mutation', 'query'].includes(source) &&
+    !navigator.onLine &&
+    error instanceof TypeError
+  )
+    return;
+  if (error instanceof TypeError) return 'TypeError';
+  if (error instanceof ReferenceError) return 'ReferenceError';
+  if (error instanceof RangeError) return 'RangeError';
+  if (error instanceof SyntaxError) return 'SyntaxError';
+  return 'ApplicationError';
+}
