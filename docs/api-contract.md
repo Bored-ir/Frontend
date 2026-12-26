@@ -658,3 +658,16 @@ No sprint-history endpoint is needed. Activity and CSV remain board-wide.
 Board detail exposes `cover_image_id` and `background_image_url`. The existing presentation model
 supports a background color, but the server provides no board color field. Information shows
 an unavailable value for color in this case. List and label colors belong to separate entities.
+
+The Information overview reads the selected status directly. It does not request lists or
+derive progress from filtered cards. Custom images and preset covers are available through
+the existing board fields. The API does not expose a separate background color.
+
+### Release prerequisite for PR #83
+
+The private route allowlist in PR #83's deployment configuration must include `info` in
+the board suffix group alongside `burndown|retrospective|logs|csv-to-card`. Without this
+change, direct Information requests reach the HTTP 404 fallback. The deployment owner
+should include `/boards/21/info` in the private URL cases in `scripts/check-indexing.ts`
+and verify HTTP 200 for both trailing-slash forms, the private app shell, no-store caching,
+`X-Robots-Tag: noindex` and exclusion from the public sitemap before rollout.

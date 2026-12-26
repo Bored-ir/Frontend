@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import {
   SprintBoardTopbar,
   type SprintBoardTopbarControls,
@@ -53,6 +61,7 @@ export function SprintWorkspaceLayout({
   onProfile,
   onProfileThemeChange,
   onTheme,
+  background,
   children,
   overlays,
   boardControls,
@@ -61,6 +70,7 @@ export function SprintWorkspaceLayout({
   boardActions,
   onEscape,
 }: SprintWorkspaceChrome & {
+  background?: CSSProperties | undefined;
   children: ReactNode;
   overlays?: ReactNode;
   boardControls?: SprintBoardTopbarControls;
@@ -119,11 +129,20 @@ export function SprintWorkspaceLayout({
         if (!onEscape?.() && open) closeNavigation();
       }}
     >
-      <div className="sprint-board-backdrop glass-showcase-backdrop" aria-hidden="true" />
+      <div
+        className={
+          background
+            ? 'sprint-board-backdrop sprint-board-image'
+            : 'sprint-board-backdrop glass-showcase-backdrop'
+        }
+        style={background}
+        aria-hidden="true"
+      />
       <a href="#sprint-workspace" className="sprint-skip-link">
         {locale === 'fa' ? 'رفتن به محتوای اسپرینت' : 'Skip to sprint workspace'}
       </a>
       <SprintBoardNavigation
+        sprint={sprint}
         open={open}
         locale={locale}
         apiMode={apiMode}
@@ -139,7 +158,6 @@ export function SprintWorkspaceLayout({
       />
       <div className="sprint-app-main">
         <SprintBoardTopbar
-          sprint={sprint}
           navigationToggleRef={toggleRef}
           searchRef={searchRef}
           apiMode={apiMode}

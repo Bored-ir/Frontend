@@ -4,13 +4,15 @@ type View = {
   activeColumn: string;
   search: string;
   searchOpen: boolean;
-  showStats: boolean;
-  collapsed: boolean;
 };
 export type BoardPosition = View & { windowY: number; offsets: Map<string, [number, number]> };
 
 function scrollers(content: HTMLElement) {
   const nodes = new Map<string, HTMLElement>([['content', content]]);
+  const workspace = content.closest<HTMLElement>('.sprint-board-workspace');
+  if (workspace) nodes.set('workspace', workspace);
+  const tabs = content.querySelector<HTMLElement>('.sprint-status-navigation');
+  if (tabs) nodes.set('tabs', tabs);
   const lists = content.querySelector<HTMLElement>('.sprint-columns');
   if (lists) nodes.set('lists', lists);
   content.querySelectorAll<HTMLElement>('[data-column-id]').forEach((slot) => {

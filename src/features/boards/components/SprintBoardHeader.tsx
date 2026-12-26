@@ -1,8 +1,7 @@
+import { Header } from '../../../shared/ui/navigation/Header';
 import { SprintOverviewFold } from './SprintOverviewFold';
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { useId, type ReactNode, type Ref } from 'react';
-import { GlobalSprintSelector } from './GlobalSprintSelector';
-import type { SprintSidebarSelection } from './SprintBoardNavigation';
 import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
@@ -11,11 +10,8 @@ import { Badge } from '../../../shared/ui/primitives/Badge';
 import { DropdownMenu } from '../../../shared/ui/overlays/DropdownMenu';
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
 import type { AccountIdentity } from '../../../shared/ui/navigation/header-types';
-import { HeaderActions } from '../../../shared/ui/navigation/HeaderActions';
 import type { ProfileTheme } from '../../../shared/config/theme';
-import '../../../shared/ui/navigation/header.css';
 import {
-  BellIcon,
   ChevronDownIcon,
   FilterIcon,
   PlusIcon,
@@ -26,7 +22,6 @@ import type { TaskPerson } from '../../tasks/public-api';
 import type { BoardFilterOptions } from '../api/board-schemas';
 import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
-import { formatSprintRemaining, type SprintTiming } from '../lib/sprint-timing';
 import type { BoardLocale } from '../types/board-types';
 
 export type SprintBoardTopbarControls = {
@@ -42,7 +37,6 @@ export type SprintBoardTopbarControls = {
   onCreate: () => void;
 };
 type TopbarProps = {
-  sprint?: SprintSidebarSelection;
   user: AccountIdentity;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
@@ -137,137 +131,116 @@ export function SprintBoardTopbar(props: TopbarProps) {
     </Button>
   );
   return (
-    <header
-      className="app-header-slot sprint-topbar"
-      data-board-controls={Boolean(boardControls) || undefined}
-      dir={direction}
-    >
-      <div
-        className="app-header app-header--glass sprint-topbar-panel"
-        data-search-open={boardControls?.searchOpen}
-        dir={direction}
-      >
-        {props.sprint && <GlobalSprintSelector sprint={props.sprint} locale={locale} />}
-        {navigationToggle}
-        <AppLink
-          href="/home"
-          aria-label="KarBoard"
-          className="sprint-mobile-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
-        >
-          <KarBoardMark className="size-6" />
-          <strong>KarBoard</strong>
-        </AppLink>
-        {boardControls && (
-          <div className="header-search sprint-global-search" id={searchId}>
-            <SearchInput
-              ref={searchRef ?? null}
-              aria-label={copy.searchLabel}
-              placeholder={apiMode ? searchPlaceholder : copy.search}
-              value={boardControls.query}
-              onChange={(event) => boardControls.onQuery(event.target.value)}
-              surface="glass"
-              containerClassName="max-w-none"
-              trailing={
-                <>
-                  <kbd aria-hidden="true">
-                    <bdi dir="ltr">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</bdi>
-                  </kbd>
-                  {apiMode && (
-                    <button
-                      type="button"
-                      className="sprint-semantic-toggle"
-                      aria-description={semanticSearchLabel}
-                      aria-pressed={boardControls.useEmbedding}
-                      title={semanticSearchLabel}
-                      onClick={boardControls.onEmbeddingToggle}
-                    >
-                      AI
-                    </button>
-                  )}
-                </>
-              }
-            />
-          </div>
-        )}
-        {boardControls && (
-          <Button
-            className="sprint-mobile-search-toggle"
-            variant="ghost"
-            size="icon"
-            surface="glass"
-            aria-label={fa ? 'نمایش جست‌وجو' : 'Toggle search'}
-            aria-expanded={boardControls.searchOpen}
-            aria-controls={searchId}
-            onClick={boardControls.onSearchToggle}
-          >
-            <SearchIcon className="size-5" />
-          </Button>
-        )}
-        <HeaderActions
-          language={locale}
-          theme={theme}
-          surface="glass"
-          user={props.user}
-          onThemeToggle={onTheme}
-          profileTheme={profileTheme}
-          {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
-          {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
-          onLanguageToggle={onLocale}
-          onViewProfile={onProfile}
-          showLogout={Boolean(onLogout)}
-          {...(onLogout ? { onLogout } : {})}
-          notifications={
-            apiMode ? undefined : (
-              <DropdownMenu
-                label={fa ? 'اعلان‌ها' : 'Notifications'}
-                trigger={
-                  <Button variant="ghost" size="icon" surface="glass">
-                    <BellIcon className="size-5" />
-                  </Button>
-                }
-                items={[
-                  {
-                    id: 'empty',
-                    label: fa ? 'اعلان جدیدی وجود ندارد.' : 'You’re all caught up.',
-                    disabled: true,
-                  },
-                ]}
-              />
-            )
-          }
-        >
-          {pageActions}
-          {boardControls && (
-            <>
-              <SprintCycleSwitch
-                locale={locale}
-                myWork={boardControls.myWork}
-                onChange={boardControls.onMyWorkChange}
-              />
+    <div className="app-header-slot sprint-topbar" dir={direction}>
+      <Header
+        variant="glass"
+        className="sprint-topbar-panel"
+        user={props.user}
+        language={locale}
+        theme={theme}
+        onThemeToggle={onTheme}
+        profileTheme={profileTheme}
+        {...(onProfileThemeChange ? { onProfileThemeChange } : {})}
+        {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
+        onLanguageToggle={onLocale}
+        onViewProfile={onProfile}
+        {...(onLogout ? { onLogout } : {})}
+        leading={
+          <>
+            {navigationToggle}
+            <AppLink
+              href="/home"
+              aria-label="KarBoard"
+              className="sprint-mobile-brand rounded-control focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <KarBoardMark className="size-6" />
+              <strong>KarBoard</strong>
+            </AppLink>
+          </>
+        }
+        searchSlot={
+          boardControls ? (
+            <div className="sprint-search-slot" data-search-open={boardControls.searchOpen}>
+              <div className="header-search sprint-global-search" id={searchId}>
+                <SearchInput
+                  ref={searchRef ?? null}
+                  aria-label={copy.searchLabel}
+                  placeholder={apiMode ? searchPlaceholder : copy.search}
+                  value={boardControls.query}
+                  onChange={(event) => boardControls.onQuery(event.target.value)}
+                  surface="glass"
+                  containerClassName="max-w-none"
+                  trailing={
+                    <>
+                      <kbd aria-hidden="true">
+                        <bdi dir="ltr">
+                          {navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}
+                        </bdi>
+                      </kbd>
+                      {apiMode && (
+                        <button
+                          type="button"
+                          className="sprint-semantic-toggle"
+                          aria-description={semanticSearchLabel}
+                          aria-pressed={boardControls.useEmbedding}
+                          title={semanticSearchLabel}
+                          onClick={boardControls.onEmbeddingToggle}
+                        >
+                          AI
+                        </button>
+                      )}
+                    </>
+                  }
+                />
+              </div>
+
               <Button
-                className="sprint-topbar-create board-gradient-button"
-                leadingIcon={<PlusIcon className="size-4" />}
-                aria-label={copy.create}
-                onClick={boardControls.onCreate}
-                disabled={!boardControls.canCreate}
+                className="sprint-mobile-search-toggle"
+                variant="ghost"
+                size="icon"
+                surface="glass"
+                aria-label={fa ? 'نمایش جست‌وجو' : 'Toggle search'}
+                aria-expanded={boardControls.searchOpen}
+                aria-controls={searchId}
+                onClick={boardControls.onSearchToggle}
               >
-                <span>{copy.create}</span>
+                <SearchIcon className="size-5" />
               </Button>
-            </>
-          )}
-        </HeaderActions>
-      </div>
-    </header>
+            </div>
+          ) : null
+        }
+      >
+        {pageActions}
+        {boardControls && (
+          <>
+            <SprintCycleSwitch
+              locale={locale}
+              myWork={boardControls.myWork}
+              onChange={boardControls.onMyWorkChange}
+            />
+            <Button
+              className="sprint-topbar-create board-gradient-button"
+              leadingIcon={<PlusIcon className="size-4" />}
+              aria-label={copy.create}
+              onClick={boardControls.onCreate}
+              disabled={!boardControls.canCreate}
+            >
+              <span>{copy.create}</span>
+            </Button>
+          </>
+        )}
+      </Header>
+    </div>
   );
 }
 
 type HeaderProps = {
-  overviewCollapsed: boolean;
+  overviewCollapsed?: boolean;
   apiMode?: boolean;
   boardName?: string | undefined;
   workspaceId?: number | undefined;
   isArchived?: boolean | undefined;
-  timing?: SprintTiming | undefined;
+
   options?: BoardFilterOptions | undefined;
   filters: BoardFilterState;
   locale: BoardLocale;
@@ -326,7 +299,6 @@ export function SprintBoardHeader({
   boardName,
   workspaceId,
   isArchived,
-  timing,
   options,
 }: HeaderProps) {
   const copy = boardCopy[locale];
@@ -335,38 +307,40 @@ export function SprintBoardHeader({
   const priorities = apiMode
     ? (options?.priorities.map((entry) => entry.value) ?? [])
     : taskPriorityValues;
-  const remaining = apiMode ? timing && formatSprintRemaining(timing, locale) : copy.remaining;
+
+  const heading = (
+    <div className="sprint-heading-copy">
+      <h1>
+        <bdi>{apiMode ? boardName : copy.sprint}</bdi>{' '}
+        <Badge tone={isArchived ? 'neutral' : 'primary'}>
+          {isArchived ? (fa ? 'بایگانی‌شده' : 'Archived') : copy.active}
+        </Badge>
+      </h1>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {!apiMode && <strong className="text-primary-foreground">{copy.remaining}</strong>}
+        {workspaceId !== undefined && (
+          <AppLink className="text-text-muted underline" href={`/workspaces/${workspaceId}`}>
+            {fa ? 'بازگشت به فضای کاری' : 'Back to workspace'}
+          </AppLink>
+        )}
+      </div>
+    </div>
+  );
   const sortLabels = fa
     ? { manual: 'دستی', priority: 'اولویت', title: 'عنوان' }
     : { manual: 'Manual', priority: 'Priority', title: 'Title' };
   return (
     <section className="sprint-board-heading" aria-label={apiMode ? boardName : copy.sprint}>
-      <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-heading-copy-fold">
-        <div className="sprint-heading-copy">
-          <h1>
-            <bdi>{apiMode ? boardName : copy.sprint}</bdi>{' '}
-            <Badge tone={isArchived ? 'neutral' : 'primary'}>
-              {isArchived ? (fa ? 'بایگانی‌شده' : 'Archived') : copy.active}
-            </Badge>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {remaining && (
-              <strong
-                className={
-                  timing?.is_sprint_overdue ? 'text-warning-foreground' : 'text-primary-foreground'
-                }
-              >
-                {remaining}
-              </strong>
-            )}
-            {workspaceId !== undefined && (
-              <AppLink className="text-text-muted underline" href={`/workspaces/${workspaceId}`}>
-                {fa ? 'بازگشت به فضای کاری' : 'Back to workspace'}
-              </AppLink>
-            )}
-          </div>
-        </div>
-      </SprintOverviewFold>
+      {apiMode ? (
+        heading
+      ) : (
+        <SprintOverviewFold
+          collapsed={Boolean(overviewCollapsed)}
+          className="sprint-heading-copy-fold"
+        >
+          {heading}
+        </SprintOverviewFold>
+      )}
       <div className="sprint-board-tools">
         <SprintCycleSwitch locale={locale} myWork={myWork} onChange={setMyWork} />
         {(settings || membership || people.length > 0) && (

@@ -1,9 +1,9 @@
 import { selectHeaderSetting } from './header-settings';
 import { expect, test, type Page } from '@playwright/test';
-import { testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
+import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
 import { boardDetail } from '../fixtures/catalog';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
-import { workspaceSprintPicker } from './sprint-selector';
+import { showSprintPicker, workspaceSprintPicker } from './sprint-selector';
 
 async function go(page: Page, name: string) {
   const link = page.locator('.sprint-sidebar').getByRole('link', { name, exact: true });
@@ -21,24 +21,31 @@ test('mocked Information deep links, reload, sprint history and board-wide activ
   await loginToCatalog(page, path);
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Board information' })).toBeVisible();
+  await expect(main.getByRole('progressbar')).toHaveCount(3);
   await expect(main.getByText(boardDetail.description, { exact: true })).toBeVisible();
   await expect(main.getByText('Historical sprint')).toBeVisible();
   expect(state.requests).not.toContain('/api/boards/21/lists/');
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content', /noindex/);
   await page.reload();
   await expect(main.getByText('Historical sprint')).toBeVisible();
+  await showSprintPicker(page);
   await page.getByRole('button', { name: 'Previous sprint' }).click();
+  await showSprintPicker(page);
   await expect(page.getByRole('button', { name: 'Previous sprint' })).toBeDisabled();
   await expect(page).toHaveURL(path.replace('sprint=2', 'sprint=1'));
   await workspaceSprintPicker(page).click();
   await page.getByRole('button', { name: 'Return to current sprint' }).click();
+  await showSprintPicker(page);
   await expect(page.getByRole('button', { name: 'Next sprint' })).toBeDisabled();
   await page.goBack();
+  await showSprintPicker(page);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 1');
   await page.goForward();
+  await showSprintPicker(page);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 3');
   await go(page, 'Activity Logs');
   await expect(page.getByText('All board activity')).toBeVisible();
+  await showSprintPicker(page);
   await page.getByRole('button', { name: 'Previous sprint' }).click();
   await expect(page).toHaveURL(path.replace('/info', '/logs'));
   await expect(page.getByText('All board activity')).toBeVisible();
@@ -69,7 +76,16 @@ test('mocked compact board preserves search, sort and list offset through Inform
           id: i + 1,
           position: i + 1,
           name: 'List ' + i,
-          cards: [],
+          cards:
+            i === 0
+              ? Array.from({ length: 14 }, (_, n) => ({
+                  ...testCard,
+                  id: n + 10,
+                  position: n,
+                  card_number: n + 1,
+                  title: 'testing ' + n,
+                }))
+              : [],
         })),
       },
     }),
@@ -89,13 +105,32 @@ test('mocked compact board preserves search, sort and list offset through Inform
   await heading.getByRole('button', { name: 'Sort tasks' }).click();
   await page.getByRole('menuitemradio', { name: 'Title', exact: true }).click();
   const columns = page.locator('.sprint-columns');
+  const body = page.locator('.sprint-column-body').first();
+  let offset = 0;
   if (!isMobile) {
+    await expect(body.locator('.sprint-task-card').first()).toBeInViewport({ ratio: 1 });
+    const top = await heading.boundingBox();
+    await body.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await expect(body.locator('.sprint-task-card').last()).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.sprint-column-add').first()).toBeInViewport();
+    expect(await heading.boundingBox()).toEqual(top);
     await page.locator('.sprint-navigation-close').click();
     await expect(page.locator('.sprint-sidebar')).toHaveAttribute('data-collapsed', 'true');
     await columns.evaluate((node) => {
       node.scrollLeft = 175;
     });
     await expect.poll(() => columns.evaluate((node) => node.scrollLeft)).toBe(175);
+    offset = await body.evaluate((node) => node.scrollTop);
+    expect(offset).toBeGreaterThan(0);
+  }
+  if (isMobile) {
+    offset = await page.locator('.sprint-board-workspace').evaluate((node) => {
+      node.scrollTop = 450;
+      return node.scrollTop;
+    });
+    expect(offset).toBeGreaterThan(0);
   }
   await go(page, 'Information');
   await expect(columns).toHaveCount(0);
@@ -104,7 +139,14 @@ test('mocked compact board preserves search, sort and list offset through Inform
   await go(page, 'Sprint Board');
   await expect(search).toHaveValue('testing');
   await expect(heading).toContainText('Sort: Title');
-  if (!isMobile) await expect.poll(() => columns.evaluate((node) => node.scrollLeft)).toBe(175);
+  if (isMobile)
+    await expect
+      .poll(() => page.locator('.sprint-board-workspace').evaluate((node) => node.scrollTop))
+      .toBe(offset);
+  if (!isMobile) {
+    await expect.poll(() => columns.evaluate((node) => node.scrollLeft)).toBe(175);
+    await expect.poll(() => body.evaluate((node) => node.scrollTop)).toBe(offset);
+  }
 });
 
 test('mocked open portal and workspace text follow all six live root palettes', async ({
@@ -114,10 +156,13 @@ test('mocked open portal and workspace text follow all six live root palettes', 
   await installCatalogMocks(page);
   if (isMobile) await page.setViewportSize({ width: 320, height: 760 });
   await loginToCatalog(page, '/boards/21?lang=en&sprint=3');
-  for (const surface of ['.sprint-heading-copy strong', '#sprint-workspace h1']) {
-    if (surface.includes('h1')) await go(page, 'Information');
-    await expect(page.locator(surface)).toBeVisible();
-    const picker = workspaceSprintPicker(page);
+  for (const surface of [
+    '.sprint-heading-copy h1 > span',
+    '#sprint-workspace section strong:first-of-type',
+  ]) {
+    if (surface.includes('section')) await go(page, 'Information');
+    await expect(page.locator(surface).first()).toBeVisible();
+    const picker = await showSprintPicker(page);
     await picker.click();
     const selected = page.locator('.sprint-options [aria-pressed=true]');
     const colors = new Set<string>();
@@ -139,7 +184,7 @@ test('mocked open portal and workspace text follow all six live root palettes', 
         );
         colors.add(expected);
         await expect(selected).toHaveCSS('color', expected);
-        await expect(page.locator(surface)).toHaveCSS('color', expected);
+        await expect(page.locator(surface).first()).toHaveCSS('color', expected);
         await expect(picker).toHaveAttribute('aria-expanded', 'true');
       }
     }
@@ -149,7 +194,7 @@ test('mocked open portal and workspace text follow all six live root palettes', 
   }
 });
 
-test('mocked selector stays at physical left in both directions and rejects future links', async ({
+test('mocked selector follows the sidebar in both directions and rejects future links', async ({
   page,
   isMobile,
 }) => {
@@ -158,15 +203,19 @@ test('mocked selector stays at physical left in both directions and rejects futu
   for (const lang of ['fa', 'en']) {
     await page.goto('/boards/21/info?sprint=99&lang=' + lang + '&task=101');
     await expect(page).toHaveURL('/boards/21/info?sprint=3&lang=' + lang);
-    const picker = page.locator('.sprint-picker');
+    if (isMobile) await page.locator('.sprint-navigation-toggle').click();
+    const sidebar = page.locator('.sprint-sidebar');
+    const picker = sidebar.locator('.sprint-picker');
+    await expect(page.locator('.app-header .sprint-picker')).toHaveCount(0);
     await expect(picker).toHaveCSS('direction', lang === 'fa' ? 'rtl' : 'ltr');
-    const left = () => picker.evaluate((el) => el.getBoundingClientRect().left);
-    await expect.poll(left).toBeLessThan(45);
+    await expect(picker).toBeInViewport();
     if (!isMobile) {
-      const before = await left();
       await page.locator('.sprint-navigation-close').click();
-      await expect(page.locator('.sprint-sidebar')).toHaveAttribute('data-collapsed', 'true');
-      expect(await left()).toBeCloseTo(before);
+      await expect(sidebar).toHaveAttribute('data-collapsed', 'true');
+      await picker.getByRole('button').click();
+      await expect(page.locator('.sprint-options input')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(picker.getByRole('button')).toBeFocused();
     }
   }
 });
@@ -198,4 +247,20 @@ test('mocked profile changes survive navigation and refresh with an explicit mod
   await page.reload();
   await expect(root).toHaveAttribute('data-profile-theme', 'theme_2');
   await expect(root).toHaveAttribute('data-theme', 'dark');
+});
+
+test('mocked board cover fills the workspace and leaves with Kanban', async ({ page }) => {
+  await installCatalogMocks(page);
+  await page.route('**/api/boards/21/', (route) =>
+    route.fulfill({ json: { ...boardDetail, cover_image_id: 2 } }),
+  );
+  await loginToCatalog(page, '/boards/21?lang=en&sprint=3');
+  const image = page.locator('.sprint-board > .sprint-board-image');
+  await expect(image).toHaveCSS('background-size', 'cover');
+  await expect(image).toHaveCSS('background-repeat', 'no-repeat');
+  await expect(image).toHaveCSS('position', 'fixed');
+  expect(await image.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await expect(page.locator('.sprint-board-content')).toHaveCSS('background-image', 'none');
+  await go(page, 'Information');
+  await expect(image).toHaveCount(0);
 });

@@ -64,10 +64,10 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   const sidebar = await workspaceSidebar(page, isMobile);
   await expect(sidebar.getByRole('link')).toHaveText([
     'Sprint Board',
-    'Information',
     'Retrospective',
     'Burndown Chart',
     'Activity Logs',
+    'Information',
     'CSV to Card',
   ]);
   await expect(sidebar.getByRole('link', { name: 'Sprint Board', exact: true })).toHaveAttribute(
@@ -97,13 +97,16 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   if (isMobile) {
     await expect(page.getByRole('dialog', { name: 'Workspace', exact: true })).toBeHidden();
   }
+  await workspaceSidebar(page, isMobile);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 8');
   await selectWorkspaceSprint(page, 10);
   await expect(page).toHaveURL('/boards/21/burndown' + search + '10');
   await expect(page.getByText('No reports match the active filters.').first()).toBeVisible();
   await page.goBack();
+  await workspaceSidebar(page, isMobile);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 8');
   await page.goForward();
+  await workspaceSidebar(page, isMobile);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 10');
   await selectWorkspaceSprint(page, 8);
 
@@ -118,6 +121,7 @@ test('mocked workspace shares sprint selection, navigation and browser history',
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
   await expect(page).toHaveURL('/boards/21' + search + '8');
   await expect(page.locator('.sprint-board-heading').getByRole('spinbutton')).toHaveCount(0);
+  await workspaceSidebar(page, isMobile);
   const sprintPicker = page.getByRole('button', {
     name: /Select sprint.*Software Engineering.*Sprint 8/,
   });
@@ -200,10 +204,10 @@ test('mocked mobile workspace links preserve sprint context, history and narrow 
   const drawerLinks = drawer.getByRole('navigation', { name: 'Workspace', exact: true });
   await expect(drawerLinks.getByRole('link')).toHaveText([
     'Sprint Board',
-    'Information',
     'Retrospective',
     'Burndown Chart',
     'Activity Logs',
+    'Information',
     'CSV to Card',
   ]);
   await page.keyboard.press('Escape');
@@ -676,9 +680,9 @@ test('mocked view-only access hides Logs and denies the direct route', async ({
   const sidebar = await workspaceSidebar(page, isMobile);
   await expect(sidebar.getByRole('link')).toHaveText([
     'Sprint Board',
-    'Information',
     'Retrospective',
     'Burndown Chart',
+    'Information',
   ]);
   if (isMobile) {
     await sidebar.getByRole('link', { name: 'Sprint Board', exact: true }).click();

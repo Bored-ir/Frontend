@@ -10,10 +10,10 @@ function scrollToTop(content: HTMLDivElement | null) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-export function useSprintOverview(dragging: RefObject<boolean>, initial = false) {
+export function useSprintOverview(dragging: RefObject<boolean>) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const collapsedRef = useRef(initial);
-  const [collapsed, setCollapsed] = useState(initial);
+  const collapsedRef = useRef(false);
+  const [collapsed, setCollapsed] = useState(false);
   const update = useCallback((next: boolean) => {
     if (next === collapsedRef.current) return;
     collapsedRef.current = next;

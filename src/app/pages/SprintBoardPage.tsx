@@ -5,7 +5,7 @@ import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
-import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
+import { ApiBoardFeedback } from '../../features/boards/components/ApiBoardFeedback';
 import {
   coverImageIdToPresetId,
   presetIdToCoverImageId,
@@ -28,7 +28,6 @@ import { Modal } from '../../shared/ui/overlays/Modal';
 import type { SprintTask, TaskInput, TaskAssignmentRoster } from '../../features/tasks/public-api';
 import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
-import { useSprintOverview } from '../../features/boards/hooks/useSprintOverview';
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import {
   selectBoardTasks,
@@ -42,8 +41,6 @@ import {
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
 import { SprintBoardHeader } from '../../features/boards/components/SprintBoardHeader';
-import { SprintOverviewFold } from '../../features/boards/components/SprintOverviewFold';
-import { SprintSummary } from '../../features/boards/components/SprintSummary';
 import { boardCopy } from '../../features/boards/lib/board-copy';
 import { tr } from '../../shared/config/locale';
 import type { BoardColumn, SprintBoardController } from '../../features/boards/types/board-types';
@@ -67,6 +64,7 @@ const ApiTaskDetailsPanel = lazy(() =>
 );
 
 export function SprintBoardView({
+  statusFeedback,
   position,
   savePosition,
   board,
@@ -76,6 +74,7 @@ export function SprintBoardView({
   api,
   sprintNumber,
 }: {
+  statusFeedback: React.ReactNode;
   position: BoardPosition | undefined;
   savePosition: (next: BoardPosition) => void;
   board: SprintBoardController;
@@ -206,7 +205,7 @@ export function SprintBoardView({
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const capabilities = api?.capabilities ?? boardCapabilities(mode);
-  const [showStats, setShowStats] = useState(position?.showStats ?? false);
+
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
@@ -235,26 +234,15 @@ export function SprintBoardView({
     reveal?: { columnId: string; query: string } | undefined;
   }>({ search, handled: position?.search === search });
   const [searchOpen, setSearchOpen] = useState(position?.searchOpen ?? false);
-  const {
-    searchRef,
-    statusRef,
-    summaryRef,
-    registerTaskOpener,
-    getTaskOpener,
-    focusTask,
-    focusSearch,
-  } = useBoardFocus();
+  const { searchRef, statusRef, registerTaskOpener, getTaskOpener, focusTask, focusSearch } =
+    useBoardFocus();
   const draggingRef = useRef(false);
-  const {
-    contentRef,
-    collapsed: overviewCollapsed,
-    expand: expandOverview,
-  } = useSprintOverview(draggingRef, position?.collapsed);
+  const contentRef = useRef<HTMLDivElement>(null);
   useBoardPosition(
     contentRef,
     position,
     savePosition,
-    { activeColumn, searchOpen, showStats, collapsed: overviewCollapsed, search },
+    { activeColumn, searchOpen, search },
     !api?.loading && !api?.fetching && !api?.assignedCards?.isPending,
   );
   const copy = boardCopy[locale];
@@ -546,41 +534,17 @@ export function SprintBoardView({
       boardActions={{
         canCreate,
         onCreate: () => openCreate(visibleColumnId, true),
-        ...(!apiMode && {
-          demo: {
-            onSprints: () => {
-              setSelectedId(null);
-              expandOverview();
-            },
-            onBoard: () => {
-              setSelectedId(null);
-              statusRef.current?.scrollIntoView({ block: 'start' });
-            },
-            onProgress: () => {
-              setShowStats(true);
-              if (overviewCollapsed) expandOverview();
-              else summaryRef.current?.scrollIntoView({ block: 'start' });
-            },
-          },
-        }),
       }}
+      background={boardBackgroundStyle}
       overlays={overlays}
     >
-      <div
-        ref={contentRef}
-        className="sprint-board-content"
-        data-overview-collapsed={overviewCollapsed}
-        data-show-stats={showStats}
-        style={boardBackgroundStyle}
-      >
+      <div ref={contentRef} className="sprint-board-content">
         <SprintBoardHeader
-          overviewCollapsed={overviewCollapsed}
           locale={locale}
           apiMode={apiMode}
           boardName={board.data.name}
           workspaceId={apiMode ? board.data.workspaceId : undefined}
           isArchived={board.data.isArchived}
-          timing={api?.status.data}
           options={api?.options.data}
           filters={filters}
           people={apiMode ? [] : board.data.people}
@@ -649,32 +613,8 @@ export function SprintBoardView({
             />
           }
         />
-        <button
-          type="button"
-          className="sprint-stats-toggle"
-          aria-expanded={showStats}
-          onClick={() => setShowStats(!showStats)}
-        >
-          {locale === 'fa' ? 'جزئیات اسپرینت' : 'Sprint details'}{' '}
-          <span aria-hidden="true">{showStats ? '−' : '+'}</span>
-        </button>
-        {apiMode && api ? (
-          <ApiBoardOverview
-            api={api}
-            locale={locale}
-            summaryRef={summaryRef}
-            overviewCollapsed={overviewCollapsed}
-          />
-        ) : (
-          <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
-            <p className="sprint-order-hint" role="status">
-              {locale === 'fa'
-                ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
-                : 'Demo mode · Changes are local to this session.'}
-            </p>
-            <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
-          </SprintOverviewFold>
-        )}
+        {statusFeedback}
+        {api && <ApiBoardFeedback api={api} locale={locale} />}
         {board.columns.length === 0 && (
           <p role="status">
             {locale === 'fa' ? 'این برد فهرستی ندارد.' : 'This board has no lists.'}

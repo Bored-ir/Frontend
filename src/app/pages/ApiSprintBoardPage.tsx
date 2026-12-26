@@ -327,6 +327,18 @@ function ApiBoard({
       ) : page === 'board' || page === 'info' ? (
         <KanbanWorkspace
           key={sprintNumber ?? 'none'}
+          statusFeedback={
+            status.isLoading || status.isError ? (
+              <ApiBoardState
+                locale={locale}
+                loading={status.isLoading}
+                error={status.error}
+                onRetry={() => {
+                  void status.refetch();
+                }}
+              />
+            ) : null
+          }
           information={
             page === 'info' ? (
               <BoardInformation
@@ -468,6 +480,7 @@ function SprintReports({
 }
 
 type KanbanProps = {
+  statusFeedback: React.ReactNode;
   boardId: number;
   chrome: SprintWorkspaceChrome;
   sprintNumber: number | undefined;
@@ -493,6 +506,7 @@ function KanbanWorkspace({
   return <ApiKanban {...props} filters={filters} position={position} savePosition={savePosition} />;
 }
 function ApiKanban({
+  statusFeedback,
   filters,
   position,
   savePosition,
@@ -543,6 +557,7 @@ function ApiKanban({
   }
   return (
     <SprintBoardView
+      statusFeedback={statusFeedback}
       position={position}
       savePosition={savePosition}
       board={api.controller}

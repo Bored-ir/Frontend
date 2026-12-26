@@ -1,3 +1,4 @@
+import { GlobalSprintSelector } from './GlobalSprintSelector';
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
@@ -48,6 +49,7 @@ export function SprintBoardNavigation({
   apiMode = false,
   account,
   locale,
+  sprint,
   presentation,
   navigation,
   onOpen,
@@ -58,6 +60,7 @@ export function SprintBoardNavigation({
   apiMode?: boolean;
   account: SidebarAccount;
   locale: BoardLocale;
+  sprint: SprintSidebarSelection;
   presentation: 'inline' | 'drawer';
   navigation: SprintNavigation;
   onOpen: () => void;
@@ -84,6 +87,19 @@ export function SprintBoardNavigation({
       collapsed={presentation === 'inline' && !open}
       brand={{ name: 'KarBoard', icon: <KarBoardMark />, href: '/home' }}
       activeId={navigation.activePage}
+      workspaceControl={
+        <GlobalSprintSelector
+          locale={locale}
+          compact={presentation === 'inline' && !open}
+          sprint={{
+            ...sprint,
+            onChange: (number) => {
+              sprint.onChange?.(number);
+              if (presentation === 'drawer') onClose();
+            },
+          }}
+        />
+      }
       groups={[
         {
           id: 'main',

@@ -63,3 +63,22 @@ test('a late jump cannot override a subsequent dropdown choice', async () => {
   expect(onChange).toHaveBeenCalledOnce();
   expect(onChange).toHaveBeenCalledWith(14);
 });
+
+test('compact trigger exposes the same sprint controls in its popup', () => {
+  const onChange = vi.fn();
+  render(
+    <GlobalSprintSelector
+      compact
+      locale="en"
+      sprint={{ boardName: 'Project', number: 8, currentNumber: 9, onChange }}
+    />,
+  );
+  const trigger = screen.getByRole('button', {
+    name: /Select sprint.*Project.*Sprint 8.*Historical/,
+  });
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('button', { name: 'Previous sprint' }));
+  expect(onChange).toHaveBeenCalledWith(7);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(trigger).toHaveFocus();
+});

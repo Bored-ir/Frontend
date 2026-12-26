@@ -21,6 +21,10 @@ function readInitialLanguage(): HeaderLanguage {
 }
 
 export function Header({
+  leading,
+  searchSlot,
+  children,
+  onViewProfile,
   variant = 'minimal',
   surface,
   theme,
@@ -42,7 +46,9 @@ export function Header({
   const resolvedLanguage = language ?? localLanguage;
   const resolvedSurface = surface ?? (variant === 'glass' ? 'glass' : 'solid');
   const account = user ?? { name: resolvedLanguage === 'fa' ? 'حساب کاربری' : 'Account' };
-  const avatarFile = useProfileFile(account.avatarSrc);
+  const avatarFile = useProfileFile(
+    account.avatarSrc?.startsWith('blob:') ? undefined : account.avatarSrc,
+  );
   const displayUser = {
     ...account,
     ...(avatarFile.fileUrl ? { avatarSrc: avatarFile.fileUrl } : {}),
@@ -80,16 +86,22 @@ export function Header({
       data-variant={variant}
       data-surface={resolvedSurface}
     >
-      <HeaderSearch
-        language={resolvedLanguage}
-        surface={resolvedSurface}
-        {...(onSearch ? { onSearch } : {})}
-      />
+      {leading}
+      {searchSlot === undefined ? (
+        <HeaderSearch
+          language={resolvedLanguage}
+          surface={resolvedSurface}
+          {...(onSearch ? { onSearch } : {})}
+        />
+      ) : (
+        searchSlot
+      )}
       <HeaderActions
         language={resolvedLanguage}
         theme={resolvedTheme}
         surface={resolvedSurface}
         user={displayUser}
+        {...(onViewProfile ? { onViewProfile } : {})}
         showNotifications={showNotifications}
         onThemeToggle={toggleTheme}
         profileTheme={profileTheme}
@@ -97,7 +109,9 @@ export function Header({
         {...(themeControlsDisabled !== undefined ? { themeControlsDisabled } : {})}
         onLanguageToggle={toggleLanguage}
         {...(onLogout ? { onLogout } : {})}
-      />
+      >
+        {children}
+      </HeaderActions>
     </header>
   );
 }

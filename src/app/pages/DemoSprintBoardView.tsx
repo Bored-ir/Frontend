@@ -3,7 +3,6 @@ import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
-import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
 import {
   coverImageIdToPresetId,
   presetIdToCoverImageId,
@@ -555,7 +554,6 @@ export function DemoSprintBoardView({
           boardName={board.data.name}
           workspaceId={apiMode ? board.data.workspaceId : undefined}
           isArchived={board.data.isArchived}
-          timing={api?.status.data}
           options={api?.options.data}
           filters={filters}
           people={apiMode ? [] : board.data.people}
@@ -633,23 +631,14 @@ export function DemoSprintBoardView({
           {locale === 'fa' ? 'جزئیات اسپرینت' : 'Sprint details'}{' '}
           <span aria-hidden="true">{showStats ? '−' : '+'}</span>
         </button>
-        {apiMode && api ? (
-          <ApiBoardOverview
-            api={api}
-            locale={locale}
-            summaryRef={summaryRef}
-            overviewCollapsed={overviewCollapsed}
-          />
-        ) : (
-          <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
-            <p className="sprint-order-hint" role="status">
-              {locale === 'fa'
-                ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
-                : 'Demo mode · Changes are local to this session.'}
-            </p>
-            <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
-          </SprintOverviewFold>
-        )}
+        <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
+          <p className="sprint-order-hint" role="status">
+            {locale === 'fa'
+              ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
+              : 'Demo mode · Changes are local to this session.'}
+          </p>
+          <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
+        </SprintOverviewFold>
         {board.columns.length === 0 && (
           <p role="status">
             {locale === 'fa' ? 'این برد فهرستی ندارد.' : 'This board has no lists.'}

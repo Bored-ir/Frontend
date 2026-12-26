@@ -29,6 +29,16 @@ test('shows only matching sprint timing, preserves board colors and handles unav
   rerender(
     <BoardInformation locale="en" {...props} status={{ ...testStatus, sprint_number: 2 }} />,
   );
+  expect(screen.getAllByRole('progressbar')).toHaveLength(3);
+  rerender(
+    <BoardInformation
+      locale="en"
+      {...props}
+      board={testBoard}
+      status={{ ...testStatus, sprint_number: 2 }}
+    />,
+  );
+  expect(screen.queryByText('Background color')).toBeNull();
   expect(screen.getByText('1 day elapsed')).toBeVisible();
   rerender(
     <BoardInformation locale="en" {...props} status={undefined} error={new Error('Unavailable')} />,

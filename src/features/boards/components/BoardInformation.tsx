@@ -1,3 +1,4 @@
+import { ApiSprintSummary } from './ApiSprintSummary';
 import type { ReactNode } from 'react';
 import type { BoardDto, BoardStatus } from '../api/board-schemas';
 import type { BoardLocale, SprintBoardData } from '../types/board-types';
@@ -41,9 +42,9 @@ export function BoardInformation({
       : boardThemePresets.find((item) => item.id === presetId);
   function field(label: string, value: ReactNode) {
     return (
-      <div className="py-2">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm">
         <dt className="text-sm text-text-muted">{label}</dt>
-        <dd className="whitespace-pre-wrap wrap-anywhere">
+        <dd className="min-w-0 whitespace-pre-wrap wrap-anywhere font-medium">
           <bdi>{value || '—'}</bdi>
         </dd>
       </div>
@@ -51,18 +52,23 @@ export function BoardInformation({
   }
   const surface = 'min-w-0 rounded-card border border-border bg-surface p-5 shadow-sm';
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 p-4 lg:grid-cols-2">
-      <section className={surface}>
-        <h1 className="text-lg font-semibold text-primary-foreground">
-          {t('Board information', 'اطلاعات برد')}
+    <div className="mx-auto grid max-w-6xl items-start gap-4 p-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <h1 className="mb-3 text-xl font-semibold wrap-anywhere">
+          <bdi>{board.name}</bdi>
         </h1>
-        <dl>
-          {field(t('Board name', 'نام برد'), board.name)}
+        {timing && <ApiSprintSummary status={timing} locale={locale} />}
+      </div>
+      <section className={surface}>
+        <h2 className="text-lg font-semibold text-primary-foreground">
+          {t('Board information', 'اطلاعات برد')}
+        </h2>
+        <dl className="mt-2 divide-y divide-border">
           {field(
             t('Description', 'توضیحات'),
             board.description.trim() || t('No description', 'بدون توضیحات'),
           )}
-          {field(t('Category', 'دسته‌بندی'), board.category.trim())}
+          {board.category.trim() && field(t('Category', 'دسته‌بندی'), board.category.trim())}
           {field(
             t('Background', 'پس‌زمینه'),
             board.background_image_url
@@ -74,18 +80,17 @@ export function BoardInformation({
                   </>
                 ),
           )}
-          {field(
-            t('Background color', 'رنگ پس‌زمینه'),
-            board.backgroundColor && (
+          {board.backgroundColor &&
+            field(
+              t('Background color', 'رنگ پس‌زمینه'),
               <>
                 <span
                   className="inline-block size-4 rounded-full border border-border"
                   style={{ backgroundColor: board.backgroundColor }}
                 />{' '}
                 {board.backgroundColor}
-              </>
-            ),
-          )}
+              </>,
+            )}
           {field(
             t('Board status', 'وضعیت برد'),
             board.is_archived ? t('Archived', 'بایگانی‌شده') : t('Active', 'فعال'),
@@ -96,7 +101,7 @@ export function BoardInformation({
         <h2 className="text-lg font-semibold text-primary-foreground">
           {t('Sprint information', 'اطلاعات اسپرینت')}
         </h2>
-        <dl>
+        <dl className="mt-2 divide-y divide-border">
           {field(t('Sprint number', 'شمارهٔ اسپرینت'), number && format.format(number))}
           {field(t('Sprint status', 'وضعیت اسپرینت'), sprintStatus(locale, number, current))}
           {field(

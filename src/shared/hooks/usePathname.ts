@@ -23,10 +23,10 @@ export function parseEntityId(raw: string | undefined): number | null {
 }
 export const sprintPages = [
   'board',
-  'info',
   'retrospective',
   'burndown',
   'logs',
+  'info',
   'csv-to-card',
 ] as const;
 export type SprintPage = (typeof sprintPages)[number];
