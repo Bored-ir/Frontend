@@ -149,7 +149,7 @@ export async function restoreSession(): Promise<void> {
   try {
     await refreshAccess(revision);
   } catch (error) {
-    reportFailure(error, 'session');
+    reportFailure(error, 'session', 'auth.session-restore');
     // The session has already settled; protected routes will send the user to login.
   }
 }

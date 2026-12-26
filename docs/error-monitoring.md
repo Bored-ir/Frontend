@@ -14,9 +14,20 @@ TanStack Query and MutationCache callbacks observe final failures after existing
 The HTTP request loop never reports attempts. Session restoration and authentication
 mapping report failures they consume, including invalid login and final captcha responses.
 Direct operations that handle errors entirely outside these paths remain local.
-The same thrown object is reported once per page lifetime. Each source, category and
-optional status combination is throttled for ten seconds per document. Distinct bugs
-with identical classifications can group together. Counts are lower bounds.
+The same thrown object is reported once per page lifetime, even across capture paths.
+Known operations, 5xx and invalid responses have a ten-second cooldown per fingerprint
+per document. Different operations and fatal root versus ordinary render failures have
+different fingerprints. Separate generic runtime errors are delivered individually.
+They can still group together. Counts are lower bounds and a spike alert can fire later
+than the underlying failures.
+
+Authentication uses auth.login, auth.captcha and auth.session-restore. Board reads and
+edits use board.load and board.update. Task detail uses task.load. The shared task
+mutation uses task.write for all writes, including moves, since it shares a single
+mutation configuration. Keep new labels in the static list in shared/monitoring/report.ts.
+Use monitoringMeta at the query or mutation definition and preserve existing private
+flags. Cache hooks read only the allowlisted label, never keys or mutation variables.
+Unknown metadata falls back to the generic fingerprint.
 
 - Report unexpected exceptions, unhandled operations, contract violations and 500–599.
   Invalid-response takes precedence over synthetic 502. ServerError identifies upstream
@@ -24,7 +35,9 @@ with identical classifications can group together. Counts are lower bounds.
 - Drop ordinary 4xx including auth, validation, conflicts and rate limits, local captcha
   fallback, cancellation, validation exceptions and transport network/timeout errors.
   Offline TypeErrors from queries, mutations and rejections are suppressed. There is no
-  network outage counter or persistent retry queue.
+  network outage counter or persistent retry queue. Recognize TanStack cancellation,
+  native AbortError and TimeoutError DOM exceptions and cancellation errors across
+  windows. Plain objects with a matching name remain reportable.
 
 The [React SDK](https://www.npmjs.com/package/@sentry/react) supports React 19 but adds
 React helpers to the browser stack. Existing root callbacks already cover those duties.
@@ -41,8 +54,8 @@ tests and build settings, then remove both packages and update the register.
 
 Only freshly constructed events reach the SDK. No original errors, stacks, request data,
 URLs, raw messages, identities or route values enter it. The exception type and value
-are fixed category and source labels. Tags add service and optional numeric HTTP status.
-Fingerprint uses source, category and status. Other fields are environment, revision,
+are fixed category and source labels. Tags add service, optional operation and numeric HTTP status.
+Fingerprint uses source, category, status and optional operation. Other fields are environment, revision,
 platform, severity, timestamp and a generated event ID. The SDK adds sent time, event ID
 and one event item header. No automatic integrations, context, PII collection, sessions,
 breadcrumbs, client reports, attachments, tracing, replay, feedback or console hooks.

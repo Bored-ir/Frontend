@@ -65,6 +65,17 @@ jobs:
       - name: Run required checks
         run: bun run check
 
+      - name: Measure combined production assets with pending performance PR 83
+        if: github.event.pull_request.number == 84
+        run: |
+          set -euo pipefail
+          combined=$(git merge-tree --write-tree HEAD 19f5e759f997641d206fe28aa34501663118615e)
+          directory=$(mktemp -d)
+          git archive "$combined" | tar -x -C "$directory"
+          cd "$directory"
+          bun install --frozen-lockfile
+          bun run build
+
       - name: Measure mobile Lighthouse performance
         run: bun run check:performance
 

@@ -1,6 +1,6 @@
 import type { MonitoringConfig } from '../config/env';
 import { classify } from './error-policy';
-import { registerReporter, reportFailure, type Source } from './report';
+import { knownOperation, registerReporter, reportFailure } from './report';
 
 export const reactErrorHandlers = {
   onCaughtError: (error: unknown) => reportFailure(error, 'render'),
@@ -13,7 +13,7 @@ export function startMonitoring(config: MonitoringConfig | undefined) {
   const recent = new Map<string, number>();
   // Install capture synchronously. Only the safe diagnostic waits for SDK loading.
   let transport: Promise<ReturnType<typeof import('./transport').createSender>> | undefined;
-  const unregister = registerReporter((error, source: Source) => {
+  const unregister = registerReporter((error, source, context) => {
     const failure = classify(error, source);
     if (!failure) return;
     if (typeof error === 'object' && error !== null) {
@@ -23,10 +23,15 @@ export function startMonitoring(config: MonitoringConfig | undefined) {
     const status = typeof failure === 'number' ? failure : undefined;
     const category = typeof failure === 'number' ? 'ServerError' : failure;
     const fingerprint = [source, category, String(status ?? '')];
-    const key = fingerprint.join('/');
+    const operation = knownOperation(context);
+    if (operation) fingerprint.push(operation);
     const now = Date.now();
-    if (now < (recent.get(key) ?? 0)) return;
-    recent.set(key, now + 10000);
+    // Separate anonymous runtime failures can share a category without sharing a cause.
+    if (operation || status || category === 'InvalidResponse') {
+      const key = fingerprint.join('/');
+      if (now < (recent.get(key) ?? 0)) return;
+      recent.set(key, now + 10000);
+    }
     const event = {
       platform: 'javascript',
       timestamp: now / 1000,
@@ -34,7 +39,13 @@ export function startMonitoring(config: MonitoringConfig | undefined) {
       release: config.release,
       level: source === 'root' ? ('fatal' as const) : ('error' as const),
       exception: { values: [{ type: category, value: source }] },
-      tags: { service: 'frontend', source, category, ...(status ? { status } : {}) },
+      tags: {
+        service: 'frontend',
+        source,
+        category,
+        ...(status ? { status } : {}),
+        ...(operation ? { operation } : {}),
+      },
       fingerprint,
     };
     transport ??= import('./transport').then((sdk) => sdk.createSender(config.dsn));

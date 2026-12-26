@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
+import { CancelledError } from '@tanstack/react-query';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { ApiError, ApiHttpError } from '../shared/api/http';
 import { createQueryClient } from '../shared/api/query-client';
 import { resolveMonitoring, monitoringConfig } from '../shared/config/env';
-import { reportFailure } from '../shared/monitoring/report';
+import { monitoringMeta, reportFailure } from '../shared/monitoring/report';
 import { reactErrorHandlers, startMonitoring } from '../shared/monitoring/sentry';
 
 const origin = 'https://monitoring.invalid';
@@ -152,9 +153,65 @@ test('expected API errors, validation, cancellation and connectivity never reach
   reportFailure(new ApiError('offline', 0, 'network'), 'query');
   reportFailure(new ApiError('timeout', 0, 'timeout'), 'query');
   reportFailure(new DOMException('cancel', 'AbortError'), 'rejection');
+  reportFailure(new DOMException('expired', 'TimeoutError'), 'runtime');
+  reportFailure(Object.assign(new Error(), { name: 'AbortError' }), 'query');
+  reportFailure(new CancelledError(), 'mutation');
   reportFailure(Object.assign(new Error(), { name: 'ZodError' }), 'mutation');
   await vi.dynamicImportSettled();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('cross-realm cancellation is ignored but unrelated errors and lookalikes survive', async () => {
+  enable();
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const realm = frame.contentWindow?.window;
+    if (!realm) throw new Error('No iframe realm');
+    reportFailure(new realm.DOMException('private', 'AbortError'), 'rejection');
+    reportFailure(Object.assign(new realm.Error(), { name: 'TimeoutError' }), 'rejection');
+    await vi.dynamicImportSettled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    reportFailure({ name: 'AbortError' }, 'rejection');
+    reportFailure(new DOMException('private', 'InvalidStateError'), 'runtime');
+    reportFailure(new Error('private'), 'runtime');
+    reactErrorHandlers.onUncaughtError(new Error('private'));
+    await vi.dynamicImportSettled();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('private');
+  } finally {
+    frame.remove();
+  }
+});
+
+test('only allowlisted operations separate issues and throttle repeated writes', async () => {
+  enable();
+  const client = createQueryClient();
+  for (const meta of [
+    monitoringMeta('board.update'),
+    monitoringMeta('task.write'),
+    monitoringMeta('board.update'),
+    { operation: 'private/42?token=secret' },
+  ]) {
+    const mutation = client.getMutationCache().build(client, {
+      meta,
+      mutationKey: ['private'],
+      mutationFn: async () => {
+        throw new ApiError('private', 503);
+      },
+    });
+    await expect(mutation.execute(undefined)).rejects.toBeInstanceOf(ApiError);
+  }
+  await vi.dynamicImportSettled();
+  const bodies = fetchMock.mock.calls.map(([, init]) => String(init?.body));
+  expect(bodies).toHaveLength(3);
+  for (const [index, operation] of ['board.update', 'task.write'].entries()) {
+    expect(bodies[index]).toContain(JSON.stringify(['mutation', 'ServerError', '503', operation]));
+    expect(bodies[index]).toContain('"operation":"' + operation + '"');
+  }
+  expect(bodies[2]).not.toContain('operation');
+  expect(bodies.join('')).not.toMatch(/private|secret|token/);
+  client.clear();
 });
 
 test('query retries only report terminal failures and never disclose response content', async () => {
