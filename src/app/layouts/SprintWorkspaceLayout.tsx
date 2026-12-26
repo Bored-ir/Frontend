@@ -52,6 +52,7 @@ export function SprintWorkspaceLayout({
   children,
   overlays,
   boardControls,
+  pageActions,
   searchRef,
   boardActions,
   onEscape,
@@ -59,6 +60,7 @@ export function SprintWorkspaceLayout({
   children: ReactNode;
   overlays?: ReactNode;
   boardControls?: SprintBoardTopbarControls;
+  pageActions?: ReactNode;
   searchRef?: Ref<HTMLInputElement>;
   boardActions?: SprintBoardMobileActions;
   onEscape?: () => boolean;
@@ -137,6 +139,7 @@ export function SprintWorkspaceLayout({
           apiMode={apiMode}
           user={account}
           boardControls={boardControls}
+          pageActions={pageActions}
           locale={locale}
           theme={theme}
           {...(profileTheme ? { profileTheme } : {})}

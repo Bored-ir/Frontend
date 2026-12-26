@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { apiRequest, type HttpRequestOptions } from '../../../shared/api/http';
 import {
   workspaceListSchema,
@@ -29,7 +29,7 @@ export class ContractError extends Error {
   }
 }
 export async function validatedRequest<T>(
-  schema: z.ZodType<T>,
+  schema: z.ZodMiniType<T>,
   path: string,
   options: HttpRequestOptions = {},
 ): Promise<T> {

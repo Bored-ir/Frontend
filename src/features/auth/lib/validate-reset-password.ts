@@ -10,13 +10,20 @@ import {
 } from './validate-signup';
 
 export function validateResetPasswordCredentials(
-  credentials: ResetPasswordCredentials & { captchaInput: string; otp: string },
+  credentials: ResetPasswordCredentials & {
+    captchaInput: string;
+    otp: string;
+    requireCaptcha?: boolean;
+  },
   language: Language = 'en',
 ): ResetPasswordFormErrors {
   const errors: ResetPasswordFormErrors = {};
   const copy = authCopy(language);
   const phoneError = validateSignupPhone(credentials.phone, language);
-  const captchaError = validateCaptchaInput(credentials.captchaInput, language);
+  const captchaError =
+    credentials.requireCaptcha === false
+      ? undefined
+      : validateCaptchaInput(credentials.captchaInput, language);
   const otp = normalizeOtpDigits(credentials.otp);
 
   if (phoneError) errors.phone = phoneError;

@@ -9,7 +9,7 @@ import { glassPanelClass } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primitives/icons';
-import { PasswordInput, PhoneInput, TextInput } from '../../../../shared/ui/primitives/Input';
+import { PasswordInput, PhoneInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
 import { useResetPasswordForm } from '../../hooks/useResetPasswordForm';
 import { authCopy } from '../../lib/auth-copy';
@@ -18,7 +18,7 @@ import { formatOtpExpiry } from '../../lib/otp-expiry';
 import { formatPhoneForDisplay } from '../../lib/validate-login';
 import type { AuthApi } from '../../types/auth';
 import { KarBoardLogo } from '../login/KarBoardLogo';
-import { CaptchaChallenge } from '../signup/CaptchaChallenge';
+import { CaptchaFields } from '../signup/CaptchaFields';
 
 type ResetPasswordFormProps = {
   className?: string;
@@ -29,10 +29,6 @@ type ResetPasswordFormProps = {
 
 function RefreshIcon({ className }: { className?: string }) {
   return <MaterialSymbol name="refresh" className={className} />;
-}
-
-function ShieldIcon({ className }: { className?: string }) {
-  return <MaterialSymbol name="verified_user" className={className} />;
 }
 
 const fieldLabelClass =
@@ -152,31 +148,22 @@ export function ResetPasswordForm({
           <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
             {copy.captchaVerification}
           </p>
-          <div className="grid grid-cols-[10rem_minmax(0,1fr)] gap-2">
-            <CaptchaChallenge
-              challenge={form.captcha}
-              loading={form.isLoadingCaptcha}
-              onRefresh={() => void form.refreshCaptcha()}
-              disabled={form.isSubmitting || form.isSendingOtp}
-            />
-            <TextInput
-              label={copy.captchaCode}
-              surface="glass"
-              density="auth"
-              name="captcha"
-              value={form.captchaInput}
-              onChange={(event) => form.setCaptchaInput(event.target.value)}
-              placeholder={copy.resetCaptchaPlaceholder}
-              autoComplete="off"
-              dir={language === 'fa' && !form.captchaInput ? 'rtl' : 'ltr'}
-              {...(form.errors.captcha
-                ? { error: localizeAuthMessage(form.errors.captcha, language) }
-                : {})}
-              disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha}
-              leading={<ShieldIcon className="size-4 text-text-muted max-[360px]:hidden" />}
-              containerClassName={cn(fieldLabelClass, '[&_label]:sr-only')}
-            />
-          </div>
+          <CaptchaFields
+            challenge={form.captcha}
+            loading={form.isLoadingCaptcha}
+            onRefresh={() => void form.refreshCaptcha()}
+            disabled={form.isSubmitting || form.isSendingOtp}
+            captchaInput={form.captchaInput}
+            onCaptchaInputChange={form.setCaptchaInput}
+            onCaptchaTokenChange={form.setCaptchaToken}
+            resetNonce={form.captchaResetNonce}
+            language={language}
+            inputPlaceholder={copy.resetCaptchaPlaceholder}
+            inputLabel={copy.captchaCode}
+            localLayoutClassName="grid grid-cols-[10rem_minmax(0,1fr)] gap-2"
+            fieldLabelClassName={fieldLabelClass}
+            {...(form.errors.captcha ? { captchaError: form.errors.captcha } : {})}
+          />
         </div>
 
         <div className="space-y-2">

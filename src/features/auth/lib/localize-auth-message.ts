@@ -26,6 +26,11 @@ const ENGLISH_TO_PERSIAN: Record<string, string> = {
   'Passwords do not match.': 'رمزهای عبور یکسان نیستند.',
   'Enter a valid phone number.': 'شماره موبایل معتبر وارد کنید.',
   'Invalid captcha.': 'کد تصویر نادرست است.',
+  'A CAPTCHA challenge is required.': 'انجام چالش امنیتی لازم است.',
+  'The security code is incorrect, or it has expired.': 'کد امنیتی نادرست است یا منقضی شده است.',
+  'The CAPTCHA service is temporarily unavailable. Please try again.':
+    'سرویس کد امنیتی موقتاً در دسترس نیست. دوباره تلاش کنید.',
+  'Complete the captcha challenge.': 'چالش امنیتی را کامل کنید.',
   'Invalid verification code.': 'کد تأیید نادرست است.',
   'This password is too common.': 'این رمز عبور خیلی رایج است.',
   'This password is entirely numeric.': 'رمز عبور نباید فقط عدد باشد.',

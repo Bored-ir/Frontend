@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Language } from '../../../shared/config/locale';
 import { authApi } from '../api/auth-api';
 import { authCopy } from '../lib/auth-copy';
+import { buildCaptchaProof, validateCaptchaReady } from '../lib/captcha';
 import { clampPhoneInput } from '../lib/validate-login';
 import {
   hasResetPasswordErrors,
   validateResetPasswordCredentials,
-  validateResetSendOtp,
 } from '../lib/validate-reset-password';
-import { validateSignupPassword } from '../lib/validate-signup';
+import { validateSignupPassword, validateSignupPhone } from '../lib/validate-signup';
 import type {
   AuthApi,
   CaptchaChallenge,
@@ -42,6 +42,8 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   const [passwordConfirm, setPasswordConfirmState] = useState('');
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
   const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetNonce, setCaptchaResetNonce] = useState(0);
   const [otp, setOtp] = useState('');
   const [errors, setErrors] = useState<ResetPasswordFormErrors>({});
   const [status, setStatus] = useState<ResetPasswordFormStatus>('loading_captcha');
@@ -49,6 +51,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const captchaRequestId = useRef(0);
+  const captchaRef = useRef<CaptchaChallenge | null>(null);
 
   function setPhone(value: string) {
     setPhoneState(clampPhoneInput(value));
@@ -107,14 +110,18 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
 
   const applyCaptcha = useCallback((result: FetchCaptchaResult, mode: 'blocking' | 'quiet') => {
     if (!result.ok) {
+      captchaRef.current = null;
       setCaptcha(null);
       setCaptchaInput('');
+      setCaptchaToken('');
       setStatus('error');
       // Avoid form toast for captcha load failures; the field shows unavailable state.
       return;
     }
+    captchaRef.current = result.challenge;
     setCaptcha(result.challenge);
     setCaptchaInput('');
+    setCaptchaToken('');
     if (mode === 'blocking') setStatus('idle');
   }, []);
 
@@ -123,6 +130,15 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     if (mode === 'blocking') setStatus('loading_captcha');
     const result = await api.fetchCaptcha();
     if (requestId === captchaRequestId.current) applyCaptcha(result, mode);
+  }
+
+  async function recoverCaptchaAfterSend(code?: string) {
+    setCaptchaToken('');
+    if (code === 'captcha_fallback' || captchaRef.current?.provider !== 'turnstile') {
+      await loadCaptcha('quiet');
+      return;
+    }
+    setCaptchaResetNonce((current) => current + 1);
   }
 
   useEffect(() => {
@@ -157,11 +173,12 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
 
   async function handleSendOtp() {
     const copy = authCopy(language);
-    const nextErrors = validateResetSendOtp(phone, captchaInput, language);
-    if (nextErrors.phone || nextErrors.captcha || !captcha) {
+    const phoneError = validateSignupPhone(phone, language);
+    const captchaError = validateCaptchaReady(captcha, captchaInput, captchaToken, language);
+    if (phoneError || captchaError || !captcha) {
       setErrors({
-        ...nextErrors,
-        ...(nextErrors.captcha || captcha ? {} : { captcha: copy.refreshCaptcha }),
+        ...(phoneError ? { phone: phoneError } : {}),
+        ...(captchaError || !captcha ? { captcha: captchaError ?? copy.refreshCaptcha } : {}),
       });
       setStatus('error');
       return;
@@ -170,8 +187,10 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setErrors({});
     setStatus('sending_otp');
 
-    // OpenAPI forgot body is phone-only; captcha is required in UI (Figma) before send.
-    const result = await api.forgotPassword({ phone });
+    const result = await api.forgotPassword({
+      phone,
+      ...buildCaptchaProof(captcha, captchaInput, captchaToken),
+    });
 
     if (!result.ok) {
       setStatus('error');
@@ -180,7 +199,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
       setOtpSent(false);
       setOtpExpiresAt(null);
       optionsRef.current.onOtpError?.(result.message);
-      await loadCaptcha('quiet');
+      await recoverCaptchaAfterSend(result.code);
       return;
     }
 
@@ -190,6 +209,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     setOtpSecondsLeft(RESET_OTP_TTL_SECONDS);
     setStatus('idle');
     optionsRef.current.onOtpSent?.();
+    await recoverCaptchaAfterSend();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -201,9 +221,15 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
         passwordConfirm,
         otp,
         captchaInput,
+        requireCaptcha: !otpSent,
       },
       language,
     );
+    if (!otpSent) {
+      const captchaError = validateCaptchaReady(captcha, captchaInput, captchaToken, language);
+      if (captchaError) nextErrors.captcha = captchaError;
+      else delete nextErrors.captcha;
+    }
     if (hasResetPasswordErrors(nextErrors)) {
       setErrors(nextErrors);
       setStatus('error');
@@ -220,7 +246,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
       setOtp('');
       setOtpSent(false);
       setOtpExpiresAt(null);
-      await loadCaptcha('quiet');
+      await recoverCaptchaAfterSend();
       return;
     }
 
@@ -228,7 +254,7 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     if (!resetResult.ok) {
       setStatus('error');
       setErrors({ form: resetResult.message });
-      await loadCaptcha('quiet');
+      await recoverCaptchaAfterSend();
       return;
     }
 
@@ -247,6 +273,9 @@ export function useResetPasswordForm(options: UseResetPasswordFormOptions = {}) 
     captcha,
     captchaInput,
     setCaptchaInput,
+    captchaToken,
+    setCaptchaToken,
+    captchaResetNonce,
     refreshCaptcha,
     otp,
     setOtp,

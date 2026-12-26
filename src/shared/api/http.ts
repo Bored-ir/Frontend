@@ -27,7 +27,7 @@ export type HttpRequestOptions = {
   timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   auth?: 'protected' | 'public';
-  response?: 'csv';
+  response?: 'csv' | 'download';
 };
 export class ApiError extends ApiHttpError {
   constructor(
@@ -75,6 +75,21 @@ async function readCsv(response: Response) {
       'invalid-response',
     );
   return new Blob([await response.arrayBuffer()], { type: 'text/csv;charset=utf-8' });
+}
+async function readDownload(response: Response) {
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (contentType === 'application/json' || contentType?.endsWith('+json'))
+    throw new ApiError(
+      'The server returned an invalid file response.',
+      response.status,
+      'invalid-response',
+    );
+  return {
+    blob: new Blob([await response.arrayBuffer()], {
+      type: contentType ?? 'application/octet-stream',
+    }),
+    contentDisposition: response.headers.get('content-disposition'),
+  };
 }
 
 // Order responses that can write the same browser cookie, including rotation and revocation.
@@ -161,7 +176,11 @@ export async function apiRequest<T = unknown>(
   const headers = new Headers(options.headers);
   headers.set(
     'Accept',
-    options.response === 'csv' ? 'text/csv, application/json' : 'application/json',
+    options.response === 'csv'
+      ? 'text/csv, application/json'
+      : options.response === 'download'
+        ? '*/*, application/json'
+        : 'application/json',
   );
   headers.delete('Authorization');
   const formDataBody =
@@ -212,7 +231,9 @@ export async function apiRequest<T = unknown>(
     const data =
       response.ok && options.response === 'csv'
         ? await readCsv(response)
-        : await readBody(response);
+        : response.ok && options.response === 'download'
+          ? await readDownload(response)
+          : await readBody(response);
     checkCancellation();
     if (
       protectedRequest &&

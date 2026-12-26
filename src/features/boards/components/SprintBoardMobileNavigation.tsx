@@ -1,5 +1,4 @@
 import { AppLink } from '../../../shared/ui/navigation/AppLink';
-import { tr } from '../../../shared/config/locale';
 import { Button } from '../../../shared/ui/primitives/Button';
 import {
   BoardIcon,
@@ -45,8 +44,7 @@ export function SprintBoardMobileNavigation({
     const href = navigation?.links[page];
     if (!href) return null;
     const Icon = pageIcons[page];
-    const label =
-      page === 'burndown' ? tr(locale, 'Burndown', 'فرسایش') : sprintPageLabels[locale][page];
+    const label = sprintPageLabels[locale][page];
     return (
       <AppLink
         href={href}

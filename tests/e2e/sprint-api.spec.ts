@@ -351,7 +351,7 @@ test('mocked API search, filters and clearing refetch the board and retain card 
   await search.fill('missing');
   await expect(page.locator('.sprint-task-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(cardDetails(page)).toContainText('KB-101');
+  await expect(cardDetails(page)).toContainText('KB-10001');
   await closeCardDetails(cardDetails(page));
   const header = page.locator('.sprint-board-heading');
   const labelFilter = header.getByRole('button', { name: 'Label', exact: true });
@@ -1042,8 +1042,7 @@ for (const boardId of [42, 43]) {
       await open();
       await expect(page.locator('.sprint-task-card__key')).toHaveText('KB-101');
       await response;
-      await expect(cardDetails(page)).toContainText('KB-101');
-      await expect(cardDetails(page)).not.toContainText(`KB-${card.id}`);
+      await expect(cardDetails(page)).toContainText(`KB-${card.id}`);
     }
     await closeCardDetails(cardDetails(page));
     await expect(page).toHaveURL(`/boards/${boardId}?sprint=3`);

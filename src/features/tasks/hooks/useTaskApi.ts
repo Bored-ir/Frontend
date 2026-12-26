@@ -58,12 +58,12 @@ export function useTaskDetails(boardId: number, id: number | null) {
   });
   return { detail, checklists, comments, attachments };
 }
-export function useTaskLabels(boardId: number) {
+export function useTaskLabels(boardId: number, enabled = true) {
   const session = useApiSession();
   return useQuery({
     queryKey: taskKeys.labels(session.scope, boardId),
     queryFn: ({ signal }) => taskApi.labels(boardId, signal),
-    enabled: !session.authenticationRequired,
+    enabled: enabled && !session.authenticationRequired,
     meta: { private: true },
   });
 }

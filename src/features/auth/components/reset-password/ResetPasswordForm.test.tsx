@@ -16,6 +16,7 @@ const mockAuthApi: AuthApi = {
   fetchCaptcha: vi.fn(async (): Promise<FetchCaptchaResult> => ({
     ok: true,
     challenge: {
+      provider: 'local',
       captchaKey: 'test-key',
       captchaImageUrl:
         'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>',
@@ -49,6 +50,7 @@ function renderResetForm() {
 test('shows validation errors for empty reset fields', async () => {
   renderResetForm();
   await waitFor(() => expect(mockAuthApi.fetchCaptcha).toHaveBeenCalled());
+  expect(await screen.findByRole('img', { name: 'Captcha challenge' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
   expect(await screen.findByText('Enter your phone number.')).toBeVisible();
   expect(screen.getByText('Enter the captcha code.')).toBeVisible();
@@ -87,7 +89,7 @@ test('renders Persian copy and Persian phone digits when language is fa', async 
   expect(screen.getByRole('heading', { name: 'بازیابی رمز عبور' })).toBeVisible();
   expect(screen.getByText('کاربورد')).toBeVisible();
   const phone = screen.getByLabelText('شماره موبایل');
-  const captcha = screen.getByLabelText('کد امنیتی');
+  const captcha = await screen.findByLabelText('کد امنیتی');
   // Persian placeholders read right to left, but typed digits and codes run left to right.
   expect(phone).toHaveAttribute('dir', 'rtl');
   expect(captcha).toHaveAttribute('dir', 'rtl');
