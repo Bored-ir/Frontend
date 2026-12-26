@@ -76,7 +76,7 @@ export function AdvancedKitExamples({ surface = 'solid' }: { surface?: UiSurface
           : { state: 'loading' };
 
   return (
-    <div className="space-y-6" data-advanced-kit>
+    <div className="min-w-0 space-y-6 overflow-x-hidden" data-advanced-kit>
       <ExampleSection
         title="7. Metrics, progress and burndown"
         description="Deterministic synthetic observations. Missing actual values remain missing. Use arrows to inspect observations; source data is available below the chart."

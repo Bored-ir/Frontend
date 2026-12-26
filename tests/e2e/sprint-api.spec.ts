@@ -598,9 +598,10 @@ test('mocked API pointer reorder moves a sparse list to the first index and surv
   if (!from || !to) throw new Error('List drag handles must be visible.');
   const x = from.x + from.width / 2;
   const y = from.y + from.height / 2;
+  await source.hover();
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x - 8, y, { steps: 3 });
+  await page.mouse.move(x - 48, y, { steps: 6 });
   await expect(page.locator('.sprint-drag-workspace')).toHaveAttribute('data-dragging', 'true');
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await page.mouse.up();

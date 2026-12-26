@@ -36,6 +36,7 @@ async function sidebarAppearance(sidebar: Locator) {
       background: style.backgroundColor,
       backdrop: style.backdropFilter,
       radius: style.borderRadius,
+      collapsed: node.getAttribute('data-collapsed'),
       linkHeight: link.clientHeight,
       labelSize: getComputedStyle(label).fontSize,
     };
@@ -49,10 +50,19 @@ for (const theme of ['light', 'dark']) {
     }, info) => {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(`/sprint-board?mode=demo&theme=${theme}&lang=${locale}`);
+      await page.evaluate(() => document.fonts.ready);
       const navigation = page.locator('.sprint-navigation-slot');
       const sidebar = navigation.locator('.floating-sidebar');
       const opener = page.locator('.sprint-navigation-toggle');
       await expect(sidebar).toBeVisible();
+      await expect
+        .poll(() =>
+          sidebar
+            .locator('.sidebar-link')
+            .first()
+            .evaluate((link) => link.clientHeight),
+        )
+        .toBe(44);
       await expectHeaderAlignment(page.locator('.sprint-columns'));
       const initial = await sidebarAppearance(sidebar);
       await page.locator('.sprint-navigation-close').click();

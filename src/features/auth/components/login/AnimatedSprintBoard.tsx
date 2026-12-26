@@ -5,6 +5,7 @@ import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { Avatar, AvatarGroup } from '../../../../shared/ui/primitives/Avatar';
 import { Badge } from '../../../../shared/ui/primitives/Badge';
+import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import { CheckIcon, ChecklistIcon } from '../../../../shared/ui/primitives/icons';
 import { authCopy } from '../../lib/auth-copy';
 
@@ -76,25 +77,11 @@ const NEXT_COLUMN: Record<ColumnId, ColumnId> = {
 };
 
 function ClockGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.75" />
-      <path d="M12 8v4.5l3 1.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-    </svg>
-  );
+  return <MaterialSymbol name="schedule" className={className} />;
 }
 
 function ChartGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
-      <path
-        d="M5 19V11M12 19V5M19 19v-7"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <MaterialSymbol name="insert_chart" className={className} />;
 }
 
 function SkeletonLines() {
@@ -152,9 +139,7 @@ function TaskCard({
         </span>
         {task.accent === 'bolt' ? (
           <span className="text-primary" aria-hidden>
-            <svg viewBox="0 0 24 24" className="size-3.5 fill-current">
-              <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />
-            </svg>
+            <MaterialSymbol name="bolt" className="size-3.5" />
           </span>
         ) : null}
         {task.accent === 'shipped' ? (

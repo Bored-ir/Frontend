@@ -337,7 +337,7 @@ export function ApiRetrospectivePage({
                               disabled={writer.busy}
                               onClick={() => open({ kind: 'renameList', list })}
                             >
-                              <EditAccessIcon className="size-4" />
+                              <EditAccessIcon className="size-5" />
                             </Button>
                             <Button
                               variant="ghost"
@@ -346,7 +346,7 @@ export function ApiRetrospectivePage({
                               disabled={writer.busy}
                               onClick={() => open({ kind: 'deleteList', list })}
                             >
-                              <TrashIcon className="size-4" />
+                              <TrashIcon className="size-5" />
                             </Button>
                           </div>
                         )}

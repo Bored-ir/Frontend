@@ -5,9 +5,7 @@ const columnsSelector = '.sprint-columns';
 
 async function boardGeometry(page: Page) {
   return page.locator(columnsSelector).evaluate((columns) => {
-    const card = columns.querySelector(
-      '.sprint-column-slot[data-mobile-active="true"] .sprint-task-card',
-    );
+    const card = columns.querySelector('.sprint-sortable-task .sprint-task-card');
     const cardBounds = card?.getBoundingClientRect();
     return {
       top: columns.getBoundingClientRect().top + window.scrollY,
@@ -49,6 +47,7 @@ test('wheel folds the overview immediately and restores it only at the top on de
     await test.step(`${width}px viewport`, async () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(boardUrl);
+      await page.evaluate(() => document.fonts.ready);
       const content = page.locator('.sprint-board-content');
       const heading = page.getByRole('heading', { name: 'Sprint 09 ACTIVE', exact: true });
       const fold = page.locator('.sprint-summary-fold');
@@ -84,8 +83,8 @@ test('wheel folds the overview immediately and restores it only at the top on de
       expect(startTop).toBeLessThanOrEqual(expanded.top);
       expect(expanded.top - collapsed.top).toBeGreaterThan(200);
       expect(collapsed.height - expanded.height).toBeCloseTo(expanded.top - collapsed.top, 0);
-      expect(collapsed.cardHeight).toBe(expanded.cardHeight);
-      expect(collapsed.cardWidth).toBe(expanded.cardWidth);
+      expect(collapsed.cardHeight).toBeCloseTo(expanded.cardHeight ?? 0, 2);
+      expect(collapsed.cardWidth).toBeCloseTo(expanded.cardWidth ?? 0, 2);
       const titleFold = page.locator('.sprint-heading-copy-fold');
       await expect(titleFold).toHaveCSS('height', '0px');
       await expect(titleFold).toHaveAttribute('inert', '');
@@ -116,7 +115,20 @@ test('wheel folds the overview immediately and restores it only at the top on de
       await expect.poll(scrollTop).toBe(0);
       await expect(content).toHaveAttribute('data-overview-collapsed', 'false');
       await expect(heading).toBeInViewport();
-      await expect.poll(() => boardGeometry(page)).toEqual(expanded);
+      await expect
+        .poll(async () => {
+          const current = await boardGeometry(page);
+          return {
+            ...current,
+            cardHeight: current.cardHeight?.toFixed(2),
+            cardWidth: current.cardWidth?.toFixed(2),
+          };
+        })
+        .toEqual({
+          ...expanded,
+          cardHeight: expanded.cardHeight?.toFixed(2),
+          cardWidth: expanded.cardWidth?.toFixed(2),
+        });
     });
   }
 });

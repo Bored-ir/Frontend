@@ -13,7 +13,7 @@ export function RetrospectiveAddListLane({ label, onClick }: Props) {
       <Button
         variant="ghost"
         size="sm"
-        leadingIcon={<PlusIcon className="size-3.5" />}
+        leadingIcon={<PlusIcon className="size-4" />}
         onClick={onClick}
         className="retro-add-list-button"
       >

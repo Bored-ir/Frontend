@@ -3,6 +3,30 @@ import {
   entityIconOptions,
   entityIconRegistry,
 } from './entity-icon-registry';
+import { MaterialSymbol } from '../primitives/MaterialSymbol';
+
+const entitySymbols: Record<number, string> = {
+  1: 'folder',
+  2: 'code',
+  3: 'database',
+  4: 'school',
+  5: 'science',
+  6: 'lightbulb',
+  7: 'calendar_month',
+  8: 'view_kanban',
+  9: 'smartphone',
+  10: 'build',
+  11: 'description',
+  12: 'space_dashboard',
+  13: 'language',
+  14: 'insert_chart',
+  15: 'group',
+  16: 'rocket_launch',
+  17: 'favorite',
+  18: 'business_center',
+  19: 'shield',
+  20: 'star',
+};
 
 export function EntityAccentIcon({
   iconId,
@@ -24,17 +48,7 @@ export function EntityAccentIcon({
       aria-hidden="true"
       className={`inline-flex shrink-0 items-center justify-center rounded-lg ${boxSize} ${entityIconColorClasses[icon.color]} ${className}`}
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={glyphSize}
-      >
-        <path d={icon.path} />
-      </svg>
+      <MaterialSymbol name={entitySymbols[icon.id] ?? 'folder'} className={glyphSize} />
     </span>
   );
 }

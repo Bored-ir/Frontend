@@ -1,6 +1,7 @@
 import { tr, type Language } from '../../../shared/config/locale';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { useFavorites } from '../../favorites/favorites';
+import { MaterialSymbol } from '../../../shared/ui/primitives/MaterialSymbol';
 export function StarGlyph({
   filled = false,
   className = 'size-4',
@@ -8,19 +9,7 @@ export function StarGlyph({
   filled?: boolean;
   className?: string;
 }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={className}
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinejoin="round"
-    >
-      <path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1 3-6Z" />
-    </svg>
-  );
+  return <MaterialSymbol name="star" filled={filled} className={className} />;
 }
 export function FavoriteButton({
   id,

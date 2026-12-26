@@ -410,7 +410,7 @@ function RetrospectivePageContent({
                     className="retro-category-tab retro-category-tab--add"
                     onClick={() => openModal('column')}
                   >
-                    <PlusIcon className="size-3.5" />
+                    <PlusIcon className="size-4" />
                     {copy.addList}
                   </button>
                 ) : null}
@@ -435,7 +435,7 @@ function RetrospectivePageContent({
                             onClick={() => openEditColumn(column.id, column.title)}
                             className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-danger-soft hover:text-danger-foreground focus-visible:shadow-focus"
                           >
-                            <EditAccessIcon className="size-4" />
+                            <EditAccessIcon className="size-5" />
                           </button>
                           <button
                             type="button"
@@ -446,7 +446,7 @@ function RetrospectivePageContent({
                             }
                             className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-danger-soft hover:text-danger-foreground focus-visible:shadow-focus"
                           >
-                            <TrashIcon className="size-4" />
+                            <TrashIcon className="size-5" />
                           </button>
                         </div>
                       ) : null}
@@ -485,7 +485,7 @@ function RetrospectivePageContent({
                       <Button
                         variant="ghost"
                         size="sm"
-                        leadingIcon={<PlusIcon className="size-3.5" />}
+                        leadingIcon={<PlusIcon className="size-4" />}
                         className="retro-add-comment mt-3 w-full"
                         onClick={() => openModal('comment', column.id)}
                       >

@@ -52,7 +52,7 @@ export function ShortcutSection({
         </span>
         <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
           {copy.createWorkspace}
-          <ArrowRightIcon className="size-3.5" />
+          <ArrowRightIcon className="size-3.5 rtl:rotate-180" />
         </span>
       </button>
     </section>

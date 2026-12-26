@@ -3,6 +3,7 @@ import type { SVGProps } from 'react';
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { authCopy } from '../../lib/auth-copy';
+import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 
 type SignupHeroProps = {
   className?: string;
@@ -12,43 +13,15 @@ type SignupHeroProps = {
 type FeatureIconProps = SVGProps<SVGSVGElement>;
 
 function BoltIcon(props: FeatureIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <MaterialSymbol name="bolt" className={props.className} />;
 }
 
 function TeamIcon(props: FeatureIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <circle cx="9" cy="8" r="3" stroke="currentColor" strokeWidth="1.75" />
-      <path
-        d="M3.5 19a5.5 5.5 0 0 1 11 0M17 10a3 3 0 1 0 0-6M20.5 19a4.5 4.5 0 0 0-3.5-4.4"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <MaterialSymbol name="group" className={props.className} />;
 }
 
 function ChartIcon(props: FeatureIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-3"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <MaterialSymbol name="insert_chart" className={props.className} />;
 }
 
 export function SignupHero({ className, language = 'en' }: SignupHeroProps) {

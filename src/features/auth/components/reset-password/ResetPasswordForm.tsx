@@ -1,5 +1,5 @@
 import { authHref } from '../../../../shared/hooks/usePathname';
-import { useEffect, useRef, type SVGProps } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
@@ -7,6 +7,7 @@ import { toPersianDigits } from '../../../../shared/lib/normalize-digits';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { glassPanelClass } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
+import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primitives/icons';
 import { PasswordInput, PhoneInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
@@ -26,25 +27,8 @@ type ResetPasswordFormProps = {
   onSuccessNavigate?: () => void;
 };
 
-type MiniIconProps = SVGProps<SVGSVGElement>;
-
-function RefreshIcon(props: MiniIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M18 3v5h-5M6 21v-5h5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+function RefreshIcon({ className }: { className?: string }) {
+  return <MaterialSymbol name="refresh" className={className} />;
 }
 
 const fieldLabelClass =

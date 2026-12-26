@@ -1,5 +1,5 @@
-import type { SVGProps } from 'react';
-
+// import type { SVGProps } from 'react';
+import { MaterialSymbol } from '../../../../shared/ui/primitives/MaterialSymbol';
 import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { glassFieldClass } from '../../../../shared/ui/glass';
@@ -15,25 +15,8 @@ type CaptchaChallengeProps = {
   className?: string;
 };
 
-type MiniIconProps = SVGProps<SVGSVGElement>;
-
-export function RefreshIcon(props: MiniIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M18 3v5h-5M6 21v-5h5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+export function RefreshIcon({ className }: { className?: string }) {
+  return <MaterialSymbol name="refresh" className={className} />;
 }
 
 /**

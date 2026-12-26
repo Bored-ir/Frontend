@@ -39,7 +39,10 @@ test('completion keeps a white tick, green fill and keyboard focus over custom b
           document.documentElement.dataset.profileTheme = value;
         }, palette);
         await expect(circle).toHaveCSS('background-color', 'rgb(33, 110, 78)');
-        await expect(card.locator('input ~ svg')).toHaveCSS('color', 'rgb(255, 255, 255)');
+        await expect(card.locator('input ~ [data-symbol="check"]')).toHaveCSS(
+          'color',
+          'rgb(255, 255, 255)',
+        );
       }
       await control.press('Space');
       await expect(control).not.toBeChecked();
