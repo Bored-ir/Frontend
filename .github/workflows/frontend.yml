@@ -74,7 +74,9 @@ jobs:
           id=$(docker run -d --add-host api.karboard.fpna.ir:127.0.0.1 -p 127.0.0.1::80 karboard-indexing)
           trap 'docker rm -f "$id"' EXIT
           address=$(docker port "$id" 80/tcp)
-          curl --fail --retry 5 --retry-connrefused "http://$address/healthz"
+          # Docker may reset connections while the Nginx entrypoint is still starting.
+          trap 'docker logs "$id"' ERR
+          curl --fail --retry 5 --retry-delay 1 --retry-all-errors "http://$address/healthz"
           node scripts/check-indexing.ts "http://$address"
 
       - name: Upload production build

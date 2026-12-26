@@ -173,6 +173,17 @@ The 18 candidate audits completed sequentially.
 The candidate CI result and image smoke test are tracked on the PR.
 Docker was unavailable locally.
 
+[PR 83 run 194](https://github.com/Bored-ir/Frontend/actions/runs/51899189205)
+passed the required checks on Ubuntu, including 505 unit and 373 browser passes with
+the same skips, and reproduced the exact gzip sizes. Its
+[retained Lighthouse reports](https://github.com/Bored-ir/Frontend/actions/runs/51899189205/artifacts/17892798467)
+show performance 100, 100, 98, 94, 89 and 95 in table order. The landing page scored
+100 in all categories. The subsequent container health probe failed with curl 56
+(connection reset) before the HTTP assertions ran. The workflow now retries startup
+resets as well as refusals, logs container diagnostics on failure and keeps every
+HTTP assertion. See the latest [PR checks](https://github.com/Bored-ir/Frontend/pull/83/checks)
+for the result.
+
 Unit tests initially exposed delayed transformation of a lazy
 showcase under concurrent load. Preloading the test modules in setup keeps Vite
 transformation outside DOM assertion timing. Browser tests verify the real import
