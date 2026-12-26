@@ -1,8 +1,3 @@
-import {
-  coverImageIdToPresetId,
-  type BoardThemeValue,
-} from '../../features/boards/lib/board-theme';
-import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
 import { sprintPageLabels } from '../../features/boards/lib/board-copy';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,6 +39,11 @@ import {
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
 import { isBoardAdmin } from '../../features/boards/lib/board-capabilities';
+import {
+  coverImageIdToPresetId,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
+import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
 import { sprintCalendar } from '../../features/boards/lib/sprint-timing';
 import type { BoardLocale } from '../../features/boards/types/board-types';
 import { AppLoading } from '../layouts/AppLoading';
