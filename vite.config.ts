@@ -1,3 +1,4 @@
+import { seo } from './scripts/seo.ts';
 import { boardPreload } from './scripts/board-preload.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -65,6 +66,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     boardPreload(),
+    seo(),
   ],
   build: {
     rolldownOptions: {

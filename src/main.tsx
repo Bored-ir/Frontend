@@ -13,7 +13,8 @@ redirectLoopbackIpToLocalhost();
 const root = document.getElementById('root');
 if (!root) throw new Error('The application root element is missing.');
 
-void restoreSession();
+// Marketing links navigate to fresh documents. Restore only on entry into the app.
+if (window.location.pathname !== '/') void restoreSession();
 
 createRoot(root, {
   // The boundary presents recovery. Raw errors can contain private data; reporting is pending

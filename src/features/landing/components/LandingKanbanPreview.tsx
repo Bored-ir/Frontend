@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { LoadingStatus } from '../../../shared/ui/feedback/LoadingStatus';
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Language } from '../../../shared/config/locale';
 import { ToastProvider } from '../../../shared/ui/feedback/Toast';
@@ -14,13 +15,18 @@ import { selectBoardTasks, useBoardFilters } from '../../boards/hooks/useBoardFi
 import { useLandingDemoSprintBoard } from '../hooks/useLandingDemoSprintBoard';
 import { boardCapabilities } from '../../boards/lib/board-capabilities';
 import type { BoardColumn, SprintBoardData } from '../../boards/types/board-types';
-import { CreateTaskModal } from '../../tasks/components/CreateTaskModal';
-import { TaskDetailsPanel } from '../../tasks/components/TaskDetailsPanel';
 import type { SprintTask, TaskInput } from '../../tasks/public-api';
 import { landingCopy } from '../landing-copy';
 import { createLandingSprintPreviewFixture } from '../landing-preview-fixture';
 import '../../../app/styles/sprint-board.css';
 import '../../../app/styles/sprint-board-interactions.css';
+
+const CreateTaskModal = lazy(() =>
+  import('../../tasks/components/CreateTaskModal').then((m) => ({ default: m.CreateTaskModal })),
+);
+const TaskDetailsPanel = lazy(() =>
+  import('../../tasks/components/TaskDetailsPanel').then((m) => ({ default: m.TaskDetailsPanel })),
+);
 
 function useLandingPreviewScale(language: Language, fitWidth: string) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -108,6 +114,7 @@ function LandingKanbanPreviewBoard({
   const filters = useBoardFilters();
   const capabilities = boardCapabilities('demo');
   const { statusRef, registerTaskOpener, getTaskOpener, focusTask } = useBoardFocus();
+  const [detailsRequested, setDetailsRequested] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeColumnId, setActiveColumnId] = useState(
     board.columns.find((column) => column.listType === 'in_progress')?.id ??
@@ -185,7 +192,10 @@ function LandingKanbanPreviewBoard({
                   activeColumnId={activeColumnId}
                   searchReveal={undefined}
                   onActiveColumnChange={setActiveColumnId}
-                  onSelect={(task) => setSelectedId(task.id)}
+                  onSelect={(task) => {
+                    setDetailsRequested(true);
+                    setSelectedId(task.id);
+                  }}
                   onComplete={capabilities.taskCompletion ? board.completeTask : undefined}
                   onCreate={(columnId) => {
                     setTemplate(undefined);
@@ -210,68 +220,76 @@ function LandingKanbanPreviewBoard({
           </div>
         </div>
       </div>
-      <TaskDetailsPanel
-        task={selectedTask}
-        open={Boolean(selectedTask)}
-        columns={columnOptions}
-        people={board.data.people}
-        locale={locale}
-        attachments={selectedId ? (attachmentsByTask[selectedId] ?? []) : []}
-        onClose={() => setSelectedId(null)}
-        getReturnFocus={getCardReturnFocus}
-        onUpdate={async (id, changes) => {
-          await board.updateTask(id, changes);
-          if (changes.columnId) setActiveColumnId(changes.columnId);
-        }}
-        onUploadAttachments={async (files) => {
-          if (!selectedId) return;
-          const created = files.map((file) => createAttachmentFromFile(file));
-          setAttachmentsByTask((current) => ({
-            ...current,
-            [selectedId]: [...(current[selectedId] ?? []), ...created],
-          }));
-        }}
-        onDeleteAttachment={async (id) => {
-          if (!selectedId) return;
-          setAttachmentsByTask((current) => ({
-            ...current,
-            [selectedId]: (current[selectedId] ?? []).filter((item) => item.id !== id),
-          }));
-        }}
-        onComment={board.addComment}
-        canComment={capabilities.comments}
-        canToggleChecklist={capabilities.checklistToggle}
-        canManageChecklists={capabilities.checklistManagement}
-        onComplete={board.completeTask}
-        onArchive={archiveCard}
-        onDuplicate={(task) => {
-          setTemplate({
-            ...task,
-            title: `${task.title} (copy)`,
-          });
-          setCreateTarget(task.columnId);
-        }}
-        sprintNumber={board.data.sprintNumber}
-      />
-      <CreateTaskModal
-        sprintNumber={board.data.sprintNumber}
-        activeSprint
-        open={createTarget !== null}
-        presentation="sprint"
-        onClose={() => {
-          setCreateTarget(null);
-          setTemplate(undefined);
-        }}
-        columns={columnOptions}
-        initialColumnId={createTarget ?? board.columns[0]?.id ?? ''}
-        people={board.data.people}
-        {...(template ? { initialTask: template } : {})}
-        locale={locale}
-        onCreate={async (input) => {
-          await board.createTask(input);
-          setActiveColumnId(input.columnId);
-        }}
-      />
+      {detailsRequested && (
+        <Suspense fallback={<LoadingStatus language={locale} />}>
+          <TaskDetailsPanel
+            task={selectedTask}
+            open={Boolean(selectedTask)}
+            columns={columnOptions}
+            people={board.data.people}
+            locale={locale}
+            attachments={selectedId ? (attachmentsByTask[selectedId] ?? []) : []}
+            onClose={() => setSelectedId(null)}
+            getReturnFocus={getCardReturnFocus}
+            onUpdate={async (id, changes) => {
+              await board.updateTask(id, changes);
+              if (changes.columnId) setActiveColumnId(changes.columnId);
+            }}
+            onUploadAttachments={async (files) => {
+              if (!selectedId) return;
+              const created = files.map((file) => createAttachmentFromFile(file));
+              setAttachmentsByTask((current) => ({
+                ...current,
+                [selectedId]: [...(current[selectedId] ?? []), ...created],
+              }));
+            }}
+            onDeleteAttachment={async (id) => {
+              if (!selectedId) return;
+              setAttachmentsByTask((current) => ({
+                ...current,
+                [selectedId]: (current[selectedId] ?? []).filter((item) => item.id !== id),
+              }));
+            }}
+            onComment={board.addComment}
+            canComment={capabilities.comments}
+            canToggleChecklist={capabilities.checklistToggle}
+            canManageChecklists={capabilities.checklistManagement}
+            onComplete={board.completeTask}
+            onArchive={archiveCard}
+            onDuplicate={(task) => {
+              setTemplate({
+                ...task,
+                title: `${task.title} (copy)`,
+              });
+              setCreateTarget(task.columnId);
+            }}
+            sprintNumber={board.data.sprintNumber}
+          />
+        </Suspense>
+      )}
+      {createTarget !== null && (
+        <Suspense fallback={<LoadingStatus language={locale} />}>
+          <CreateTaskModal
+            sprintNumber={board.data.sprintNumber}
+            activeSprint
+            open
+            presentation="sprint"
+            onClose={() => {
+              setCreateTarget(null);
+              setTemplate(undefined);
+            }}
+            columns={columnOptions}
+            initialColumnId={createTarget}
+            people={board.data.people}
+            {...(template ? { initialTask: template } : {})}
+            locale={locale}
+            onCreate={async (input) => {
+              await board.createTask(input);
+              setActiveColumnId(input.columnId);
+            }}
+          />
+        </Suspense>
+      )}
       {listDialog && (
         <ListNameModal
           locale={locale}

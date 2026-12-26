@@ -162,3 +162,19 @@ GitHub, review the changes, update this checkout deliberately, then restart the 
 
 The backend deployment service, backend repository, and backend containers are independent and are
 not modified by this frontend deployment process.
+
+## Public origin and crawler policy
+
+The build reads PUBLIC_SITE_ORIGIN from the process environment (GitHub Actions repository
+variable of the same name). It defaults to the confirmed marketing origin
+https://karboard.fpna.ir and accepts an HTTPS origin only. Rebuild after changing it.
+The API origin remains separate.
+
+Serve index.html only at the public root. Preserve the redirect from /index.html, the
+non-indexable app.html fallback and the status codes in nginx.conf through any outer
+proxy. Only the root belongs in sitemap.xml. Allow crawlers to see the noindex response.
+Neither robots.txt nor indexing directives enforce authorization. Authentication,
+authorization and errors for individual records remain the API's responsibility.
+
+Run `node scripts/check-indexing.ts` and `bun run check:performance --public` after the
+matching image goes live. See [audit evidence](../docs/performance-seo.md).

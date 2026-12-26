@@ -769,7 +769,8 @@
     position: sticky;
     inset-block-start: 0;
   }
-  .sprint-topbar-panel {
+  /* The search row must wrap even when the shared header stylesheet loads last. */
+  .app-header.sprint-topbar-panel {
     flex-wrap: wrap;
   }
   .sprint-mobile-brand {
