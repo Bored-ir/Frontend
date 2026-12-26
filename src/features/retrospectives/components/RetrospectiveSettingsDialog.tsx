@@ -12,7 +12,12 @@ import type { Retro, RetroSettings } from '../api/retrospective-schemas';
 import { retroApiCopy, translations } from '../lib/translations';
 import { RetrospectiveModal } from './RetrospectiveModal';
 
-export type RetroPerson = { id: number; name: string };
+export type RetroPerson = {
+  id: number;
+  name: string;
+  avatarColor?: string;
+  avatarTextColor?: string;
+};
 
 export function RetrospectiveSettingsDialog({
   retro,

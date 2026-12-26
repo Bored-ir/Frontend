@@ -17,6 +17,7 @@ import type {
 } from '../types/retrospective';
 import type { RetrospectiveCopy } from '../lib/translations';
 import { Avatar } from '../../../shared/ui/primitives/Avatar';
+import { MemberAvatar, type MemberAvatarColors } from '../../profile/profile';
 import { Button, type ButtonProps } from '../../../shared/ui/primitives/Button';
 import {
   CheckIcon,
@@ -183,6 +184,10 @@ function ReactionUserPopover({ trigger, users, label, delay }: ReactionUserPopov
 
 type Props = {
   card: CardModel;
+  /** Shared board member id used to load the author's avatar and profile link (API entries). */
+  authorId?: string;
+  /** Roster-provided initials colors shown when the author has no profile image. */
+  authorColors?: MemberAvatarColors;
   role: RetrospectiveRole;
   currentUserId: string;
   isOwner: boolean;
@@ -207,6 +212,8 @@ type Props = {
 
 export function RetrospectiveCard({
   card,
+  authorId,
+  authorColors,
   role,
   currentUserId,
   isOwner,
@@ -254,7 +261,17 @@ export function RetrospectiveCard({
         </button>
       ) : null}
       <header className="flex min-w-0 items-center gap-2">
-        <Avatar name={authorName} size="sm" className="retro-thought-card__avatar" />
+        {authorId && !card.anonymous ? (
+          <MemberAvatar
+            userId={authorId}
+            name={authorName}
+            size="sm"
+            className="retro-thought-card__avatar"
+            {...(authorColors ?? {})}
+          />
+        ) : (
+          <Avatar name={authorName} size="sm" className="retro-thought-card__avatar" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-text wrap-anywhere">
             <bdi>{authorName}</bdi>

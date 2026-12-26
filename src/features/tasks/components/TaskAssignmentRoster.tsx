@@ -1,5 +1,6 @@
 import { Button } from '../../../shared/ui/primitives/Button';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
+import { MemberAvatar } from '../../profile/profile';
 import type { TaskAssignmentRoster as Roster } from '../types/task-types';
 
 export function TaskAssignmentRoster({
@@ -32,17 +33,20 @@ export function TaskAssignmentRoster({
           <ul>
             {members.map((member) => (
               <li key={member.id} className="flex items-center justify-between gap-2">
-                {onToggle ? (
-                  <Checkbox
-                    className="min-w-0 break-words"
-                    label={member.name}
-                    checked={selection.includes(member.id)}
-                    onChange={(event) => onToggle(member.id, event.currentTarget.checked)}
-                    disabled={disabled}
-                  />
-                ) : (
-                  <span className="min-w-0 break-words">{member.name}</span>
-                )}
+                <div className="flex min-w-0 items-center gap-2">
+                  <MemberAvatar userId={member.id} size="sm" {...member} />
+                  {onToggle ? (
+                    <Checkbox
+                      className="min-w-0 break-words"
+                      label={member.name}
+                      checked={selection.includes(member.id)}
+                      onChange={(event) => onToggle(member.id, event.currentTarget.checked)}
+                      disabled={disabled}
+                    />
+                  ) : (
+                    <span className="min-w-0 break-words">{member.name}</span>
+                  )}
+                </div>
                 {member.role && <span className="text-xs text-text-muted">{member.role}</span>}
               </li>
             ))}

@@ -28,6 +28,9 @@ export function ActivityLogsRoute({
   const names = new Map(
     members.isSuccess ? members.data.map((member) => [member.member_id, member.display_name]) : [],
   );
+  const memberDirectory = new Map(
+    members.isSuccess ? members.data.map((member) => [member.member_id, member]) : [],
+  );
   if (session.status !== 'authenticated') return null;
 
   return (
@@ -37,7 +40,18 @@ export function ActivityLogsRoute({
       boardHref={boardHref}
       resolveEntry={(entry) => {
         const actor = entry.actor?.trim() || (entry.actorId && names.get(entry.actorId)) || null;
-        const context = { ...entry, actor, names };
+        const member = entry.actorId ? memberDirectory.get(entry.actorId) : undefined;
+        const context = {
+          ...entry,
+          actor,
+          names,
+          ...(member
+            ? {
+                actorAvatarColor: member.avatar_color,
+                actorAvatarTextColor: member.avatar_text_color,
+              }
+            : {}),
+        };
         if (entry.targetType === 'board' && entry.targetId === boardId)
           return { ...context, target: { href: boardHref, label: boardName } };
         if (entry.targetType === 'member' && entry.targetId) {

@@ -7,6 +7,7 @@ import type { RetroController } from '../hooks/useRetrospectiveQueries';
 import { retroApiCopy, translations } from '../lib/translations';
 import type { ReactionKind } from '../types/retrospective';
 import { RetrospectiveCard } from './RetrospectiveCard';
+import type { MemberAvatarColors } from '../../profile/profile';
 
 const dragType = 'application/x-karboard-retro-entry';
 
@@ -14,6 +15,7 @@ export function RetrospectiveEntryCard({
   entry,
   now,
   author,
+  authorColors,
   isAdmin,
   accountId,
   language,
@@ -28,6 +30,7 @@ export function RetrospectiveEntryCard({
   entry: RetroEntry;
   now: Date;
   author: string | undefined;
+  authorColors?: MemberAvatarColors | undefined;
   isAdmin: boolean;
   accountId: number | null;
   language: Language;
@@ -77,6 +80,8 @@ export function RetrospectiveEntryCard({
     >
       <RetrospectiveCard
         role={role}
+        {...(entry.is_anonymous ? {} : { authorId: String(entry.created_by) })}
+        {...(authorColors ? { authorColors } : {})}
         card={{
           id: String(entry.id),
           author: {

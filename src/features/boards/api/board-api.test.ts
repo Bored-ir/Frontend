@@ -17,7 +17,7 @@ import {
   testTime,
   testStatus,
 } from './board-test-fixtures';
-import { mapBoard, mapList } from './board-adapters';
+import { mapBoard, mapList, withMemberAvatarColors } from './board-adapters';
 import { formatTaskKey, formatTaskCardDate } from '../../tasks/public-api';
 import { apiTaskPriorities } from '../../tasks/api';
 import { boardApi } from './board-api';
@@ -101,6 +101,24 @@ test('preserves nulls, offsets and integer identities through adapters; orders l
   expect(formatTaskDate(testTime, 'en-US')).toContain('Nov 12');
   expect(formatTaskCardDate(testTime, 'en-US')).toBe('Nov 12');
   expect(formatTaskDate(testTime, 'fa-IR')).toBeTruthy();
+});
+test('attaches roster initials colors to card-assignee people without inventing values', () => {
+  const data = mapBoard(testBoard, testKanban);
+  const colored = withMemberAvatarColors(data, [
+    { ...testMembers[0]!, member_id: 10, avatar_color: '#7DD3FC', avatar_text_color: '#000000' },
+  ]);
+  expect(colored.people.find((person) => person.backendId === 10)).toMatchObject({
+    avatarColor: '#7DD3FC',
+    avatarTextColor: '#000000',
+  });
+
+  const blank = withMemberAvatarColors(data, [
+    { ...testMembers[0]!, member_id: 10, avatar_color: '', avatar_text_color: '' },
+    { ...testMembers[1]!, member_id: 999 },
+  ]);
+  const assignee = blank.people.find((person) => person.backendId === 10);
+  expect(assignee).not.toHaveProperty('avatarColor');
+  expect(assignee).not.toHaveProperty('avatarTextColor');
 });
 test('writes exact request DTOs, checks unsupported fields and handles 204 deletes', async () => {
   const request = vi.spyOn(http, 'apiRequest').mockResolvedValue(testKanban.lists[0]);

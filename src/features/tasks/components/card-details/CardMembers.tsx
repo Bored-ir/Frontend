@@ -6,6 +6,7 @@ import { usePopup } from '../../../../shared/ui/overlays/usePopup';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { SearchInput } from '../../../../shared/ui/primitives/Input';
 import { CheckIcon, PlusIcon } from '../../../../shared/ui/primitives/icons';
+import { MemberAvatar, mergeMemberAvatarColors } from '../../../profile/profile';
 import type { TaskAssignmentRoster, TaskPerson } from '../../types/task-types';
 
 export function CardMembers({
@@ -48,6 +49,7 @@ export function CardMembers({
         backendId: existing?.backendId ?? Number(member.id),
         name: member.name,
         ...(src ? { src } : {}),
+        ...mergeMemberAvatarColors(existing, member),
       });
     }
     return [...byId.values()];
@@ -86,14 +88,18 @@ export function CardMembers({
     <div className="card-details-meta-block">
       <span>{fa ? 'اعضا' : 'Members'}</span>
       <div className="card-members-row">
-        {selected.map((person) => (
-          <Avatar
-            key={person.id}
-            name={person.name}
-            size="sm"
-            {...(person.src ? { src: person.src } : {})}
-          />
-        ))}
+        {selected.map((person) =>
+          roster ? (
+            <MemberAvatar key={person.id} userId={person.id} size="sm" {...person} />
+          ) : (
+            <Avatar
+              key={person.id}
+              name={person.name}
+              size="sm"
+              {...(person.src ? { src: person.src } : {})}
+            />
+          ),
+        )}
         {!readOnly && (
           <div ref={rootRef} className="relative inline-flex">
             <button
@@ -174,11 +180,20 @@ export function CardMembers({
                               value={person.id}
                               onClick={toggle}
                             >
-                              <Avatar
-                                name={person.name}
-                                size="sm"
-                                {...(person.src ? { src: person.src } : {})}
-                              />
+                              {roster ? (
+                                <MemberAvatar
+                                  userId={person.id}
+                                  size="sm"
+                                  link={false}
+                                  {...person}
+                                />
+                              ) : (
+                                <Avatar
+                                  name={person.name}
+                                  size="sm"
+                                  {...(person.src ? { src: person.src } : {})}
+                                />
+                              )}
                               <span className="min-w-0 flex-1 truncate">{person.name}</span>
                               {pressed ? <CheckIcon className="size-4 text-primary" /> : null}
                             </button>

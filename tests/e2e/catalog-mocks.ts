@@ -94,6 +94,10 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
     expect(request.headers().authorization).toBe(`Bearer ${state.access}`);
     if (path === '/api/boards/notifications/') return respond([]);
     if (path === '/api/accounts/profile/') return respond({ ...profile, ...profilePreferences });
+    // Shared member avatars are optional; the contract's 404 means "no image", so the roster keeps
+    // the deterministic initials/roster-color fallback instead of a real photo.
+    if (/^\/api\/accounts\/profile\/members\/\d+\/avatar\/$/.test(path))
+      return respond({ detail: 'Avatar not found.' }, 404);
     if (path === '/api/accounts/profile/template/' && request.method() === 'PATCH') {
       const body: unknown = request.postDataJSON();
       if (!isRecord(body) || !isProfileTheme(body.theme) || !isTheme(body.theme_mode))

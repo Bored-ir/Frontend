@@ -5,6 +5,7 @@ import { glassPanelClass } from '../../shared/ui/glass';
 import { Avatar } from '../../shared/ui/primitives/Avatar';
 import { Badge } from '../../shared/ui/primitives/Badge';
 import { Button } from '../../shared/ui/primitives/Button';
+import { MemberAvatar } from '../profile/profile';
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -237,12 +238,27 @@ function ActivityRow({
   return (
     <li className="group relative ps-4 before:absolute before:start-0 before:top-5 before:size-2 before:rounded-full before:bg-primary/65 sm:ps-6">
       <div className="flex items-start gap-2.5 border-b border-border/35 py-2.5 text-sm group-last:border-b-0 sm:gap-3">
-        <Avatar
-          name={actor}
-          size="sm"
-          aria-hidden="true"
-          className="border-glass-border bg-primary-soft! text-primary-foreground!"
-        />
+        {entry.actorId ? (
+          <MemberAvatar
+            userId={entry.actorId}
+            name={actor}
+            size="sm"
+            className={
+              entry.actorAvatarColor
+                ? 'border-glass-border'
+                : 'border-glass-border bg-primary-soft! text-primary-foreground!'
+            }
+            {...(entry.actorAvatarColor ? { avatarColor: entry.actorAvatarColor } : {})}
+            {...(entry.actorAvatarTextColor ? { avatarTextColor: entry.actorAvatarTextColor } : {})}
+          />
+        ) : (
+          <Avatar
+            name={actor}
+            size="sm"
+            aria-hidden="true"
+            className="border-glass-border bg-primary-soft! text-primary-foreground!"
+          />
+        )}
         <div className="min-w-0 flex-1 wrap-anywhere">
           <div className="grid items-baseline gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <p className="leading-6">

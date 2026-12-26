@@ -354,6 +354,7 @@ export function ApiRetrospectivePage({
                       <div className="retro-column__cards">
                         {entries.map((entry) => {
                           const index = permitted.indexOf(entry);
+                          const author = people.find((person) => person.id === entry.created_by);
                           return (
                             <RetrospectiveEntryCard
                               key={entry.id}
@@ -364,7 +365,8 @@ export function ApiRetrospectivePage({
                               language={language}
                               controller={controller}
                               canDelete={Boolean(permissions?.canDeleteEntry(list, entry))}
-                              author={people.find((person) => person.id === entry.created_by)?.name}
+                              author={author?.name}
+                              authorColors={author}
                               earlier={index > 0}
                               later={index >= 0 && index < permitted.length - 1}
                               onMove={(step) => {

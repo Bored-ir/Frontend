@@ -7,6 +7,8 @@ export type TaskPerson = {
   name: string;
   role?: string;
   src?: string;
+  avatarColor?: string;
+  avatarTextColor?: string;
 };
 export type TaskComment = {
   id: string;
@@ -73,7 +75,9 @@ export type TaskChecklistAction =
   | { type: 'remove-item'; id: number };
 
 export type TaskAssignmentRoster = {
-  members: Array<Pick<TaskPerson, 'id' | 'name' | 'src'> & { role: string }>;
+  members: Array<
+    Pick<TaskPerson, 'id' | 'name' | 'src' | 'avatarColor' | 'avatarTextColor'> & { role: string }
+  >;
   status: 'loading' | 'error' | 'ready';
   onRetry: () => void;
 };

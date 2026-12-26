@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { tr, type Language } from '../../../shared/config/locale';
-import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { UsersIcon } from '../../../shared/ui/primitives/icons';
+import { MemberAvatarGroup, rosterAvatarColors } from '../../profile/profile';
 import type { useBoardMembers } from '../hooks/useBoardQueries';
+import { BoardMembersPopover, type BoardMemberSummary } from './BoardMembersPopover';
 import { InviteToBoardDialog } from './InviteToBoardDialog';
 
 export function BoardHeaderMembers({
@@ -19,11 +20,20 @@ export function BoardHeaderMembers({
 }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const seen = new Set<number>();
-  const people = (roster.data ?? []).flatMap(({ member_id, display_name, avatar }) => {
-    if (seen.has(member_id)) return [];
-    seen.add(member_id);
-    return [{ name: display_name, ...(avatar ? { src: avatar } : {}) }];
-  });
+  const members: BoardMemberSummary[] = (roster.data ?? []).flatMap(
+    ({ member_id, display_name, role_display, avatar_color, avatar_text_color }) => {
+      if (seen.has(member_id)) return [];
+      seen.add(member_id);
+      return [
+        {
+          id: member_id,
+          name: display_name,
+          ...(role_display ? { role: role_display } : {}),
+          ...rosterAvatarColors({ avatar_color, avatar_text_color }),
+        },
+      ];
+    },
+  );
 
   return (
     <>
@@ -46,13 +56,19 @@ export function BoardHeaderMembers({
           )}
         </>
       )}
-      {people.length > 0 ? (
+      {members.length > 0 ? (
         <div
           role="group"
           dir={language === 'fa' ? 'rtl' : 'ltr'}
           aria-label={tr(language, 'Board members', 'اعضای برد')}
         >
-          <AvatarGroup className="sprint-heading-people" people={people} />
+          <MemberAvatarGroup
+            className="sprint-heading-people"
+            people={members}
+            overflow={(hidden) => (
+              <BoardMembersPopover members={members} hiddenCount={hidden} language={language} />
+            )}
+          />
         </div>
       ) : roster.isPending ? (
         <span role="status" className="text-xs text-text-muted">

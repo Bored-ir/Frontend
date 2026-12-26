@@ -1,5 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
+import {
+  rosterAvatarColors,
+  useProfileIdentity,
+  useProfileTemplate,
+} from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
 import {
@@ -321,9 +325,10 @@ function SprintReports({
   const accountId = parseEntityId(session.accountId ?? undefined);
   const roster = useBoardMembers(boardId, sprint !== undefined);
   const isAdmin = isBoardAdmin(accountId, ownerId, roster.isSuccess ? roster.data : undefined);
-  const people = (roster.data ?? []).map(({ member_id, display_name }) => ({
-    id: member_id,
-    name: display_name,
+  const people = (roster.data ?? []).map((member) => ({
+    id: member.member_id,
+    name: member.display_name,
+    ...rosterAvatarColors(member),
   }));
   if (!people.some((member) => member.id === ownerId)) {
     people.unshift({

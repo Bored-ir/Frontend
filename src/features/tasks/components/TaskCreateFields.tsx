@@ -74,13 +74,16 @@ export function TaskCreateFields({
             locale={locale}
             disabled={disabled}
             surface={surface}
-            assignees={(draft.assigneeIds ?? [draft.assigneeId]).filter(Boolean).map((id) => ({
-              id,
-              name:
-                apiOptions.roster.members.find((member) => member.id === id)?.name ??
-                people.find((person) => person.id === id)?.name ??
-                `#${id}`,
-            }))}
+            assignees={(draft.assigneeIds ?? [draft.assigneeId]).filter(Boolean).map((id) => {
+              const member =
+                apiOptions.roster.members.find((entry) => entry.id === id) ??
+                people.find((person) => person.id === id);
+              return {
+                ...(member ?? {}),
+                id,
+                name: member?.name ?? `#${id}`,
+              };
+            })}
             onChange={(ids) => onChange({ ...draft, assigneeId: ids[0] ?? '', assigneeIds: ids })}
           />
         </div>

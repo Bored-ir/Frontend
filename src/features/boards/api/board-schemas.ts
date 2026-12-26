@@ -142,6 +142,8 @@ export const boardMemberSchema = z.object({
   member_id: integerId.check(z.positive()),
   display_name: z.string(),
   avatar: z.nullable(z.url()),
+  avatar_color: z.string(),
+  avatar_text_color: z.string(),
   bio: z.string(),
   skills: z.string(),
   role: z.string(),

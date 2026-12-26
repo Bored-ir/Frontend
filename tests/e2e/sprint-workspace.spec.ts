@@ -533,7 +533,7 @@ test('mocked logs scan later pages, resolve names and restore filters and scroll
     'page',
   );
   await expect(timeline.getByRole('listitem')).toHaveCount(10);
-  const board = timeline.getByRole('link').nth(8);
+  const board = timeline.getByRole('link', { name: 'Software Engineering' }).nth(8);
   await board.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const position = () =>
     page.evaluate(

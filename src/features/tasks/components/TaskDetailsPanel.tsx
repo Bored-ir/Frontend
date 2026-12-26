@@ -28,6 +28,7 @@ import type {
   TaskPerson,
 } from '../types/task-types';
 import { CardActivityFeed } from './card-details/CardActivityFeed';
+import { mergeMemberAvatarColors } from '../../profile/profile';
 import { CardDetailsColumns } from './card-details/CardDetailsColumns';
 import { CardAttachments } from './card-details/CardAttachments';
 import { CardChecklists } from './card-details/CardChecklists';
@@ -177,6 +178,7 @@ export function TaskDetailsPanel({
           backendId: existing?.backendId ?? Number(member.id),
           name: member.name,
           ...(src ? { src } : {}),
+          ...mergeMemberAvatarColors(existing, member),
         });
       }
     }
@@ -651,6 +653,7 @@ export function TaskDetailsPanel({
           <CardActivityFeed
             comments={current.comments}
             activity={current.activity}
+            people={memberDirectory}
             locale={locale}
             canComment={canComment ?? !readOnly}
             canModerate={canModerateComments}

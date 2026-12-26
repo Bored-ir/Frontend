@@ -40,7 +40,10 @@ async function runE2E() {
     controller.signal.throwIfAborted();
 
     // Vite owns its process signal handlers. Keep them out of the runner so cleanup can finish.
-    const { promise: ready, resolve } = Promise.withResolvers<void>();
+    const { promise: ready, resolve } = Promise.withResolvers<{
+      appOrigin: string;
+      uiKitOrigin: string;
+    }>();
     const previews = Bun.spawn(
       [process.execPath, join(projectRoot, 'scripts/playwright-preview.ts'), uiKitDist],
       {
@@ -48,19 +51,29 @@ async function runE2E() {
         stdout: 'inherit',
         stderr: 'inherit',
         ipc: (message) => {
-          if (message === 'ready') resolve();
+          if (typeof message !== 'string') return;
+          const payload = JSON.parse(message) as {
+            type?: string;
+            appOrigin?: string;
+            uiKitOrigin?: string;
+          };
+          if (payload.type === 'ready' && payload.appOrigin && payload.uiKitOrigin)
+            resolve({ appOrigin: payload.appOrigin, uiKitOrigin: payload.uiKitOrigin });
         },
       },
     );
     try {
-      await Promise.race([
+      const origins = await Promise.race([
         ready,
         previews.exited.then((code) => {
           throw new Error(`Vite previews exited before startup with status ${code}.`);
         }),
       ]);
       controller.signal.throwIfAborted();
-      await run(command, controller.signal);
+      await run(command, controller.signal, {
+        PLAYWRIGHT_BASE_URL: origins.appOrigin,
+        PLAYWRIGHT_UI_KIT_BASE_URL: origins.uiKitOrigin,
+      });
     } finally {
       previews.disconnect();
       await previews.exited;

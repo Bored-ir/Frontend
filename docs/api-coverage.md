@@ -54,7 +54,7 @@ controls, and invitations/settings were outside the original integration scope.
 | PUT    | `/api/boards/{board_id}/lists/{list_id}/`                 | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | PATCH  | `/api/boards/{board_id}/lists/{list_id}/`                 | Connected; live pending | List rename/position                                                    |
 | DELETE | `/api/boards/{board_id}/lists/{list_id}/`                 | Connected; live pending | Confirmed cascading list deletion                                       |
-| GET    | `/api/boards/{board_id}/members/`                         | Connected; live pending | Complete roster; member_id/user identity mapping unresolved             |
+| GET    | `/api/boards/{board_id}/members/`                         | Connected; live pending | Complete roster with avatar colors; member_id mapping unresolved        |
 | DELETE | `/api/boards/{board_id}/members/{member_id}/`             | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | PATCH  | `/api/boards/{board_id}/members/{member_id}/role/`        | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |
 | DELETE | `/api/boards/{board_id}/members/leave/`                   | Documented; unused      | No connected consumer in this worktree; outside this integration scope. |

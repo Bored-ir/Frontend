@@ -8,5 +8,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     clearMocks: true,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

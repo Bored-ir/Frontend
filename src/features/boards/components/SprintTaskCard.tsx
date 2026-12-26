@@ -1,12 +1,12 @@
 import type { TaskPriority } from '../../../shared/lib/task-priority';
 import type { ReactNode, Ref } from 'react';
-import { AvatarGroup } from '../../../shared/ui/primitives/Avatar';
 import { Badge, PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { Checkbox } from '../../../shared/ui/primitives/Checkbox';
 import { ProgressBar } from '../../../shared/ui/primitives/Progress';
 import { CommentIcon } from '../../../shared/ui/primitives/icons';
 import { labelColorStyles } from '../../tasks/lib/label-colors';
 import type { TaskLabelColor } from '../../tasks/lib/card-defaults';
+import { MemberAvatarGroup, type MemberAvatarPerson } from '../../profile/profile';
 import './sprint-task-card.css';
 
 type Props = {
@@ -21,7 +21,7 @@ type Props = {
   openRef: Ref<HTMLButtonElement>;
   priority: { value: TaskPriority; label: string };
   tags: Array<{ label: string; className?: string; color?: TaskLabelColor }>;
-  people: Array<{ name: string }>;
+  people: MemberAvatarPerson[];
   commentCount?: number;
   progress?: { value: number; max: number; label: string };
   actions?: ReactNode;
@@ -128,7 +128,7 @@ export function SprintTaskCard({
           )}
         </div>
         {people && people.length > 0 && (
-          <AvatarGroup className="sprint-task-card__people" people={people} max={2} />
+          <MemberAvatarGroup className="sprint-task-card__people" people={people} max={2} />
         )}
       </div>
     </article>

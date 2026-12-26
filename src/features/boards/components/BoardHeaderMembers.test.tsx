@@ -16,12 +16,41 @@ const owner = {
   member_id: 1,
   display_name: 'Ari Owner',
   avatar: 'https://example.test/ari.webp',
+  avatar_color: '#7DD3FC',
+  avatar_text_color: '#000000',
   bio: '',
   skills: '',
   role: 'admin',
   role_display: 'Admin',
   joined_at: testTime,
 };
+
+type FetchHandler = (input: RequestInfo | URL, init?: RequestInit) => Response | Promise<Response>;
+
+/**
+ * Avatar requests are intercepted so invitation tests can keep asserting their own calls.
+ * Only ids listed in `avatarIds` resolve to an image; the rest return the contract's 404.
+ */
+function stubFetch(handler: FetchHandler, avatarIds: number[] = []) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    const match = /\/api\/accounts\/profile\/members\/(\d+)\/avatar\/$/.exec(String(input));
+    if (match) {
+      return avatarIds.includes(Number(match[1]))
+        ? new Response(new Blob(['avatar'], { type: 'image/png' }))
+        : Response.json({ detail: 'Not found.' }, { status: 404 });
+    }
+    return handler(input, init);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+function invitationCalls(fetch: ReturnType<typeof stubFetch>) {
+  return fetch.mock.calls.filter(([input]) => {
+    const path = String(input);
+    return path === '/api/boards/42/invitations/' || path === '/api/boards/42/invite-link/';
+  });
+}
 
 function renderHeader(canInvite = true) {
   establishSession('test-access');
@@ -57,20 +86,50 @@ function openInviteDialog() {
   };
 }
 
-test('shows three unique avatars and counts the rest, with initials for missing and broken images', () => {
+test('shows fetched member avatars with profile links and falls back to initials', async () => {
+  stubFetch(() => Response.json({ detail: 'Not found.' }, { status: 404 }), [1]);
   renderHeader(false);
   const group = within(screen.getByRole('group', { name: 'Board members' }));
   expect(group.getAllByTitle(owner.display_name)).toHaveLength(1);
   const avatar = within(group.getByTitle(owner.display_name));
-  const image = avatar.getByAltText('');
-  expect(image).toHaveAttribute('src', owner.avatar);
-  fireEvent.error(image);
+  await waitFor(() =>
+    expect(avatar.getByAltText('')).toHaveAttribute('src', expect.stringMatching(/^blob:/)),
+  );
+  expect(group.getByRole('link', { name: owner.display_name })).toHaveAttribute('href', '/users/1');
+  fireEvent.error(avatar.getByAltText(''));
   expect(avatar.getByText('AO')).toBeVisible();
   expect(within(group.getByTitle('Unassigned member')).getByText('UM')).toBeVisible();
+  expect(group.getByTitle('Unassigned member')).toHaveStyle({
+    backgroundColor: '#7DD3FC',
+    color: '#000000',
+  });
   expect(group.getByTitle('Another roster member')).toBeVisible();
   expect(group.getByText('+2')).toBeVisible();
   expect(group.queryByTitle('Casey Joiner')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
+});
+
+test('opens a dropdown listing every board member from the overflow button', () => {
+  stubFetch(() => Response.json({ detail: 'Not found.' }, { status: 404 }));
+  renderHeader(false);
+
+  const trigger = screen.getByRole('button', { name: 'Show all members' });
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+  const menu = within(screen.getByRole('menu', { name: 'Show all members' }));
+  const items = menu.getAllByRole('menuitem');
+  expect(items).toHaveLength(5);
+  expect(items[0]).toHaveTextContent('Ari Owner');
+  expect(items[1]).toHaveTextContent('Unassigned member');
+  expect(items[2]).toHaveTextContent('Another roster member');
+  expect(items[3]).toHaveTextContent('Casey Joiner');
+  expect(items[4]).toHaveTextContent('Drew Joiner');
+
+  window.history.replaceState({}, '', '/boards/42');
+  fireEvent.click(items[3]!);
+  expect(window.location.pathname).toBe('/users/2');
 });
 
 test('validates before sending, prevents duplicate submissions, and confirms success', async () => {
@@ -78,8 +137,7 @@ test('validates before sending, prevents duplicate submissions, and confirms suc
   const response = new Promise<Response>((resolve) => {
     resolveResponse = resolve;
   });
-  const fetch = vi.fn(() => response);
-  vi.stubGlobal('fetch', fetch);
+  const fetch = stubFetch(() => response);
   renderHeader();
   const { input, send } = openInviteDialog();
   expect(input).toHaveAttribute('type', 'tel');
@@ -87,7 +145,7 @@ test('validates before sending, prevents duplicate submissions, and confirms suc
   fireEvent.change(input, { target: { value: '+989123456789' } });
   fireEvent.click(send);
   expect(input).toHaveAccessibleDescription('Enter an 11-digit phone number starting with 09.');
-  expect(fetch).not.toHaveBeenCalled();
+  expect(invitationCalls(fetch)).toHaveLength(0);
 
   fireEvent.change(input, { target: { value: '09123456789' } });
   fireEvent.click(send);
@@ -95,7 +153,7 @@ test('validates before sending, prevents duplicate submissions, and confirms suc
   expect(sending).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   fireEvent.click(sending);
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(invitationCalls(fetch)).toHaveLength(1));
   expect(fetch).toHaveBeenCalledWith(
     '/api/boards/42/invitations/',
     expect.objectContaining({ method: 'POST', body: '{"phone_number":"09123456789"}' }),
@@ -115,8 +173,7 @@ test.each([
   [409, 'This person is already a member or has already been invited.'],
   [503, 'Could not send the invitation. Please try again.'],
 ])('keeps the number and explains invitation error %s', async (status, message) => {
-  const fetch = vi.fn(async () => Response.json({}, { status }));
-  vi.stubGlobal('fetch', fetch);
+  const fetch = stubFetch(async () => Response.json({}, { status }));
   renderHeader();
   const { input, send } = openInviteDialog();
   fireEvent.change(input, { target: { value: '09123456789' } });
@@ -127,7 +184,7 @@ test.each([
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   }
   expect(input).toHaveValue('09123456789');
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(invitationCalls(fetch)).toHaveLength(1);
 });
 
 const linkPath = '/invite/' + 'x'.repeat(43);
@@ -142,10 +199,9 @@ function openLinks() {
 }
 
 test('creates only on request, preserves the phone draft and selects the returned URL when clipboard fails', async () => {
-  const fetch = vi.fn(async () => Response.json(link, { status: 201 }));
-  vi.stubGlobal('fetch', fetch);
+  const fetch = stubFetch(async () => Response.json(link, { status: 201 }));
   const create = openLinks();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(invitationCalls(fetch)).toHaveLength(0);
   fireEvent.click(create);
   const field = await screen.findByRole('textbox', { name: 'Invitation URL' });
   expect(field).toHaveValue(link.url);
@@ -157,7 +213,7 @@ test('creates only on request, preserves the phone draft and selects the returne
   expect(screen.getByLabelText('Phone number')).toHaveValue('09123456789');
   fireEvent.click(screen.getByRole('button', { name: 'Invite link' }));
   expect(screen.getByRole('textbox')).toHaveValue(link.url);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(invitationCalls(fetch)).toHaveLength(1);
 });
 
 test.each([
@@ -167,10 +223,7 @@ test.each([
   [201, { ...link, expires_at: 'yesterday' }, 'invalid invitation'],
   [201, { ...link, url: link.url + '?query' }, 'invalid invitation'],
 ] as const)('rejects unsafe or failed creation %s %s', async (status, body, message) => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json(body, { status })),
-  );
+  stubFetch(async () => Response.json(body, { status }));
   fireEvent.click(openLinks());
   expect(await screen.findByRole('alert')).toHaveTextContent(message);
   expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
