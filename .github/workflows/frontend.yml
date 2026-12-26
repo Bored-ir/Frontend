@@ -14,6 +14,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  combined-assets:
+    if: github.event.pull_request.number == 84
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      VITE_SENTRY_DSN: https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@ingest.invalid/1
+      VITE_SENTRY_ORIGIN: https://monitoring.invalid
+      VITE_SENTRY_ENVIRONMENT: staging
+      VITE_SENTRY_RELEASE: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Measure combined production assets with pending performance PR 83
+        run: |
+          set -euo pipefail
+          combined=$(git merge-tree --write-tree HEAD 19f5e759f997641d206fe28aa34501663118615e)
+          directory=$(mktemp -d)
+          git archive "$combined" | tar -x -C "$directory"
+          cd "$directory"
+          bun install --frozen-lockfile
+          bun run build
+
   checks:
     name: Frontend checks
     runs-on: ubuntu-24.04
@@ -64,17 +96,6 @@ jobs:
 
       - name: Run required checks
         run: bun run check
-
-      - name: Measure combined production assets with pending performance PR 83
-        if: github.event.pull_request.number == 84
-        run: |
-          set -euo pipefail
-          combined=$(git merge-tree --write-tree HEAD 19f5e759f997641d206fe28aa34501663118615e)
-          directory=$(mktemp -d)
-          git archive "$combined" | tar -x -C "$directory"
-          cd "$directory"
-          bun install --frozen-lockfile
-          bun run build
 
       - name: Measure mobile Lighthouse performance
         run: bun run check:performance
