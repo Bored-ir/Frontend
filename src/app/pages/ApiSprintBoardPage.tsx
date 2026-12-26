@@ -1,8 +1,8 @@
+import { sprintPageLabels } from '../../features/boards/lib/board-copy';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { BoardInformation } from '../../features/boards/components/BoardInformation';
-import { sprintPageLabels } from '../../features/boards/lib/board-copy';
 import type { BoardPosition } from '../../features/boards/hooks/useBoardPosition';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
 import { getSession } from '../../shared/api/session';
@@ -334,7 +334,7 @@ function ApiBoard({
                 board={board}
                 number={sprintNumber}
                 current={currentSprint ?? undefined}
-                status={status.data}
+                status={status.isSuccess ? status.data : undefined}
                 error={status.error}
                 retry={() => {
                   void status.refetch();
