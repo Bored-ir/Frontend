@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
 import { boardDetail } from '../fixtures/catalog';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
-import { selectWorkspaceSprint, showSprintPicker, workspaceSprintPicker } from './sprint-selector';
+import { showSprintPicker, workspaceSprintPicker } from './sprint-selector';
 
 async function go(page: Page, name: string) {
   const link = page.locator('.sprint-sidebar').getByRole('link', { name, exact: true });
@@ -30,13 +30,16 @@ test('mocked Information deep links, reload, sprint history and board-wide activ
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content', /noindex/);
   await page.reload();
   await expect(main.getByText('Historical sprint')).toBeVisible();
-  await selectWorkspaceSprint(page, 1);
   await showSprintPicker(page);
+  await page.getByRole('button', { name: 'Previous sprint' }).click();
+  await showSprintPicker(page);
+  await expect(page.getByRole('button', { name: 'Previous sprint' })).toBeDisabled();
   await expect(workspaceSprintPicker(page)).toHaveAccessibleName(/Sprint 1 .* Historical sprint/);
   await expect(page).toHaveURL(path.replace('sprint=2', 'sprint=1'));
   await workspaceSprintPicker(page).click();
   await page.getByRole('button', { name: 'Return to current sprint' }).click();
   await showSprintPicker(page);
+  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeDisabled();
   await expect(workspaceSprintPicker(page)).toHaveAccessibleName(/Sprint 3 .* Current sprint/);
   await page.goBack();
   await showSprintPicker(page);
@@ -46,7 +49,8 @@ test('mocked Information deep links, reload, sprint history and board-wide activ
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 3');
   await go(page, 'Activity Logs');
   await expect(page.getByText('All board activity')).toBeVisible();
-  await selectWorkspaceSprint(page, 2);
+  await showSprintPicker(page);
+  await page.getByRole('button', { name: 'Previous sprint' }).click();
   await expect(page).toHaveURL(path.replace('/info', '/logs'));
   await expect(page.getByText('All board activity')).toBeVisible();
   await go(page, 'Information');

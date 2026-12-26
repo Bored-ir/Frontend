@@ -46,6 +46,11 @@
 }
 
 .sprint-picker {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--kb-border);
+  border-radius: var(--radius-control);
+  background: var(--kb-surface);
   flex: none;
   min-inline-size: 0;
   margin-block-end: 1rem;
@@ -63,16 +68,25 @@
   color: var(--kb-primary-foreground);
   cursor: pointer;
 }
-.sprint-picker button {
-  inline-size: 100%;
-  justify-content: space-between;
-  border: 1px solid var(--kb-border);
-  background: var(--kb-surface);
+.sprint-picker > div {
+  flex: 1;
 }
-.sprint-sidebar[data-collapsed='true'] .sprint-picker button {
+.sprint-picker button {
+  padding-inline: 0.25rem;
+  min-inline-size: 2.25rem;
+}
+.sprint-picker button[aria-haspopup] {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.sprint-sidebar[data-collapsed='true'] .sprint-picker {
   inline-size: 2.75rem;
-  justify-content: center;
-  padding: 0.25rem;
+  align-self: center;
+}
+:is(.sprint-picker, .sprint-options) button:disabled {
+  opacity: 0.6;
+  color: var(--kb-text-muted);
+  cursor: default;
 }
 .sprint-options button[aria-pressed] {
   justify-content: start;
@@ -85,7 +99,7 @@
   flex: none;
 }
 :is(.sprint-picker, .sprint-options)
-  button:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
+  button:is(:enabled:hover, [aria-expanded='true'], [aria-pressed='true']) {
   background: var(--kb-primary-soft);
 }
 :is(.sprint-picker, .sprint-options) :focus-visible {
