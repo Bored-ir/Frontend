@@ -13,7 +13,8 @@ registry and installed metadata showed stable MIT JavaScript packages compatible
 pinned Node runtime, no native binaries or install hooks on the direct packages. Bun 1.4.4
 resolved eight additions. The browser package declares replay, feedback and web-vitals
 dependencies. Only the fetch transport is imported from its tree-shakable ESM API.
-Advisory search was inconclusive. Frozen install, runtime behavior and gzip deltas await CI.
+Advisory search was inconclusive. Actions verified frozen install and mocked envelope tests.
+The integration added 6796 total gzip JS bytes against the pending performance revision.
 See [monitoring](error-monitoring.md) for alternatives, service approval and removal scope.
 
 | Package           | Version | Kind    | Purpose                                                    | Source                                                    |

@@ -124,20 +124,24 @@ and review first-seen behavior if environments share issue history.
 
 ## Evidence and open dependencies
 
-PR #83 was open at 19f5e75. Its performance record gives these gzip bytes. The limits
-match scripts/bundle-budget.ts on develop a037273. No new local measurements were run.
+Actions measured the production output on Ubuntu 24.04 with Bun 1.4.4 and Node 26.13.0.
+The [#84 build](https://github.com/Bored-ir/Frontend/actions/runs/51934787273/job/160571777213)
+finished before that run was superseded. The [combined build](https://github.com/Bored-ir/Frontend/actions/runs/51935009662/job/160572544947)
+used a temporary Git merge tree of the same application code at 45f1c6b and
+[#83 at 19f5e75](https://github.com/Bored-ir/Frontend/actions/runs/51927751284).
+Both monitoring builds used synthetic staging settings. All values are gzip bytes from
+scripts/bundle-budget.ts, including deferred chunks.
 
-| Category    | Before #83 |    #83 |  Limit | Remaining on #83 |
-| ----------- | ---------: | -----: | -----: | ---------------: |
-| Initial JS  |     119536 | 119493 | 150000 |            30507 |
-| Initial CSS |      15547 |  15547 |  21000 |             5453 |
-| Total JS    |     424809 | 433155 | 445000 |            11845 |
-| Total CSS   |      43545 |  43935 |  45000 |             1065 |
+| Category    |    #83 |    #84 | Combined |  Limit | Combined remaining |
+| ----------- | -----: | -----: | -------: | -----: | -----------------: |
+| Initial JS  | 119493 | 121083 |   121036 | 150000 |              28964 |
+| Initial CSS |  15547 |  15547 |    15547 |  21000 |               5453 |
+| Total JS    | 433155 | 431653 |   439951 | 445000 |               5049 |
+| Total CSS   |  43935 |  43545 |    43935 |  45000 |               1065 |
 
-Compare the candidate Actions build gzip lines against its matching base and repeat after
-#83 integrates. All chunks count. SDK cost and the combined budget result are pending.
-On overrun inspect retained SDK imports and shared chunks, seek measured savings, and
-obtain approval before any limit change.
+Against #83 the monitoring integration added 1543 initial and 6796 total JS bytes.
+CSS was unchanged. The combined check measured assets only. Recheck after integration
+if either application revision changes.
 
 Backend develop 17c11d5 has JSON logging (PRs #21 and #52). No Sentry wiring was evident
 in config/settings.py, config/test_settings.py, requirements.txt, .env.example or the
