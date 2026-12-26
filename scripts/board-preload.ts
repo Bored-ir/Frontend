@@ -38,7 +38,7 @@ export function boardPreload(): Plugin {
 {
   const path = location.pathname;
   const legacy = path === '/sprint-board';
-  if (legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs))?[/]?$/.test(path)) {
+  if (legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs|csv-to-card|info))?[/]?$/.test(path)) {
     const demo = legacy && new URLSearchParams(location.search).get('mode') === 'demo';
     const files = demo ? ${JSON.stringify(demo)} : ${JSON.stringify(api)};
     for (const file of files) {

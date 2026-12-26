@@ -10,10 +10,10 @@ function scrollToTop(content: HTMLDivElement | null) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-export function useSprintOverview(dragging: RefObject<boolean>) {
+export function useSprintOverview(dragging: RefObject<boolean>, initial = false) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const collapsedRef = useRef(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(initial);
+  const [collapsed, setCollapsed] = useState(initial);
   const update = useCallback((next: boolean) => {
     if (next === collapsedRef.current) return;
     collapsedRef.current = next;
@@ -34,8 +34,7 @@ export function useSprintOverview(dragging: RefObject<boolean>) {
         dragging.current ||
         event.defaultPrevented ||
         document.querySelector('dialog[open]') ||
-        document.activeElement?.closest('.sprint-heading-copy') ||
-        (event.target instanceof Element && event.target.closest('.sprint-heading-description'))
+        document.activeElement?.closest('.sprint-heading-copy')
       );
     }
 

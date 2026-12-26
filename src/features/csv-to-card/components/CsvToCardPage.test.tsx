@@ -87,6 +87,8 @@ const card: ImportedCard = {
 const chrome = {
   account: { name: 'Member' },
   apiMode: true,
+  sidebarOpen: true,
+  onSidebarOpen: vi.fn(),
   locale: 'en' as const,
   navigation: { activePage: 'csv-to-card' as const, links: {} },
   theme: 'dark' as const,

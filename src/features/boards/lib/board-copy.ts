@@ -90,6 +90,7 @@ export const boardCopy = {
 export const sprintPageLabels = {
   en: {
     board: 'Sprint Board',
+    info: 'Information',
     retrospective: 'Retrospective',
     burndown: 'Burndown Chart',
     logs: 'Activity Logs',
@@ -97,6 +98,7 @@ export const sprintPageLabels = {
   },
   fa: {
     board: 'برد اسپرینت',
+    info: 'اطلاعات برد',
     retrospective: 'بازنگری اسپرینت',
     burndown: 'نمودار پایش پیشرفت',
     logs: 'گزارش فعالیت‌ها',

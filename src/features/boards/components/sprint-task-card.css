@@ -207,7 +207,7 @@
 .sprint-task-card__metadata svg {
   inline-size: 0.75rem;
   block-size: 0.75rem;
-  color: var(--kb-accent);
+  color: var(--kb-primary-foreground);
 }
 .sprint-task-card[data-completed='true'] {
   background: color-mix(in srgb, var(--kb-surface) 60%, var(--kb-bg));

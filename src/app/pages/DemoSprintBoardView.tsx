@@ -553,13 +553,7 @@ export function DemoSprintBoardView({
           locale={locale}
           apiMode={apiMode}
           boardName={board.data.name}
-          description={board.data.description}
           workspaceId={apiMode ? board.data.workspaceId : undefined}
-          boardCategory={board.data.category}
-          backgroundColor={board.data.backgroundColor}
-          sprintDurationDays={board.data.sprintDurationDays}
-          sprintNumber={sprintNumber ?? board.data.sprintNumber}
-          currentSprintNumber={chrome.sprint.currentNumber}
           isArchived={board.data.isArchived}
           timing={api?.status.data}
           options={api?.options.data}

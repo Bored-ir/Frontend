@@ -66,7 +66,8 @@ test('workspace pages share inclusive dates and the server current sprint across
   await loginToCatalog(page, '/boards/21?lang=en');
   await expect(page).toHaveURL('/boards/21?lang=en&sprint=2');
   const range = page.locator('.sprint-calendar-range');
-  const active = page.locator('.sprint-heading-cycle');
+  const active = workspaceSprintPicker(page).getByText('Current sprint');
+  await open('/boards/21/info', 2);
   await expect(range).toHaveText(/Jan 1\s*–\s*2, 2026/);
   await expect(active).toBeVisible();
 
@@ -79,7 +80,7 @@ test('workspace pages share inclusive dates and the server current sprint across
       .getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'More', exact: true });
     if ((await more.isVisible()) && !(await link.isVisible())) await more.click();
-    const current = sprint === 2 ? ' · Current sprint' : '';
+    const current = sprint === fixture.currentSprint ? ' · Current sprint' : ' · Historical sprint';
     await expect(workspaceSprintPicker(page)).toHaveAccessibleName(
       `Select sprint · Software Engineering · Sprint ${sprint}${current}`,
     );
@@ -118,13 +119,18 @@ test('workspace pages share inclusive dates and the server current sprint across
   await expect(page.getByText('Current sprint report')).toHaveCount(0);
   await open('/boards/21/retrospective', 1);
   await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
-  await open('/boards/21', 1);
+  await open('/boards/21/info', 1);
   await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
   await expect(active).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'Next sprint' }).click();
+  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeDisabled();
+  fixture.currentSprint = 3;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeEnabled();
   await selectWorkspaceSprint(page, 3);
   await expect(range).toHaveText(/Jan 3\s*–\s*4, 2026/);
-  await expect(active).toHaveCount(0);
+  await expect(active).toBeVisible();
   await open('/boards/21/burndown', 3);
   await expect(range).toHaveText(/Jan 3\s*–\s*4, 2026/);
   expect(fixture.requests.map(({ query, path }) => [path, query.sprint_number])).toEqual([

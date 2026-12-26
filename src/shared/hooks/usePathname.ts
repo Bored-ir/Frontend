@@ -21,11 +21,18 @@ export function parseEntityId(raw: string | undefined): number | null {
   const id = Number(raw);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
-export const sprintPages = ['board', 'retrospective', 'burndown', 'logs', 'csv-to-card'] as const;
+export const sprintPages = [
+  'board',
+  'info',
+  'retrospective',
+  'burndown',
+  'logs',
+  'csv-to-card',
+] as const;
 export type SprintPage = (typeof sprintPages)[number];
 
 export function parseSprintWorkspacePath(pathname: string) {
-  const match = /^\/boards\/([^/]+)(?:\/(retrospective|burndown|logs|csv-to-card))?\/?$/.exec(
+  const match = /^\/boards\/([^/]+)(?:\/(info|retrospective|burndown|logs|csv-to-card))?\/?$/.exec(
     pathname,
   );
   const boardId = parseEntityId(match?.[1]);

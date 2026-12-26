@@ -397,6 +397,7 @@ export function CsvToCardPage({
       <Button
         variant="primary"
         className="board-gradient-button"
+        aria-label={csvToCardCopy[chrome.locale].downloadTemplate}
         leadingIcon={<DownloadIcon />}
         onClick={() => void downloadTemplate()}
       >
@@ -405,6 +406,7 @@ export function CsvToCardPage({
       <Button
         variant="primary"
         className="board-gradient-button"
+        aria-label={csvToCardCopy[chrome.locale].upload}
         leadingIcon={<UploadIcon />}
         loading={upload.isPending}
         onClick={() => fileInput.current?.click()}

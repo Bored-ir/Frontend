@@ -1,23 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/ui/overlays/Modal';
 import { Tooltip } from '../../../shared/ui/overlays/Tooltip';
-import {
-  navigate,
-  parseEntityId,
-  sprintPages,
-  type SprintPage,
-} from '../../../shared/hooks/usePathname';
+import { navigate, sprintPages, type SprintPage } from '../../../shared/hooks/usePathname';
 import { createSidebarAccount } from '../../../shared/ui/navigation/sidebar-account';
 import type { SidebarAccount } from '../../../shared/ui/navigation/sidebar-types';
 import { FloatingSidebar } from '../../../shared/ui/navigation/FloatingSidebar';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
-import { TextInput } from '../../../shared/ui/primitives/Input';
-import type { DropdownItem } from '../../../shared/ui/overlays/DropdownMenu';
-import { tr } from '../../../shared/config/locale';
 import {
   BoardIcon,
   ChartIcon,
+  InfoIcon,
   ChecklistIcon,
   CommentIcon,
   CsvFileIcon,
@@ -35,6 +28,7 @@ export type SprintNavigation = {
 
 export type SprintSidebarSelection = {
   boardName: string;
+  validate?: (number: number) => Promise<boolean>;
   number: number | undefined;
   currentNumber?: number | undefined;
   onChange?: ((number: number) => void) | undefined;
@@ -42,6 +36,7 @@ export type SprintSidebarSelection = {
 
 const pageIcons = {
   board: BoardIcon,
+  info: InfoIcon,
   retrospective: CommentIcon,
   burndown: ChartIcon,
   logs: ChecklistIcon,
@@ -53,7 +48,6 @@ export function SprintBoardNavigation({
   apiMode = false,
   account,
   locale,
-  sprint,
   presentation,
   navigation,
   onOpen,
@@ -64,7 +58,6 @@ export function SprintBoardNavigation({
   apiMode?: boolean;
   account: SidebarAccount;
   locale: BoardLocale;
-  sprint: SprintSidebarSelection;
   presentation: 'inline' | 'drawer';
   navigation: SprintNavigation;
   onOpen: () => void;
@@ -84,45 +77,6 @@ export function SprintBoardNavigation({
     );
     return () => window.clearTimeout(timer);
   }, [closing, onClose]);
-  const [sprintDialog, setSprintDialog] = useState(false);
-  const numberFormat = new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en', {
-    useGrouping: false,
-  });
-  const sprintLabel = (number: number) =>
-    `${tr(locale, 'Sprint', 'اسپرینت')} ${numberFormat.format(number)}`;
-  const selectedLabel =
-    sprint.number === undefined
-      ? tr(locale, 'Select sprint', 'انتخاب اسپرینت')
-      : sprintLabel(sprint.number);
-  const currentNumber = sprint.currentNumber ?? 0;
-  const currentLabel =
-    sprint.number === currentNumber ? ` · ${tr(locale, 'Current sprint', 'اسپرینت جاری')}` : '';
-  const recent = sprint.onChange
-    ? Array.from({ length: Math.min(currentNumber, 6) }, (_, index) => currentNumber - index)
-    : [];
-  const options = [...new Set([sprint.number, ...recent])]
-    .filter((number) => number !== undefined)
-    .sort((a, b) => b - a);
-  const sprintItems: DropdownItem[] = options.map((number) => ({
-    id: String(number),
-    label: sprintLabel(number),
-    checked: sprint.number === number,
-    onSelect: () => {
-      sprint.onChange?.(number);
-      if (presentation === 'drawer') onClose();
-    },
-  }));
-  if (sprint.onChange) {
-    sprintItems.push({
-      id: 'other',
-      label: tr(locale, 'Other sprint…', 'اسپرینت دیگر…'),
-      onSelect: () => {
-        if (presentation === 'drawer') onClose();
-        setSprintDialog(true);
-      },
-    });
-  }
-
   const sidebar = (
     <FloatingSidebar
       className="app-sidebar sprint-sidebar"
@@ -148,15 +102,10 @@ export function SprintBoardNavigation({
         navigate(href);
         if (presentation === 'drawer') onClose();
         if (page !== navigation.activePage) {
-          requestAnimationFrame(() => document.getElementById('sprint-workspace')?.focus());
+          requestAnimationFrame(() =>
+            document.getElementById('sprint-workspace')?.focus({ preventScroll: true }),
+          );
         }
-      }}
-      workspace={{
-        name: selectedLabel,
-        label: sprint.boardName,
-        menuLabel: `${tr(locale, 'Select sprint', 'انتخاب اسپرینت')} · ${sprint.boardName} · ${selectedLabel}${currentLabel}`,
-        icon: <BoardIcon />,
-        items: sprintItems,
       }}
       profile={createSidebarAccount(locale, account, () => {
         if (apiMode && presentation === 'drawer') onClose();
@@ -234,43 +183,6 @@ export function SprintBoardNavigation({
         <div className="sprint-navigation-drawer-content" dir={locale === 'fa' ? 'rtl' : 'ltr'}>
           {sidebar}
         </div>
-      </Modal>
-      <Modal
-        open={sprintDialog}
-        onClose={() => setSprintDialog(false)}
-        title={tr(locale, 'Select sprint', 'انتخاب اسپرینت')}
-        surface="glass"
-        size="small"
-        footer={
-          <Button type="submit" form="sidebar-sprint-form">
-            {tr(locale, 'View sprint', 'نمایش اسپرینت')}
-          </Button>
-        }
-      >
-        <form
-          id="sidebar-sprint-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const number = parseEntityId(
-              new FormData(event.currentTarget).get('sprint')?.toString(),
-            );
-            if (number === null) return;
-            sprint.onChange?.(number);
-            setSprintDialog(false);
-          }}
-        >
-          <TextInput
-            label={tr(locale, 'Sprint number', 'شمارهٔ اسپرینت')}
-            name="sprint"
-            type="number"
-            min={1}
-            max={Number.MAX_SAFE_INTEGER}
-            step={1}
-            required
-            defaultValue={sprint.number}
-            surface="glass"
-          />
-        </form>
       </Modal>
     </div>
   );

@@ -282,15 +282,8 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
   const header = page.locator('.sprint-board-heading');
   if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
-  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
+  await expect(header.getByText(testBoard.description, { exact: true })).toHaveCount(0);
   await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
-  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 11.*24, 2026/);
-  await expect(header.locator('time')).toHaveText('Nov 11, 2026, 8:45 PM');
-  await expect(header.locator('time')).toHaveAttribute(
-    'datetime',
-    testStatus.sprint_start_at ?? '',
-  );
-  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
   await expect(page.locator('.sprint-task-card')).toContainText('KB-101');
   await expect(page.locator('.sprint-task-card')).toContainText('High');
   const summary = page.getByRole('region', { name: 'Sprint statistics' });
@@ -316,7 +309,7 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
   if (!isMobile) {
     await expect(
-      page.locator('.sprint-sidebar').getByRole('button', {
+      page.locator('.sprint-topbar').getByRole('button', {
         name: 'Select sprint · API board · Sprint 3 · Current sprint',
         exact: true,
       }),
@@ -337,6 +330,19 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(details.getByText(/Nov 12, 2026/)).toBeVisible();
   await expect(details.getByLabel('New comment')).toBeVisible();
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+test('mocked Information shows selected sprint timing and description', async ({ page }) => {
+  await mockBoard(page, { viewOnly: true });
+  await navigateToBoard(page, '/boards/42/info?sprint=3&lang=en');
+  const header = page.locator('#sprint-workspace');
+  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
+  await expect(header.locator('.sprint-calendar-range')).toHaveText(/Nov 11.*24, 2026/);
+  await expect(header.locator('time')).toHaveText('Nov 11, 2026, 8:45 PM');
+  await expect(header.locator('time')).toHaveAttribute(
+    'datetime',
+    testStatus.sprint_start_at ?? '',
+  );
+  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
 });
 test('mocked API search, filters and clearing refetch the board and retain card access', async ({
   page,
@@ -476,13 +482,12 @@ for (const [sprintStatus, remaining] of [
     const header = page.locator('.sprint-board-heading');
     await expect(header.getByRole('heading', { level: 1 })).toBeVisible();
     if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
-    await expect(header.locator('.sprint-heading-description')).toHaveCount(0);
+    await expect(header.locator('time')).toHaveCount(0);
     if (remaining) {
       await expect(header.getByText(remaining, { exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
-      await expect(header.locator('.sprint-heading-timing')).toHaveCount(0);
-      await expect(header.locator('.sprint-heading-start')).toHaveCount(0);
+      await expect(header.getByText(/days? remaining|Overdue/)).toHaveCount(0);
     }
   });
 }
@@ -719,9 +724,8 @@ test('mocked empty board and Persian RTL render without fabricated columns or pr
   await expect(page.locator('.sprint-add-list')).toBeVisible();
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const header = page.locator('.sprint-board-heading');
-  if (test.info().project.use.isMobile)
-    await page.getByRole('button', { name: 'جزئیات اسپرینت' }).click();
+  await navigateToBoard(page, '/boards/42/info?sprint=3&lang=fa');
+  const header = page.locator('#sprint-workspace');
   await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۵:۱۸');
   await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect

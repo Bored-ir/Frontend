@@ -29,6 +29,8 @@ export type SprintWorkspaceChrome = {
   themeControlsDisabled?: boolean;
   title: string;
   sprint: SprintSidebarSelection;
+  sidebarOpen: boolean;
+  onSidebarOpen: (open: boolean) => void;
   onLocale: () => void;
   onProfile: () => void;
   onProfileThemeChange?: (theme: ProfileTheme) => void;
@@ -45,6 +47,8 @@ export function SprintWorkspaceLayout({
   themeControlsDisabled,
   title,
   sprint,
+  sidebarOpen,
+  onSidebarOpen,
   onLocale,
   onProfile,
   onProfileThemeChange,
@@ -66,7 +70,9 @@ export function SprintWorkspaceLayout({
   onEscape?: () => boolean;
 }) {
   const drawer = useBoardMedia('(max-width: 767px)');
-  const [open, setOpen] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const open = drawer ? drawerOpen : sidebarOpen;
+  const setOpen = drawer ? setDrawerOpen : onSidebarOpen;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const dir = locale === 'fa' ? 'rtl' : 'ltr';
 
@@ -85,7 +91,7 @@ export function SprintWorkspaceLayout({
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
-    const update = () => setOpen(!media.matches);
+    const update = () => setDrawerOpen(false);
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
@@ -93,12 +99,12 @@ export function SprintWorkspaceLayout({
   const closeNavigation = useCallback(() => {
     setOpen(false);
     if (!drawer) toggleRef.current?.focus({ preventScroll: true });
-  }, [drawer]);
-  const toggleNavigation = () => setOpen((current) => !current);
+  }, [drawer, setOpen]);
+  const toggleNavigation = () => setOpen(!open);
 
   return (
     <div
-      className="sprint-board"
+      className="sprint-board sprint-api"
       data-theme={theme}
       data-navigation-open={open && !drawer}
       lang={locale}
@@ -120,7 +126,6 @@ export function SprintWorkspaceLayout({
       <SprintBoardNavigation
         open={open}
         locale={locale}
-        sprint={sprint}
         apiMode={apiMode}
         account={account}
         navigation={navigation}
@@ -134,6 +139,7 @@ export function SprintWorkspaceLayout({
       />
       <div className="sprint-app-main">
         <SprintBoardTopbar
+          sprint={sprint}
           navigationToggleRef={toggleRef}
           searchRef={searchRef}
           apiMode={apiMode}

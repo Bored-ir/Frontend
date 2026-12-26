@@ -4,8 +4,20 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createQueryClient, bindPrivateCache } from '../../../shared/api/query-client';
 import { clearSession, establishSession, getSessionSnapshot } from '../../../shared/api/session';
-import { useBoardLists, useBoard, useListMutations, boardKeys } from './useBoardQueries';
-import { mockBoardListUpdate, testBoard, testKanban, testList } from '../api/board-test-fixtures';
+import {
+  useBoardStatus,
+  useBoardLists,
+  useBoard,
+  useListMutations,
+  boardKeys,
+} from './useBoardQueries';
+import {
+  testStatus,
+  mockBoardListUpdate,
+  testBoard,
+  testKanban,
+  testList,
+} from '../api/board-test-fixtures';
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
 const cleanups: Array<() => void> = [];
@@ -287,4 +299,20 @@ test('a successful write followed by a failed refetch retains confirmed fields a
   await waitFor(() => expect(result.current.lists.isError).toBe(true));
   expect(result.current.mutation.update.isSuccess).toBe(true);
   expect(result.current.lists.data?.lists[0]).toMatchObject({ name: 'Saved name', cards });
+});
+
+test('status readers share a request and reject mismatched sprint responses', async () => {
+  const request = vi.fn(async () => Response.json(testStatus));
+  vi.stubGlobal('fetch', request);
+  const { wrapper } = setup();
+  const { result, rerender } = renderHook(
+    (number: number) => [useBoardStatus(42, number), useBoardStatus(42, number)] as const,
+    { wrapper, initialProps: 3 },
+  );
+  await waitFor(() => expect(result.current[0].data?.sprint_number).toBe(3));
+  expect(request).toHaveBeenCalledTimes(1);
+  rerender(2);
+  await waitFor(() => expect(result.current[1].isError).toBe(true));
+  expect(result.current[0].data).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(2);
 });

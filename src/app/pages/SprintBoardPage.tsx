@@ -1,3 +1,4 @@
+import { useBoardPosition, type BoardPosition } from '../../features/boards/hooks/useBoardPosition';
 import { navigate } from '../../shared/hooks/usePathname';
 import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
@@ -66,6 +67,8 @@ const ApiTaskDetailsPanel = lazy(() =>
 );
 
 export function SprintBoardView({
+  position,
+  savePosition,
   board,
   chrome,
   filters,
@@ -73,6 +76,8 @@ export function SprintBoardView({
   api,
   sprintNumber,
 }: {
+  position: BoardPosition | undefined;
+  savePosition: (next: BoardPosition) => void;
   board: SprintBoardController;
   chrome: SprintWorkspaceChrome;
   filters: BoardFilterState;
@@ -201,7 +206,7 @@ export function SprintBoardView({
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const capabilities = api?.capabilities ?? boardCapabilities(mode);
-  const [showStats, setShowStats] = useState(false);
+  const [showStats, setShowStats] = useState(position?.showStats ?? false);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
@@ -213,7 +218,8 @@ export function SprintBoardView({
   const [template, setTemplate] = useState<TaskInput | undefined>();
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
   const [activeColumn, setActiveColumn] = useState(
-    board.columns.find((column) => column.listType === 'in_progress')?.id ??
+    position?.activeColumn ??
+      board.columns.find((column) => column.listType === 'in_progress')?.id ??
       board.columns[0]?.id ??
       '',
   );
@@ -227,8 +233,8 @@ export function SprintBoardView({
     search: string;
     handled: boolean;
     reveal?: { columnId: string; query: string } | undefined;
-  }>({ search, handled: false });
-  const [searchOpen, setSearchOpen] = useState(false);
+  }>({ search, handled: position?.search === search });
+  const [searchOpen, setSearchOpen] = useState(position?.searchOpen ?? false);
   const {
     searchRef,
     statusRef,
@@ -243,7 +249,14 @@ export function SprintBoardView({
     contentRef,
     collapsed: overviewCollapsed,
     expand: expandOverview,
-  } = useSprintOverview(draggingRef);
+  } = useSprintOverview(draggingRef, position?.collapsed);
+  useBoardPosition(
+    contentRef,
+    position,
+    savePosition,
+    { activeColumn, searchOpen, showStats, collapsed: overviewCollapsed, search },
+    !api?.loading && !api?.fetching && !api?.assignedCards?.isPending,
+  );
   const copy = boardCopy[locale];
   const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
   const visibleColumnId = board.columns.some((column) => column.id === activeColumn)
@@ -565,13 +578,7 @@ export function SprintBoardView({
           locale={locale}
           apiMode={apiMode}
           boardName={board.data.name}
-          description={board.data.description}
           workspaceId={apiMode ? board.data.workspaceId : undefined}
-          boardCategory={board.data.category}
-          backgroundColor={board.data.backgroundColor}
-          sprintDurationDays={board.data.sprintDurationDays}
-          sprintNumber={sprintNumber ?? board.data.sprintNumber}
-          currentSprintNumber={chrome.sprint.currentNumber}
           isArchived={board.data.isArchived}
           timing={api?.status.data}
           options={api?.options.data}

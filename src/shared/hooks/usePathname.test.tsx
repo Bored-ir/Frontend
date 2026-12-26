@@ -24,6 +24,7 @@ test('login return validation accepts only the supported nested board routes', (
     '/boards/12/csv-to-card?sprint=3',
     '/boards/12/retrospective?sprint=3&lang=fa',
     '/boards/12/burndown?sprint=3',
+    '/boards/12/info?sprint=2&lang=fa',
     '/boards/12/logs?sprint=3&focus=activity',
   ]) {
     window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(path)}`);
@@ -33,6 +34,7 @@ test('login return validation accepts only the supported nested board routes', (
     '/boards/0/logs',
     '/boards/-3/logs',
     '/boards/12/roadmap',
+    '/boards/12/info/extra',
     '/boards/12/logs/extra',
     '/boards/12/csv-to-card/extra',
     '//outside.example/boards/12/logs',

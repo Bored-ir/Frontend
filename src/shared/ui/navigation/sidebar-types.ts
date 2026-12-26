@@ -37,7 +37,7 @@ export type FloatingSidebarProps = {
   groups: readonly SidebarGroup[];
   activeId: string;
   onNavigate?: (id: string) => void;
-  workspace: {
+  workspace?: {
     name: string;
     label: string;
     menuLabel?: string;

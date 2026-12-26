@@ -1,4 +1,4 @@
-import { formatDateOnlyRange } from '../../../shared/config/locale';
+import { formatDateOnlyRange, tr } from '../../../shared/config/locale';
 import type { SprintCalendar } from '../../../shared/ui/navigation/SprintCalendarChip';
 import type { BoardStatus } from '../api/board-schemas';
 import type { BoardLocale } from '../types/board-types';
@@ -55,4 +55,15 @@ export function formatSprintRemaining(timing: SprintTiming, locale: BoardLocale)
   return locale === 'fa'
     ? `${new Intl.NumberFormat('fa-IR').format(days)} روز باقی‌مانده`
     : `${days} ${days === 1 ? 'day' : 'days'} remaining`;
+}
+
+export function sprintStatus(
+  locale: BoardLocale,
+  number: number | undefined,
+  current: number | undefined,
+) {
+  if (!number || !current || number > current) return '';
+  return number === current
+    ? tr(locale, 'Current sprint', 'اسپرینت جاری')
+    : tr(locale, 'Historical sprint', 'اسپرینت گذشته');
 }

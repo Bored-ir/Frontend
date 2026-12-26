@@ -32,7 +32,7 @@ export function CsvIcon() {
 
 export function SummaryIcon({ kind }: { kind: 'total' | 'completed' | 'remaining' }) {
   return (
-    <span className="grid size-7 place-items-center rounded-control bg-warning-soft text-warning-foreground">
+    <span className="grid size-7 place-items-center rounded-control bg-primary-soft text-primary-foreground">
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"

@@ -1,7 +1,8 @@
 import { SprintOverviewFold } from './SprintOverviewFold';
 import { taskPriorityValues, taskPriorityConfig } from '../../../shared/lib/task-priority';
 import { useId, type ReactNode, type Ref } from 'react';
-import { formatDateOnlyRange } from '../../../shared/config/locale';
+import { GlobalSprintSelector } from './GlobalSprintSelector';
+import type { SprintSidebarSelection } from './SprintBoardNavigation';
 import { KarBoardMark } from '../../../shared/ui/primitives/KarBoardMark';
 import { Button } from '../../../shared/ui/primitives/Button';
 import { SearchInput } from '../../../shared/ui/primitives/Input';
@@ -15,7 +16,6 @@ import type { ProfileTheme } from '../../../shared/config/theme';
 import '../../../shared/ui/navigation/header.css';
 import {
   BellIcon,
-  CalendarIcon,
   ChevronDownIcon,
   FilterIcon,
   PlusIcon,
@@ -26,13 +26,7 @@ import type { TaskPerson } from '../../tasks/public-api';
 import type { BoardFilterOptions } from '../api/board-schemas';
 import type { BoardFilterState } from '../hooks/useBoardFilters';
 import { boardCopy } from '../lib/board-copy';
-import {
-  formatSprintElapsed,
-  formatSprintRemaining,
-  formatSprintStart,
-  sprintCalendar,
-  type SprintTiming,
-} from '../lib/sprint-timing';
+import { formatSprintRemaining, type SprintTiming } from '../lib/sprint-timing';
 import type { BoardLocale } from '../types/board-types';
 
 export type SprintBoardTopbarControls = {
@@ -48,6 +42,7 @@ export type SprintBoardTopbarControls = {
   onCreate: () => void;
 };
 type TopbarProps = {
+  sprint?: SprintSidebarSelection;
   user: AccountIdentity;
   apiMode?: boolean;
   boardControls?: SprintBoardTopbarControls | undefined;
@@ -152,6 +147,7 @@ export function SprintBoardTopbar(props: TopbarProps) {
         data-search-open={boardControls?.searchOpen}
         dir={direction}
       >
+        {props.sprint && <GlobalSprintSelector sprint={props.sprint} locale={locale} />}
         {navigationToggle}
         <AppLink
           href="/home"
@@ -269,13 +265,7 @@ type HeaderProps = {
   overviewCollapsed: boolean;
   apiMode?: boolean;
   boardName?: string | undefined;
-  description?: string | undefined;
   workspaceId?: number | undefined;
-  boardCategory?: string | undefined;
-  backgroundColor?: string | undefined;
-  sprintDurationDays?: number | undefined;
-  sprintNumber?: number | undefined;
-  currentSprintNumber?: number | undefined;
   isArchived?: boolean | undefined;
   timing?: SprintTiming | undefined;
   options?: BoardFilterOptions | undefined;
@@ -334,29 +324,17 @@ export function SprintBoardHeader({
   filters,
   apiMode = false,
   boardName,
-  description,
   workspaceId,
-  boardCategory,
-  backgroundColor,
-  sprintDurationDays,
-  sprintNumber,
-  currentSprintNumber,
   isArchived,
   timing,
   options,
 }: HeaderProps) {
   const copy = boardCopy[locale];
   const fa = locale === 'fa';
-  const current = !apiMode || (sprintNumber !== undefined && sprintNumber === currentSprintNumber);
   const { priority, setPriority, sort, setSort, myWork, setMyWork } = filters;
   const priorities = apiMode
     ? (options?.priorities.map((entry) => entry.value) ?? [])
     : taskPriorityValues;
-  const dateRange = apiMode
-    ? sprintCalendar(timing, locale)?.dateRange
-    : fa
-      ? formatDateOnlyRange('2024-10-14', '2024-10-28', locale)
-      : 'Oct 14 – Oct 28, 2024';
   const remaining = apiMode ? timing && formatSprintRemaining(timing, locale) : copy.remaining;
   const sortLabels = fa
     ? { manual: 'دستی', priority: 'اولویت', title: 'عنوان' }
@@ -365,83 +343,30 @@ export function SprintBoardHeader({
     <section className="sprint-board-heading" aria-label={apiMode ? boardName : copy.sprint}>
       <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-heading-copy-fold">
         <div className="sprint-heading-copy">
-          <p className="sprint-heading-trail">
-            {fa ? 'اسپرینت‌ها' : 'SPRINTS'} <span aria-hidden="true">/</span>{' '}
-            {current && <span className="sprint-heading-cycle">{copy.activeCycle}</span>}
-            {workspaceId !== undefined && (
-              <AppLink
-                className="text-primary-foreground underline underline-offset-2"
-                href={`/workspaces/${workspaceId}`}
+          <h1>
+            <bdi>{apiMode ? boardName : copy.sprint}</bdi>{' '}
+            <Badge tone={isArchived ? 'neutral' : 'primary'}>
+              {isArchived ? (fa ? 'بایگانی‌شده' : 'Archived') : copy.active}
+            </Badge>
+          </h1>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {remaining && (
+              <strong
+                className={
+                  timing?.is_sprint_overdue ? 'text-warning-foreground' : 'text-primary-foreground'
+                }
               >
+                {remaining}
+              </strong>
+            )}
+            {workspaceId !== undefined && (
+              <AppLink className="text-text-muted underline" href={`/workspaces/${workspaceId}`}>
                 {fa ? 'بازگشت به فضای کاری' : 'Back to workspace'}
               </AppLink>
             )}
-          </p>
-          <h1>
-            {apiMode ? (
-              <bdi>
-                <bdi>{boardName}</bdi> · {fa ? 'اسپرینت' : 'Sprint'}{' '}
-                <bdi>{sprintNumber ?? '—'}</bdi>
-              </bdi>
-            ) : (
-              copy.sprint
-            )}{' '}
-            {(isArchived || current) && (
-              <Badge>{isArchived ? (fa ? 'بایگانی‌شده' : 'Archived') : copy.active}</Badge>
-            )}
-          </h1>
-          {apiMode && (
-            <p className="sprint-heading-meta">
-              {boardCategory && <Badge>{boardCategory}</Badge>}{' '}
-              {backgroundColor && (
-                <>
-                  <span
-                    style={{ backgroundColor }}
-                    className="inline-block size-4 rounded-full border border-line"
-                    aria-label={locale === 'fa' ? 'رنگ پس‌زمینهٔ برد' : 'Board background color'}
-                  />{' '}
-                  <bdi>{backgroundColor}</bdi> ·{' '}
-                </>
-              )}
-              {sprintDurationDays} {locale === 'fa' ? 'روز' : 'days'}
-            </p>
-          )}
-          {(dateRange || remaining) && (
-            <div className="sprint-heading-timing">
-              {dateRange && (
-                <span className="sprint-heading-dates">
-                  <CalendarIcon />
-                  <bdi className="sprint-calendar-range">{dateRange}</bdi>
-                </span>
-              )}
-              {remaining && <strong className="sprint-heading-remaining">{remaining}</strong>}
-            </div>
-          )}
-          {apiMode && timing?.sprint_start_at && (
-            <p className="sprint-heading-start">
-              <span className="sprint-heading-start-time">
-                {fa ? 'شروع اسپرینت' : 'Sprint started'}{' '}
-                <time dateTime={timing.sprint_start_at}>
-                  {formatSprintStart(timing.sprint_start_at, locale)}
-                </time>
-              </span>
-              <span className="sprint-heading-elapsed">
-                {formatSprintElapsed(timing.elapsed_days, locale)}
-              </span>
-            </p>
-          )}
+          </div>
         </div>
       </SprintOverviewFold>
-      {description?.trim() && (
-        <SprintOverviewFold
-          collapsed={overviewCollapsed}
-          className="sprint-heading-description-fold"
-        >
-          <p className="sprint-heading-description" dir="auto">
-            {description}
-          </p>
-        </SprintOverviewFold>
-      )}
       <div className="sprint-board-tools">
         <SprintCycleSwitch locale={locale} myWork={myWork} onChange={setMyWork} />
         {(settings || membership || people.length > 0) && (

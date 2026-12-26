@@ -51,6 +51,7 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
     requests: [] as string[],
     writes: [] as Array<{ path: string; body: unknown }>,
     statusFailures: [] as number[],
+    calculatedSprint: undefined as number | undefined,
     activityFailures: [] as number[],
     access: '',
   };
@@ -237,6 +238,7 @@ export async function installCatalogMocks(page: Page, accountId = 1) {
         return respond({
           ...testStatus,
           ...status,
+          calculated_current_sprint_number: state.calculatedSprint,
           board_id: id,
           board_name: board.name,
           sprint_number: Number(
@@ -269,7 +271,7 @@ export async function loginToCatalog(page: Page, destination = '/home', phone = 
   await page.getByLabel('PHONE NUMBER', { exact: true }).fill(phone);
   await page.getByLabel('PASSWORD', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  const isBoard = /^\/boards\/\d+(?:\/(?:retrospective|burndown|logs))?\/?(?:\?|$)/.test(
+  const isBoard = /^\/boards\/\d+(?:\/(?:info|retrospective|burndown|logs))?\/?(?:\?|$)/.test(
     destination,
   );
   await expect(page).toHaveURL((actual) => {

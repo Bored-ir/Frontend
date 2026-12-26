@@ -26,6 +26,7 @@ test('new lists require a first comment and protect it from deletion', async ({
   isMobile,
 }) => {
   const catalog = await installCatalogMocks(page);
+  catalog.calculatedSprint = 8;
   const fixture = await installRetroMocks(page, catalog, [retroFixture()]);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
   const existingFirst = card(page, 'Server comment');
@@ -65,6 +66,7 @@ test('new lists require a first comment and protect it from deletion', async ({
 
 test('a list that lost its first comment retains its last card', async ({ page }) => {
   const catalog = await installCatalogMocks(page);
+  catalog.calculatedSprint = 8;
   const retro = retroFixture();
   const list = retro.lists[0];
   if (!list) throw new Error('Expected a retrospective list fixture');
@@ -88,6 +90,7 @@ test('a member whose retrospective read is denied can return to the same sprint 
   page,
 }) => {
   const catalog = await installCatalogMocks(page, 700);
+  catalog.calculatedSprint = 8;
   const fixture = await installRetroMocks(page, catalog, [retroFixture()], 700);
   fixture.failDetail = 403;
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8&lang=en&theme=light');
@@ -105,6 +108,9 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
 }) => {
   test.setTimeout(60_000);
   const catalog = await installCatalogMocks(page);
+  const board = catalog.boards[0];
+  if (!board) throw new Error('Missing board');
+  catalog.boards[0] = { ...board, current_sprint_number: 25 };
   const retros: ReturnType<typeof retroFixture>[] = [];
   const fixture = await installRetroMocks(page, catalog, retros);
   fixture.defaultSprintDates.set(24, '2026-11-11');
@@ -232,6 +238,7 @@ test('admin moderation uses canonical status and reorders every entry', async ({
   isMobile,
 }) => {
   const catalog = await installCatalogMocks(page, 701);
+  catalog.calculatedSprint = 8;
   const retro = retroFixture();
   const initial = retro.lists[0]?.entries[0];
   if (!initial) throw new Error('Expected the first comment fixture');
@@ -303,6 +310,7 @@ test('member sees published work and their anonymous draft, replaces reactions, 
   page,
 }) => {
   const catalog = await installCatalogMocks(page, 700);
+  catalog.calculatedSprint = 8;
   const retro = retroFixture();
   retro.is_visible = false;
   const fixture = await installRetroMocks(page, catalog, [retro], 700);
@@ -399,6 +407,7 @@ test('assigned list manager reorders accepted visible IDs and loses list control
   page,
 }) => {
   const catalog = await installCatalogMocks(page, 700);
+  catalog.calculatedSprint = 8;
   const retro = retroFixture();
   retro.list_manager_ids = [700];
   const initial = retro.lists[0];
@@ -456,6 +465,7 @@ test('desktop pointer drag submits the same permitted reorder payload', async ({
   test.skip(isMobile, 'Touch reorders using the move buttons.');
   await page.setViewportSize({ width: 1440, height: 1080 });
   const catalog = await installCatalogMocks(page);
+  catalog.calculatedSprint = 8;
   const fixture = await installRetroMocks(page, catalog, [retroFixture()]);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
   await openDetails(card(page, 'Second accepted comment'));

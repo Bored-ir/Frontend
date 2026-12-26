@@ -1,3 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { BoardInformation } from '../../features/boards/components/BoardInformation';
+import { sprintPageLabels } from '../../features/boards/lib/board-copy';
+import type { BoardPosition } from '../../features/boards/hooks/useBoardPosition';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
@@ -30,6 +34,7 @@ import {
   useBoardMembers,
   useBoards,
   useBoardStatus,
+  boardStatusOptions,
 } from '../../features/boards/hooks/useBoardQueries';
 import { useBoardFilters } from '../../features/boards/hooks/useBoardFilters';
 import { ApiBoardState } from '../../features/boards/components/ApiBoardState';
@@ -69,6 +74,7 @@ function ApiBoard({
   locale: BoardLocale;
   onLocale: () => void;
 }) {
+  const [sidebarOpen, onSidebarOpen] = useState(true);
   const [hasRenderedWorkspace, setHasRenderedWorkspace] = useState(false);
   const [lastChrome, setLastChrome] = useState<SprintWorkspaceChrome | null>(null);
   const url = new URL(location, window.location.origin);
@@ -80,6 +86,8 @@ function ApiBoard({
   );
   const toast = useToast();
   const metadata = useBoard(boardId);
+  const client = useQueryClient();
+  const { scope } = useApiSession();
   const csvRole = useCsvBoardRole(boardId);
   const board = metadata.data;
   const dashboard = useDashboard();
@@ -93,24 +101,35 @@ function ApiBoard({
   const status = useBoardStatus(
     boardId,
     requestedSprint ?? boardCurrent ?? undefined,
-    page !== 'logs' && page !== 'csv-to-card' && Boolean(board),
+    Boolean(board && (requestedSprint || boardCurrent)),
   );
-  const currentSprint = status.data?.calculated_current_sprint_number ?? boardCurrent;
-  const sprintNumber = requestedSprint ?? currentSprint ?? undefined;
+  const currentSprint =
+    status.data?.calculated_current_sprint_number ??
+    (status.isLoading ? lastChrome?.sprint.currentNumber : undefined) ??
+    boardCurrent;
+  const future = Boolean(
+    status.isSuccess && requestedSprint && currentSprint && requestedSprint > currentSprint,
+  );
+  const sprintNumber = future
+    ? (currentSprint ?? undefined)
+    : (requestedSprint ?? currentSprint ?? undefined);
   const findingCurrent = requestedSprint === null && status.isLoading;
 
   useEffect(() => {
-    if (findingCurrent || requestedSprint !== null || currentSprint === null) return;
+    if (findingCurrent || (requestedSprint !== null && !future) || currentSprint === null) return;
     if (window.location.pathname + window.location.search !== location) return;
     const current = new URL(window.location.href);
+    if (future || current.searchParams.has('sprint')) current.searchParams.delete('task');
     current.searchParams.set('sprint', String(currentSprint));
     navigate(current.pathname + current.search + current.hash, { replace: true });
-  }, [currentSprint, findingCurrent, location, requestedSprint]);
+  }, [currentSprint, findingCurrent, location, requestedSprint, future]);
 
   function onSprintChange(number: number) {
-    if (!Number.isSafeInteger(number) || number < 1) return;
+    if (!Number.isSafeInteger(number) || number < 1 || (currentSprint && number > currentSprint))
+      return;
     const current = new URL(window.location.href);
     if (parseEntityId(current.searchParams.get('sprint') ?? undefined) === number) return;
+    current.searchParams.delete('task');
     current.searchParams.set('sprint', String(number));
     navigate(current.pathname + current.search + current.hash);
   }
@@ -127,6 +146,7 @@ function ApiBoard({
         current.locale === next.locale &&
         current.theme === next.theme &&
         current.navigation.activePage === next.navigation.activePage &&
+        current.sprint.currentNumber === next.sprint.currentNumber &&
         current.sprint.number === next.sprint.number
       )
         return current;
@@ -181,24 +201,32 @@ function ApiBoard({
   function toggleThemePreference() {
     const previous = theme;
     const next = theme === 'light' ? 'dark' : 'light';
-    setTheme(next);
-    void saveThemePreferences(themePreferences.profileTheme, next).then((saved) => {
-      if (!saved) {
-        setTheme(previous);
-        return;
-      }
+    function apply(mode: Theme) {
+      setTheme(mode);
       if (!isTheme(queryTheme)) return;
       const current = new URL(window.location.href);
-      current.searchParams.set('theme', next);
+      current.searchParams.set('theme', mode);
       navigate(current.pathname + current.search + current.hash, { replace: true });
+    }
+    apply(next);
+    const target = window.location.href;
+    void saveThemePreferences(themePreferences.profileTheme, next).then((saved) => {
+      if (!saved) {
+        if (window.location.href === target) apply(previous);
+        else setTheme(previous);
+      }
     });
   }
   function selectProfileTheme(profileTheme: ProfileTheme) {
     void saveThemePreferences(profileTheme, theme);
   }
-  if (metadata.isPending || findingCurrent) {
+  const checkingRange = Boolean(
+    requestedSprint && (!currentSprint || requestedSprint > currentSprint),
+  );
+  if (metadata.isPending || findingCurrent || future || (checkingRange && status.isLoading)) {
     if (!lastChrome) return <AppLoading board />;
     const retainedLinks: SprintWorkspaceChrome['navigation']['links'] = {};
+    url.searchParams.delete('task');
     const retainedSearch = url.searchParams.toString();
     for (const target of sprintPages) {
       if (lastChrome.navigation.links[target])
@@ -211,6 +239,7 @@ function ApiBoard({
     return (
       <SprintWorkspaceLayout
         {...lastChrome}
+        sidebarOpen={sidebarOpen}
         sprint={{ ...lastChrome.sprint, number: requestedSprint ?? lastChrome.sprint.number }}
         navigation={{ activePage: page, links: retainedLinks }}
       >
@@ -222,15 +251,16 @@ function ApiBoard({
   }
   if (
     !board ||
-    (metadata.error instanceof ApiError && [403, 404].includes(metadata.error.status))
+    (checkingRange && status.isError) ||
+    (metadata.error instanceof ApiError && [401, 403, 404].includes(metadata.error.status))
   ) {
     return (
       <main>
         <ApiBoardState
           locale={locale}
-          error={metadata.error}
+          error={metadata.error ?? status.error}
           onRetry={() => {
-            void metadata.refetch();
+            void (metadata.error ? metadata : status).refetch();
           }}
         />
       </main>
@@ -259,6 +289,8 @@ function ApiBoard({
       loggingOut,
     },
     apiMode: true,
+    sidebarOpen,
+    onSidebarOpen,
     locale,
     navigation: { activePage: page, links },
     theme,
@@ -268,12 +300,17 @@ function ApiBoard({
       themePreferences.isLoading ||
       themePreferences.isError ||
       themePreferences.isUpdating,
-    title: board.name,
+    title: sprintPageLabels[locale][page],
     sprint: {
       boardName: board.name,
       number: sprintNumber,
       currentNumber: currentSprint ?? undefined,
       onChange: onSprintChange,
+      async validate(number) {
+        const result = await client.fetchQuery(boardStatusOptions(scope, boardId, number));
+        const limit = result.calculated_current_sprint_number ?? currentSprint;
+        return limit !== null && number <= limit;
+      },
     },
     onLocale,
     onProfile: () => setProfileOpen(true),
@@ -287,8 +324,24 @@ function ApiBoard({
           <RememberWorkspace chrome={chrome} onReady={rememberWorkspace} />
           <CsvToCardPage boardId={boardId} chrome={chrome} />
         </>
-      ) : page === 'board' ? (
-        <ApiKanban
+      ) : page === 'board' || page === 'info' ? (
+        <KanbanWorkspace
+          key={sprintNumber ?? 'none'}
+          information={
+            page === 'info' ? (
+              <BoardInformation
+                locale={locale}
+                board={board}
+                number={sprintNumber}
+                current={currentSprint ?? undefined}
+                status={status.data}
+                error={status.error}
+                retry={() => {
+                  void status.refetch();
+                }}
+              />
+            ) : null
+          }
           boardId={boardId}
           chrome={chrome}
           sprintNumber={sprintNumber}
@@ -414,22 +467,46 @@ function SprintReports({
   );
 }
 
-function ApiKanban({
-  boardId,
-  chrome,
-  sprintNumber,
-  dashboardManageable,
-  keepWorkspaceVisible,
-  onWorkspaceReady,
-}: {
+type KanbanProps = {
   boardId: number;
   chrome: SprintWorkspaceChrome;
   sprintNumber: number | undefined;
   dashboardManageable: boolean;
   keepWorkspaceVisible: boolean;
   onWorkspaceReady: () => void;
-}) {
+};
+
+// Account and board key ApiBoard. The sprint key resets filters without retaining task dialogs.
+function KanbanWorkspace({
+  information,
+  ...props
+}: KanbanProps & { information: React.ReactNode }) {
   const filters = useBoardFilters();
+  const [position, savePosition] = useState<BoardPosition>();
+  if (information)
+    return (
+      <SprintWorkspaceLayout {...props.chrome}>
+        <RememberWorkspace chrome={props.chrome} onReady={() => props.onWorkspaceReady()} />
+        {information}
+      </SprintWorkspaceLayout>
+    );
+  return <ApiKanban {...props} filters={filters} position={position} savePosition={savePosition} />;
+}
+function ApiKanban({
+  filters,
+  position,
+  savePosition,
+  boardId,
+  chrome,
+  sprintNumber,
+  dashboardManageable,
+  keepWorkspaceVisible,
+  onWorkspaceReady,
+}: KanbanProps & {
+  filters: ReturnType<typeof useBoardFilters>;
+  position: BoardPosition | undefined;
+  savePosition: (next: BoardPosition) => void;
+}) {
   const api = useSprintBoard(boardId, filters.request, {
     sprintNumber,
     dashboardManageable,
@@ -466,6 +543,8 @@ function ApiKanban({
   }
   return (
     <SprintBoardView
+      position={position}
+      savePosition={savePosition}
       board={api.controller}
       mode="api"
       filters={filters}

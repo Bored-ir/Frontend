@@ -14,6 +14,7 @@ export function SidebarWorkspace({
   collapsed: boolean;
   surface?: UiSurface;
 }) {
+  if (!workspace) return null;
   return (
     <DropdownMenu
       label={workspace.menuLabel ?? `${workspace.label}: ${workspace.name}`}
