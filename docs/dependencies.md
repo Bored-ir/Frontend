@@ -2,9 +2,25 @@
 
 Frontend maintainers own the foundation and UI kit reviews of 2026-10-30 and 2026-11-04,
 and the Sprint Board additions reviewed on 2026-11-06. No issue ID was supplied.
-After the [auth animation change](#auth-animation-dependency-removal) and Lighthouse addition, the 31 direct packages
+After the [auth animation change](#auth-animation-dependency-removal), Lighthouse and Sentry additions, the direct packages
 are exact pins from the official npm registry. The original reviews covered identity, license,
 engines and peers. `check:hygiene` checks the inventory and `bun.lock` records transitives.
+
+## Frontend error delivery
+
+Frontend maintainers own [b5DueLQf](https://trello.com/c/b5DueLQf). On 2026-12-26 the
+registry and installed metadata showed stable MIT JavaScript packages compatible with the
+pinned Node runtime, no native binaries or install hooks on the direct packages. Bun 1.4.4
+resolved eight additions. The browser package declares replay, feedback and web-vitals
+dependencies. Only the fetch transport is imported from its tree-shakable ESM API.
+Advisory search was inconclusive. Actions verified frozen install and mocked envelope tests.
+The integration added 6796 total gzip JS bytes against the pending performance revision.
+See [monitoring](error-monitoring.md) for alternatives, service approval and removal scope.
+
+| Package           | Version | Kind    | Purpose                                                    | Source                                                    |
+| ----------------- | ------- | ------- | ---------------------------------------------------------- | --------------------------------------------------------- |
+| `@sentry/browser` | 11.29.0 | runtime | Official fetch transport in shared/monitoring/transport.ts | [npm](https://registry.npmjs.org/@sentry/browser/11.29.0) |
+| `@sentry/core`    | 11.29.0 | runtime | DSN, event ID, envelope and endpoint in the same adapter   | [npm](https://registry.npmjs.org/@sentry/core/11.29.0)    |
 
 ## Package decisions
 

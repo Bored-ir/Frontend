@@ -1,5 +1,6 @@
 import { z } from 'zod/mini';
 import { getApiBaseUrl } from '../config/env';
+import { reportFailure } from '../monitoring/report';
 import {
   clearSession,
   completeSessionRestore,
@@ -147,7 +148,8 @@ export async function restoreSession(): Promise<void> {
   if (status !== 'restoring') return;
   try {
     await refreshAccess(revision);
-  } catch {
+  } catch (error) {
+    reportFailure(error, 'session', 'auth.session-restore');
     // The session has already settled; protected routes will send the user to login.
   }
 }

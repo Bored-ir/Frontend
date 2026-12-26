@@ -1,5 +1,15 @@
 # Frontend verification
 
+## Error delivery
+
+`src/app/monitoring.test.tsx` exercises the real SDK serializer against mocked fetch,
+React recovery, environment isolation, terminal retries and drop rules. Keep the existing
+RTL boundary, authentication and session tests in the required suite. Candidate CI builds
+use reserved .invalid hosts. `tests/e2e/monitoring.spec.ts` serves local preview responses
+through Playwright routing on the synthetic HTTPS origin and intercepts ingestion.
+Outside this configuration preview checks disabled delivery. Neither test verifies a live
+project. See [staging verification and budget evidence](error-monitoring.md).
+
 ## Production performance checks
 
 `bun run build` checks the emitted files with `scripts/bundle-budget.ts`. It sums per-file gzip

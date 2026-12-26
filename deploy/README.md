@@ -116,6 +116,13 @@ Install the systemd unit and start the monitor:
 
 ## Monitoring
 
+For optional browser errors follow the [Sentry runbook](../docs/error-monitoring.md).
+Only after privacy approval, set public Actions variables `FRONTEND_SENTRY_DSN` and
+`FRONTEND_SENTRY_ORIGIN` for the production build. The workflow supplies the production
+environment and commit SHA. Changing variables requires a new build. Nginx serves static
+files and does not read these settings. Keep administrative tokens outside this pipeline.
+The following journal commands concern the deployment service.
+
     sudo journalctl -u karboard-frontend-cd.service -f
 
 Useful messages include:
