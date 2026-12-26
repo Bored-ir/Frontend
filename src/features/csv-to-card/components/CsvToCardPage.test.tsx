@@ -85,6 +85,7 @@ const card: ImportedCard = {
   updated_at: '2026-12-20T10:00:00Z',
 };
 const chrome = {
+  boardTheme: { preset: 'default' as const },
   account: { name: 'Member' },
   apiMode: true,
   sidebarOpen: true,

@@ -1177,6 +1177,10 @@
 .sprint-board-image {
   position: fixed;
 }
+/* Report headings and filters sit directly over the workspace backdrop. */
+.sprint-api:has(.sprint-workspace-page) .sprint-board-image {
+  opacity: 0.28;
+}
 .sprint-api:has(.sprint-board-image) :is(.app-header, .floating-sidebar, .sprint-column) {
   background-color: color-mix(in srgb, var(--kb-surface) 86%, transparent);
 }

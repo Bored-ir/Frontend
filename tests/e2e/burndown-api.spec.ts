@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { burndownReport, csvBytes, installBurndownMocks, months } from './burndown-mocks';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
 import { installRetroMocks, retroFixture } from './retrospective-mocks';
-import { selectWorkspaceSprint, showSprintPicker, workspaceSprintPicker } from './sprint-selector';
+import { selectWorkspaceSprint, workspaceSprintPicker } from './sprint-selector';
 
 async function chooseDate(page: Page, picker: RegExp, dateName: string) {
   const button = page.getByRole('button', { name: picker });
@@ -123,14 +123,11 @@ test('workspace pages share inclusive dates and the server current sprint across
   await expect(range).toHaveText(/Dec 30\s*–\s*31, 2025/);
   await expect(active).toHaveCount(0);
 
-  await showSprintPicker(page);
-  await page.getByRole('button', { name: 'Next sprint' }).click();
-  await showSprintPicker(page);
-  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeDisabled();
+  await selectWorkspaceSprint(page, 2);
+  await expect(active).toBeVisible();
   fixture.currentSprint = 3;
   await page.reload();
-  await showSprintPicker(page);
-  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeEnabled();
+  await expect(page.locator('#sprint-workspace dl').getByText('Historical sprint')).toBeVisible();
   await selectWorkspaceSprint(page, 3);
   await expect(range).toHaveText(/Jan 3\s*–\s*4, 2026/);
   await expect(active).toBeVisible();

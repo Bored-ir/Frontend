@@ -1,9 +1,11 @@
+import { installBurndownMocks } from './burndown-mocks';
+import { installRetroMocks } from './retrospective-mocks';
 import { selectHeaderSetting } from './header-settings';
 import { expect, test, type Page } from '@playwright/test';
 import { testCard, testKanban, testList } from '../../src/features/boards/api/board-test-fixtures';
 import { boardDetail } from '../fixtures/catalog';
 import { installCatalogMocks, loginToCatalog } from './catalog-mocks';
-import { showSprintPicker, workspaceSprintPicker } from './sprint-selector';
+import { selectWorkspaceSprint, showSprintPicker, workspaceSprintPicker } from './sprint-selector';
 
 async function go(page: Page, name: string) {
   const link = page.locator('.sprint-sidebar').getByRole('link', { name, exact: true });
@@ -28,15 +30,14 @@ test('mocked Information deep links, reload, sprint history and board-wide activ
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content', /noindex/);
   await page.reload();
   await expect(main.getByText('Historical sprint')).toBeVisible();
+  await selectWorkspaceSprint(page, 1);
   await showSprintPicker(page);
-  await page.getByRole('button', { name: 'Previous sprint' }).click();
-  await showSprintPicker(page);
-  await expect(page.getByRole('button', { name: 'Previous sprint' })).toBeDisabled();
+  await expect(workspaceSprintPicker(page)).toHaveAccessibleName(/Sprint 1 .* Historical sprint/);
   await expect(page).toHaveURL(path.replace('sprint=2', 'sprint=1'));
   await workspaceSprintPicker(page).click();
   await page.getByRole('button', { name: 'Return to current sprint' }).click();
   await showSprintPicker(page);
-  await expect(page.getByRole('button', { name: 'Next sprint' })).toBeDisabled();
+  await expect(workspaceSprintPicker(page)).toHaveAccessibleName(/Sprint 3 .* Current sprint/);
   await page.goBack();
   await showSprintPicker(page);
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 1');
@@ -45,8 +46,7 @@ test('mocked Information deep links, reload, sprint history and board-wide activ
   await expect(workspaceSprintPicker(page)).toContainText('Sprint 3');
   await go(page, 'Activity Logs');
   await expect(page.getByText('All board activity')).toBeVisible();
-  await showSprintPicker(page);
-  await page.getByRole('button', { name: 'Previous sprint' }).click();
+  await selectWorkspaceSprint(page, 2);
   await expect(page).toHaveURL(path.replace('/info', '/logs'));
   await expect(page.getByText('All board activity')).toBeVisible();
   await go(page, 'Information');
@@ -249,8 +249,12 @@ test('mocked profile changes survive navigation and refresh with an explicit mod
   await expect(root).toHaveAttribute('data-theme', 'dark');
 });
 
-test('mocked board cover fills the workspace and leaves with Kanban', async ({ page }) => {
-  await installCatalogMocks(page);
+test('mocked board cover follows all six workspace views and stays scoped to the board', async ({
+  page,
+}) => {
+  const state = await installCatalogMocks(page);
+  await installRetroMocks(page, state, []);
+  await installBurndownMocks(page, state);
   await page.route('**/api/boards/21/', (route) =>
     route.fulfill({ json: { ...boardDetail, cover_image_id: 2 } }),
   );
@@ -261,6 +265,20 @@ test('mocked board cover fills the workspace and leaves with Kanban', async ({ p
   await expect(image).toHaveCSS('position', 'fixed');
   expect(await image.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
   await expect(page.locator('.sprint-board-content')).toHaveCSS('background-image', 'none');
-  await go(page, 'Information');
+  const cover = await image.evaluate((node) => getComputedStyle(node).backgroundImage);
+  expect(cover).toMatch(/^url/);
+  for (const name of [
+    'Retrospective',
+    'Burndown Chart',
+    'Activity Logs',
+    'Information',
+    'CSV to Card',
+    'Sprint Board',
+  ]) {
+    await go(page, name);
+    await expect(image).toHaveCSS('background-image', cover);
+  }
+  await page.getByRole('link', { name: 'Back to workspace', exact: true }).click();
+  await expect(page).toHaveURL(/workspaces\/10/);
   await expect(image).toHaveCount(0);
 });

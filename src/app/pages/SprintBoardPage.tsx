@@ -7,16 +7,11 @@ import { BoardHeaderMembers } from '../../features/boards/components/BoardHeader
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
 import { ApiBoardFeedback } from '../../features/boards/components/ApiBoardFeedback';
 import {
-  coverImageIdToPresetId,
   presetIdToCoverImageId,
-  readBoardTheme,
-  resolveBoardBackgroundStyle,
-  saveBoardTheme,
   type BoardThemeValue,
 } from '../../features/boards/lib/board-theme';
 import { boardApi } from '../../features/boards/api/board-api';
 import type { BoardDto } from '../../features/boards/api/board-schemas';
-import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
 import { boardKeys } from '../../features/boards/hooks/useBoardQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSessionSnapshot, useSession } from '../../shared/api/session';
@@ -91,49 +86,32 @@ export function SprintBoardView({
   const accountId = parseEntityId(session.accountId ?? undefined);
   const boardId = board.data.boardId;
   const apiMode = mode === 'api';
-  const serverBackgroundUrl = apiMode ? (api?.backgroundImageUrl ?? null) : null;
-  const serverBackground = useBoardBackgroundImage(boardId, serverBackgroundUrl);
-  const [demoTheme, setDemoTheme] = useState<BoardThemeValue>(() => readBoardTheme(boardId));
-  const serverPreset = coverImageIdToPresetId(api?.coverImageId);
-  const displayBoardTheme: BoardThemeValue = apiMode
-    ? {
-        preset: serverPreset,
-        ...(serverBackground.imageUrl ? { customImage: serverBackground.imageUrl } : {}),
-      }
-    : demoTheme;
-
   const canManageBackground =
-    !apiMode ||
-    (!board.data.isArchived && isBoardAdmin(accountId, api?.ownerId, api?.members.data));
+    !board.data.isArchived && isBoardAdmin(accountId, api?.ownerId, api?.members.data);
 
   const handleBoardThemeChange = async (value: BoardThemeValue) => {
-    if (apiMode) {
-      if (!canManageBackground) return false;
-      const coverId = presetIdToCoverImageId(value.preset);
-      const scope = getSessionSnapshot();
-      const detailKey = boardKeys.detail(scope, boardId);
-      const metadataKey = [...detailKey, 'metadata'] as const;
-      const updated = await boardApi.updateCoverImage(boardId, coverId);
-      if (getSessionSnapshot() !== scope) return true;
-      const applyCover = (current: BoardDto | undefined) => {
-        if (updated && current) {
-          return { ...current, ...updated, cover_image_id: coverId, background_image_url: '' };
-        }
-        if (updated) return { ...updated, cover_image_id: coverId, background_image_url: '' };
-        if (!current) return current;
-        return { ...current, cover_image_id: coverId, background_image_url: '' };
-      };
-      queryClient.setQueryData<BoardDto>(metadataKey, applyCover);
-      queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
-      await queryClient.invalidateQueries({ queryKey: metadataKey });
-      queryClient.setQueryData<BoardDto>(metadataKey, (current) =>
-        current ? { ...current, cover_image_id: coverId, background_image_url: '' } : current,
-      );
-      return true;
-    }
-    const saved = saveBoardTheme(boardId, value);
-    if (saved) setDemoTheme(value);
-    return saved;
+    if (!canManageBackground) return false;
+    const coverId = presetIdToCoverImageId(value.preset);
+    const scope = getSessionSnapshot();
+    const detailKey = boardKeys.detail(scope, boardId);
+    const metadataKey = [...detailKey, 'metadata'] as const;
+    const updated = await boardApi.updateCoverImage(boardId, coverId);
+    if (getSessionSnapshot() !== scope) return true;
+    const applyCover = (current: BoardDto | undefined) => {
+      if (updated && current) {
+        return { ...current, ...updated, cover_image_id: coverId, background_image_url: '' };
+      }
+      if (updated) return { ...updated, cover_image_id: coverId, background_image_url: '' };
+      if (!current) return current;
+      return { ...current, cover_image_id: coverId, background_image_url: '' };
+    };
+    queryClient.setQueryData<BoardDto>(metadataKey, applyCover);
+    queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
+    await queryClient.invalidateQueries({ queryKey: metadataKey });
+    queryClient.setQueryData<BoardDto>(metadataKey, (current) =>
+      current ? { ...current, cover_image_id: coverId, background_image_url: '' } : current,
+    );
+    return true;
   };
 
   const handleUploadBackground = async (file: File) => {
@@ -180,7 +158,6 @@ export function SprintBoardView({
     );
   };
 
-  const boardBackgroundStyle = resolveBoardBackgroundStyle(displayBoardTheme);
   const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
@@ -535,7 +512,6 @@ export function SprintBoardView({
         canCreate,
         onCreate: () => openCreate(visibleColumnId, true),
       }}
-      background={boardBackgroundStyle}
       overlays={overlays}
     >
       <div ref={contentRef} className="sprint-board-content">
@@ -592,7 +568,7 @@ export function SprintBoardView({
                       refetch: () => {},
                     }
               }
-              boardTheme={displayBoardTheme}
+              boardTheme={chrome.boardTheme}
               onBoardThemeChange={handleBoardThemeChange}
               {...(apiMode && canManageBackground
                 ? {

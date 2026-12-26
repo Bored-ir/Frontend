@@ -1,3 +1,8 @@
+import {
+  coverImageIdToPresetId,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
+import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
 import { sprintPageLabels } from '../../features/boards/lib/board-copy';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -90,6 +95,14 @@ function ApiBoard({
   const { scope } = useApiSession();
   const csvRole = useCsvBoardRole(boardId);
   const board = metadata.data;
+  const { imageUrl } = useBoardBackgroundImage(
+    boardId,
+    metadata.isSuccess ? metadata.data.background_image_url?.trim() || null : null,
+  );
+  const boardTheme: BoardThemeValue = {
+    preset: coverImageIdToPresetId(board?.cover_image_id),
+    ...(imageUrl ? { customImage: imageUrl } : {}),
+  };
   const dashboard = useDashboard();
   const canViewLogs =
     dashboard.isSuccess &&
@@ -239,6 +252,7 @@ function ApiBoard({
     return (
       <SprintWorkspaceLayout
         {...lastChrome}
+        boardTheme={boardTheme}
         sidebarOpen={sidebarOpen}
         sprint={{ ...lastChrome.sprint, number: requestedSprint ?? lastChrome.sprint.number }}
         navigation={{ activePage: page, links: retainedLinks }}
@@ -281,6 +295,7 @@ function ApiBoard({
       links[target] = sprintWorkspaceHref(boardId, target, search);
   }
   const chrome: SprintWorkspaceChrome = {
+    boardTheme,
     account: {
       ...identity,
       onLogout: () => {

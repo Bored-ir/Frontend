@@ -1,12 +1,8 @@
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from 'react';
+  resolveBoardBackgroundStyle,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   SprintBoardTopbar,
   type SprintBoardTopbarControls,
@@ -28,6 +24,7 @@ import '../styles/sprint-board.css';
 import '../styles/sprint-board-navigation.css';
 
 export type SprintWorkspaceChrome = {
+  boardTheme: BoardThemeValue;
   account: SidebarAccount;
   apiMode: boolean;
   locale: BoardLocale;
@@ -61,7 +58,7 @@ export function SprintWorkspaceLayout({
   onProfile,
   onProfileThemeChange,
   onTheme,
-  background,
+  boardTheme,
   children,
   overlays,
   boardControls,
@@ -70,7 +67,6 @@ export function SprintWorkspaceLayout({
   boardActions,
   onEscape,
 }: SprintWorkspaceChrome & {
-  background?: CSSProperties | undefined;
   children: ReactNode;
   overlays?: ReactNode;
   boardControls?: SprintBoardTopbarControls;
@@ -79,6 +75,7 @@ export function SprintWorkspaceLayout({
   boardActions?: SprintBoardMobileActions;
   onEscape?: () => boolean;
 }) {
+  const background = resolveBoardBackgroundStyle(boardTheme);
   const drawer = useBoardMedia('(max-width: 767px)');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const open = drawer ? drawerOpen : sidebarOpen;

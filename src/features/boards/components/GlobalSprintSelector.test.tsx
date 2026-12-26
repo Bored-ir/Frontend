@@ -7,9 +7,7 @@ test('bounds navigation, marks the selection and offers a bounded jump list', as
   const validate = vi.fn(async () => true);
   const sprint = { boardName: 'Research', number: 1, currentNumber: 10000, onChange, validate };
   const { rerender } = render(<GlobalSprintSelector locale="en" sprint={sprint} />);
-  expect(screen.getByLabelText('Previous sprint')).toBeDisabled();
-  fireEvent.click(screen.getByLabelText('Next sprint'));
-  expect(onChange).toHaveBeenCalledWith(2);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
   const button = screen.getByRole('button', { name: /Select sprint/ });
   fireEvent.click(button);
   expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
@@ -29,7 +27,7 @@ test('bounds navigation, marks the selection and offers a bounded jump list', as
   fireEvent.click(screen.getByText('Return to current sprint'));
   expect(onChange).toHaveBeenLastCalledWith(10000);
   rerender(<GlobalSprintSelector locale="en" sprint={{ ...sprint, number: 10000 }} />);
-  expect(screen.getByLabelText('Next sprint')).toBeDisabled();
+  expect(button).toHaveAccessibleName(/Sprint 10000.*Current sprint/);
   fireEvent.click(button);
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -77,7 +75,7 @@ test('compact trigger exposes the same sprint controls in its popup', () => {
     name: /Select sprint.*Project.*Sprint 8.*Historical/,
   });
   fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole('button', { name: 'Previous sprint' }));
+  fireEvent.click(screen.getByRole('button', { name: /Sprint 7 Historical sprint/ }));
   expect(onChange).toHaveBeenCalledWith(7);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(trigger).toHaveFocus();
