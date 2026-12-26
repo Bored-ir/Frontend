@@ -22,13 +22,6 @@ import {
 } from '../../src/features/boards/api/board-test-fixtures';
 import type { TaskChecklistDto } from '../../src/features/tasks/api/task-schemas';
 
-async function openCreateTask(page: Page, isMobile: boolean) {
-  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
-  if (!isMobile) {
-    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
-  }
-}
-
 async function setup(
   page: Page,
   options: {
@@ -526,7 +519,7 @@ test('mocked task creation still submits title and description when search hides
   const search = await openBoardSearch(page, isMobile);
   await search.fill('No matching cards');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toHaveCount(0);
-  await openCreateTask(page, isMobile);
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await expect(form.getByRole('button', { name: 'View assignees', exact: true })).toHaveCount(0);
   await form.getByLabel('Task summary').fill('Assigned new task');
@@ -561,10 +554,15 @@ test('mocked card members include unassigned roster entries, preserve assignment
     .locator('.card-details-title-block')
     .getByRole('button', { name: 'Save', exact: true })
     .click();
+  await expect(details.getByRole('button', { name: 'Title only', exact: true })).toBeVisible();
+  await expect.poll(() => state.writes.at(-1)?.body).toMatchObject({ title: 'Title only' });
   expect(state.writes.at(-1)?.body).not.toHaveProperty('assignee_ids');
   await expect(details.locator('[title="Server assignee"]')).toBeVisible();
   await expect(details.locator('[title="Second assignee"]')).toBeVisible();
-  await details.getByRole('button', { name: 'Add member', exact: true }).click();
+  const addMember = details.getByRole('button', { name: 'Add member', exact: true });
+  await expect(addMember).not.toHaveAttribute('aria-disabled', 'true');
+  await addMember.click();
+  await expect(picker).toBeVisible();
   await expect(picker.getByRole('button', { name: /Second assignee/ })).toBeVisible();
   const gate = Promise.withResolvers<void>();
   state.holdNextUpdate(gate.promise);
@@ -707,7 +705,7 @@ test('mocked roster denial still lets a task be created from the short form', as
   isMobile,
 }) => {
   await setup(page, { empty: true, rosterFailure: true });
-  await openCreateTask(page, isMobile);
+  await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
   const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
   await form.getByLabel('Task summary').fill('Keep this draft');
   await expect(form.getByRole('button', { name: 'View assignees', exact: true })).toHaveCount(0);
@@ -726,7 +724,7 @@ test.describe('mocked kit calendar and time integration', () => {
     await page.clock.install({ time: new Date('2026-11-12T09:00:00+03:30') });
     const state = await setup(page);
     await selectHeaderSetting(page, 'theme');
-    await openCreateTask(page, isMobile);
+    await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
     const form = page.getByRole('dialog', { name: 'Create Task', exact: true });
     await form.getByLabel('Task summary').fill('Calendar deadline');
     await expect(form.getByRole('button', { name: 'Due date-time', exact: true })).toHaveCount(0);

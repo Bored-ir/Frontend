@@ -86,7 +86,7 @@ export const burndownCopy = {
     today: 'امروز',
     pointsDone: 'امتیاز تکمیل‌شده',
     pointsLeft: 'امتیاز باقی‌مانده',
-    title: 'نمودار برن‌داون اسپرینت',
+    title: 'نمودار پایش پیشرفت',
     role: 'نقش پیش‌نمایش',
     sprint: 'اسپرینت',
     active: 'فعال',

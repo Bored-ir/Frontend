@@ -1,36 +1,36 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
-const id = z.int().positive();
-const count = z.int().nonnegative();
-const points = z.number().nonnegative();
-const percent = points.max(100);
+const id = z.int().check(z.positive());
+const count = z.int().check(z.nonnegative());
+const points = z.number().check(z.nonnegative());
+const percent = points.check(z.maximum(100));
 const date = z.iso.date();
 const timestamp = z.iso.datetime({ offset: true });
 const accessState = z.enum(['editable', 'view_only', 'disabled']);
 
 export const burndownFilters = z
   .strictObject({
-    member_id: id.optional(),
-    date_from: date.optional(),
-    date_to: date.optional(),
+    member_id: z.optional(id),
+    date_from: z.optional(date),
+    date_to: z.optional(date),
   })
-  .refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to);
+  .check(z.refine(({ date_from, date_to }) => !date_from || !date_to || date_from <= date_to));
 export type BurndownFilters = z.infer<typeof burndownFilters>;
 
 export const reportInput = z.strictObject({
   report_date: date,
-  estimated: count.nullable().optional(),
-  done: count.nullable().optional(),
-  description: z.string().max(10000).optional(),
+  estimated: z.optional(z.nullable(count)),
+  done: z.optional(z.nullable(count)),
+  description: z.optional(z.string().check(z.maxLength(10000))),
 });
 export const reportSchema = z.object({
   id,
   report_date: date,
   member_id: id,
   member_name: z.string(),
-  estimated: count.nullable(),
-  done: count.nullable(),
-  description: z.string().max(10000),
+  estimated: z.nullable(count),
+  done: z.nullable(count),
+  description: z.string().check(z.maxLength(10000)),
 });
 export const accessInput = z.strictObject({ sprint_number: id, access_state: accessState });
 export const accessResponse = z.object({ ...accessInput.shape, board_id: id });
@@ -46,7 +46,7 @@ export const burndownSchema = z.object({
       end_at: timestamp,
       duration_days: id,
     })
-    .refine((sprint) => sprint.start_date <= sprint.end_date),
+    .check(z.refine((sprint) => sprint.start_date <= sprint.end_date)),
   today: date,
   day_number: count,
   can_edit: z.boolean(),
@@ -67,7 +67,7 @@ export const burndownSchema = z.object({
       id,
       card_number: id,
       title: z.string(),
-      story_point: points.nullable(),
+      story_point: z.nullable(points),
       is_completed: z.boolean(),
     }),
   ),

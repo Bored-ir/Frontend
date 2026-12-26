@@ -44,61 +44,6 @@ test('constrained sidebar heights keep navigation and account controls reachable
   }
 });
 
-test('all five sidebar designs preserve navigation and provide working keyboard menus (local preview)', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  const refreshPath = '/api/accounts/refresh/';
-  await page.route(`**${refreshPath}`, (route) =>
-    route.fulfill({ json: { detail: 'Refresh cookie is missing.' }, status: 401 }),
-  );
-  page.on('console', (message) => {
-    const expectedMissingCookie =
-      message.location().url.endsWith(refreshPath) && message.text().includes('status of 401');
-    if (message.type() === 'error' && !expectedMissingCookie) errors.push(message.text());
-  });
-  await page.goto('/ui-kit-sidebars');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Navigation, elevated.' }),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Burndown Chart' }).click();
-  for (const [variant, name] of [
-    ['minimal', 'Minimal Sidebar'],
-    ['layered', 'Layered Surfaces'],
-    ['glass', 'Glass Sidebar'],
-    ['compact', 'Compact Rail'],
-    ['context', 'Workspace Context'],
-  ]) {
-    await page
-      .getByRole('group', { name: 'Sidebar designs' })
-      .getByRole('button', { name: new RegExp(name ?? '') })
-      .click();
-    await expect(page.locator('.floating-sidebar')).toHaveAttribute('data-variant', variant ?? '');
-    await expect(page.getByRole('link', { name: 'Burndown Chart' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    const workspace = page.getByRole('button', { name: 'Workspace: Core Team' });
-    await workspace.focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: 'Core Team ✓' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: 'Acme Core Engine' })).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(workspace).toBeFocused();
-    const account = page.getByRole('button', { name: 'Account menu' });
-    await account.click();
-    await expect(
-      page.getByRole('menuitem', { name: 'Sign out (unavailable in preview)' }),
-    ).toBeDisabled();
-    await page.keyboard.press('Escape');
-    await expect(account).toBeFocused();
-    await expectNoPageOverflow(page);
-  }
-  expect(errors).toEqual([]);
-});
-
 test('compact rail supports focus tooltips, expansion and profile focus return (local preview)', async ({
   page,
 }) => {

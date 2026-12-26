@@ -8,7 +8,7 @@ import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { glassPanelClass } from '../../../../shared/ui/glass';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { ArrowRightIcon, LockIcon, PhoneIcon } from '../../../../shared/ui/primitives/icons';
-import { PasswordInput, PhoneInput, TextInput } from '../../../../shared/ui/primitives/Input';
+import { PasswordInput, PhoneInput } from '../../../../shared/ui/primitives/Input';
 import { OtpInput } from '../../../../shared/ui/primitives/OtpInput';
 import { useSignupForm } from '../../hooks/useSignupForm';
 import { authCopy } from '../../lib/auth-copy';
@@ -17,7 +17,7 @@ import { formatOtpExpiry } from '../../lib/otp-expiry';
 import { formatPhoneForDisplay } from '../../lib/validate-login';
 import type { AuthApi } from '../../types/auth';
 import { KarBoardLogo } from '../login/KarBoardLogo';
-import { CaptchaChallenge } from './CaptchaChallenge';
+import { CaptchaFields } from './CaptchaFields';
 
 type SignupFormProps = {
   className?: string;
@@ -39,25 +39,6 @@ function RefreshIcon(props: MiniIconProps) {
       />
       <path
         d="M18 3v5h-5M6 21v-5h5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function ShieldIcon(props: MiniIconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
-      <path
-        d="M12 3 5 6v5c0 5 3.2 8.4 7 9.5 3.8-1.1 7-4.5 7-9.5V6l-7-3Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m9.5 12 1.8 1.8L15 10"
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
@@ -216,31 +197,22 @@ export function SignupForm({
           <p className="text-[0.7rem] font-semibold tracking-[0.04em] text-text-muted">
             {copy.verificationCaptcha}
           </p>
-          <div className="grid grid-cols-[10rem_minmax(0,1fr)] gap-2">
-            <CaptchaChallenge
-              challenge={form.captcha}
-              loading={form.isLoadingCaptcha}
-              onRefresh={() => void form.refreshCaptcha()}
-              disabled={form.isSubmitting || form.isSendingOtp}
-            />
-            <TextInput
-              label={copy.captchaCode}
-              surface="glass"
-              density="auth"
-              name="captcha"
-              value={form.captchaInput}
-              onChange={(event) => form.setCaptchaInput(event.target.value)}
-              placeholder={copy.captchaPlaceholder}
-              autoComplete="off"
-              dir={language === 'fa' && !form.captchaInput ? 'rtl' : 'ltr'}
-              {...(form.errors.captcha
-                ? { error: localizeAuthMessage(form.errors.captcha, language) }
-                : {})}
-              disabled={form.isSubmitting || form.isSendingOtp || form.isLoadingCaptcha}
-              leading={<ShieldIcon className="size-4 text-text-muted max-[360px]:hidden" />}
-              containerClassName={cn(fieldLabelClass, '[&_label]:sr-only')}
-            />
-          </div>
+          <CaptchaFields
+            challenge={form.captcha}
+            loading={form.isLoadingCaptcha}
+            onRefresh={() => void form.refreshCaptcha()}
+            disabled={form.isSubmitting || form.isSendingOtp}
+            captchaInput={form.captchaInput}
+            onCaptchaInputChange={form.setCaptchaInput}
+            onCaptchaTokenChange={form.setCaptchaToken}
+            resetNonce={form.captchaResetNonce}
+            language={language}
+            inputPlaceholder={copy.captchaPlaceholder}
+            inputLabel={copy.captchaCode}
+            localLayoutClassName="grid grid-cols-[10rem_minmax(0,1fr)] gap-2"
+            fieldLabelClassName={fieldLabelClass}
+            {...(form.errors.captcha ? { captchaError: form.errors.captcha } : {})}
+          />
         </div>
 
         <div className="space-y-2">

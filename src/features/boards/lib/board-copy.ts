@@ -11,8 +11,6 @@ export const boardCopy = {
     search: 'Search tasks, people, or anything…',
     searchLabel: 'Search board tasks',
     create: 'Create Task',
-    createOne: 'Create one task',
-    createCsv: 'Create from CSV',
     addTask: 'Add task',
     addList: 'Add list',
     listName: 'List name',
@@ -56,8 +54,6 @@ export const boardCopy = {
     search: 'جست‌وجوی وظیفه، فرد یا موضوع…',
     searchLabel: 'جست‌وجوی وظایف برد',
     create: 'ایجاد وظیفه',
-    createOne: 'ایجاد یک وظیفه',
-    createCsv: 'ایجاد از CSV',
     addTask: 'افزودن وظیفه',
     addList: 'افزودن فهرست',
     listName: 'نام فهرست',
@@ -97,12 +93,14 @@ export const sprintPageLabels = {
     retrospective: 'Retrospective',
     burndown: 'Burndown Chart',
     logs: 'Activity Logs',
+    'csv-to-card': 'CSV to Card',
   },
   fa: {
     board: 'برد اسپرینت',
     retrospective: 'بازنگری اسپرینت',
-    burndown: 'نمودار فرسایش',
+    burndown: 'نمودار پایش پیشرفت',
     logs: 'گزارش فعالیت‌ها',
+    'csv-to-card': 'تبدیل CSV به کارت',
   },
 };
 

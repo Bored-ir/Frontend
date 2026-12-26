@@ -141,6 +141,7 @@ test('mocked login returns to the board chooser and keyboard/history navigation 
     ['/api/boards/42/', board],
     ['/api/boards/42/members/', testMembers],
     ['/api/boards/42/card-labels/', []],
+    ['/api/boards/42/my-role/', { board_id: 42, role: 'admin', can_manage: true }],
     ['/api/boards/dashboard/', { total_board_count: 0, workspaces: [] }],
     ['/api/boards/notifications/', []],
     ['/api/boards/42/lists/', testKanban],

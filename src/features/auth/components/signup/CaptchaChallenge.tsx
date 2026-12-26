@@ -1,20 +1,23 @@
 import type { SVGProps } from 'react';
 
+import type { Language } from '../../../../shared/config/locale';
 import { cn } from '../../../../shared/lib/cn';
 import { glassFieldClass } from '../../../../shared/ui/glass';
-import type { CaptchaChallenge as CaptchaChallengeData } from '../../types/auth';
+import { authCopy } from '../../lib/auth-copy';
+import type { LocalCaptchaChallenge } from '../../types/auth';
 
 type CaptchaChallengeProps = {
-  challenge: CaptchaChallengeData | null;
+  challenge: LocalCaptchaChallenge | null;
   loading?: boolean;
   onRefresh: () => void;
   disabled?: boolean;
+  language?: Language;
   className?: string;
 };
 
 type MiniIconProps = SVGProps<SVGSVGElement>;
 
-function RefreshIcon(props: MiniIconProps) {
+export function RefreshIcon(props: MiniIconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className={props.className}>
       <path
@@ -42,8 +45,10 @@ export function CaptchaChallenge({
   loading,
   onRefresh,
   disabled,
+  language = 'en',
   className,
 }: CaptchaChallengeProps) {
+  const copy = authCopy(language);
   return (
     <div
       dir="ltr"
@@ -56,7 +61,7 @@ export function CaptchaChallenge({
       {challenge?.captchaImageUrl ? (
         <img
           src={challenge.captchaImageUrl}
-          alt="Captcha challenge"
+          alt={copy.captchaChallenge}
           className={cn(
             'signup-captcha-image absolute inset-y-0 start-0 end-10 object-contain object-center',
             loading && 'opacity-50',
@@ -65,13 +70,13 @@ export function CaptchaChallenge({
         />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center px-2 text-xs text-text-muted">
-          {loading ? 'Loading captcha…' : 'Captcha unavailable'}
+          {loading ? copy.loadingCaptcha : copy.captchaUnavailable}
         </span>
       )}
 
       <button
         type="button"
-        aria-label="Refresh captcha"
+        aria-label={copy.refreshCaptchaLabel}
         className="signup-captcha-refresh absolute end-0 top-0 z-[3] flex h-full w-10 items-center justify-center text-text-muted hover:text-text disabled:opacity-60"
         onClick={onRefresh}
         disabled={disabled || loading}

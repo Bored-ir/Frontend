@@ -10,6 +10,7 @@ test('reset password page posts forgot, verify-otp, and reset', async ({ page })
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        provider: 'local',
         captcha_key: 'e2e-reset-captcha',
         captcha_image: 'https://api.karboard.fpna.ir/captcha/image/e2e-reset-captcha/',
       }),
@@ -28,8 +29,14 @@ test('reset password page posts forgot, verify-otp, and reset', async ({ page })
   });
 
   await page.route('**/api/accounts/password/forgot/', async (route) => {
-    const payload = route.request().postDataJSON() as { phone?: string };
+    const payload = route.request().postDataJSON() as {
+      phone?: string;
+      captcha_key?: string;
+      captcha_value?: string;
+    };
     expect(payload.phone).toBeTruthy();
+    expect(payload.captcha_key).toBe('e2e-reset-captcha');
+    expect(payload.captcha_value).toBeTruthy();
     await route.fulfill({
       status: 201,
       contentType: 'application/json',

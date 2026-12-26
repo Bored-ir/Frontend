@@ -170,6 +170,11 @@ export function authCopy(language: Language) {
     confirmYourPassword: tr(language, 'Confirm your password.', 'رمز عبور را تکرار کنید.'),
     passwordsDoNotMatch: tr(language, 'Passwords do not match.', 'رمزهای عبور یکسان نیستند.'),
     enterCaptcha: tr(language, 'Enter the captcha code.', 'کد تصویر را وارد کنید.'),
+    completeCaptcha: tr(language, 'Complete the captcha challenge.', 'چالش امنیتی را کامل کنید.'),
+    loadingCaptcha: tr(language, 'Loading captcha…', 'در حال بارگذاری کد امنیتی…'),
+    captchaUnavailable: tr(language, 'Captcha unavailable', 'کد امنیتی در دسترس نیست'),
+    captchaChallenge: tr(language, 'Captcha challenge', 'چالش امنیتی'),
+    refreshCaptchaLabel: tr(language, 'Refresh captcha', 'تازه‌سازی کد امنیتی'),
     enterOtp: tr(language, 'Enter the 6-digit SMS code.', 'کد ۶ رقمی پیامک را وارد کنید.'),
     enterAllOtp: tr(
       language,

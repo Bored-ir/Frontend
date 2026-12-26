@@ -223,12 +223,22 @@ OpenAPI schema: https://api.karboard.fpna.ir/api/schema/
 
 ### 4.1 CAPTCHA
 
-| Item                     | Contract                                                            |
-| ------------------------ | ------------------------------------------------------------------- |
-| Operation                | `accounts_captcha_retrieve`                                         |
-| Method / path            | `GET /api/accounts/captcha/`                                        |
-| Success `200` (observed) | `{ "captcha_key": string, "captcha_image": string }`                |
-| Image URL                | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`) |
+The backend chooses the active provider. The frontend reads `provider` from each
+`GET /api/accounts/captcha/` response and never hardcodes Turnstile versus the local image.
+
+| Item                    | Contract                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operation               | `accounts_captcha_retrieve`                                                                                                                                               |
+| Method / path           | `GET /api/accounts/captcha/`                                                                                                                                              |
+| Success `200` Turnstile | `{ "provider": "turnstile", "site_key": string }`                                                                                                                         |
+| Success `200` local     | `{ "provider": "local", "captcha_key": string, "captcha_image": string }`                                                                                                 |
+| Image URL               | Absolute `…/captcha/image/<key>/` (proxied locally as `/captcha/…`)                                                                                                       |
+| Turnstile script        | Loaded at runtime from `https://challenges.cloudflare.com/turnstile/v0/api.js`. The site key comes from the captcha response. Hostnames must be registered in Cloudflare. |
+| Fallback                | `POST` captcha endpoints may return `503` `{ "message": string, "fallback_provider": "local" }`. The client refetches the challenge and shows the local image.            |
+
+Turnstile tokens are single-use. After a failed send the widget is reset. After a local failure the
+client refetches a new image. A 503 fallback does not auto-resubmit, because the local challenge
+needs a typed code.
 
 ### 4.2 Login
 
@@ -248,13 +258,16 @@ The client sends JSON with `credentials: 'include'` and validates the response a
 
 ### 4.3 Send OTP
 
-| Item                                   | Contract                                                                                       |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Operation                              | `accounts_send_otp_create`                                                                     |
-| Method / path                          | `POST /api/accounts/send-otp/`                                                                 |
-| Request (`SendOTPRequest`)             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`                          |
-| Success `201` (`SendOTP`)              | `{ "phone": string }`                                                                          |
-| Observed error `400` (missing captcha) | `{ "captcha_key": ["This field is required."], "captcha_value": ["This field is required."] }` |
+| Item                              | Contract                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| Operation                         | `accounts_send_otp_create`                                                    |
+| Method / path                     | `POST /api/accounts/send-otp/`                                                |
+| Request Turnstile                 | `{ "phone": string, "captcha_token": string }`                                |
+| Request local                     | `{ "phone": string, "captcha_key": string, "captcha_value": string }`         |
+| Success `201` (`SendOTP`)         | `{ "phone": string }`                                                         |
+| Error `400` missing captcha       | `{ "captcha": ["A CAPTCHA challenge is required."] }`                         |
+| Error `400` wrong/expired captcha | `{ "captcha_value": ["The security code is incorrect, or it has expired."] }` |
+| Error `503` Turnstile unavailable | `{ "message": string, "fallback_provider": "local" }`                         |
 
 ### 4.4 Register
 
@@ -269,22 +282,15 @@ The client sends JSON with `credentials: 'include'` and validates the response a
 
 ### 4.5 Forgot Password
 
-| Item                 | Contract                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Operation            | `accounts_password_forgot_create`                                                                                                                   |
-| Method / path        | `POST /api/accounts/password/forgot/`                                                                                                               |
-| Request              | `{ "phone": string }`                                                                                                                               |
-| Success `201`        | `{ "phone": string }`                                                                                                                               |
-| Observed error `400` | `{ "phone": ["User with this phone does not exist."] }`                                                                                             |
-| Gap                  | OpenAPI/live body is phone-only. The reset UI still requires captcha (same widget as signup) before Send SMS; captcha is not sent to this endpoint. |
-
-**Known gap:**
-
-The OpenAPI/live request body is phone-only.
-
-The password-reset UI still requires CAPTCHA (the same widget as signup) before Send SMS; however, CAPTCHA is not sent to this endpoint.
-
-This means the frontend CAPTCHA requirement is not currently backed by a corresponding CAPTCHA field in the documented password-forgot request contract.
+| Item                      | Contract                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| Operation                 | `accounts_password_forgot_create`                                             |
+| Method / path             | `POST /api/accounts/password/forgot/`                                         |
+| Request Turnstile         | `{ "phone": string, "captcha_token": string }`                                |
+| Request local             | `{ "phone": string, "captcha_key": string, "captcha_value": string }`         |
+| Success `201`             | `{ "phone": string }`                                                         |
+| Error `400` missing phone | `{ "phone": ["User with this phone does not exist."] }` after a valid captcha |
+| Captcha errors            | Same `400` / `503` captcha responses as send-otp                              |
 
 ### 4.6 Password Verify OTP
 
@@ -349,7 +355,7 @@ A provisional mock adapter remains at:
 
 - Full sprint/board/burndown/retrospective integration is outside this directory feature.
 - Production base URL / CORS assumptions when not using the local Vite proxy.
-- Optional: captcha fields on `password/forgot/` if the backend wants server-side bot checks for reset SMS.
+- Turnstile hostnames (`localhost` and the production frontend host) must be registered on the Cloudflare widget. Local Vite development redirects `127.0.0.1` to `localhost` because Turnstile treats the loopback IP as an unauthorized domain. Production CSP, if added later, must allow `https://challenges.cloudflare.com`.
 
 ## Workspace and board directories (2026-11-14)
 
@@ -631,3 +637,33 @@ ideal/actual calculations.
 Both pages use the protected transport and session-scoped private queries. Writes reconcile their
 canonical response before refresh. A failed read after a successful write can be retried without
 replaying the mutation. CSV handling shares authentication, abort, timeout, and JSON error handling.
+
+## CSV to Card staging
+
+The backend's supplied `csv-to-card-report.html` is authoritative for the staging import flow.
+All requests use the shared protected transport. `GET /api/boards/{board_id}/my-role/` controls
+whether the CSV navigation link is shown (`can_manage === true`); the page also handles direct
+navigation and backend 403 responses. This UI check does not replace backend authorization.
+
+| Method         | Path                                              | Frontend use                                                                       |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| GET            | `/api/boards/import/template/`                    | Download the backend-provided CSV Blob and use `Content-Disposition` when exposed. |
+| POST           | `/api/boards/{board_id}/imported-cards/import/`   | Send the original file as multipart field `file`; the browser sets the boundary.   |
+| GET            | `/api/boards/{board_id}/imported-cards/`          | Read the complete staging list in backend order.                                   |
+| PATCH / DELETE | `/api/boards/imported-cards/{imported_card_id}/`  | Edit supported staging fields or delete a staging row.                             |
+| GET            | `/api/boards/{board_id}/lists/`                   | Reuse the board list query for transfer destinations.                              |
+| POST           | `/api/boards/{board_id}/imported-cards/transfer/` | Transfer selected IDs atomically into one board list.                              |
+
+CSV parsing and validation remain backend responsibilities. The documented file constraints are
+UTF-8, `.csv`, a required `Title` column, at most 50 MB and 1,000 data rows. Successful import
+responses include counts, row errors (`line`, `field`, `message`) and imported staging records;
+subsequent uploads append to staging, so the page refreshes the complete staging list after upload.
+File-level HTTP 400 errors are displayed separately from row errors. Imported cards stay distinct
+from real board cards until the transfer endpoint succeeds. A successful transfer clears selected
+IDs, reloads staging, and invalidates the board query; failures retain the selection.
+
+`ImportedCard` has its own frontend schema and patch type. Supported edits are title, description,
+priority, story points, due date, existing `label_ids`, new `label_names`, checklist item strings,
+and `assignee_ids`. Existing member, label, list, authentication and error-query infrastructure is
+reused where available. No frontend CSV parser, fixture fallback, or client-side real-card creation
+is used.

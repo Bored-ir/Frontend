@@ -17,13 +17,8 @@ function renderApp() {
 }
 
 beforeAll(async () => {
-  // Transform the lazy route modules in setup so first render only waits for their cached import.
-  await Promise.all([
-    import('./pages/UiKitDemoPage'),
-    import('./layouts/CatalogApp'),
-    import('../features/profile/components/ProfilePage'),
-    import('../features/profile/components/OtherUserProfilePage'),
-  ]);
+  // Transform the gallery modules in setup. The lazy route still suspends on first render.
+  await Promise.all([import('./pages/UiKitDemoPage'), import('../features/landing/LandingPage')]);
 });
 
 afterEach(() => {
@@ -99,6 +94,33 @@ test('renders the current profile from the API through the shared profile layout
   expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Account & Security' })).toBeVisible();
   expect(screen.getByText('KarBoard')).toBeVisible();
+});
+
+test('renders the public landing page at /', async () => {
+  window.history.pushState({}, '', '/');
+  renderApp();
+
+  expect(
+    await screen.findByRole('heading', { level: 1, name: /Move forward\./ }, { timeout: 4_000 }),
+  ).toBeVisible();
+  const siteHeader = document.querySelector('.landing-nav');
+  if (!(siteHeader instanceof HTMLElement)) throw new Error('Landing header was not found');
+  const banner = within(siteHeader);
+  expect(banner.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+  expect(banner.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+});
+
+test('renders the sample home page for demo catalog routes', async () => {
+  window.history.pushState({}, '', '/home?mode=demo');
+  renderApp();
+
+  expect(
+    await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Aria Chen/ }),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'My Boards' })).toHaveAttribute(
+    'href',
+    '/boards?mode=demo',
+  );
 });
 
 test('renders the login page at /login', () => {

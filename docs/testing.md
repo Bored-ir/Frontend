@@ -5,10 +5,11 @@
 `bun run build` checks the emitted files with `scripts/bundle-budget.ts`. It sums per-file gzip
 sizes in decimal bytes using the pinned Bun runtime. The initial limits are 150,000 JS and 21,000
 CSS bytes for scripts, module preloads and stylesheets referenced by Vite's production HTML.
-All emitted JS and CSS under `dist/assets` have separate totals of 385,000 and 39,000 bytes.
-These limits allow small changes against the measured production build. A missing category or
-an overrun fails the build. Investigate imports and inspect the generated HTML before changing
-budgets, Vite asset paths or preloading behavior.
+All emitted JS and CSS under `dist/assets` have separate totals of 437,000 and 43,500 bytes.
+These limits allow small changes against the measured production build, including the public
+landing page and demo workspace. A missing category or an overrun fails the build. Investigate
+imports and inspect the generated HTML before changing budgets, Vite asset paths or preloading
+behavior.
 
 The HTML budget covers unconditional script and stylesheet links. It excludes conditional
 board hints, dynamic route requests, worker scripts loaded on demand, images, fonts and API responses. Check the

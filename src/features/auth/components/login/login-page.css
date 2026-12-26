@@ -13,6 +13,16 @@
   z-index: 100 !important;
 }
 
+/* Turnstile may expand for its Troubleshoot panel; keep that overlay unclipped. */
+.signup-captcha-turnstile {
+  overflow: visible;
+  min-inline-size: min(100%, 18.75rem);
+}
+
+.signup-captcha-turnstile iframe {
+  max-inline-size: 100%;
+}
+
 /* One rounded captcha field: full API image, refresh on the inline-end edge. */
 .signup-captcha-challenge {
   padding: 0 !important;

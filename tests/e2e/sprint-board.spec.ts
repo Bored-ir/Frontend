@@ -18,9 +18,7 @@ async function openBoard(page: Page, theme = 'dark') {
 
 async function openCreateTask(page: Page, isMobile: boolean) {
   await page.locator(isMobile ? '.sprint-mobile-create' : '.sprint-topbar-create').click();
-  if (!isMobile) {
-    await page.getByRole('menuitem', { name: 'Create one task', exact: true }).click();
-  }
+  if (!isMobile) await page.getByRole('menuitem', { name: 'Create Task', exact: true }).click();
 }
 
 test('local prototype creates ordered lists and tasks with validation and resets on reload', async ({

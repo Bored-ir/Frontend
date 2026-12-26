@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { getApiBaseUrl } from '../../../shared/config/env';
 import {
   applyProfileTheme,
@@ -27,38 +27,37 @@ const profileSchema = z.object({
   user_display_name: z.string(),
   user_phone_number: z.string(),
   member_since: z.iso.datetime({ offset: true }),
-  avatar: z.url({ protocol: /^https?$/ }).nullable(),
+  avatar: z.nullable(z.url({ protocol: /^https?$/ })),
   bio: z.string(),
   skills: z.string(),
-  resume: z.url({ protocol: /^https?$/ }).nullable(),
+  resume: z.nullable(z.url({ protocol: /^https?$/ })),
   theme: z.enum(['theme_1', 'theme_2', 'theme_3']),
   theme_mode: z.enum(['light', 'dark']),
 });
-const memberProfileSchema = profileSchema.extend({
-  user_phone_number: z.string().optional().default(''),
-  theme: z.enum(['theme_1', 'theme_2', 'theme_3']).optional().default('theme_1'),
-  theme_mode: z.enum(['light', 'dark']).optional().default('light'),
+const memberProfileSchema = z.extend(profileSchema, {
+  user_phone_number: z._default(z.optional(z.string()), ''),
+  theme: z._default(z.optional(z.enum(['theme_1', 'theme_2', 'theme_3'])), 'theme_1'),
+  theme_mode: z._default(z.optional(z.enum(['light', 'dark'])), 'light'),
 });
 const memberBoardSchema = z.object({
-  id: z.number().int().nonnegative().safe(),
+  id: z.int().check(z.nonnegative()),
   name: z.string(),
-  icon_id: z.number().int(),
-  current_sprint_number: z.number().int().nonnegative(),
+  icon_id: z.int(),
+  current_sprint_number: z.int().check(z.nonnegative()),
 });
 const memberProfileResponseSchema = z.object({
   profile: memberProfileSchema,
   shared_boards: z.array(memberBoardSchema),
-  public_boards: z.array(memberBoardSchema).optional().default([]),
+  public_boards: z._default(z.optional(z.array(memberBoardSchema)), []),
 });
-const memberIdSchema = z
-  .string()
-  .regex(/^\d+$/)
-  .transform(Number)
-  .pipe(z.number().int().positive().safe());
+const memberIdSchema = z.pipe(
+  z.string().check(z.regex(/^\d+$/)),
+  z.pipe(z.transform(Number), z.int().check(z.positive())),
+);
 const profileUpdateSchema = z.object({
-  display_name: z.string().trim().min(1).optional(),
-  bio: z.string().optional(),
-  skills: z.string().optional(),
+  display_name: z.optional(z.string().check(z.trim(), z.minLength(1))),
+  bio: z.optional(z.string()),
+  skills: z.optional(z.string()),
 });
 const uploadResponseSchema = z.object({
   detail: z.string(),

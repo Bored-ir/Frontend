@@ -16,6 +16,10 @@ export function TaskAssigneesPopover({
   onChange,
   disabled = false,
   surface = 'glass',
+  // showAvatar = true,
+  // wrapNames = false,
+  triggerClassName,
+  panelClassName,
 }: {
   roster: Roster;
   assignees: Array<{
@@ -28,6 +32,10 @@ export function TaskAssigneesPopover({
   onChange?: ((ids: string[]) => void | Promise<void>) | undefined;
   disabled?: boolean;
   surface?: UiSurface;
+  showAvatar?: boolean;
+  wrapNames?: boolean;
+  triggerClassName?: string;
+  panelClassName?: string;
 }) {
   const panelId = useId();
   const namesId = useId();
@@ -80,6 +88,7 @@ export function TaskAssigneesPopover({
       <Button
         variant="outline"
         surface={surface}
+        className={triggerClassName}
         disabled={disabled}
         aria-label={fa ? 'مشاهدهٔ مسئول‌ها' : 'View assignees'}
         aria-haspopup="dialog"
@@ -115,7 +124,7 @@ export function TaskAssigneesPopover({
             tabIndex={-1}
             role="dialog"
             aria-label={label}
-            className={`task-roster-panel ${glassPanelStrongClass}`}
+            className={`task-roster-panel ${glassPanelStrongClass}${panelClassName ? ` ${panelClassName}` : ''}`}
             onKeyDown={(event) => {
               if (event.key !== 'Tab') popup.onKeyDown(event);
             }}

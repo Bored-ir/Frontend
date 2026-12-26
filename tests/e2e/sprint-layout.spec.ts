@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark']) {
       });
       await expect(active).toBeVisible();
       await expect(active).toHaveAttribute('aria-current', 'page');
-      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(2);
+      await expect(navigation.locator('.sidebar-link__icon')).toHaveCount(7);
       await expect(navigation.locator('.sidebar-link__label')).toHaveCount(0);
       const railGeometry = await sidebar.evaluate((node) => {
         const bounds = node.getBoundingClientRect();
@@ -243,8 +243,13 @@ test('mobile drawer dismissal and responsive changes restore the inline desktop 
   await expectHeaderAlignment(page.locator('.sprint-columns'));
   await opener.click();
   await expect(drawer.locator('.sidebar-link__label')).toHaveText([
+    'Home',
+    'My Boards',
     'Sprint Board',
+    'Retrospective',
+    'Burndown Chart',
     'Activity Logs',
+    'Landing page',
   ]);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
