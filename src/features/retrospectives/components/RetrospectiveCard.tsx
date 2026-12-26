@@ -234,6 +234,7 @@ export function RetrospectiveCard({
     >
       {card.isListCreatorComment ? (
         <span
+          role="img"
           className="retro-thought-card__pin"
           title={copy.listCreatorFirstComment}
           aria-label={copy.listCreatorFirstComment}

@@ -696,6 +696,11 @@
   cursor: pointer;
 }
 
+/* An offscreen language label should not fetch the full Persian font on English pages. */
+.landing-footer-language[lang='fa'][data-near='false'] {
+  font-family: system-ui, sans-serif;
+}
+
 .landing-footer-language:hover {
   color: var(--kb-text);
 }
@@ -708,6 +713,10 @@
   font-weight: 750;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.landing-preview-placeholder {
+  block-size: min(28rem, 64vh);
 }
 
 .landing-showcase {

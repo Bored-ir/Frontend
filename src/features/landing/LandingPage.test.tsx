@@ -1,7 +1,21 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { LandingPage } from './LandingPage';
+
+// Transform the lazy modules before timed DOM assertions. Browser tests cover actual network deferral.
+beforeAll(async () => {
+  await Promise.all([
+    import('./components/LandingBurndownShowcase'),
+    import('./components/LandingCollaborationShowcase'),
+    import('./components/LandingRetrospectiveShowcase'),
+    import('./components/LandingSprintShowcase'),
+    import('./components/LandingTaskShowcase'),
+    import('./components/LandingWorkspaceShowcase'),
+    import('../tasks/components/CreateTaskModal'),
+    import('../tasks/components/TaskDetailsPanel'),
+  ]);
+});
 
 afterEach(() => {
   window.localStorage.clear();
@@ -100,7 +114,7 @@ test('adds a preview task to the selected list', async () => {
   const addTask = within(preview).getAllByRole('button', { name: '+ Add task' })[0];
   if (!addTask) throw new Error('Add task button was not found');
   fireEvent.click(addTask);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Task summary' }), {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Task summary' }), {
     target: { value: 'Preview task' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
@@ -110,13 +124,13 @@ test('adds a preview task to the selected list', async () => {
   expect(preview.querySelectorAll('.sprint-task-card')).toHaveLength(4);
 });
 
-test('opens the production task details panel from a preview card', () => {
+test('opens the production task details panel from a preview card', async () => {
   render(<LandingPage />);
   const preview = heroPreview();
 
   fireEvent.click(within(preview).getByRole('button', { name: 'Implement real-time updates' }));
 
-  const details = screen.getByRole('dialog', { name: 'Card details' });
+  const details = await screen.findByRole('dialog', { name: 'Card details' });
   expect(details).toBeVisible();
   expect(
     within(details).getByRole('button', { name: 'Implement real-time updates' }),
@@ -138,7 +152,7 @@ test('switches the landing page to Persian and restores document direction on un
   expect(document.documentElement.dir).toBe('ltr');
 });
 
-test('renders Phase 2 production showcases', () => {
+test('renders Phase 2 production showcases', async () => {
   render(<LandingPage />);
 
   expect(screen.getByRole('heading', { name: 'Keep every project in one place.' })).toBeVisible();
@@ -153,20 +167,20 @@ test('renders Phase 2 production showcases', () => {
   expect(
     screen.getByRole('heading', { name: 'Track remaining work as the sprint moves.' }),
   ).toBeVisible();
-  expect(screen.getByRole('figure', { name: 'KarBoard workspace preview' })).toBeVisible();
-  expect(screen.getByRole('figure', { name: 'KarBoard task preview' })).toBeVisible();
+  expect(await screen.findByRole('figure', { name: 'KarBoard workspace preview' })).toBeVisible();
+  expect(await screen.findByRole('figure', { name: 'KarBoard task preview' })).toBeVisible();
   expect(screen.queryByRole('figure', { name: 'KarBoard Kanban preview' })).toBeNull();
-  expect(screen.getByRole('figure', { name: 'KarBoard sprint preview' })).toBeVisible();
-  expect(screen.getByRole('figure', { name: 'KarBoard burndown preview' })).toBeVisible();
+  expect(await screen.findByRole('figure', { name: 'KarBoard sprint preview' })).toBeVisible();
+  expect(await screen.findByRole('figure', { name: 'KarBoard burndown preview' })).toBeVisible();
   expect(
     screen.queryByText('Workspace preview with sample data. This is not a live account.'),
   ).toBeNull();
   expect(screen.getAllByRole('figure', { name: 'KarBoard product preview' })).toHaveLength(1);
 });
 
-test('shows the production home workspace surface without changing views', () => {
+test('shows the production home workspace surface without changing views', async () => {
   render(<LandingPage />);
-  const workspace = screen.getByRole('figure', { name: 'KarBoard workspace preview' });
+  const workspace = await screen.findByRole('figure', { name: 'KarBoard workspace preview' });
 
   expect(
     within(workspace).getByRole('heading', { name: 'Good afternoon, Aria Chen' }),
@@ -177,10 +191,10 @@ test('shows the production home workspace surface without changing views', () =>
   expect(workspace.querySelector('.landing-workspace-stage')).toHaveAttribute('inert');
 });
 
-test('shows production sprint metrics and the burndown chart', () => {
+test('shows production sprint metrics and the burndown chart', async () => {
   render(<LandingPage />);
-  const sprint = screen.getByRole('figure', { name: 'KarBoard sprint preview' });
-  const burndown = screen.getByRole('figure', { name: 'KarBoard burndown preview' });
+  const sprint = await screen.findByRole('figure', { name: 'KarBoard sprint preview' });
+  const burndown = await screen.findByRole('figure', { name: 'KarBoard burndown preview' });
 
   expect(within(sprint).getByText('Acme Core Engine')).toBeVisible();
   expect(within(sprint).getByText('14 days')).toBeVisible();
@@ -189,7 +203,7 @@ test('shows production sprint metrics and the burndown chart', () => {
   expect(within(burndown).getAllByText('Ideal Guideline').length).toBeGreaterThan(0);
 });
 
-test('renders Phase 3 collaboration and retrospective production showcases', () => {
+test('renders Phase 3 collaboration and retrospective production showcases', async () => {
   render(<LandingPage />);
 
   expect(screen.getByRole('heading', { name: 'Keep everyone in the loop.' })).toBeVisible();
@@ -201,8 +215,12 @@ test('renders Phase 3 collaboration and retrospective production showcases', () 
     screen.queryByRole('heading', { name: 'Work in the language and theme that fit your team.' }),
   ).toBeNull();
   expect(screen.getByRole('heading', { name: "Bring your team's work together." })).toBeVisible();
-  expect(screen.getByRole('figure', { name: 'KarBoard collaboration preview' })).toBeVisible();
-  expect(screen.getByRole('figure', { name: 'KarBoard retrospective preview' })).toBeVisible();
+  expect(
+    await screen.findByRole('figure', { name: 'KarBoard collaboration preview' }),
+  ).toBeVisible();
+  expect(
+    await screen.findByRole('figure', { name: 'KarBoard retrospective preview' }),
+  ).toBeVisible();
   expect(screen.getByText('Activity logs require board owner or admin access.')).toBeVisible();
   expect(
     screen.queryByText(
@@ -220,7 +238,9 @@ test('keeps collaboration demo actions local and updates isolated notification s
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   render(<LandingPage />);
-  const collaboration = screen.getByRole('figure', { name: 'KarBoard collaboration preview' });
+  const collaboration = await screen.findByRole('figure', {
+    name: 'KarBoard collaboration preview',
+  });
 
   expect(within(collaboration).queryByRole('heading', { name: 'Notifications' })).toBeNull();
   fireEvent.click(within(collaboration).getByRole('button', { name: 'Notifications' }));
@@ -254,9 +274,9 @@ test('keeps collaboration demo actions local and updates isolated notification s
   vi.unstubAllGlobals();
 });
 
-test('opens a sample task and answers an FAQ without leaving the landing page', () => {
+test('opens a sample task and answers an FAQ without leaving the landing page', async () => {
   render(<LandingPage />);
-  const tasks = screen.getByRole('figure', { name: 'KarBoard task preview' });
+  const tasks = await screen.findByRole('figure', { name: 'KarBoard task preview' });
 
   fireEvent.click(within(tasks).getByRole('button', { name: 'Implement real-time updates' }));
   const details = screen.getByRole('dialog', { name: 'Card details' });
@@ -277,15 +297,17 @@ test('opens a sample task and answers an FAQ without leaving the landing page', 
   );
 });
 
-test('closes preview dropdowns and the notification menu when the page scrolls', () => {
+test('closes preview dropdowns and the notification menu when the page scrolls', async () => {
   render(<LandingPage />);
-  const burndown = screen.getByRole('figure', { name: 'KarBoard burndown preview' });
+  const burndown = await screen.findByRole('figure', { name: 'KarBoard burndown preview' });
   fireEvent.click(within(burndown).getByRole('button', { name: 'Sprint' }));
   expect(screen.getByRole('listbox')).toBeVisible();
   fireEvent.scroll(window);
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 
-  const collaboration = screen.getByRole('figure', { name: 'KarBoard collaboration preview' });
+  const collaboration = await screen.findByRole('figure', {
+    name: 'KarBoard collaboration preview',
+  });
   fireEvent.click(within(collaboration).getByRole('button', { name: 'Notifications' }));
   const popover = screen.getByRole('dialog', { name: 'Notifications' });
   expect(popover).toBeVisible();
@@ -297,9 +319,11 @@ test('closes preview dropdowns and the notification menu when the page scrolls',
   expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
 });
 
-test('lets visitors react to retrospective feedback in the demo manager context', () => {
+test('lets visitors react to retrospective feedback in the demo manager context', async () => {
   render(<LandingPage />);
-  const retrospective = screen.getByRole('figure', { name: 'KarBoard retrospective preview' });
+  const retrospective = await screen.findByRole('figure', {
+    name: 'KarBoard retrospective preview',
+  });
 
   expect(within(retrospective).getByRole('region', { name: 'What went well' })).toBeVisible();
   expect(within(retrospective).getAllByText('Anonymous').length).toBeGreaterThan(0);

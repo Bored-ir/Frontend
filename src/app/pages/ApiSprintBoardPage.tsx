@@ -1,3 +1,4 @@
+import { sprintPageLabels } from '../../features/boards/lib/board-copy';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useProfileIdentity, useProfileTemplate } from '../../features/profile/profile';
 import { logout } from '../../features/auth/auth';
@@ -268,7 +269,7 @@ function ApiBoard({
       themePreferences.isLoading ||
       themePreferences.isError ||
       themePreferences.isUpdating,
-    title: board.name,
+    title: sprintPageLabels[locale][page],
     sprint: {
       boardName: board.name,
       number: sprintNumber,

@@ -201,6 +201,9 @@ test('mocked board search toggles AI, recovers from an outage, and links home', 
     await expect(search).toBeFocused();
   }
   const ai = search.locator('..').getByRole('button', { name: 'AI', exact: true });
+  await expect(page).toHaveTitle(/^Sprint Board .* KarBoard$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(ai).toBeInViewport();
   await expect(ai).toHaveAttribute('aria-pressed', 'false');
   await expect(ai).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(ai).toHaveCSS('border-inline-start-width', '0px');
