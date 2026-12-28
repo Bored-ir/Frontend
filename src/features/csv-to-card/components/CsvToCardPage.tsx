@@ -96,7 +96,9 @@ function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
                 <li>
                   {fa ? (
                     <>
-                      فایل باید با پسوند .csv باشد و با فرمت CSV UTF-8 ذخیره شود تا حروف درست نمایش داده شوند. (در Excel هنگام ذخیره، گزینه‌ی «CSV UTF-8 (Comma delimited)» را انتخاب کنید.)
+                      فایل باید با پسوند .csv باشد و با فرمت CSV UTF-8 ذخیره شود تا حروف درست نمایش
+                      داده شوند. (در Excel هنگام ذخیره، گزینه‌ی «CSV UTF-8 (Comma delimited)» را
+                      انتخاب کنید.)
                     </>
                   ) : (
                     'Save the file with the `.csv` extension and use UTF-8 CSV encoding to ensure characters are displayed correctly. In Excel, select `CSV UTF-8 (Comma delimited)` when saving the file.'
@@ -118,8 +120,8 @@ function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
                 <li>
                   {fa ? (
                     <>
-                      اولویت هر کار را با یکی از مقادیر «زیاد»، «متوسط» یا «کم» مشخص کنید. اگر
-                      این قسمت خالی باشد، اولویت متوسط در نظر گرفته می‌شود.
+                      اولویت هر کار را با یکی از مقادیر «زیاد»، «متوسط» یا «کم» مشخص کنید. اگر این
+                      قسمت خالی باشد، اولویت متوسط در نظر گرفته می‌شود.
                     </>
                   ) : (
                     <>
