@@ -477,23 +477,22 @@
   --kb-info-soft: light-dark(#e9f2fe, #1c2b42);
   --kb-info-foreground: light-dark(#1558bc, #8fb8f6);
   --kb-on-primary: light-dark(#ffffff, #1f1f21);
-  --kb-on-success: light-dark(#ffffff, #1f1f21);
   --kb-on-danger: light-dark(#ffffff, #1f1f21);
   --kb-focus-ring: light-dark(#1868db, #669df1);
   --kb-tooltip: light-dark(#292a2e, #cecfd2);
   --color-tooltip-foreground: light-dark(#ffffff, #1f1f21);
   --color-on-success: light-dark(#ffffff, #1f1f21);
   --kb-overlay: light-dark(#050c1f75, #10121499);
-  --kb-glass: light-dark(#ffffff, #242528);
-  --kb-glass-field: light-dark(#ffffff, #1f1f21);
+  --kb-glass: var(--kb-surface);
+  --kb-glass-field: var(--kb-bg);
   --kb-glass-strong: light-dark(#ffffff, #2b2c2f);
   --kb-glass-border: light-dark(#0b120e24, #e3e4f21f);
-  --kb-glass-shadow: 0 1px 1px #1e1f2140, 0 0 1px #1e1f214f;
+  --kb-glass-shadow: var(--kb-shadow-sm);
   --kb-glass-field-shadow: none;
   --kb-glass-sheen: none;
   --kb-glass-scene: none;
-  --kb-glass-orb: transparent;
-  --kb-glass-orb-accent: transparent;
+  --kb-glass-orb: none;
+  --kb-glass-orb-accent: none;
   --kb-shadow-sm: 0 1px 1px #1e1f2140, 0 0 1px #1e1f214f;
   --kb-shadow-md: var(--kb-shadow-sm);
   --kb-shadow-lg: 0 8px 12px #1e1f2126, 0 0 1px #1e1f214f;
@@ -512,7 +511,6 @@
 
 /* Stacked shadows are not colors, so they keep a small dark-mode block. */
 :root[data-profile-theme='trello'][data-theme='dark'] {
-  --kb-glass-shadow: 0 1px 1px #01040480, 0 0 1px #01040480;
   --kb-shadow-sm: 0 1px 1px #01040480, 0 0 1px #01040480;
   --kb-shadow-lg: 0 0 0 1px #bdbdbd1f, 0 8px 12px #0104045c, 0 0 1px 1px #01040480;
 }

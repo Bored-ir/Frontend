@@ -9,13 +9,11 @@
   }
 
   & dialog::backdrop {
-    background: var(--kb-overlay);
     backdrop-filter: none !important;
   }
 
   & :is(.app-header, .landing-nav) {
     background: var(--kb-surface);
-    border-color: var(--kb-border);
     box-shadow: none;
   }
 
@@ -31,12 +29,10 @@
     --landing-line: var(--kb-border);
     --landing-shadow-card: var(--kb-shadow-sm);
     --landing-shadow-board: var(--kb-shadow-lg);
-    background-image: none;
   }
 
   & :is(.sprint-column, .sprint-mobile-summary, .login-sprint-board) {
     background: var(--kb-surface-2);
-    border-radius: var(--radius-xl);
     box-shadow: none;
   }
 
@@ -45,7 +41,7 @@
     box-shadow: var(--kb-shadow-sm);
   }
 
-  & .sprint-sortable-task .sprint-task-card[data-selected='true'] {
+  & .sprint-task-card[data-selected='true'] {
     background-color: var(--kb-primary-soft);
   }
 
@@ -54,13 +50,8 @@
     background-image: none;
   }
 
-  & :is(.sprint-drag-preview, .card-details-panel) {
-    background: var(--kb-glass-strong);
+  & .card-details-panel {
     box-shadow: var(--kb-shadow-lg);
-  }
-
-  & .card-details-dialog {
-    background: var(--kb-overlay);
   }
 
   /* The kit tints several panels with alpha utilities; Trello surfaces stay solid. */

@@ -137,6 +137,13 @@ CSS headroom remain, so further palette work must trim what it adds. The cost is
 in the shared bundle: Trello rules are scoped to `[data-profile-theme='trello']` and do not
 change what the other three palettes render.
 
+PR 87 (`csv-to-card`) then merged into develop and added its own CSS to the shared bundle.
+GitHub builds the PR merge with develop, so the same branch reached 45,053 bytes of All CSS,
+53 over the limit, while the branch alone still built at 44,985. Removing duplicate and
+no-op Trello declarations and shortening two Trello selectors, without changing the rendered
+theme, brought the merged build to **44,979 bytes** of All CSS (16,516 HTML CSS, 441,483 All
+JS), leaving **21 bytes** of headroom. Any further shared CSS addition still needs a trim.
+
 ## Findings and decisions
 
 - Landing originally fetched editors, drag and drop, reports, the sidebar and offscreen
