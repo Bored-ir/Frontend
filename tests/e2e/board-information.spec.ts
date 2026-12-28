@@ -259,6 +259,7 @@ test('mocked board cover follows all six workspace views and stays scoped to the
   const state = await installCatalogMocks(page);
   await installRetroMocks(page, state, []);
   await installBurndownMocks(page, state);
+  await page.route('**/api/boards/21/imported-cards/', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/boards/21/', (route) =>
     route.fulfill({ json: { ...boardDetail, cover_image_id: 2 } }),
   );
@@ -281,6 +282,7 @@ test('mocked board cover follows all six workspace views and stays scoped to the
   ]) {
     await go(page, name);
     await expect(image).toHaveCSS('background-image', cover);
+    await expect(image).toHaveCSS('opacity', '1');
   }
   await page.getByRole('link', { name: 'Back to workspace', exact: true }).click();
   await expect(page).toHaveURL(/workspaces\/10/);
