@@ -90,20 +90,25 @@ const chrome = {
   locale: 'en' as const,
   navigation: { activePage: 'csv-to-card' as const, links: {} },
   theme: 'dark' as const,
+  profileTheme: 'theme_1' as const,
   title: 'Board',
   sprint: { boardName: 'Board', number: 3 },
   onLocale: vi.fn(),
   onProfile: vi.fn(),
   onTheme: vi.fn(),
 };
-function mount(locale: 'en' | 'fa' = 'en') {
+function mount(
+  locale: 'en' | 'fa' = 'en',
+  theme: 'light' | 'dark' = 'dark',
+  profileTheme: 'theme_1' | 'theme_2' | 'theme_3' = 'theme_1',
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <CsvToCardPage boardId={7} chrome={{ ...chrome, locale }} />
+        <CsvToCardPage boardId={7} chrome={{ ...chrome, locale, theme, profileTheme }} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -135,6 +140,8 @@ test('upload keeps backend row errors visible and provides the two header action
   api.upload.mockResolvedValue({
     imported_count: 1,
     error_count: 1,
+    skipped_count: 0,
+    skipped: [],
     errors: [{ line: 4, field: 'priority', message: 'Priority is invalid.' }],
     imported_cards: [card],
   });
@@ -167,6 +174,82 @@ test('upload keeps backend row errors visible and provides the two header action
   expect(screen.getByText('Priority is invalid.')).toBeInTheDocument();
 });
 
+test.each(['en', 'fa'] as const)(
+  'template download uses the active %s page language',
+  async (locale) => {
+    mockQueries([]);
+    api.template.mockResolvedValue({ blob: new Blob(['template']), contentDisposition: null });
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:template');
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    mount(locale);
+    fireEvent.click(
+      screen.getByRole('button', { name: locale === 'fa' ? 'دانلود قالب' : 'Download Template' }),
+    );
+    await waitFor(() => expect(api.template).toHaveBeenCalledWith(locale));
+    createObjectUrl.mockRestore();
+    anchorClick.mockRestore();
+  },
+);
+
+test.each(['en', 'fa'] as const)(
+  'row validation errors and duplicate skips remain separate and localized in %s',
+  async (locale) => {
+    mockQueries([]);
+    const duplicateReason =
+      'A staged card with the same title, description, and labels already exists on the board.';
+    api.upload.mockResolvedValue({
+      imported_count: 2,
+      error_count: 1,
+      skipped_count: 1,
+      errors: [
+        {
+          line: 3,
+          field: 'priority',
+          message: 'Priority must be one of: high, medium, low (or زیاد, متوسط, کم).',
+        },
+      ],
+      skipped: [{ line: 4, title: 'Existing task', reason: duplicateReason }],
+      imported_cards: [card, { ...card, id: 24 }],
+    });
+    mount(locale);
+    fireEvent.change(screen.getByLabelText(locale === 'fa' ? 'آپلود CSV' : 'Upload CSV'), {
+      target: { files: [new File(['raw'], 'cards.csv')] },
+    });
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: locale === 'fa' ? 'نتیجهٔ ورود فایل CSV' : 'CSV import results',
+      }),
+    ).toBeInTheDocument();
+    const invalidRows = screen.getByRole('region', {
+      name: locale === 'fa' ? 'ردیف‌های نامعتبر' : 'Invalid rows',
+    });
+    const duplicateRows = screen.getByRole('region', {
+      name: locale === 'fa' ? 'کارت‌های تکراری ردشده' : 'Skipped duplicate cards',
+    });
+    expect(invalidRows).toHaveTextContent(locale === 'fa' ? 'خط ۳' : 'Line 3');
+    expect(invalidRows).toHaveTextContent(locale === 'fa' ? 'اولویت' : 'priority');
+    expect(invalidRows).toHaveTextContent(
+      locale === 'fa'
+        ? 'اولویت باید یکی از مقادیر زیاد، متوسط یا کم باشد.'
+        : 'Priority must be one of:',
+    );
+    expect(duplicateRows).toHaveTextContent(locale === 'fa' ? 'خط ۴' : 'Line 4');
+    expect(duplicateRows).toHaveTextContent('Existing task');
+    expect(duplicateRows).toHaveTextContent(
+      locale === 'fa'
+        ? 'کارت staging با همین عنوان، توضیحات و برچسب‌ها از قبل در این برد وجود دارد.'
+        : duplicateReason,
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      locale === 'fa'
+        ? 'واردشده: ۲ · نامعتبر: ۱ · ردشده به‌دلیل تکراری بودن: ۱'
+        : 'Imported: 2 · Invalid: 1 · Skipped as duplicates: 1',
+    );
+    if (locale === 'fa') expect(screen.getByRole('dialog')).not.toHaveTextContent(duplicateReason);
+  },
+);
+
 test('Persian users see the guide below the page title and before the transfer tray', () => {
   mockQueries([]);
   const { container } = mount('fa');
@@ -185,11 +268,17 @@ test('Persian users see the guide below the page title and before the transfer t
   ).toBeVisible();
   fireEvent.click(screen.getByText('نکاتی برای آماده‌سازی فایل'));
   expect(notice?.querySelector('details')).toHaveAttribute('open');
-  expect(notice?.querySelectorAll('li')).toHaveLength(7);
+  expect(notice?.querySelectorAll('li')).toHaveLength(6);
   expect(notice).toHaveTextContent('با این قابلیت می‌توانید به‌جای ساختن تک‌تک کارت‌ها');
+  expect(notice).toHaveTextContent('زیاد');
+  expect(notice).toHaveTextContent('متوسط');
+  expect(notice).toHaveTextContent('کم');
   expect(notice).toHaveTextContent('ستون‌ها و ساختار فایل');
   expect(notice).toHaveTextContent('حداکثر حجم فایل: ۵۰ مگابایت');
   expect(notice).toHaveTextContent('حداکثر تعداد ردیف اطلاعات: ۱۰۰۰ ردیف');
+  expect(notice).not.toHaveTextContent('تاریخ سررسید');
+  expect(notice?.querySelector('details ul')).not.toHaveClass('grid', 'sm:grid-cols-2');
+  expect(notice?.querySelectorAll('details ul')[1]).not.toHaveClass('flex', 'flex-wrap');
   expect(screen.queryByText('How to turn your CSV file into cards')).not.toBeInTheDocument();
   expect(main?.children[2]).toHaveAttribute('aria-label', 'کارت‌های انتخاب‌شده برای انتقال');
 });
@@ -217,9 +306,14 @@ test('English users see the English guide in LTR layout before the transfer tray
   fireEvent.click(screen.getByText('A few things to know before uploading'));
   expect(notice?.querySelector('details')).toHaveAttribute('open');
   expect(notice).toHaveTextContent('This feature lets you create multiple cards at once');
-  expect(notice).toHaveTextContent('Your file must be saved in CSV format.');
+  expect(notice).toHaveTextContent(
+    'Save the file with the `.csv` extension and use UTF-8 CSV encoding to ensure characters are displayed correctly.',
+  );
   expect(notice).toHaveTextContent('Maximum file size: 50 MB');
   expect(notice).toHaveTextContent('Maximum number of data rows: 1,000');
+  expect(notice).not.toHaveTextContent('Due date');
+  expect(notice?.querySelector('details ul')).not.toHaveClass('grid', 'sm:grid-cols-2');
+  expect(notice?.querySelectorAll('details ul')[1]).not.toHaveClass('flex', 'flex-wrap');
   expect(screen.queryByText('راهنمای تبدیل فایل به کارت')).not.toBeInTheDocument();
   expect(main?.children[2]).toHaveAttribute('aria-label', 'Selected cards for transfer');
 });
@@ -296,11 +390,11 @@ test('dragging moves a staging card into the tray once and removing it restores 
     within(selectedCard)
       .getAllByRole('button')
       .map((button) => button.textContent),
-  ).toEqual(['Selected', 'Edit', 'Delete']);
+  ).toEqual(['Unselect', 'Edit', 'Delete']);
   expect(api.patch).not.toHaveBeenCalled();
   expect(api.remove).not.toHaveBeenCalled();
   expect(api.transfer).not.toHaveBeenCalled();
-  fireEvent.click(within(selectedCard).getByRole('button', { name: 'Selected' }));
+  fireEvent.click(within(selectedCard).getByRole('button', { name: 'Unselect' }));
   expect(screen.getByText('(0)')).toBeInTheDocument();
   expect(screen.getByText('Drag cards from below into this row.')).toBeInTheDocument();
   expect(within(lower).getByLabelText('Imported card: Imported card')).toBeInTheDocument();
@@ -324,13 +418,23 @@ test('selecting hides the card below and removing it restores its backend order 
   expect(within(lower).queryByLabelText('Imported card: Imported card')).not.toBeInTheDocument();
   expect(within(lower).getByLabelText('Imported card: Second staging card')).toBeInTheDocument();
 
-  fireEvent.click(within(tray).getByRole('button', { name: 'Selected' }));
+  fireEvent.click(within(tray).getByRole('button', { name: 'Unselect' }));
   expect(
     within(lower)
       .getAllByLabelText(/^Imported card:/)
       .map((element) => element.getAttribute('aria-label')),
   ).toEqual(['Imported card: Imported card', 'Imported card: Second staging card']);
   expect(api.transfer).not.toHaveBeenCalled();
+});
+
+test('Persian selected cards expose a localized unselect action that deselects the card', () => {
+  mockQueries();
+  mount('fa');
+  fireEvent.click(screen.getByRole('button', { name: 'انتخاب' }));
+  const tray = screen.getByLabelText('ناحیهٔ انتخاب افقی');
+  fireEvent.click(within(tray).getByRole('button', { name: 'لغو انتخاب' }));
+  expect(screen.getByText('(0)')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'انتخاب' })).toBeInTheDocument();
 });
 
 test('direct navigation denies a member without management permission and skips staging data', () => {
@@ -383,9 +487,58 @@ test('staging card surface is the drag handle and its three actions stay indepen
   expect(within(cardElement).queryByText(/Checklist items/i)).not.toBeInTheDocument();
   expect(within(cardElement).queryByText(/Staging card/i)).not.toBeInTheDocument();
   expect(within(cardElement).queryByText('Staging')).not.toBeInTheDocument();
+  expect(within(cardElement).getByText('Stage-12')).toBeInTheDocument();
+  const priorityChip = cardElement.querySelector('[data-priority="high"]');
+  expect(priorityChip).toHaveClass('bg-danger-soft', 'text-danger-foreground');
+  expect(priorityChip?.firstElementChild).toHaveClass('bg-danger');
 
   const rootPointerDown = vi.fn();
   cardElement.addEventListener('pointerdown', rootPointerDown);
   fireEvent.pointerDown(within(cardElement).getByRole('button', { name: 'Edit' }));
   expect(rootPointerDown).not.toHaveBeenCalled();
+});
+
+test('staging identifiers use backend IDs and stay LTR inside a Persian card', () => {
+  mockQueries([{ ...card, id: 24, position: 0 }]);
+  mount('fa');
+  const cardElement = screen.getByLabelText('کارت واردشده: Imported card');
+  const identifier = within(cardElement).getByText('Stage-24');
+  expect(identifier).toHaveAttribute('dir', 'ltr');
+  expect(identifier).toBeInTheDocument();
+  expect(screen.queryByText('Stage-0')).not.toBeInTheDocument();
+});
+
+test('priority colors use the fixed low green, medium yellow and high red mapping', () => {
+  const priorityCases = [
+    {
+      priority: 'low',
+      chip: 'bg-success-soft',
+      text: 'text-success-foreground',
+      dot: 'bg-success',
+    },
+    {
+      priority: 'medium',
+      chip: 'bg-warning-soft',
+      text: 'text-warning-foreground',
+      dot: 'bg-warning',
+    },
+    { priority: 'high', chip: 'bg-danger-soft', text: 'text-danger-foreground', dot: 'bg-danger' },
+  ] as const;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const profileTheme of ['theme_1', 'theme_2', 'theme_3'] as const) {
+      for (const { priority, chip, text, dot } of priorityCases) {
+        const id = priority === 'low' ? 24 : priority === 'medium' ? 25 : 26;
+        mockQueries([{ ...card, id, priority }]);
+        const { unmount } = mount('en', theme, profileTheme);
+        const priorityChip = screen.getByText(
+          priority === 'low' ? 'Low' : priority === 'medium' ? 'Medium' : 'High',
+        );
+        expect(priorityChip).toHaveAttribute('data-priority', priority);
+        expect(priorityChip).toHaveClass(chip, text);
+        expect(priorityChip.firstElementChild).toHaveClass(dot);
+        expect(screen.getByText(`Stage-${id}`)).toBeInTheDocument();
+        unmount();
+      }
+    }
+  }
 });
