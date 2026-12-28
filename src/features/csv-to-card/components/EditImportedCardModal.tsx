@@ -13,6 +13,7 @@ type Label = { id: number; name: string; color?: string | null | undefined };
 type EditImportedCardModalProps = {
   card: ImportedCard | null;
   labels: Label[];
+  stagingLabels?: string[];
   members: BoardMemberDto[];
   memberStatus: TaskAssignmentRoster['status'];
   onRetryMembers: () => void;
@@ -28,9 +29,17 @@ export function EditImportedCardModal(props: EditImportedCardModalProps) {
   return <ImportedCardEditor key={props.card.id} {...props} card={props.card} />;
 }
 
+function splitLabelNames(value: string) {
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 function ImportedCardEditor({
   card,
   labels,
+  stagingLabels = [],
   members,
   memberStatus,
   onRetryMembers,
@@ -59,8 +68,16 @@ function ImportedCardEditor({
   const [addingLabel, setAddingLabel] = useState(false);
   const [newLabel, setNewLabel] = useState('');
   const [assigneeIds, setAssigneeIds] = useState(card.assignees.map((person) => String(person.id)));
-  const [checklist, setChecklist] = useState(card.checklist_items.join(', '));
+  const [checklist, setChecklist] = useState(card.checklist_items.join('\n'));
   const fa = locale === 'fa';
+  const availableStagingLabels = [
+    ...new Map(
+      [...stagingLabels, ...card.label_names]
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .map((name) => [name.toLocaleLowerCase(), name] as const),
+    ).values(),
+  ];
   useEffect(() => {
     for (const textarea of [descriptionRef.current, checklistRef.current]) {
       if (!textarea) continue;
@@ -85,17 +102,9 @@ function ImportedCardEditor({
       const id = String(existingLabel.id);
       setLabelIds((current) => (current.includes(id) ? current : [...current, id]));
     } else if (
-      !labelNames.split(',').some((entry) => entry.trim().toLocaleLowerCase() === normalizedName)
+      !splitLabelNames(labelNames).some((entry) => entry.toLocaleLowerCase() === normalizedName)
     ) {
-      setLabelNames((current) =>
-        [
-          ...current
-            .split(',')
-            .map((entry) => entry.trim())
-            .filter(Boolean),
-          name,
-        ].join(', '),
-      );
+      setLabelNames((current) => [...splitLabelNames(current), name].join(', '));
     }
     setNewLabel('');
     setAddingLabel(false);
@@ -113,10 +122,7 @@ function ImportedCardEditor({
     const nextLabelIds = labelIds.map(Number);
     if (JSON.stringify(nextLabelIds) !== JSON.stringify(oldLabelIds))
       changes.label_ids = nextLabelIds;
-    const nextNames = labelNames
-      .split(',')
-      .map((name) => name.trim())
-      .filter(Boolean);
+    const nextNames = splitLabelNames(labelNames);
     const oldNewNames = card.label_names.filter(
       (name) =>
         !card.labels.some(
@@ -129,7 +135,7 @@ function ImportedCardEditor({
     if (JSON.stringify(nextAssignees) !== JSON.stringify(oldAssignees))
       changes.assignee_ids = nextAssignees;
     const items = checklist
-      .split(',')
+      .split('\n')
       .map((item) => item.trim())
       .filter(Boolean);
     if (JSON.stringify(items) !== JSON.stringify(card.checklist_items))
@@ -172,9 +178,9 @@ function ImportedCardEditor({
             <span>{fa ? 'توضیحات' : 'Description'}</span>
             <Textarea
               ref={descriptionRef}
-              rows={1}
+              rows={2}
               containerClassName="w-full max-w-none"
-              className="!min-h-field resize-none overflow-hidden py-2"
+              className="csv-imported-description resize-none overflow-hidden py-2"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
@@ -218,15 +224,48 @@ function ImportedCardEditor({
                   </button>
                 );
               })}
-              {labels.length === 0 && (
-                <span className="text-xs text-text-muted">
-                  {fa ? 'برچسبی وجود ندارد.' : 'No existing labels.'}
-                </span>
-              )}
-              {labelNames
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean)
+              {availableStagingLabels
+                .filter(
+                  (name) =>
+                    !labels.some(
+                      (label) => label.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                    ),
+                )
+                .map((name) => {
+                  const checked = splitLabelNames(labelNames).some(
+                    (entry) => entry.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                  );
+                  return (
+                    <button
+                      key={name.toLocaleLowerCase()}
+                      type="button"
+                      className="task-form-label-option csv-imported-label-chip"
+                      aria-pressed={checked}
+                      onClick={() =>
+                        setLabelNames((current) => {
+                          const names = splitLabelNames(current);
+                          return (
+                            checked
+                              ? names.filter(
+                                  (entry) => entry.toLocaleLowerCase() !== name.toLocaleLowerCase(),
+                                )
+                              : [...names, name]
+                          ).join(', ');
+                        })
+                      }
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              {splitLabelNames(labelNames)
+                .filter(
+                  (name) =>
+                    !availableStagingLabels.some(
+                      (stagingLabel) =>
+                        stagingLabel.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                    ),
+                )
                 .map((name) => (
                   <button
                     key={name.toLocaleLowerCase()}
@@ -235,9 +274,7 @@ function ImportedCardEditor({
                     aria-pressed="true"
                     onClick={() =>
                       setLabelNames((current) =>
-                        current
-                          .split(',')
-                          .map((entry) => entry.trim())
+                        splitLabelNames(current)
                           .filter((entry) => entry.toLocaleLowerCase() !== name.toLocaleLowerCase())
                           .join(', '),
                       )
@@ -312,7 +349,7 @@ function ImportedCardEditor({
             <span>{fa ? 'موارد چک‌لیست' : 'Checklist items'}</span>
             <Textarea
               ref={checklistRef}
-              rows={1}
+              rows={Math.max(2, card.checklist_items.length)}
               className="!min-h-field resize-none overflow-hidden py-2"
               value={checklist}
               onChange={(event) => setChecklist(event.target.value)}
