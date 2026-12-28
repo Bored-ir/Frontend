@@ -27,6 +27,24 @@
   overflow-wrap: anywhere;
 }
 
+.csv-imported-card-form .csv-imported-description {
+  min-block-size: calc(2lh + 1rem + 2px);
+}
+
+.csv-imported-card-form .csv-imported-label-add {
+  display: inline-flex;
+  inline-size: 2rem;
+  block-size: 2rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  flex: 0 0 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0;
+  line-height: 1;
+}
+
 .csv-imported-card-form .csv-imported-label-input {
   inline-size: min(10rem, 100%);
   max-width: 100%;

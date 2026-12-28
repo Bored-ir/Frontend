@@ -16,7 +16,7 @@ function json(body: unknown, status = 200) {
   fetchMock.mockResolvedValueOnce(Response.json(body, { status }));
 }
 
-test('template download uses the authenticated request and returns the binary plus filename header', async () => {
+test('template download uses the active language and authenticated request', async () => {
   login();
   fetchMock.mockResolvedValueOnce(
     new Response('Title,Description\n', {
@@ -26,12 +26,17 @@ test('template download uses the authenticated request and returns the binary pl
       },
     }),
   );
-  const result = await csvToCardApi.template();
+  const result = await csvToCardApi.template('en');
   expect(await result.blob.text()).toBe('Title,Description\n');
   expect(result.contentDisposition).toContain('karboard-template.csv');
+  expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/boards/import/template/?lang=en');
   expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe(
     'Bearer csv-test-token',
   );
+
+  fetchMock.mockResolvedValueOnce(new Response('عنوان,توضیحات\n'));
+  await csvToCardApi.template('fa');
+  expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/boards/import/template/?lang=fa');
 });
 
 test('upload forwards the original file in the file field and leaves multipart headers to the browser', async () => {
@@ -39,6 +44,15 @@ test('upload forwards the original file in the file field and leaves multipart h
   json({
     imported_count: 1,
     error_count: 1,
+    skipped_count: 1,
+    skipped: [
+      {
+        line: 5,
+        title: 'Duplicate title',
+        reason:
+          'A staged card with the same title, description, and labels already exists on the board.',
+      },
+    ],
     errors: [{ line: 4, field: 'priority', message: 'Invalid priority.' }],
     imported_cards: [],
   });
@@ -53,6 +67,13 @@ test('upload forwards the original file in the file field and leaves multipart h
   expect((init?.body as FormData).get('file')).toBeInstanceOf(File);
   expect(((init?.body as FormData).get('file') as File).size).toBe(file.size);
   expect(result.errors).toEqual([{ line: 4, field: 'priority', message: 'Invalid priority.' }]);
+  expect(result.skipped_count).toBe(1);
+  expect(result.skipped[0]).toEqual({
+    line: 5,
+    title: 'Duplicate title',
+    reason:
+      'A staged card with the same title, description, and labels already exists on the board.',
+  });
 });
 
 test('transfer sends only the selected staging IDs and preserves backend 403 errors', async () => {

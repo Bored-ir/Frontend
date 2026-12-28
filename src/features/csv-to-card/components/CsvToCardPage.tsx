@@ -5,9 +5,8 @@ import { useDroppable } from '@dnd-kit/react';
 import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { PriorityChip } from '../../../shared/ui/primitives/Badge';
 import { DownloadIcon, CalendarIcon, UploadIcon } from '../../../shared/ui/primitives/icons';
-import { taskPriorityConfig } from '../../../shared/lib/task-priority';
+import { taskPriorityConfig, type TaskPriority } from '../../../shared/lib/task-priority';
 import {
   SprintWorkspaceLayout,
   type SprintWorkspaceChrome,
@@ -22,9 +21,9 @@ import { EditImportedCardModal } from './EditImportedCardModal';
 import { ImportErrorsModal } from './ImportErrorsModal';
 import { TransferImportedCardsModal } from './TransferImportedCardsModal';
 import { csvToCardApi } from '../api/csv-to-card-api';
-import type { ImportedCard, ImportedCardPatch, ImportedRowError } from '../api/csv-to-card-schemas';
+import type { ImportedCard, ImportedCardPatch, ImportResult } from '../api/csv-to-card-schemas';
 import { useCsvBoardRole, useImportedCards, csvToCardKeys } from '../hooks/useCsvToCardQueries';
-import { csvToCardCopy } from '../lib/copy';
+import { csvToCardCopy, localizedImportError } from '../lib/copy';
 
 function downloadName(value: string | null) {
   const encoded = value?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
@@ -41,6 +40,23 @@ function downloadName(value: string | null) {
   name = name?.split(/[\\/]/).at(-1)?.trim();
   return name || 'template.csv';
 }
+
+function stagingLabelNames(cards: ImportedCard[]) {
+  const names = new Map<string, string>();
+  for (const card of cards) {
+    for (const name of [...card.label_names, ...card.labels.map((label) => label.name)]) {
+      const trimmed = name.trim();
+      if (trimmed) names.set(trimmed.toLocaleLowerCase(), trimmed);
+    }
+  }
+  return [...names.values()];
+}
+
+const priorityAppearance: Partial<Record<TaskPriority, { chip: string; dot: string }>> = {
+  high: { chip: 'bg-danger-soft text-danger-foreground', dot: 'bg-danger' },
+  medium: { chip: 'bg-warning-soft text-warning-foreground', dot: 'bg-warning' },
+  low: { chip: 'bg-success-soft text-success-foreground', dot: 'bg-success' },
+};
 
 function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
   const fa = locale === 'fa';
@@ -76,15 +92,14 @@ function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
                   ? 'ابتدا قالب نمونه را دانلود کنید، اطلاعات کارهای خود را در آن وارد کنید و سپس فایل را بارگذاری کنید. کارت‌های واردشده در بخش «کارت‌های واردشده» نمایش داده می‌شوند. می‌توانید کارت‌های موردنظرتان را به «صف انتقال» بکشید و با انتخاب دکمه «انتقال»، آن‌ها را به برد خود اضافه کنید.'
                   : 'First, download the sample template, fill it in with your task details, and upload the completed file. Your imported cards will appear in the Imported cards section. Drag the cards you want to add into the Transfer tray, then click Transfer to add them to your board.'}
               </p>
-              <ul className="grid list-disc gap-x-6 gap-y-1 ps-5 sm:grid-cols-2">
+              <ul className="list-disc space-y-1 ps-5">
                 <li>
                   {fa ? (
                     <>
-                      فایل باید با فرمت CSV ذخیره شده باشد. اگر اطلاعاتتان را در Excel وارد می‌کنید،
-                      هنگام ذخیره‌سازی، فرمت CSV را انتخاب کنید.
+                      فایل باید با پسوند .csv باشد و با فرمت CSV UTF-8 ذخیره شود تا حروف درست نمایش داده شوند. (در Excel هنگام ذخیره، گزینه‌ی «CSV UTF-8 (Comma delimited)» را انتخاب کنید.)
                     </>
                   ) : (
-                    'Your file must be saved in CSV format. If you use Excel, choose CSV when saving your file.'
+                    'Save the file with the `.csv` extension and use UTF-8 CSV encoding to ensure characters are displayed correctly. In Excel, select `CSV UTF-8 (Comma delimited)` when saving the file.'
                   )}
                 </li>
                 <li>
@@ -103,9 +118,8 @@ function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
                 <li>
                   {fa ? (
                     <>
-                      اولویت هر کار را با یکی از مقادیر <code dir="ltr">high</code>،{' '}
-                      <code dir="ltr">medium</code> یا <code dir="ltr">low</code> مشخص کنید. اگر این
-                      قسمت خالی باشد، اولویت متوسط در نظر گرفته می‌شود.
+                      اولویت هر کار را با یکی از مقادیر «زیاد»، «متوسط» یا «کم» مشخص کنید. اگر
+                      این قسمت خالی باشد، اولویت متوسط در نظر گرفته می‌شود.
                     </>
                   ) : (
                     <>
@@ -129,27 +143,14 @@ function CsvPreparationGuide({ locale }: { locale: 'en' | 'fa' }) {
                     </>
                   )}
                 </li>
-                <li>
-                  {fa ? (
-                    <>
-                      تاریخ سررسید را با فرمت <code dir="ltr">YYYY-MM-DD</code> وارد کنید؛ مثلاً{' '}
-                      <code dir="ltr">2026-12-31</code>.
-                    </>
-                  ) : (
-                    <>
-                      Enter due dates in the <code dir="ltr">YYYY-MM-DD</code> format, for example,{' '}
-                      <code dir="ltr">2026-12-31</code>.
-                    </>
-                  )}
-                </li>
               </ul>
               <div>
                 <p className="font-medium">{fa ? 'محدودیت‌های فایل:' : 'File limits:'}</p>
-                <ul className="mt-1 flex flex-wrap gap-x-6 gap-y-1 ps-5">
+                <ul className="mt-1 list-disc space-y-1 ps-5">
                   <li className="list-disc">
                     {fa ? 'حداکثر حجم فایل: ۵۰ مگابایت' : 'Maximum file size: 50 MB'}
                   </li>
-                  <li className="list-disc">
+                  <li>
                     {fa
                       ? 'حداکثر تعداد ردیف اطلاعات: ۱۰۰۰ ردیف'
                       : 'Maximum number of data rows: 1,000'}
@@ -228,30 +229,39 @@ function StagingCard({
       <div className="flex min-w-0 items-start gap-2">
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
         <h3
-          className="min-w-0 flex-1 break-words text-sm font-semibold leading-5 text-text"
+          className="min-w-0 flex-1 wrap-break-word text-sm font-semibold leading-5 text-text"
           dir="auto"
         >
           {card.title}
         </h3>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <PriorityChip
-          priority={card.priority}
-          label={locale === 'fa' ? priority.fa : priority.en}
-        />
+        <span
+          data-priority={card.priority}
+          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${priorityAppearance[card.priority]?.chip ?? priority.className}`}
+        >
+          <span
+            className={`size-1.5 rounded-full ${priorityAppearance[card.priority]?.dot ?? priority.dotClass}`}
+            aria-hidden="true"
+          />
+          {locale === 'fa' ? priority.fa : priority.en}
+        </span>
+        <span className="text-xs text-text-muted">
+          <bdi dir="ltr">Stage-{card.id}</bdi>
+        </span>
       </div>
       <div className="flex min-w-0 flex-wrap gap-1.5">
         {card.label_names.map((label, index) => (
           <span
             key={`${label}-${index}`}
-            className="max-w-full break-words rounded-full bg-info-soft px-2 py-0.5 text-[0.7rem] font-medium text-info-foreground"
+            className="max-w-full wrap-break-word rounded-full bg-info-soft px-2 py-0.5 text-[0.7rem] font-medium text-info-foreground"
           >
             {label}
           </span>
         ))}
       </div>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-text-muted">
-        <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+        <span className="inline-flex min-w-0 items-center gap-1.5 wrap-break-word">
           <CalendarIcon className="size-3.5" />
           {dueDate}
         </span>
@@ -263,8 +273,8 @@ function StagingCard({
         <Button size="sm" variant="outline" aria-pressed={selected} onClick={onSelect}>
           {selected
             ? locale === 'fa'
-              ? 'انتخاب‌شده'
-              : 'Selected'
+              ? 'لغو انتخاب'
+              : 'Unselect'
             : locale === 'fa'
               ? 'انتخاب'
               : 'Select'}
@@ -293,7 +303,7 @@ export function CsvToCardPage({
   const labels = useTaskLabels(boardId, canManage);
   const members = useBoardMembers(boardId, canManage);
   const [selected, setSelected] = useState<number[]>([]);
-  const [errors, setErrors] = useState<ImportedRowError[]>([]);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [fileError, setFileError] = useState('');
   const [editing, setEditing] = useState<ImportedCard | null>(null);
   const [editError, setEditError] = useState('');
@@ -311,7 +321,7 @@ export function CsvToCardPage({
     mutationFn: (file: File) => csvToCardApi.upload(boardId, file),
     onSuccess: async (result) => {
       setFileError('');
-      setErrors(result.errors);
+      setImportResult(result.error_count > 0 || result.skipped_count > 0 ? result : null);
       await refreshStaging();
       if (result.imported_count > 0)
         toast.push({
@@ -319,7 +329,13 @@ export function CsvToCardPage({
           tone: 'success',
         });
     },
-    onError: (error) => setFileError(error instanceof Error ? error.message : 'CSV upload failed.'),
+    onError: (error) =>
+      setFileError(
+        localizedImportError(
+          error instanceof Error ? error.message : 'CSV upload failed.',
+          chrome.locale,
+        ),
+      ),
   });
   const edit = useMutation({
     mutationFn: ({ id, changes }: { id: number; changes: ImportedCardPatch }) =>
@@ -364,7 +380,7 @@ export function CsvToCardPage({
   });
   async function downloadTemplate() {
     try {
-      const file = await csvToCardApi.template();
+      const file = await csvToCardApi.template(chrome.locale);
       const url = URL.createObjectURL(file.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -422,6 +438,7 @@ export function CsvToCardPage({
           event.currentTarget.value = '';
           if (file) {
             setFileError('');
+            setImportResult(null);
             upload.mutate(file);
           }
         }}
@@ -559,6 +576,7 @@ export function CsvToCardPage({
         <EditImportedCardModal
           card={editing}
           labels={labels.data ?? []}
+          stagingLabels={stagingLabelNames(cards.data ?? [])}
           members={members.data ?? []}
           memberStatus={members.isPending ? 'loading' : members.isError ? 'error' : 'ready'}
           onRetryMembers={() => void members.refetch()}
@@ -568,7 +586,17 @@ export function CsvToCardPage({
           onClose={() => setEditing(null)}
           onSave={(changes) => editing && edit.mutate({ id: editing.id, changes })}
         />
-        <ImportErrorsModal errors={errors} onClose={() => setErrors([])} locale={locale} />
+        {importResult && (
+          <ImportErrorsModal
+            errors={importResult.errors}
+            skipped={importResult.skipped}
+            importedCount={importResult.imported_count}
+            invalidCount={importResult.error_count}
+            skippedCount={importResult.skipped_count}
+            onClose={() => setImportResult(null)}
+            locale={locale}
+          />
+        )}
         <TransferImportedCardsModal
           open={transferOpen}
           onClose={() => {

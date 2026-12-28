@@ -49,9 +49,16 @@ export const importedRowErrorSchema = z.object({
   field: z.string(),
   message: z.string(),
 });
+export const importedSkippedRowSchema = z.object({
+  line: z.int(),
+  title: z.string(),
+  reason: z.string(),
+});
 export const importResultSchema = z.object({
   imported_count: z.int(),
   error_count: z.int(),
+  skipped_count: z.int(),
+  skipped: z.array(importedSkippedRowSchema),
   errors: z.array(importedRowErrorSchema),
   imported_cards: z.array(importedCardSchema),
 });
@@ -69,6 +76,7 @@ export const transferResultSchema = z.object({
 export type ImportedCard = z.infer<typeof importedCardSchema>;
 export type ImportedCardPatch = z.infer<typeof importedCardPatchSchema>;
 export type ImportedRowError = z.infer<typeof importedRowErrorSchema>;
+export type ImportedSkippedRow = z.infer<typeof importedSkippedRowSchema>;
 export type ImportResult = z.infer<typeof importResultSchema>;
 export type BoardRole = z.infer<typeof boardRoleSchema>;
 

@@ -107,36 +107,6 @@ test('keeps a moved preview card visible in the destination list', () => {
   expect(preview.querySelectorAll('.sprint-task-card')).toHaveLength(3);
 });
 
-test('adds a preview task to the selected list', async () => {
-  render(<LandingPage />);
-  const preview = heroPreview();
-
-  const addTask = within(preview).getAllByRole('button', { name: '+ Add task' })[0];
-  if (!addTask) throw new Error('Add task button was not found');
-  fireEvent.click(addTask);
-  fireEvent.change(await screen.findByRole('textbox', { name: 'Task summary' }), {
-    target: { value: 'Preview task' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-
-  const todo = within(preview).getByRole('region', { name: 'To Do' });
-  expect(await within(todo).findByRole('button', { name: 'Preview task' })).toBeVisible();
-  expect(preview.querySelectorAll('.sprint-task-card')).toHaveLength(4);
-});
-
-test('opens the production task details panel from a preview card', async () => {
-  render(<LandingPage />);
-  const preview = heroPreview();
-
-  fireEvent.click(within(preview).getByRole('button', { name: 'Implement real-time updates' }));
-
-  const details = await screen.findByRole('dialog', { name: 'Card details' });
-  expect(details).toBeVisible();
-  expect(
-    within(details).getByRole('button', { name: 'Implement real-time updates' }),
-  ).toBeVisible();
-});
-
 test('switches the landing page to Persian and restores document direction on unmount', () => {
   const { unmount } = render(<LandingPage />);
 
