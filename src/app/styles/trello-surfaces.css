@@ -1,0 +1,70 @@
+﻿/**
+ * Flat-surface overrides for the Trello theme family: no blur, no sheen, opaque panels.
+ * Only [data-profile-theme='trello'] is affected; every other palette keeps its glass kit.
+ */
+
+:root[data-profile-theme='trello'][data-theme] {
+  & * {
+    backdrop-filter: none !important;
+  }
+
+  & dialog::backdrop {
+    background: var(--kb-overlay);
+    backdrop-filter: none !important;
+  }
+
+  & :is(.app-header, .landing-nav) {
+    background: var(--kb-surface);
+    border-color: var(--kb-border);
+    box-shadow: none;
+  }
+
+  /* Auth art and previews are decorative glass scenes, not part of the Trello language. */
+  & :is(.login-wave-image, .login-sprint-shimmer) {
+    visibility: hidden;
+  }
+
+  & .landing-page {
+    --landing-canvas: var(--kb-bg);
+    --landing-surface: var(--kb-surface);
+    --landing-lilac: var(--kb-surface-2);
+    --landing-line: var(--kb-border);
+    --landing-shadow-card: var(--kb-shadow-sm);
+    --landing-shadow-board: var(--kb-shadow-lg);
+    background-image: none;
+  }
+
+  & :is(.sprint-column, .sprint-mobile-summary, .login-sprint-board) {
+    background: var(--kb-surface-2);
+    border-radius: var(--radius-xl);
+    box-shadow: none;
+  }
+
+  & :is(.sprint-task-card, .login-sprint-card, .profile-page-sidebar) {
+    background-color: var(--kb-surface);
+    box-shadow: var(--kb-shadow-sm);
+  }
+
+  & .sprint-sortable-task .sprint-task-card[data-selected='true'] {
+    background-color: var(--kb-primary-soft);
+  }
+
+  & .sprint-progress-fill {
+    background-color: var(--kb-primary);
+    background-image: none;
+  }
+
+  & :is(.sprint-drag-preview, .card-details-panel) {
+    background: var(--kb-glass-strong);
+    box-shadow: var(--kb-shadow-lg);
+  }
+
+  & .card-details-dialog {
+    background: var(--kb-overlay);
+  }
+
+  /* The kit tints several panels with alpha utilities; Trello surfaces stay solid. */
+  & :is([class*='bg-glass-field/'], [class*='bg-surface/']) {
+    background-color: var(--kb-surface);
+  }
+}

@@ -383,6 +383,14 @@ nullable actor names and board categories retain null. Contract mismatches show 
 - `PATCH /api/accounts/profile/template/`: update `theme` (`theme_1`, `theme_2`, or `theme_3`),
   `theme_mode` (`light` or `dark`), or both. The authenticated header loads the current values
   from the profile response and persists changes through this endpoint.
+
+  The Trello UI-kit variant is frontend-only. The endpoint still accepts only `theme_1`,
+  `theme_2` and `theme_3`, so choosing Trello stores a per-account browser preference
+  (`tak-ray-trello-preference:<accountId>` in `localStorage`) and sends no `theme` change;
+  `theme_mode` continues to sync through this endpoint. Moving the Trello choice into the
+  account requires a new contract value first. This gap is unverified against the backend
+  because no such value exists in the published schema.
+
 - `PUT /api/accounts/profile/avatar/`: multipart `image` upload.
 - `PUT /api/accounts/profile/resume/`: multipart `resume` upload.
 - `GET /api/accounts/profile/avatar/file/`: authenticated binary avatar; API client must provide

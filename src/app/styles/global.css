@@ -444,3 +444,75 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Trello theme family: independent Atlassian palette + flat surfaces. */
+
+:root[data-profile-theme='trello'] {
+  --kb-bg: light-dark(#ffffff, #1f1f21);
+  --kb-surface: light-dark(#ffffff, #242528);
+  --kb-surface-2: light-dark(#f1f2f4, #18191a);
+  --kb-border: light-dark(#0b120e24, #e3e4f21f);
+  --kb-text: light-dark(#292a2e, #cecfd2);
+  --kb-text-muted: light-dark(#505258, #a9abaf);
+  --kb-primary: light-dark(#1868db, #669df1);
+  --kb-primary-hover: light-dark(#1558bc, #8fb8f6);
+  --kb-primary-active: light-dark(#144794, #adcbfb);
+  --kb-primary-soft: light-dark(#e9f2fe, #1c2b42);
+  --kb-primary-foreground: light-dark(#1558bc, #8fb8f6);
+  --kb-secondary: light-dark(#f1f2f4, #2b2c2f);
+  --kb-accent: light-dark(#1d7f8c, #60c6d2);
+  --kb-accent-2: light-dark(#357de8, #669df1);
+  --kb-accent-3: light-dark(#af59e1, #c97cf4);
+  --kb-soft: light-dark(#f1f2f4, #2b2c2f);
+  --kb-success: light-dark(#5b7f24, #94c748);
+  --kb-success-soft: light-dark(#efffd6, #28311b);
+  --kb-success-foreground: light-dark(#216e4e, #7ee2b8);
+  --kb-danger: light-dark(#c9372c, #f87168);
+  --kb-danger-soft: light-dark(#ffeceb, #42221f);
+  --kb-danger-foreground: light-dark(#ae2e24, #fd9891);
+  --kb-warning: #fbc828;
+  --kb-warning-soft: light-dark(#fff5db, #3a2c1f);
+  --kb-warning-foreground: light-dark(#7f5f01, #f5cd47);
+  --kb-info: light-dark(#1868db, #669df1);
+  --kb-info-soft: light-dark(#e9f2fe, #1c2b42);
+  --kb-info-foreground: light-dark(#1558bc, #8fb8f6);
+  --kb-on-primary: light-dark(#ffffff, #1f1f21);
+  --kb-on-success: light-dark(#ffffff, #1f1f21);
+  --kb-on-danger: light-dark(#ffffff, #1f1f21);
+  --kb-focus-ring: light-dark(#1868db, #669df1);
+  --kb-tooltip: light-dark(#292a2e, #cecfd2);
+  --color-tooltip-foreground: light-dark(#ffffff, #1f1f21);
+  --color-on-success: light-dark(#ffffff, #1f1f21);
+  --kb-overlay: light-dark(#050c1f75, #10121499);
+  --kb-glass: light-dark(#ffffff, #242528);
+  --kb-glass-field: light-dark(#ffffff, #1f1f21);
+  --kb-glass-strong: light-dark(#ffffff, #2b2c2f);
+  --kb-glass-border: light-dark(#0b120e24, #e3e4f21f);
+  --kb-glass-shadow: 0 1px 1px #1e1f2140, 0 0 1px #1e1f214f;
+  --kb-glass-field-shadow: none;
+  --kb-glass-sheen: none;
+  --kb-glass-scene: none;
+  --kb-glass-orb: transparent;
+  --kb-glass-orb-accent: transparent;
+  --kb-shadow-sm: 0 1px 1px #1e1f2140, 0 0 1px #1e1f214f;
+  --kb-shadow-md: var(--kb-shadow-sm);
+  --kb-shadow-lg: 0 8px 12px #1e1f2126, 0 0 1px #1e1f214f;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-glass: 8px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-modal: 12px;
+  --spacing-button-sm: 2rem;
+  --spacing-button-md: 2.25rem;
+  --spacing-button-lg: 2.5rem;
+}
+
+/* Stacked shadows are not colors, so they keep a small dark-mode block. */
+:root[data-profile-theme='trello'][data-theme='dark'] {
+  --kb-glass-shadow: 0 1px 1px #01040480, 0 0 1px #01040480;
+  --kb-shadow-sm: 0 1px 1px #01040480, 0 0 1px #01040480;
+  --kb-shadow-lg: 0 0 0 1px #bdbdbd1f, 0 8px 12px #0104045c, 0 0 1px 1px #01040480;
+}

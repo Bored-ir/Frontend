@@ -40,6 +40,9 @@ const uiKitPreviews = import.meta.env.DEV
       const UiKitDemoPage = lazy(() =>
         import('./pages/UiKitDemoPage').then((module) => ({ default: module.UiKitDemoPage })),
       );
+      const TrelloThemeShowcase = lazy(() =>
+        import('./pages/UiKitDemoPage').then((module) => ({ default: module.TrelloThemeShowcase })),
+      );
       const GlassKitDemoPage = lazy(() =>
         import('./pages/GlassKitDemoPage').then((module) => ({ default: module.GlassKitDemoPage })),
       );
@@ -57,6 +60,7 @@ const uiKitPreviews = import.meta.env.DEV
         ['/dev/retrospective', <RetrospectivePreview />],
         ['/dev/burndown', <BurndownPreview />],
         ['/ui-kit', <UiKitDemoPage />],
+        ['/dev/trello-theme', <TrelloThemeShowcase />],
         ['/ui-kit-glass', <GlassKitDemoPage />],
         ['/ui-kit-header', <HeaderPreviewPage />],
         ['/ui-kit-sidebars', <SidebarPreviewPage />],
