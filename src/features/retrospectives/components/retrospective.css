@@ -218,6 +218,22 @@
   text-align: center;
 }
 
+.retro-initial-loading {
+  display: grid;
+  min-block-size: 100%;
+  place-items: center;
+}
+
+.retro-app-shell--embedded .retro-main.retro-initial-loading {
+  min-block-size: 100%;
+}
+
+.retro-app-shell--embedded:has(.retro-initial-loading),
+.retro-app-shell--embedded:has(.retro-initial-loading) .retro-workspace,
+.retro-app-shell--embedded:has(.retro-initial-loading) .retro-page-content {
+  min-block-size: 100%;
+}
+
 .retro-empty-board {
   min-block-size: 52vh;
   align-items: center;

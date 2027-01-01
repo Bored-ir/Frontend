@@ -78,6 +78,12 @@
   text-align: center;
 }
 
+.burndown-initial-loading {
+  display: grid;
+  min-block-size: 100%;
+  place-items: center;
+}
+
 .burndown-point-field {
   position: relative;
   min-width: 0;

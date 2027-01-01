@@ -95,6 +95,18 @@ export function ApiBurndownPage({
       ]
     : [];
 
+  const initialLoading = sprint !== undefined && base.isPending && !data && !base.error;
+
+  if (initialLoading) {
+    return (
+      <section className="burndown-page burndown-api burndown-initial-loading">
+        <p role="status" className="burndown-state-message">
+          {copy.loading}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="burndown-page burndown-api mx-auto w-full max-w-[90rem] min-w-0 px-3 pt-4 pb-8 sm:px-5 sm:pt-6 lg:px-7">
       <header className="burndown-page-heading mb-6 min-w-0 gap-4">

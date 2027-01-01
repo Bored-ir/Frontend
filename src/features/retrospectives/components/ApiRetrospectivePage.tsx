@@ -92,6 +92,7 @@ export function ApiRetrospectivePage({
   const customDate = retro?.sprint_date !== calendar?.dates.start_date ? retro?.sprint_date : null;
   const VisibilityIcon = retro?.is_visible ? EyeIcon : EyeOffIcon;
   const LockStateIcon = retro?.is_editable ? UnlockIcon : LockIcon;
+  const initialLoading = sprint !== undefined && pending && !retro && !error;
 
   function open(next: NonNullable<typeof dialog>) {
     writer.reset();
@@ -111,6 +112,18 @@ export function ApiRetrospectivePage({
         ];
         (buttons.find((button) => button.getClientRects().length > 0) ?? titleRef.current)?.focus();
       });
+  }
+
+  if (initialLoading) {
+    return (
+      <RetrospectiveShell language={language} theme={theme} embedded>
+        <section className="retro-main retro-api retro-initial-loading text-text">
+          <p role="status" className="retro-state-message">
+            {copy.loading}
+          </p>
+        </section>
+      </RetrospectiveShell>
+    );
   }
 
   return (
