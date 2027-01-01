@@ -8,15 +8,29 @@ function card(page: Page, content: string) {
 function lane(page: Page, name: string) {
   return page.getByRole('region', { name, exact: true });
 }
+async function checkSpacing(dialog: Locator) {
+  const form = dialog.locator('form');
+  await expect(form).toBeVisible();
+  const differences = await form.evaluate((element) => {
+    const panel = element.closest('.max-w-modal')?.getBoundingClientRect();
+    if (!panel) throw new Error('Missing modal panel');
+    return [element, ...element.querySelectorAll('fieldset > .max-w-field')].map((field) => {
+      const rect = field.getBoundingClientRect();
+      return Math.abs(rect.left - panel.left - (panel.right - rect.right));
+    });
+  });
+  expect(Math.max(...differences)).toBeLessThanOrEqual(1);
+}
+
 async function openDetails(entry: Locator) {
   await entry.getByLabel('Comment details', { exact: true }).click();
 }
 async function addList(page: Page, name: string, initial: string) {
   await page.getByRole('button', { name: 'Add New List' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add new retro list' });
-  await dialog.getByRole('textbox', { name: 'Column name' }).fill(name);
-  await dialog.getByRole('textbox', { name: 'List description' }).fill('Team follow-up');
-  await dialog.getByRole('textbox', { name: 'First comment' }).fill(initial);
+  const dialog = page.getByRole('dialog', { name: 'Add New List' });
+  await dialog.getByRole('textbox', { name: 'Column Name' }).fill(name);
+  await dialog.getByRole('textbox', { name: 'List Description' }).fill('Team follow-up');
+  await dialog.getByRole('textbox', { name: 'First Comment' }).fill(initial);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
 }
@@ -35,9 +49,17 @@ test('new lists require a first comment and protect it from deletion', async ({
     card(page, 'Second accepted comment').getByRole('button', { name: 'Delete comment' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Add New List' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add new retro list' });
-  const name = dialog.getByRole('textbox', { name: 'Column name' });
-  const comment = dialog.getByRole('textbox', { name: 'First comment' });
+  const dialog = page.getByRole('dialog', { name: 'Add New List' });
+  const name = dialog.getByRole('textbox', { name: 'Column Name' });
+  await checkSpacing(dialog);
+  const comment = dialog.getByRole('textbox', { name: 'First Comment' });
+  await expect(comment).toHaveAccessibleDescription('');
+  for (const field of [dialog.getByLabel('List Description'), comment]) {
+    const initialHeight = await field.evaluate((element) => element.clientHeight);
+    await field.fill('One\nTwo\nThree\nFour');
+    expect(await field.evaluate((element) => element.clientHeight)).toBeGreaterThan(initialHeight);
+    await field.clear();
+  }
   const save = dialog.getByRole('button', { name: 'Save', exact: true });
   await name.fill('Follow-up');
   await save.click();
@@ -112,6 +134,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
   await page.getByRole('button', { name: 'Create retrospective' }).click();
   const dialog = page.getByRole('dialog');
+  await checkSpacing(dialog);
   await expect(
     dialog.getByRole('checkbox', { name: 'Published for board members' }),
   ).not.toBeChecked();
@@ -124,10 +147,30 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(page.getByText('Day 2 of 14', { exact: true })).toBeVisible();
   await expect(page.getByText('Unpublished', { exact: true })).toBeVisible();
   await expect(page.getByText('Unlocked', { exact: true })).toBeVisible();
+  const settingsHeight = await page
+    .locator('.retro-api-settings-trigger')
+    .evaluate((element) => Math.round(element.getBoundingClientRect().height));
+  for (const label of ['Unpublished', 'Unlocked']) {
+    await expect(page.getByText(label, { exact: true })).toHaveJSProperty(
+      'offsetHeight',
+      settingsHeight,
+    );
+  }
   await expect(page.getByText(/Nov 11\s*–\s*24, 2026/)).toBeVisible();
   const title = page.getByRole('heading', { name: /Sprint 24 feedback/ });
   await expect(title).toBeVisible();
   const description = title.getByRole('button');
+  await expect(description).toHaveCSS('text-decoration-line', 'none');
+  const heading = await page.locator('.retro-page-title').boundingBox();
+  const controls = await page.locator('.retro-api-header-controls').boundingBox();
+  const board = await title.boundingBox();
+  if (!heading || !controls || !board) throw new Error('Missing header');
+  if (isMobile) {
+    expect(controls.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    expect(board.y).toBeGreaterThanOrEqual(controls.y + controls.height);
+  } else {
+    expect(board.y - heading.y - heading.height).toBeCloseTo(4, 0);
+  }
   if (isMobile) await description.tap();
   else await description.hover();
   await expect(page.getByRole('tooltip')).toHaveText('Summary · خلاصه');
@@ -151,7 +194,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
     name: 'Follow-up',
   });
   await expect(listTitle).toHaveCSS('text-decoration-line', 'none');
-  await expect(page.getByText('Team follow-up', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Team follow-up', { exact: true })).toBeVisible();
   if (isMobile) await listTitle.tap();
   else await listTitle.hover();
   await expect(page.getByRole('tooltip')).toHaveText('Team follow-up');
@@ -186,7 +229,8 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
     body: { is_visible: true, is_editable: false, list_manager_ids: [] },
   });
   await page.getByRole('button', { name: 'Edit list Follow-up' }).click();
-  await dialog.getByRole('textbox', { name: 'Column name' }).fill('Actions');
+  await dialog.getByRole('textbox', { name: 'Column Name' }).fill('Actions');
+  await checkSpacing(dialog);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(lane(page, 'Actions')).toBeVisible();
   expect(fixture.writes.at(-1)).toEqual({
@@ -195,6 +239,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   });
   await addList(page, 'Second list', 'Second first comment');
   await page.getByRole('button', { name: 'Delete list Actions' }).click();
+  await checkSpacing(dialog);
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(lane(page, 'Actions')).toHaveCount(0);
   await expect(lane(page, 'Second list')).toBeVisible();
@@ -222,6 +267,7 @@ test('owner creates, assigns, publishes, locks, renames, moves and deletes a ret
   await expect(page.locator('time[datetime="2026-11-26"]')).toBeVisible();
   await page.getByRole('button', { name: 'Retrospective settings' }).click();
   await dialog.getByRole('button', { name: 'Delete retrospective' }).click();
+  await checkSpacing(dialog);
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('No retrospective is available for this sprint.')).toBeVisible();
   expect(fixture.writes.at(-1)).toEqual({ request: 'DELETE 9000/', body: undefined });
@@ -253,7 +299,27 @@ test('admin moderation uses canonical status and reorders every entry', async ({
     await expect(page.getByRole('tooltip')).not.toContainText('Unassigned member');
     await page.keyboard.press('Escape');
   }
+  const positions = () =>
+    first.locator('footer button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const row = button.closest('footer');
+        if (!row) throw new Error('Missing action row');
+        const bounds = row.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        return {
+          left: rect.left - bounds.left,
+          right: bounds.right - rect.right,
+          center: rect.top + rect.height / 2 - bounds.top,
+        };
+      }),
+    );
+  const closed = await positions();
+  expect(closed).toHaveLength(4);
+  expect(new Set(closed.map(({ center }) => center)).size).toBe(1);
+  expect(closed.every(({ left, right }) => left >= 0 && right >= 0)).toBe(true);
   await openDetails(first);
+  expect(await positions()).toEqual(closed);
+  await expect(first.getByText('Disliked by:', { exact: true })).toBeVisible();
   await first.getByRole('button', { name: 'Move comment later' }).focus();
   await page.keyboard.press('Enter');
   await expect
@@ -266,9 +332,10 @@ test('admin moderation uses canonical status and reorders every entry', async ({
     'Private pending comment',
   );
   await pending.getByRole('button', { name: 'Accept' }).click();
-  await expect(pending).toContainText('Reviewed by');
+  await expect(pending).toContainText(/Accepted by Another roster member .+\d+:\d{2}/);
   await pending.getByRole('button', { name: 'Hide from developers' }).click();
-  await expect(pending.getByText('Accepted · hidden')).toBeVisible();
+  await expect(pending.getByRole('button', { name: 'Show to developers' })).toBeVisible();
+  await expect(pending).not.toContainText(/Reviewed|hidden/i);
   await pending.getByRole('button', { name: 'Like: 0', exact: true }).click();
   await expect(pending.getByRole('button', { name: 'Like: 1', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -286,10 +353,10 @@ test('admin moderation uses canonical status and reorders every entry', async ({
   }
   const details = pending.getByLabel('Comment details', { exact: true });
   await details.click();
-  await expect(pending.getByText('Liked by', { exact: true })).toBeHidden();
+  await expect(pending.getByText('Liked by:', { exact: true })).toBeHidden();
   if (isMobile) await details.tap();
   else await details.click();
-  await expect(pending.getByText('Liked by', { exact: true })).toBeVisible();
+  await expect(pending.getByText('Liked by:', { exact: true })).toBeVisible();
   expect(fixture.writes).toEqual([
     { request: 'POST entries/1082/review/', body: { status: 'rejected' } },
     { request: 'POST lists/1080/entries/reorder/', body: { entry_ids: [1082, 1081, 1083] } },
@@ -319,7 +386,7 @@ test('member sees published work and their anonymous draft, replaces reactions, 
     'true',
   );
   await expect(card(page, 'Private pending comment')).toHaveCount(0);
-  await openDetails(first);
+  await expect(page.getByLabel('Comment details')).toHaveCount(0);
   await expect(first.getByRole('region', { name: 'Reaction details' })).toHaveCount(0);
   await first.getByRole('button', { name: 'Like: 1', exact: true }).focus();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -348,6 +415,7 @@ test('member sees published work and their anonymous draft, replaces reactions, 
   await expect(add).toBeFocused();
   await add.click();
   const draft = dialog.getByRole('textbox', { name: 'Your comment' });
+  await checkSpacing(dialog);
   await draft.fill('Anonymous pending · نظر');
   await dialog.getByRole('checkbox', { name: 'Submit anonymously' }).check();
   fixture.failWrite = 400;
@@ -357,9 +425,11 @@ test('member sees published work and their anonymous draft, replaces reactions, 
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   const anonymous = card(page, 'Anonymous pending · نظر');
-  await expect(anonymous).toContainText('Pending review');
+  await expect(anonymous).toBeVisible();
+  await expect(anonymous.getByLabel('Comment details')).toHaveCount(0);
   await expect(anonymous).toContainText('Anonymous');
   await anonymous.getByRole('button', { name: 'Delete comment' }).click();
+  await checkSpacing(dialog);
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(anonymous).toHaveCount(0);
   expect(fixture.writes.at(-1)).toMatchObject({ request: 'DELETE entries/9000/' });
@@ -416,7 +486,7 @@ test('assigned list manager reorders accepted visible IDs and loses list control
   const fixture = await installRetroMocks(page, catalog, [retro], 700);
   await loginToCatalog(page, '/boards/21/retrospective?sprint=8');
   await expect(card(page, 'Manager pending')).toBeVisible();
-  await openDetails(card(page, 'Second accepted comment'));
+  await expect(page.getByLabel('Comment details')).toHaveCount(0);
   await card(page, 'Second accepted comment')
     .getByRole('button', { name: 'Move comment earlier' })
     .click();
@@ -431,17 +501,17 @@ test('assigned list manager reorders accepted visible IDs and loses list control
     .getByRole('group', { name: 'Select column' })
     .getByRole('button', { name: 'Manager lane', exact: true });
   if (await mobileTab.isVisible()) await mobileTab.click();
-  await expect(card(page, 'Manager initial comment')).toContainText('Pending review');
+  await expect(card(page, 'Manager initial comment')).toBeVisible();
   await expect(
     card(page, 'Manager initial comment').getByRole('button', { name: 'Delete comment' }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit list Manager lane' }).click();
   retro.is_editable = false;
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox', { name: 'Column name' }).fill('Attempted rename');
+  await dialog.getByRole('textbox', { name: 'Column Name' }).fill('Attempted rename');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog.getByRole('alert')).toContainText('permission');
-  await expect(dialog.getByRole('textbox', { name: 'Column name' })).toHaveValue(
+  await expect(dialog.getByRole('textbox', { name: 'Column Name' })).toHaveValue(
     'Attempted rename',
   );
   await dialog.getByRole('button', { name: 'Cancel' }).click();

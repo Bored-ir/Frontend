@@ -599,6 +599,8 @@ function RetrospectivePageContent({
             {modal === 'column' ? (
               <Textarea
                 label={copy.firstComment}
+                className="retro-list-textarea"
+                rows={2}
                 containerClassName="retro-modal-field"
                 value={firstComment}
                 onChange={(event) => setFirstComment(event.target.value)}
