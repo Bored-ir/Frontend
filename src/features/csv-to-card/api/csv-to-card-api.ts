@@ -27,10 +27,11 @@ export const csvToCardApi = {
       throw new Error('The server returned a different board identity.');
     return result;
   },
-  template: async () =>
+  template: async (locale: 'en' | 'fa') =>
     apiRequest<{ blob: Blob; contentDisposition: string | null }>('/api/boards/import/template/', {
       auth: 'protected',
       response: 'download',
+      query: { lang: locale },
     }),
   list: async (boardId: number, signal?: AbortSignal) =>
     parseResponse(

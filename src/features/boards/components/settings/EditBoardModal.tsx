@@ -4,6 +4,7 @@ import { ApiError } from '../../../../shared/api/http';
 import { getSession } from '../../../../shared/api/session';
 import { tr, type Language } from '../../../../shared/config/locale';
 import { normalizeDigits } from '../../../../shared/lib/normalize-digits';
+import { monitoringMeta } from '../../../../shared/monitoring/report';
 import { InlineAlert } from '../../../../shared/ui/feedback/InlineAlert';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { Modal } from '../../../../shared/ui/overlays/Modal';
@@ -70,6 +71,7 @@ export function EditBoardModal({
   const [error, setError] = useState<string>();
 
   const mutation = useMutation({
+    meta: monitoringMeta('board.update'),
     mutationFn: (payload: UpdateBoardDto) => boardApi.updateBoard(boardId, payload),
   });
 
