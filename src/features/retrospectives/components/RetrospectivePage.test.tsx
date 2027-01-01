@@ -9,10 +9,10 @@ describe('Retrospective page workflows', () => {
     render(<RetrospectivePage theme="dark" role="owner" pageState="empty" language="en" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add New List' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Column name' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Column Name' }), {
       target: { value: 'Team experiments' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: 'First comment' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'First Comment' }), {
       target: { value: 'Try smaller review batches.' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));

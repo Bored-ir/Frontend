@@ -491,6 +491,11 @@
   text-transform: uppercase;
 }
 
+.retro-list-textarea {
+  field-sizing: content;
+  min-block-size: calc(2lh + 1.5rem + 2px);
+}
+
 .retro-modal-form .retro-modal-field {
   inline-size: 100%;
   width: 100%;
@@ -746,6 +751,10 @@
   flex-shrink: 1;
 }
 
+.retro-api-statuses {
+  min-block-size: var(--retro-control-height);
+}
+
 .retro-api-header-controls .retro-sprint-date {
   block-size: auto;
   padding-inline: 2rem;
@@ -766,7 +775,23 @@
   }
 }
 
-@media (min-width: 1041px) {
+@media (min-width: 640px) {
+  .retro-page-heading:has(.retro-board-title) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(315px, 45%);
+    grid-template-rows: max-content auto;
+    row-gap: 0.25rem;
+    margin-block-end: 0.5rem;
+  }
+
+  .retro-page-heading:has(.retro-board-title) .retro-api-header-controls {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .retro-board-title {
+    grid-area: 2 / 1;
+  }
+
   .retro-api-header-controls {
     /* Match Burndown, which centers its two-row control stack against a three-line title. */
     margin-block-start: max(
@@ -782,12 +807,34 @@
   }
 }
 
-.retro-card-details[open] {
-  flex-basis: 100%;
+@media (max-width: 639px) {
+  .retro-board-title {
+    inline-size: 100%;
+    margin-block: -0.5rem -0.25rem;
+  }
 }
 
-.retro-card-details > summary::-webkit-details-marker {
-  display: none;
+.retro-api .retro-thought-card footer {
+  flex-wrap: nowrap;
+}
+
+.retro-api .retro-thought-card footer > div:first-child,
+.retro-api .retro-thought-card footer > div:first-child > span,
+.retro-api .retro-reaction-button {
+  min-inline-size: 0;
+}
+
+.retro-api .retro-reaction-button {
+  padding-inline: 0.25rem;
+}
+
+.retro-api .retro-reaction-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-details-trigger {
+  flex: none;
 }
 
 @media (min-width: 651px) {
@@ -840,11 +887,11 @@
 
 @media (pointer: coarse) {
   .retro-api .retro-add-comment,
-  .retro-card-details > summary {
+  .retro-details-trigger {
     min-block-size: 2.75rem;
   }
 
-  .retro-card-details > summary {
+  .retro-details-trigger {
     min-inline-size: 2.75rem;
   }
 }

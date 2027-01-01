@@ -55,9 +55,7 @@ export function RetrospectiveEntryCard({
       ? apiCopy.statusRejected
       : entry.status === 'pending'
         ? copy.pending
-        : entry.is_visible
-          ? copy.accepted
-          : apiCopy.statusHidden;
+        : copy.accepted;
 
   const reorderable = earlier || later;
   return (
@@ -122,9 +120,9 @@ export function RetrospectiveEntryCard({
           detailsLabel: apiCopy.entryDetails,
           reactionsLabel: apiCopy.reactions,
           busy: writer.busy,
-          published: isAdmin && entry.published_by && (
-            <p className="text-xs text-text-muted">
-              {apiCopy.publishedBy} <bdi>{entry.published_by.display_name}</bdi>{' '}
+          published: isAdmin && entry.status === 'accepted' && entry.published_by && (
+            <p className="font-bold wrap-anywhere">
+              {apiCopy.acceptedBy} <bdi>{entry.published_by.display_name}</bdi>{' '}
               {entry.published_at && (
                 <time dateTime={entry.published_at}>
                   {formatTimestamp(entry.published_at, language)}
