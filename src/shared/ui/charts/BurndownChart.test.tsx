@@ -166,7 +166,8 @@ test('chart separates loading, empty and retryable errors and handles replacemen
   expect(screen.getByRole('status')).toHaveTextContent('Loading');
   rerender(<BurndownChart {...props} data={{ state: 'empty', message: 'No history available' }} />);
   expect(screen.getByText('No history available')).toBeVisible();
-  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  expect(screen.getByRole('img')).toBeVisible();
+  expect(screen.getAllByText('Ideal', { exact: true }).length).toBeGreaterThan(0);
   rerender(
     <BurndownChart {...props} data={{ state: 'error', message: 'Unavailable', onRetry: retry }} />,
   );
@@ -184,6 +185,23 @@ test('chart separates loading, empty and retryable errors and handles replacemen
     />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('Replacement');
+});
+
+test('empty chart can keep its date axis without showing an empty-state message', () => {
+  render(
+    <BurndownChart
+      title="Empty sprint"
+      unit="points"
+      data={{ state: 'empty', message: 'No reports match the active filters.' }}
+      axisLabels={['Jan 1, 2027', 'Jan 4, 2027', 'Jan 7, 2027']}
+      showEmptyMessage={false}
+    />,
+  );
+  expect(screen.getByRole('img')).toBeVisible();
+  expect(screen.getByText('Jan 1, 2027')).toBeVisible();
+  expect(screen.getByText('Jan 4, 2027')).toBeVisible();
+  expect(screen.getByText('Jan 7, 2027')).toBeVisible();
+  expect(screen.queryByText('No reports match the active filters.')).not.toBeInTheDocument();
 });
 
 test('reported effort renders only configured series in the plot, inspection and source data', () => {
@@ -212,6 +230,7 @@ test('reported effort renders only configured series in the plot, inspection and
     'Estimated Not observed · Done Not observed',
   );
   fireEvent.click(screen.getByRole('button', { name: 'View source data' }));
+  expect(screen.getByRole('button', { name: 'Hide source data' })).toBeVisible();
   expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
     'Observation',
     'Estimated',

@@ -85,7 +85,11 @@ export function BurndownDailyEffort({
               className="burndown-point-input"
               onChange={(event) => onFormChange('actualPoints', event.target.value)}
             />
-            <span id="burndown-done-unit" className="burndown-point-unit">
+            <span
+              id="burndown-done-unit"
+              className="burndown-point-unit"
+              style={language === 'fa' ? { insetInlineStart: 'auto', left: '0.65rem' } : undefined}
+            >
               {copy.storyPointUnit}
             </span>
           </div>
@@ -105,7 +109,11 @@ export function BurndownDailyEffort({
               className="burndown-point-input"
               onChange={(event) => onFormChange('estimatedPoints', event.target.value)}
             />
-            <span id="burndown-estimated-unit" className="burndown-point-unit">
+            <span
+              id="burndown-estimated-unit"
+              className="burndown-point-unit"
+              style={language === 'fa' ? { insetInlineStart: 'auto', left: '0.65rem' } : undefined}
+            >
               {copy.storyPointUnit}
             </span>
           </div>

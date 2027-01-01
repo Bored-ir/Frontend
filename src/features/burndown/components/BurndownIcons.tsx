@@ -13,7 +13,7 @@ export function SprintAccessIcon({ mode }: SprintAccessIconProps) {
   return <BurndownEditAccessIcon className="size-4" />;
 }
 
-export function CsvIcon() {
+export function CsvIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       aria-hidden="true"
@@ -24,6 +24,7 @@ export function CsvIcon() {
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
+      {...props}
     >
       <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 18v3h14v-3" />
     </svg>
@@ -32,7 +33,7 @@ export function CsvIcon() {
 
 export function SummaryIcon({ kind }: { kind: 'total' | 'completed' | 'remaining' }) {
   return (
-    <span className="grid size-7 place-items-center rounded-control bg-warning-soft text-warning-foreground">
+    <span className="grid size-7 place-items-center rounded-control bg-primary-soft text-primary-foreground">
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"

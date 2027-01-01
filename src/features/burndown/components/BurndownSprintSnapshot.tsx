@@ -48,7 +48,7 @@ export function BurndownSprintSummary({
         <StatCard
           key={type}
           label={label}
-          value={<span className="text-warning-foreground">{number.format(points)}</span>}
+          value={<span className="text-primary-foreground">{number.format(points)}</span>}
           unit={unit}
           supportingText={details}
           icon={<SummaryIcon kind={type} />}
