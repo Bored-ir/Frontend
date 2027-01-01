@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// A full-suite run starts ~89 jsdom environments in parallel, so asynchronous DOM
+// assertions need more room than the 1s Testing Library default. The 5s per-test
+// timeout and every assertion stay unchanged.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no layout or top-layer implementation. Browser tests verify those behaviors.
 if (typeof HTMLDialogElement !== 'undefined')

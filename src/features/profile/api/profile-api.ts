@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod/mini';
 import { getApiBaseUrl } from '../../../shared/config/env';
 import {
   applyProfileTheme,
   cacheProfilePreferences,
+  readTrelloPreference,
+  storeTrelloPreference,
   type ProfileTheme,
+  type ServerProfileTheme,
   type Theme,
 } from '../../../shared/config/theme';
 import {
@@ -275,7 +278,7 @@ export const profileApi = {
       }),
     );
   },
-  async updateTheme(theme: ProfileTheme, theme_mode: Theme) {
+  async updateTheme(theme: ServerProfileTheme, theme_mode: Theme) {
     const body = profileThemeSchema.parse({ theme, theme_mode });
     const result = profileThemeSchema.safeParse(
       await apiRequest('/api/accounts/profile/template/', {
@@ -367,6 +370,11 @@ export function useProfile() {
 
 export function useProfileTemplate() {
   const session = useSession();
+  const [localTheme, setLocalTheme] = useState<{ accountId: string; trello: boolean }>();
+  const trello =
+    localTheme && localTheme.accountId === session.accountId
+      ? localTheme.trello
+      : readTrelloPreference(session.accountId);
   const queryClient = useQueryClient();
   const profile = useProfile();
   const queryKey = profileQueryKey(session.revision);
@@ -376,7 +384,7 @@ export function useProfileTemplate() {
       theme_mode,
       revision,
     }: {
-      theme: ProfileTheme;
+      theme: ServerProfileTheme;
       theme_mode: Theme;
       revision: number;
     }) => {
@@ -402,7 +410,12 @@ export function useProfileTemplate() {
       );
     },
   });
-  const profileTheme = profile.data?.theme ?? 'theme_1';
+  const profileTheme: ProfileTheme = trello ? 'trello' : (profile.data?.theme ?? 'theme_1');
+
+  function selectTrello(accountId: string, selected: boolean) {
+    storeTrelloPreference(accountId, selected);
+    setLocalTheme({ accountId, trello: selected });
+  }
 
   useEffect(() => {
     applyProfileTheme(profileTheme);
@@ -421,9 +434,22 @@ export function useProfileTemplate() {
     isError: profile.isError,
     error: profile.error,
     isUpdating: mutation.isPending,
-    update: (theme: ProfileTheme, theme_mode: Theme) => {
-      if (!profile.data) return Promise.reject(new Error('Profile preferences are unavailable.'));
-      return mutation.mutateAsync({ theme, theme_mode, revision: session.revision });
+    update: async (theme: ProfileTheme, theme_mode: Theme) => {
+      const { accountId, revision } = session;
+      if (!profile.data || !accountId) throw new Error('Profile preferences are unavailable.');
+      if (theme === 'trello') {
+        if (theme_mode !== profile.data.theme_mode) {
+          await mutation.mutateAsync({ theme: profile.data.theme, theme_mode, revision });
+        }
+        if (getSession().revision === revision) selectTrello(accountId, true);
+        return;
+      }
+      if (trello && theme === profile.data.theme && theme_mode === profile.data.theme_mode) {
+        selectTrello(accountId, false);
+        return;
+      }
+      await mutation.mutateAsync({ theme, theme_mode, revision });
+      if (trello && getSession().revision === revision) selectTrello(accountId, false);
     },
   };
 }

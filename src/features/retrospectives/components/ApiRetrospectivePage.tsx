@@ -174,17 +174,33 @@ export function ApiRetrospectivePage({
                 )}
                 {retro && (
                   <div className="retro-api-statuses grid grid-cols-2 gap-2">
-                    <span className="inline-flex items-center justify-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-xs">
-                      <VisibilityIcon className="retro-field-icon" />
+                    <span className="relative inline-flex items-center justify-center rounded-control bg-surface-2 px-3 py-1.5 text-xs">
+                      <VisibilityIcon className="retro-field-icon retro-sprint-date__icon" />
                       {retro.is_visible ? apiCopy.published : apiCopy.hidden}
                     </span>
-                    <span className="inline-flex items-center justify-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-xs">
-                      <LockStateIcon className="retro-field-icon" />
+                    <span className="relative inline-flex items-center justify-center rounded-control bg-surface-2 px-3 py-1.5 text-xs">
+                      <LockStateIcon className="retro-field-icon retro-sprint-date__icon" />
                       {retro.is_editable ? apiCopy.unlocked : apiCopy.locked}
                     </span>
                   </div>
                 )}
               </div>
+            )}
+            {retro && !denied && (retro.title || retro.summary) && (
+              <h2 className="retro-board-title text-lg font-semibold wrap-anywhere">
+                {retro.summary ? (
+                  <Tooltip content={retro.summary} touch>
+                    <button
+                      type="button"
+                      className="min-h-8 max-w-full cursor-pointer rounded-control text-start focus-visible:shadow-focus"
+                    >
+                      <bdi>{retro.title || apiCopy.summary}</bdi>
+                    </button>
+                  </Tooltip>
+                ) : (
+                  <bdi>{retro.title}</bdi>
+                )}
+              </h2>
             )}
           </header>
           {unavailable ? (
@@ -220,12 +236,7 @@ export function ApiRetrospectivePage({
               {...(writer.saved && error ? { message: apiCopy.refreshFailed } : {})}
             />
           )}
-          <p
-            role="status"
-            className={
-              writer.saved && dialog === null && !error ? 'mb-3 text-sm text-text-muted' : 'sr-only'
-            }
-          >
+          <p role="status" className="sr-only">
             {writer.saved ? apiCopy.saved : ''}
           </p>
           {!unavailable && dialog === null && (
@@ -256,23 +267,6 @@ export function ApiRetrospectivePage({
             </div>
           ) : retro && !denied ? (
             <section ref={lanesRef} aria-label={copy.title}>
-              {(retro.title || retro.summary) && (
-                <h2 className="mb-2 text-lg font-semibold wrap-anywhere">
-                  {retro.summary ? (
-                    <Tooltip content={retro.summary} touch>
-                      <button
-                        type="button"
-                        className="min-h-8 max-w-full cursor-pointer rounded-control text-start underline decoration-dotted underline-offset-4 focus-visible:shadow-focus"
-                      >
-                        <bdi>{retro.title || apiCopy.summary}</bdi>
-                      </button>
-                    </Tooltip>
-                  ) : (
-                    <bdi>{retro.title}</bdi>
-                  )}
-                </h2>
-              )}
-              {lanes.length === 0 && <p className="mb-3 text-text-muted">{copy.noColumns}</p>}
               <div className="retro-mobile-categories" role="group" aria-label={copy.selectColumn}>
                 {lanes.map((list) => (
                   <button
@@ -351,6 +345,14 @@ export function ApiRetrospectivePage({
                           </div>
                         )}
                       </header>
+                      {list.description.trim() && (
+                        <p
+                          dir="auto"
+                          className="mb-2 text-xs whitespace-pre-wrap text-text-muted wrap-anywhere"
+                        >
+                          {list.description}
+                        </p>
+                      )}
                       <div className="retro-column__cards">
                         {entries.map((entry) => {
                           const index = permitted.indexOf(entry);

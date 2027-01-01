@@ -226,6 +226,8 @@ export function RetrospectiveCard({
   onDelete,
   server,
 }: Props) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsId = useId();
   if (!server && (card.approval === 'rejected' || (!isOwner && card.approval !== 'accepted')))
     return null;
   const myReaction = card.reactions[role] ?? null;
@@ -379,45 +381,51 @@ export function RetrospectiveCard({
             </Button>
           </div>
         ) : null}
-        {server && (
-          <details className="retro-card-details ms-auto text-xs text-text-muted">
-            <summary
-              className="retro-footer-action ms-auto grid w-7 cursor-pointer list-none place-items-center rounded-control hover:bg-surface-2 focus-visible:shadow-focus"
-              aria-label={server.detailsLabel}
-              title={server.detailsLabel}
-            >
-              <MoreIcon className="size-4" />
-            </summary>
-            <div className="mt-1 space-y-1.5 border-t border-border pt-2">
-              <p>{server.statusLabel}</p>
-              {server.published}
-              {server.ordering}
-              {isOwner && Object.values(card.reactionUsers).some((users) => users.length) && (
-                <section aria-label={server.reactionsLabel}>
-                  {(['like', 'dislike'] as const).map((kind) => {
-                    const users = card.reactionUsers[kind];
-                    if (!users.length) return null;
-                    return (
-                      <div key={kind}>
-                        <p className="font-medium">
-                          {kind === 'like' ? copy.likedBy : copy.dislikedBy}
-                        </p>
-                        <ul className="mb-1 max-h-40 overflow-auto wrap-anywhere">
-                          {users.map((user) => (
-                            <li key={user.id}>
-                              <bdi>{user.name}</bdi>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-            </div>
-          </details>
+        {server && isOwner && (
+          <button
+            type="button"
+            className="retro-footer-action retro-details-trigger ms-auto grid w-7 cursor-pointer place-items-center rounded-control hover:bg-surface-2 focus-visible:shadow-focus"
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+            aria-label={server.detailsLabel}
+            title={server.detailsLabel}
+          >
+            <MoreIcon className="size-4" />
+          </button>
         )}
       </footer>
+      {server && !isOwner && server.ordering}
+      {server && isOwner && (
+        <div
+          hidden={!detailsOpen}
+          id={detailsId}
+          className="space-y-1.5 pt-2 text-xs text-text-muted"
+        >
+          {server.published || <p>{server.statusLabel}</p>}
+          {server.ordering}
+          {Object.values(card.reactionUsers).some((users) => users.length) && (
+            <section aria-label={server.reactionsLabel}>
+              {(['like', 'dislike'] as const).map((kind) => {
+                const users = card.reactionUsers[kind];
+                if (!users.length) return null;
+                return (
+                  <div key={kind}>
+                    <p className="font-bold">{kind === 'like' ? copy.likedBy : copy.dislikedBy}:</p>
+                    <ul className="mb-1 max-h-40 overflow-auto wrap-anywhere">
+                      {users.map((user) => (
+                        <li key={user.id}>
+                          <bdi>{user.name}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+        </div>
+      )}
     </article>
   );
 }

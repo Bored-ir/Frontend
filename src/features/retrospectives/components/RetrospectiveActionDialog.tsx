@@ -169,6 +169,7 @@ export function RetrospectiveActionDialog({
           {editingList && (
             <TextInput
               ref={nameField}
+              containerClassName="max-w-none"
               label={copy.columnName}
               maxLength={100}
               value={name}
@@ -181,6 +182,8 @@ export function RetrospectiveActionDialog({
           {addingList && (
             <Textarea
               label={apiCopy.listDescription}
+              containerClassName="max-w-none"
+              className="retro-list-textarea"
               rows={2}
               value={description}
               dir="auto"
@@ -190,12 +193,13 @@ export function RetrospectiveActionDialog({
           {(action.kind === 'comment' || addingList) && (
             <Textarea
               ref={commentField}
+              containerClassName="max-w-none"
               label={action.kind === 'comment' ? copy.comment : copy.firstComment}
-              rows={4}
+              rows={addingList ? 2 : 4}
+              className={addingList ? 'retro-list-textarea' : ''}
               value={content}
               required
               dir="auto"
-              {...(addingList ? { hint: apiCopy.firstCommentHint } : {})}
               {...(firstCommentRequired ? { error: apiCopy.firstCommentRequired } : {})}
               onChange={(event) => setContent(event.target.value)}
             />

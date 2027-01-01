@@ -124,7 +124,8 @@ export function RetrospectiveSettingsDialog({
             label={copy.summary}
             containerClassName="max-w-none"
             dir="auto"
-            rows={3}
+            rows={2}
+            className="retro-list-textarea"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
           />

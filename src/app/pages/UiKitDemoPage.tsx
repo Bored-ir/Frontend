@@ -1,8 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { AdvancedKitExamples } from './AdvancedKitExamples';
 import { DatePickerExamples } from './DatePickerExamples';
 
-import { paletteSwatches, profileThemePalettes } from '../../shared/config/palettes';
+import { nexumThemePalettes, paletteSwatches } from '../../shared/config/palettes';
+import {
+  applyProfileTheme,
+  applyTheme,
+  readInitialTheme,
+  type Theme,
+} from '../../shared/config/theme';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { ToastProvider } from '../../shared/ui/feedback/Toast';
 import { useToast } from '../../shared/ui/feedback/toast-context';
@@ -75,8 +81,15 @@ function ColorSwatch({ name, hex, className }: { name: string; hex?: string; cla
   );
 }
 
-function UiKitContent() {
-  const { theme, toggleTheme } = useTheme();
+function UiKitContent({
+  theme,
+  toggleTheme,
+  trello = false,
+}: {
+  theme: Theme;
+  toggleTheme: () => void;
+  trello?: boolean;
+}) {
   const { push } = useToast();
   const [tab, setTab] = useState('all');
   const [otp, setOtp] = useState('');
@@ -94,7 +107,11 @@ function UiKitContent() {
   const [assignee, setAssignee] = useState('Unassigned');
 
   return (
-    <div className="min-h-dvh bg-bg text-text" lang="en" dir="ltr">
+    <div
+      className={trello ? 'trello-showcase min-h-dvh bg-bg text-text' : 'min-h-dvh bg-bg text-text'}
+      lang="en"
+      dir="ltr"
+    >
       <a
         href="#ui-kit-main"
         className="absolute start-4 top-4 z-50 -translate-y-16 rounded-control bg-primary px-3 py-2 text-sm text-on-primary transition focus:translate-y-0"
@@ -150,7 +167,9 @@ function UiKitContent() {
         className="mx-auto w-full max-w-showcase space-y-6 px-4 py-6 sm:px-6 sm:py-8"
       >
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold text-text sm:text-3xl">UI kit showcase</h1>
+          <h1 className="text-2xl font-semibold text-text sm:text-3xl">
+            {trello ? 'Trello theme showcase' : 'UI kit showcase'}
+          </h1>
           <p className="max-w-3xl text-sm text-text-muted sm:text-base">
             English LTR demo at /ui-kit. Product pages import shared components from src/shared/ui/.
             Auth CTAs use size=&quot;auth&quot; (fill × 44px, pill). Kit buttons keep their own
@@ -163,7 +182,7 @@ function UiKitContent() {
           description="Each account theme has a light and dark palette; select a mode above to preview the UI."
         >
           <div className="space-y-5">
-            {profileThemePalettes.map(({ id, name, light, dark }) => (
+            {(trello ? [] : nexumThemePalettes).map(({ id, name, light, dark }) => (
               <article
                 key={id}
                 className="space-y-4 rounded-control border border-border bg-bg p-4"
@@ -655,9 +674,38 @@ function UiKitContent() {
 
 /** Dedicated /ui-kit showcase — not a product feature screen. */
 export function UiKitDemoPage() {
+  const { theme, toggleTheme } = useTheme();
   return (
     <ToastProvider>
-      <UiKitContent />
+      <UiKitContent theme={theme} toggleTheme={toggleTheme} />
+    </ToastProvider>
+  );
+}
+
+export function TrelloThemeShowcase() {
+  const [theme, setTheme] = useState(readInitialTheme);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const { profileTheme, theme: previousTheme } = root.dataset;
+    const colorScheme = root.style.colorScheme;
+    applyProfileTheme('trello');
+    return () => {
+      if (profileTheme === undefined) delete root.dataset.profileTheme;
+      else root.dataset.profileTheme = profileTheme;
+      if (previousTheme === undefined) delete root.dataset.theme;
+      else root.dataset.theme = previousTheme;
+      root.style.colorScheme = colorScheme;
+    };
+  }, []);
+  useLayoutEffect(() => applyTheme(theme), [theme]);
+
+  return (
+    <ToastProvider>
+      <UiKitContent
+        theme={theme}
+        toggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        trello
+      />
     </ToastProvider>
   );
 }

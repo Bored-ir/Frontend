@@ -9,6 +9,7 @@ import { monitoringConfig } from './shared/config/env';
 import { reactErrorHandlers, startMonitoring } from './shared/monitoring/sentry';
 import { redirectLoopbackIpToLocalhost } from './shared/lib/dev-localhost-origin';
 import './app/styles/global.css';
+import './app/styles/trello-surfaces.css';
 
 startMonitoring(monitoringConfig());
 redirectLoopbackIpToLocalhost();
