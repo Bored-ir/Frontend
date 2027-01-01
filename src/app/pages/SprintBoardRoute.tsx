@@ -38,6 +38,7 @@ export function SprintBoardPage({
     return <SessionGate language={locale} board />;
   return (
     <ToastProvider>
+      {route?.page === 'info' && <meta name="robots" content="noindex" />}
       <Suspense fallback={<AppLoading board language={locale} />}>
         {!route && params.get('mode') === 'demo' ? (
           <DemoSprintBoardPage location={location} locale={locale} onLocale={onLocale} />

@@ -261,58 +261,20 @@ test('mocked navigation centers the localized loading page until the board lists
   await expect(status).toHaveCount(0);
 });
 
-test('mocked API reads show server metadata, priorities, summaries, assignee and honest unavailable controls', async ({
+test('mocked API reads show server metadata, priorities, assignee and honest unavailable controls', async ({
   page,
   isMobile,
 }) => {
   if (isMobile) await page.setViewportSize({ width: 320, height: 780 });
-  const requests = await mockBoard(page, {
-    viewOnly: true,
-    sprintStatus: {
-      capacity: {
-        ...testStatus.capacity,
-        capacity: 20,
-        remaining_capacity: 10,
-        percentage: 50,
-      },
-    },
-  });
+  const requests = await mockBoard(page, { viewOnly: true });
   await navigateToBoard(page, '/sprint-board?board=42');
   await expect(page.getByRole('button', { name: 'Server task', exact: true })).toBeVisible();
   await expect(page.locator('.sprint-board-content')).not.toContainText('API mode');
   const header = page.locator('.sprint-board-heading');
-  if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
-  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
-  await expect(header.getByText('13 days remaining', { exact: true })).toBeVisible();
-  await expect(header.locator('.sprint-heading-dates')).toHaveText(/Nov 11.*24, 2026/);
-  await expect(header.locator('time')).toHaveText('Nov 11, 2026, 8:45 PM');
-  await expect(header.locator('time')).toHaveAttribute(
-    'datetime',
-    testStatus.sprint_start_at ?? '',
-  );
-  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
+  await expect(header.getByText(testBoard.description, { exact: true })).toHaveCount(0);
   await expect(page.locator('.sprint-task-card')).toContainText('KB-101');
   await expect(page.locator('.sprint-task-card')).toContainText('High');
-  const summary = page.getByRole('region', { name: 'Sprint statistics' });
-  await expect(summary).toContainText('20%');
-  await expect(summary.getByText('Server', { exact: true })).toHaveCount(0);
-  const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
-  const timelineGradient = await timelineFill
-    .locator('div')
-    .evaluate((fill) => getComputedStyle(fill).backgroundImage);
-  expect(timelineGradient).toMatch(/^linear-gradient/);
-  await expect(page.getByText('Capacity', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('10 / 20', { exact: true })).toHaveCount(0);
-  await expect(summary.getByRole('progressbar')).toHaveCount(3);
-  await expect(
-    page.getByRole('progressbar', { name: 'Capacity', exact: true, includeHidden: true }),
-  ).toHaveCount(0);
-  for (const name of ['Sprint progress', 'Board progress']) {
-    await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
-      'background-image',
-      timelineGradient,
-    );
-  }
+  await expect(page.getByRole('region', { name: 'Sprint statistics' })).toHaveCount(0);
   await expect(page.locator('.sprint-board')).not.toContainText('Aria Chen');
   if (!isMobile) {
     await expect(
@@ -337,6 +299,50 @@ test('mocked API reads show server metadata, priorities, summaries, assignee and
   await expect(details.getByText(/Nov 12, 2026/)).toBeVisible();
   await expect(details.getByLabel('New comment')).toBeVisible();
   expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+test('mocked Information shows selected sprint timing and description', async ({ page }) => {
+  await mockBoard(page, {
+    viewOnly: true,
+    sprintStatus: {
+      capacity: {
+        ...testStatus.capacity,
+        capacity: 20,
+        remaining_capacity: 10,
+        percentage: 50,
+      },
+    },
+  });
+  await navigateToBoard(page, '/boards/42/info?sprint=3&lang=en');
+  const header = page.locator('#sprint-workspace');
+  await expect(header.getByText(testBoard.description, { exact: true })).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Sprint statistics' });
+  await expect(summary).toContainText('20%');
+  await expect(summary.getByText('Server', { exact: true })).toHaveCount(0);
+  const timelineFill = summary.getByRole('progressbar', { name: 'Timeline', exact: true });
+  const timelineGradient = await timelineFill
+    .locator('div')
+    .evaluate((fill) => getComputedStyle(fill).backgroundImage);
+  expect(timelineGradient).toMatch(/^linear-gradient/);
+  await expect(page.getByText('Capacity', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('10 / 20', { exact: true })).toHaveCount(0);
+  await expect(summary.getByRole('progressbar')).toHaveCount(3);
+  await expect(
+    page.getByRole('progressbar', { name: 'Capacity', exact: true, includeHidden: true }),
+  ).toHaveCount(0);
+  for (const name of ['Sprint progress', 'Board progress']) {
+    await expect(summary.getByRole('progressbar', { name, exact: true }).locator('div')).toHaveCSS(
+      'background-image',
+      timelineGradient,
+    );
+  }
+  await expect(header.locator('dl').getByText('13 days remaining', { exact: true })).toBeVisible();
+  await expect(header.locator('.sprint-calendar-range')).toHaveText(/Nov 11.*24, 2026/);
+  await expect(header.locator('time')).toHaveText('Nov 11, 2026, 8:45 PM');
+  await expect(header.locator('time')).toHaveAttribute(
+    'datetime',
+    testStatus.sprint_start_at ?? '',
+  );
+  await expect(header.getByText('1 day elapsed', { exact: true })).toBeVisible();
 });
 test('mocked API search, filters and clearing refetch the board and retain card access', async ({
   page,
@@ -467,22 +473,18 @@ for (const [sprintStatus, remaining] of [
   [{ remaining_days: 0, is_sprint_overdue: true }, 'Overdue'],
   [{ sprint_start_at: null }, null],
 ] as const) {
-  test(`mocked API header timeline shows ${remaining ?? 'no date or count'} with an empty description`, async ({
+  test(`mocked Information timeline shows ${remaining ?? 'no date or count'} with an empty description`, async ({
     page,
-    isMobile,
   }) => {
     await mockBoard(page, { description: '  ', sprintStatus });
-    await navigateToBoard(page, '/sprint-board?board=42');
-    const header = page.locator('.sprint-board-heading');
-    await expect(header.getByRole('heading', { level: 1 })).toBeVisible();
-    if (isMobile) await page.getByRole('button', { name: 'Sprint details' }).click();
-    await expect(header.locator('.sprint-heading-description')).toHaveCount(0);
+    await navigateToBoard(page, '/boards/42/info?sprint=3&lang=en');
+    const header = page.locator('#sprint-workspace dl');
+    await expect(header.getByText('No description')).toBeVisible();
     if (remaining) {
       await expect(header.getByText(remaining, { exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('region', { name: 'Sprint statistics' })).toBeVisible();
-      await expect(header.locator('.sprint-heading-timing')).toHaveCount(0);
-      await expect(header.locator('.sprint-heading-start')).toHaveCount(0);
+      await expect(header.getByText(/days? remaining|Overdue/)).toHaveCount(0);
     }
   });
 }
@@ -719,9 +721,8 @@ test('mocked empty board and Persian RTL render without fabricated columns or pr
   await expect(page.locator('.sprint-add-list')).toBeVisible();
   await expect(page.locator('.sprint-column-slot')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const header = page.locator('.sprint-board-heading');
-  if (test.info().project.use.isMobile)
-    await page.getByRole('button', { name: 'جزئیات اسپرینت' }).click();
+  await navigateToBoard(page, '/boards/42/info?sprint=3&lang=fa');
+  const header = page.locator('#sprint-workspace');
   await expect(header.locator('time')).toHaveText('۲ آذر ۱۴۰۵، ۱۵:۱۸');
   await expect(header.getByText('۰ روز سپری‌شده', { exact: true })).toBeVisible();
   await expect

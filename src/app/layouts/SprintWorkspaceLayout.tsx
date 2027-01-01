@@ -1,3 +1,7 @@
+import {
+  resolveBoardBackgroundStyle,
+  type BoardThemeValue,
+} from '../../features/boards/lib/board-theme';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   SprintBoardTopbar,
@@ -20,6 +24,7 @@ import '../styles/sprint-board.css';
 import '../styles/sprint-board-navigation.css';
 
 export type SprintWorkspaceChrome = {
+  boardTheme: BoardThemeValue;
   account: SidebarAccount;
   apiMode: boolean;
   locale: BoardLocale;
@@ -29,6 +34,8 @@ export type SprintWorkspaceChrome = {
   themeControlsDisabled?: boolean;
   title: string;
   sprint: SprintSidebarSelection;
+  sidebarOpen: boolean;
+  onSidebarOpen: (open: boolean) => void;
   onLocale: () => void;
   onProfile: () => void;
   onProfileThemeChange?: (theme: ProfileTheme) => void;
@@ -45,10 +52,13 @@ export function SprintWorkspaceLayout({
   themeControlsDisabled,
   title,
   sprint,
+  sidebarOpen,
+  onSidebarOpen,
   onLocale,
   onProfile,
   onProfileThemeChange,
   onTheme,
+  boardTheme,
   children,
   overlays,
   boardControls,
@@ -65,8 +75,11 @@ export function SprintWorkspaceLayout({
   boardActions?: SprintBoardMobileActions;
   onEscape?: () => boolean;
 }) {
+  const background = resolveBoardBackgroundStyle(boardTheme);
   const drawer = useBoardMedia('(max-width: 767px)');
-  const [open, setOpen] = useState(() => !window.matchMedia('(max-width: 767px)').matches);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const open = drawer ? drawerOpen : sidebarOpen;
+  const setOpen = drawer ? setDrawerOpen : onSidebarOpen;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const dir = locale === 'fa' ? 'rtl' : 'ltr';
 
@@ -85,7 +98,7 @@ export function SprintWorkspaceLayout({
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
-    const update = () => setOpen(!media.matches);
+    const update = () => setDrawerOpen(false);
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
@@ -93,12 +106,12 @@ export function SprintWorkspaceLayout({
   const closeNavigation = useCallback(() => {
     setOpen(false);
     if (!drawer) toggleRef.current?.focus({ preventScroll: true });
-  }, [drawer]);
-  const toggleNavigation = () => setOpen((current) => !current);
+  }, [drawer, setOpen]);
+  const toggleNavigation = () => setOpen(!open);
 
   return (
     <div
-      className="sprint-board"
+      className="sprint-board sprint-api"
       data-theme={theme}
       data-navigation-open={open && !drawer}
       lang={locale}
@@ -113,14 +126,22 @@ export function SprintWorkspaceLayout({
         if (!onEscape?.() && open) closeNavigation();
       }}
     >
-      <div className="sprint-board-backdrop glass-showcase-backdrop" aria-hidden="true" />
+      <div
+        className={
+          background
+            ? 'sprint-board-backdrop sprint-board-image'
+            : 'sprint-board-backdrop glass-showcase-backdrop'
+        }
+        style={background}
+        aria-hidden="true"
+      />
       <a href="#sprint-workspace" className="sprint-skip-link">
         {locale === 'fa' ? 'رفتن به محتوای اسپرینت' : 'Skip to sprint workspace'}
       </a>
       <SprintBoardNavigation
+        sprint={sprint}
         open={open}
         locale={locale}
-        sprint={sprint}
         apiMode={apiMode}
         account={account}
         navigation={navigation}

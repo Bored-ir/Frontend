@@ -1,21 +1,17 @@
+import { useBoardPosition, type BoardPosition } from '../../features/boards/hooks/useBoardPosition';
 import { navigate } from '../../shared/hooks/usePathname';
 import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
-import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
+import { ApiBoardFeedback } from '../../features/boards/components/ApiBoardFeedback';
 import {
-  coverImageIdToPresetId,
   presetIdToCoverImageId,
-  readBoardTheme,
-  resolveBoardBackgroundStyle,
-  saveBoardTheme,
   type BoardThemeValue,
 } from '../../features/boards/lib/board-theme';
 import { boardApi } from '../../features/boards/api/board-api';
 import type { BoardDto } from '../../features/boards/api/board-schemas';
-import { useBoardBackgroundImage } from '../../features/boards/hooks/useBoardBackgroundImage';
 import { boardKeys } from '../../features/boards/hooks/useBoardQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSessionSnapshot, useSession } from '../../shared/api/session';
@@ -27,7 +23,6 @@ import { Modal } from '../../shared/ui/overlays/Modal';
 import type { SprintTask, TaskInput, TaskAssignmentRoster } from '../../features/tasks/public-api';
 import type { useSprintBoard } from '../../features/boards/hooks/useSprintBoard';
 import { useBoardFocus } from '../../features/boards/hooks/useBoardFocus';
-import { useSprintOverview } from '../../features/boards/hooks/useSprintOverview';
 import { useBoardMedia } from '../../features/boards/hooks/useBoardMedia';
 import {
   selectBoardTasks,
@@ -41,8 +36,6 @@ import {
   type SprintWorkspaceChrome,
 } from '../layouts/SprintWorkspaceLayout';
 import { SprintBoardHeader } from '../../features/boards/components/SprintBoardHeader';
-import { SprintOverviewFold } from '../../features/boards/components/SprintOverviewFold';
-import { SprintSummary } from '../../features/boards/components/SprintSummary';
 import { boardCopy } from '../../features/boards/lib/board-copy';
 import { tr } from '../../shared/config/locale';
 import type { BoardColumn, SprintBoardController } from '../../features/boards/types/board-types';
@@ -66,6 +59,9 @@ const ApiTaskDetailsPanel = lazy(() =>
 );
 
 export function SprintBoardView({
+  statusFeedback,
+  position,
+  savePosition,
   board,
   chrome,
   filters,
@@ -73,6 +69,9 @@ export function SprintBoardView({
   api,
   sprintNumber,
 }: {
+  statusFeedback: React.ReactNode;
+  position: BoardPosition | undefined;
+  savePosition: (next: BoardPosition) => void;
   board: SprintBoardController;
   chrome: SprintWorkspaceChrome;
   filters: BoardFilterState;
@@ -87,49 +86,32 @@ export function SprintBoardView({
   const accountId = parseEntityId(session.accountId ?? undefined);
   const boardId = board.data.boardId;
   const apiMode = mode === 'api';
-  const serverBackgroundUrl = apiMode ? (api?.backgroundImageUrl ?? null) : null;
-  const serverBackground = useBoardBackgroundImage(boardId, serverBackgroundUrl);
-  const [demoTheme, setDemoTheme] = useState<BoardThemeValue>(() => readBoardTheme(boardId));
-  const serverPreset = coverImageIdToPresetId(api?.coverImageId);
-  const displayBoardTheme: BoardThemeValue = apiMode
-    ? {
-        preset: serverPreset,
-        ...(serverBackground.imageUrl ? { customImage: serverBackground.imageUrl } : {}),
-      }
-    : demoTheme;
-
   const canManageBackground =
-    !apiMode ||
-    (!board.data.isArchived && isBoardAdmin(accountId, api?.ownerId, api?.members.data));
+    !board.data.isArchived && isBoardAdmin(accountId, api?.ownerId, api?.members.data);
 
   const handleBoardThemeChange = async (value: BoardThemeValue) => {
-    if (apiMode) {
-      if (!canManageBackground) return false;
-      const coverId = presetIdToCoverImageId(value.preset);
-      const scope = getSessionSnapshot();
-      const detailKey = boardKeys.detail(scope, boardId);
-      const metadataKey = [...detailKey, 'metadata'] as const;
-      const updated = await boardApi.updateCoverImage(boardId, coverId);
-      if (getSessionSnapshot() !== scope) return true;
-      const applyCover = (current: BoardDto | undefined) => {
-        if (updated && current) {
-          return { ...current, ...updated, cover_image_id: coverId, background_image_url: '' };
-        }
-        if (updated) return { ...updated, cover_image_id: coverId, background_image_url: '' };
-        if (!current) return current;
-        return { ...current, cover_image_id: coverId, background_image_url: '' };
-      };
-      queryClient.setQueryData<BoardDto>(metadataKey, applyCover);
-      queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
-      await queryClient.invalidateQueries({ queryKey: metadataKey });
-      queryClient.setQueryData<BoardDto>(metadataKey, (current) =>
-        current ? { ...current, cover_image_id: coverId, background_image_url: '' } : current,
-      );
-      return true;
-    }
-    const saved = saveBoardTheme(boardId, value);
-    if (saved) setDemoTheme(value);
-    return saved;
+    if (!canManageBackground) return false;
+    const coverId = presetIdToCoverImageId(value.preset);
+    const scope = getSessionSnapshot();
+    const detailKey = boardKeys.detail(scope, boardId);
+    const metadataKey = [...detailKey, 'metadata'] as const;
+    const updated = await boardApi.updateCoverImage(boardId, coverId);
+    if (getSessionSnapshot() !== scope) return true;
+    const applyCover = (current: BoardDto | undefined) => {
+      if (updated && current) {
+        return { ...current, ...updated, cover_image_id: coverId, background_image_url: '' };
+      }
+      if (updated) return { ...updated, cover_image_id: coverId, background_image_url: '' };
+      if (!current) return current;
+      return { ...current, cover_image_id: coverId, background_image_url: '' };
+    };
+    queryClient.setQueryData<BoardDto>(metadataKey, applyCover);
+    queryClient.removeQueries({ queryKey: [...detailKey, 'background-blob'] });
+    await queryClient.invalidateQueries({ queryKey: metadataKey });
+    queryClient.setQueryData<BoardDto>(metadataKey, (current) =>
+      current ? { ...current, cover_image_id: coverId, background_image_url: '' } : current,
+    );
+    return true;
   };
 
   const handleUploadBackground = async (file: File) => {
@@ -176,7 +158,6 @@ export function SprintBoardView({
     );
   };
 
-  const boardBackgroundStyle = resolveBoardBackgroundStyle(displayBoardTheme);
   const rosterMembers = api?.members.data;
   const assignmentRoster: TaskAssignmentRoster | undefined = api
     ? {
@@ -201,7 +182,7 @@ export function SprintBoardView({
   const [deleteTask, setDeleteTask] = useState<SprintTask | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const capabilities = api?.capabilities ?? boardCapabilities(mode);
-  const [showStats, setShowStats] = useState(false);
+
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('task'),
   );
@@ -213,7 +194,8 @@ export function SprintBoardView({
   const [template, setTemplate] = useState<TaskInput | undefined>();
   const [listDialog, setListDialog] = useState<'new' | BoardColumn | null>(null);
   const [activeColumn, setActiveColumn] = useState(
-    board.columns.find((column) => column.listType === 'in_progress')?.id ??
+    position?.activeColumn ??
+      board.columns.find((column) => column.listType === 'in_progress')?.id ??
       board.columns[0]?.id ??
       '',
   );
@@ -227,23 +209,19 @@ export function SprintBoardView({
     search: string;
     handled: boolean;
     reveal?: { columnId: string; query: string } | undefined;
-  }>({ search, handled: false });
-  const [searchOpen, setSearchOpen] = useState(false);
-  const {
-    searchRef,
-    statusRef,
-    summaryRef,
-    registerTaskOpener,
-    getTaskOpener,
-    focusTask,
-    focusSearch,
-  } = useBoardFocus();
+  }>({ search, handled: position?.search === search });
+  const [searchOpen, setSearchOpen] = useState(position?.searchOpen ?? false);
+  const { searchRef, statusRef, registerTaskOpener, getTaskOpener, focusTask, focusSearch } =
+    useBoardFocus();
   const draggingRef = useRef(false);
-  const {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useBoardPosition(
     contentRef,
-    collapsed: overviewCollapsed,
-    expand: expandOverview,
-  } = useSprintOverview(draggingRef);
+    position,
+    savePosition,
+    { activeColumn, searchOpen, search },
+    !api?.loading && !api?.fetching && !api?.assignedCards?.isPending,
+  );
   const copy = boardCopy[locale];
   const selectedTask = board.data.tasks.find((task) => task.id === selectedId) ?? null;
   const visibleColumnId = board.columns.some((column) => column.id === activeColumn)
@@ -533,47 +511,16 @@ export function SprintBoardView({
       boardActions={{
         canCreate,
         onCreate: () => openCreate(visibleColumnId, true),
-        ...(!apiMode && {
-          demo: {
-            onSprints: () => {
-              setSelectedId(null);
-              expandOverview();
-            },
-            onBoard: () => {
-              setSelectedId(null);
-              statusRef.current?.scrollIntoView({ block: 'start' });
-            },
-            onProgress: () => {
-              setShowStats(true);
-              if (overviewCollapsed) expandOverview();
-              else summaryRef.current?.scrollIntoView({ block: 'start' });
-            },
-          },
-        }),
       }}
       overlays={overlays}
     >
-      <div
-        ref={contentRef}
-        className="sprint-board-content"
-        data-overview-collapsed={overviewCollapsed}
-        data-show-stats={showStats}
-        style={boardBackgroundStyle}
-      >
+      <div ref={contentRef} className="sprint-board-content">
         <SprintBoardHeader
-          overviewCollapsed={overviewCollapsed}
           locale={locale}
           apiMode={apiMode}
           boardName={board.data.name}
-          description={board.data.description}
           workspaceId={apiMode ? board.data.workspaceId : undefined}
-          boardCategory={board.data.category}
-          backgroundColor={board.data.backgroundColor}
-          sprintDurationDays={board.data.sprintDurationDays}
-          sprintNumber={sprintNumber ?? board.data.sprintNumber}
-          currentSprintNumber={chrome.sprint.currentNumber}
           isArchived={board.data.isArchived}
-          timing={api?.status.data}
           options={api?.options.data}
           filters={filters}
           people={apiMode ? [] : board.data.people}
@@ -621,7 +568,7 @@ export function SprintBoardView({
                       refetch: () => {},
                     }
               }
-              boardTheme={displayBoardTheme}
+              boardTheme={chrome.boardTheme}
               onBoardThemeChange={handleBoardThemeChange}
               {...(apiMode && canManageBackground
                 ? {
@@ -642,32 +589,8 @@ export function SprintBoardView({
             />
           }
         />
-        <button
-          type="button"
-          className="sprint-stats-toggle"
-          aria-expanded={showStats}
-          onClick={() => setShowStats(!showStats)}
-        >
-          {locale === 'fa' ? 'جزئیات اسپرینت' : 'Sprint details'}{' '}
-          <span aria-hidden="true">{showStats ? '−' : '+'}</span>
-        </button>
-        {apiMode && api ? (
-          <ApiBoardOverview
-            api={api}
-            locale={locale}
-            summaryRef={summaryRef}
-            overviewCollapsed={overviewCollapsed}
-          />
-        ) : (
-          <SprintOverviewFold collapsed={overviewCollapsed} className="sprint-summary-fold">
-            <p className="sprint-order-hint" role="status">
-              {locale === 'fa'
-                ? 'نسخهٔ نمایشی · تغییرات فقط در این نشست هستند.'
-                : 'Demo mode · Changes are local to this session.'}
-            </p>
-            <SprintSummary data={board.data} locale={locale} mobileRef={summaryRef} />
-          </SprintOverviewFold>
-        )}
+        {statusFeedback}
+        {api && <ApiBoardFeedback api={api} locale={locale} />}
         {board.columns.length === 0 && (
           <p role="status">
             {locale === 'fa' ? 'این برد فهرستی ندارد.' : 'This board has no lists.'}

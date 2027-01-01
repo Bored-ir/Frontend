@@ -193,7 +193,7 @@ export function DropdownMenu({
                     {item.label}
                   </span>
                   {item.checked && (
-                    <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
+                    <CheckIcon className="ms-auto size-4 shrink-0 text-primary-foreground" />
                   )}
                   {item.children?.length ? (
                     <span className="ms-auto" aria-hidden="true">
@@ -227,7 +227,7 @@ export function DropdownMenu({
                           {child.label}
                         </span>
                         {child.checked && (
-                          <CheckIcon className="ms-auto size-4 shrink-0 text-warning-foreground" />
+                          <CheckIcon className="ms-auto size-4 shrink-0 text-primary-foreground" />
                         )}
                       </button>
                     ))}

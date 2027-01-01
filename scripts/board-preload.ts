@@ -37,7 +37,8 @@ export function boardPreload(): Plugin {
           injectTo: 'head',
           children: `
 {
-  const path = location.pathname;
+  // These private views share the board entry.
+  const path = location.pathname.replace(/^([/]boards[/][0-9]+)[/](info|csv-to-card)[/]?$/, '$1');
   const legacy = path === '/sprint-board';
   if (path === '/' || legacy || /^[/]boards[/][0-9]+([/](burndown|retrospective|logs|csv-to-card))?[/]?$/.test(path)) {
     const demo = legacy && new URLSearchParams(location.search).get('mode') === 'demo';

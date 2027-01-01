@@ -651,3 +651,31 @@ priority, story points, due date, existing `label_ids`, new `label_names`, check
 and `assignee_ids`. Existing member, label, list, authentication and error-query infrastructure is
 reused where available. No frontend CSV parser, fixture fallback, or client-side real-card creation
 is used.
+
+## Board Information and sprint selection
+
+The authenticated Information route shares the board detail and status queries with Kanban.
+The [board status service](https://github.com/Bored-ir/Backend/blob/17c11d560d31c78e7da4c3d5a20f1d6e12cf3887/boards/services/board_list_service.py)
+calculates consecutive periods starting at sprint one. A successful status response for an
+explicit positive number can describe a future period. Use
+`calculated_current_sprint_number` as the upper bound with `current_sprint_number` from board
+detail as a compatibility fallback. The selector lists up to six recent periods plus the
+selection. Manual jumps reuse the private status query and verify both board and sprint IDs.
+No sprint-history endpoint is needed. Activity and CSV remain board-wide.
+
+Board detail exposes `cover_image_id` and `background_image_url`. The existing presentation model
+supports a background color, but the server provides no board color field. Information shows
+an unavailable value for color in this case. List and label colors belong to separate entities.
+
+The Information overview reads the selected status directly. It does not request lists or
+derive progress from filtered cards. Custom images and preset covers are available through
+the existing board fields. The API does not expose a separate background color.
+
+### Release prerequisite for PR #83
+
+The private route allowlist in PR #83's deployment configuration must include `info` in
+the board suffix group alongside `burndown|retrospective|logs|csv-to-card`. Without this
+change, direct Information requests reach the HTTP 404 fallback. The deployment owner
+should include `/boards/21/info` in the private URL cases in `scripts/check-indexing.ts`
+and verify HTTP 200 for both trailing-slash forms, the private app shell, no-store caching,
+`X-Robots-Tag: noindex` and exclusion from the public sitemap before rollout.

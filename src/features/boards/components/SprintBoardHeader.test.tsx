@@ -46,6 +46,8 @@ test('the Create Task button invokes the direct create callback', () => {
   expect(
     screen.getByRole('button', { name: 'Open navigation' }).closest('.sprint-topbar-panel'),
   ).toBeInTheDocument();
+  expect(screen.getByRole('banner')).toHaveClass('app-header');
+  expect(screen.getAllByRole('searchbox')).toHaveLength(1);
   expect(trigger).toHaveClass('sprint-topbar-create', 'board-gradient-button');
   fireEvent.click(trigger);
   expect(onCreate).toHaveBeenCalledOnce();

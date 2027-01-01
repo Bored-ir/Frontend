@@ -77,6 +77,7 @@ export function FloatingSidebar({
   activeId,
   onNavigate,
   workspace,
+  workspaceControl,
   profile,
   context,
   expanded = false,
@@ -115,6 +116,7 @@ export function FloatingSidebar({
         ) : (
           <div className="sidebar-brand">{brandContent}</div>
         )}
+        {workspaceControl}
         <SidebarWorkspace
           workspace={workspace}
           collapsed={collapsed}

@@ -94,7 +94,7 @@ export function Tooltip({ content, children, className, touch = false }: Tooltip
             onMouseEnter={show}
             onMouseLeave={hide}
             className={cn(
-              'max-w-xs rounded-md bg-tooltip px-3 py-2 text-xs text-tooltip-foreground shadow-md',
+              'max-w-xs rounded-md border border-border bg-surface px-3 py-2 text-xs text-text shadow-md',
               touch && 'max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere',
             )}
           >

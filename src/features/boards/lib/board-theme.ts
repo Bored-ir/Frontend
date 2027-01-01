@@ -150,8 +150,5 @@ export function resolveBoardBackgroundStyle(value: BoardThemeValue): CSSProperti
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
-    borderRadius: '0.75rem',
-    minHeight: '100%',
-    paddingBottom: '1rem',
   };
 }

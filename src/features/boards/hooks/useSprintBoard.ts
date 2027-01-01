@@ -16,7 +16,6 @@ import {
   useBoardWorkspace,
   boardKeys,
   useBoardLists,
-  useBoardStatus,
   useBoardFilterOptions,
   useListMutations,
 } from './useBoardQueries';
@@ -48,7 +47,6 @@ export function useSprintBoard(
     ...(useEmbedding ? { use_embedding: true } : {}),
   });
   const assignedCards = useBoardAssignedCards(boardId, myWork);
-  const status = useBoardStatus(boardId, sprintNumber);
   const members = useBoardMembers(boardId);
   const options = useBoardFilterOptions(boardId);
   const mutations = useListMutations(boardId);
@@ -344,7 +342,6 @@ export function useSprintBoard(
     members,
     manageable,
     capabilities,
-    status,
     options,
     assignedCards: myWork ? assignedCards : undefined,
     mutationError,

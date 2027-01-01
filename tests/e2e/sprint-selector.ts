@@ -4,21 +4,24 @@ export function workspaceSprintPicker(page: Page) {
   return page.locator('.sprint-sidebar').getByRole('button', { name: /^Select sprint ·/ });
 }
 
-export async function selectWorkspaceSprint(page: Page, sprint: number) {
+export async function showSprintPicker(page: Page) {
   const picker = workspaceSprintPicker(page);
-  const more = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', {
-    name: 'More',
-    exact: true,
-  });
-  if ((await more.isVisible()) && !(await picker.isVisible())) await more.click();
+  await page.locator('.sprint-navigation-toggle').waitFor({ state: 'attached' });
+  if (!(await page.locator('.sprint-sidebar').isVisible()))
+    await page.locator('.sprint-navigation-toggle').click();
+  await picker.waitFor();
+  return picker;
+}
+
+export async function selectWorkspaceSprint(page: Page, sprint: number) {
+  const picker = await showSprintPicker(page);
   await picker.click();
-  const recent = page.getByRole('menuitemradio', { name: `Sprint ${sprint}`, exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Select sprint', exact: true });
+  const recent = dialog.getByRole('button', { name: new RegExp('^Sprint ' + sprint + '\\b') });
   if (await recent.count()) {
     await recent.click();
     return;
   }
-  await page.getByRole('menuitem', { name: 'Other sprint…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Select sprint', exact: true });
-  await dialog.getByRole('spinbutton', { name: 'Sprint number' }).fill(String(sprint));
+  await dialog.getByRole('textbox', { name: 'Sprint number' }).fill(String(sprint));
   await dialog.getByRole('button', { name: 'View sprint' }).click();
 }

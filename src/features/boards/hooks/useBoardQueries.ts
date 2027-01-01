@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { monitoringMeta } from '../../../shared/monitoring/report';
 import {
@@ -61,13 +61,18 @@ export function useBoard(id: number, enabled = true) {
 }
 export const useBoardMembers = (id: number, enabled = true) =>
   useBoardQuery(id, 'members', boardApi.members, enabled);
+export function boardStatusOptions(scope: string, id: number, sprintNumber?: number) {
+  return queryOptions({
+    queryKey: [...boardKeys.detail(scope, id), 'status', sprintNumber],
+    queryFn: ({ signal }) => boardApi.status(id, signal, sprintNumber),
+    meta: { private: true },
+  });
+}
 export function useBoardStatus(id: number, sprintNumber?: number, enabled = true) {
   const session = useApiSession();
   return useQuery({
-    queryKey: [...boardKeys.detail(session.scope, id), 'status', sprintNumber],
-    queryFn: ({ signal }) => boardApi.status(id, signal, sprintNumber),
+    ...boardStatusOptions(session.scope, id, sprintNumber),
     enabled: enabled && Number.isSafeInteger(id) && id > 0 && !session.authenticationRequired,
-    meta: { private: true },
   });
 }
 export const useBoardFilterOptions = (id: number, enabled = true) =>

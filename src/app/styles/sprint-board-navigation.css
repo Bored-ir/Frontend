@@ -45,17 +45,67 @@
   block-size: 1.25rem;
 }
 
-.sprint-sidebar .sidebar-workspace .sidebar-eyebrow {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  letter-spacing: normal;
-  line-height: 1.25;
-  text-transform: none;
+.sprint-picker {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--kb-border);
+  border-radius: var(--radius-control);
+  background: var(--kb-surface);
+  flex: none;
+  min-inline-size: 0;
+  margin-block-end: 1rem;
+  font-size: 0.875rem;
 }
-
-.sprint-sidebar .sidebar-workspace__name {
-  font-weight: 650;
+.sprint-picker button,
+.sprint-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+  color: var(--kb-primary-foreground);
+  cursor: pointer;
+}
+.sprint-picker > div {
+  flex: 1;
+}
+.sprint-picker button {
+  padding-inline: 0.25rem;
+  min-inline-size: 2.25rem;
+}
+.sprint-picker button[aria-haspopup] {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.sprint-sidebar[data-collapsed='true'] .sprint-picker {
+  inline-size: 2.75rem;
+  align-self: center;
+}
+:is(.sprint-picker, .sprint-options) button:disabled {
+  opacity: 0.6;
+  color: var(--kb-text-muted);
+  cursor: default;
+}
+.sprint-options button[aria-pressed] {
+  justify-content: start;
+  flex-wrap: wrap;
+  row-gap: 0.125rem;
+}
+:is(.sprint-picker, .sprint-options) svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+:is(.sprint-picker, .sprint-options)
+  button:is(:enabled:hover, [aria-expanded='true'], [aria-pressed='true']) {
+  background: var(--kb-primary-soft);
+}
+:is(.sprint-picker, .sprint-options) :focus-visible {
+  outline: 2px solid var(--kb-focus-ring);
+  outline-offset: 2px;
+}
+.sprint-sidebar .sidebar-brand {
+  margin-block-end: 1rem;
 }
