@@ -115,7 +115,7 @@ type ThemePalette = {
   dark: Palette;
 };
 
-export const profileThemePalettes = [
+export const nexumThemePalettes = [
   {
     id: 'theme_1',
     name: { en: 'Warm Stone', fa: 'سنگ گرم' },
@@ -135,6 +135,19 @@ export const profileThemePalettes = [
     dark: oceanForest,
   },
 ] satisfies readonly ThemePalette[];
+
+export const profileThemePalettes = [
+  ...nexumThemePalettes,
+  {
+    id: 'trello',
+    name: { en: 'Trello', fa: 'ترلو' },
+    light: { primary: '#1868DB' },
+    dark: { primary: '#669DF1' },
+  },
+] satisfies readonly (Pick<ThemePalette, 'id' | 'name'> & {
+  light: Pick<Palette, 'primary'>;
+  dark: Pick<Palette, 'primary'>;
+})[];
 
 export const paletteSwatches = [
   { key: 'bg', label: 'BG', className: 'bg-bg' },

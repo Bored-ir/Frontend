@@ -128,6 +128,22 @@ preloads and dynamic requests are excluded from HTML budgets. Splitting six exam
 introduces more small chunks and less cross-module compression. Total emitted JS rose
 8,346 bytes and CSS rose 390 bytes. Review the small CSS margin before adding new styles.
 
+The Trello theme variant is the largest CSS addition after those numbers. Its
+`light-dark()` token block in `app/styles/global.css` plus `app/styles/trello-surfaces.css`
+put the build at **44,985 bytes** of All CSS (15,597 HTML CSS, 440,180 All JS) with the
+limits unchanged. Collapsing two palette blocks into one `light-dark()` block and dropping
+decorative font/shadow declarations brought it back under the limit; only **15 bytes** of
+CSS headroom remain, so further palette work must trim what it adds. The cost is paid once
+in the shared bundle: Trello rules are scoped to `[data-profile-theme='trello']` and do not
+change what the other three palettes render.
+
+PR 87 (`csv-to-card`) then merged into develop and added its own CSS to the shared bundle.
+GitHub builds the PR merge with develop, so the same branch reached 45,053 bytes of All CSS,
+53 over the limit, while the branch alone still built at 44,985. Removing duplicate and
+no-op Trello declarations and shortening two Trello selectors, without changing the rendered
+theme, brought the merged build to **44,979 bytes** of All CSS (16,516 HTML CSS, 441,483 All
+JS), leaving **21 bytes** of headroom. Any further shared CSS addition still needs a trim.
+
 ## Findings and decisions
 
 - Landing originally fetched editors, drag and drop, reports, the sidebar and offscreen

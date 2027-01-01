@@ -18,17 +18,20 @@ export function RetrospectivePreview() {
     const root = document.documentElement;
     const previous = {
       theme: root.dataset.theme,
+      colorScheme: root.style.colorScheme,
       lang: root.lang,
       dir: root.dir,
       title: document.title,
     };
     root.dataset.theme = configuration.theme;
+    root.style.colorScheme = configuration.theme;
     root.lang = configuration.language;
     root.dir = configuration.language === 'fa' ? 'rtl' : 'ltr';
     document.title = copy.title;
     return () => {
       if (previous.theme) root.dataset.theme = previous.theme;
       else delete root.dataset.theme;
+      root.style.colorScheme = previous.colorScheme;
       root.lang = previous.lang;
       root.dir = previous.dir;
       document.title = previous.title;
