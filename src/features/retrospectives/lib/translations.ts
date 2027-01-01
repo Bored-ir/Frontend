@@ -245,7 +245,7 @@ export const retroApiCopy = {
     backToBoard: 'Back to sprint board',
     noSprint: 'Select a sprint to view its retrospective.',
     create: 'Create retrospective',
-    settings: 'Retrospective settings',
+    settings: 'Retrospective Settings',
     title: 'Title',
     summary: 'Summary',
     sprintNumber: 'Sprint number',

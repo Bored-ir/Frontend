@@ -32,12 +32,15 @@ export type BurndownChartProps = {
   series?: readonly BurndownSeries[];
   todayId?: string;
   locale?: string;
+  axisLabels?: readonly string[];
+  showEmptyMessage?: boolean;
   labels?: Partial<{
     ideal: string;
     actual: string;
     estimated: string;
     missing: string;
     table: string;
+    tableHide: string;
     observation: string;
     loading: string;
     empty: string;
@@ -53,6 +56,7 @@ const defaultLabels = {
   estimated: 'Estimated',
   missing: 'Not observed',
   table: 'View source data',
+  tableHide: 'Hide source data',
   observation: 'Observation',
   loading: 'Loading observations…',
   empty: 'No observations yet.',
@@ -67,7 +71,7 @@ const seriesStyles: Record<BurndownSeries, SeriesStyle> = {
   ideal: { className: 'text-text-muted stroke-text-muted', dash: '6 5', color: '#6C6057' },
   actual: { className: 'text-primary-foreground stroke-primary-foreground', dash: undefined },
   estimated: {
-    className: 'text-warning-foreground stroke-warning-foreground',
+    className: 'text-text-muted stroke-text-muted',
     dash: '2 5',
     color: '#F4B8BB',
   },
@@ -105,6 +109,8 @@ export function BurndownChart({
   series: configuredSeries,
   todayId,
   locale = 'en',
+  axisLabels,
+  showEmptyMessage = true,
   labels: labelOverrides,
 }: BurndownChartProps) {
   const titleId = useId();
@@ -125,7 +131,7 @@ export function BurndownChart({
   const seriesColor = (key: BurndownSeries) =>
     configuredSeries
       ? key === 'estimated'
-        ? 'var(--kb-chart-estimate, currentColor)'
+        ? '#F4B8BB'
         : 'currentColor'
       : (seriesStyles[key].color ?? 'currentColor');
   const columns: ('observation' | BurndownSeries)[] = ['observation', ...series];
@@ -136,6 +142,8 @@ export function BurndownChart({
     (compactInteraction && !configuredSeries ? undefined : observations[0]);
   const tooltipPoint = observations.find((point) => point.id === selected);
   const axisLabel = (point: BurndownObservation | undefined) => point?.axisLabel ?? point?.label;
+  const emptyAxisLabels = axisLabels ?? [];
+  const displayedAxisLabels = observations.length ? observations.map(axisLabel) : emptyAxisLabels;
   const highlighted = compactInteraction ? tooltipPoint : active;
   const format = (value: number | null | undefined) =>
     valid(value) ? number.format(value) : labels.missing;
@@ -236,7 +244,7 @@ export function BurndownChart({
           <h3 id={titleId} className="font-semibold text-text">
             {title}
           </h3>
-          {tableInHeader && observations.length > 0 && (
+          {tableInHeader && (
             <Button
               size="sm"
               variant="ghost"
@@ -245,7 +253,7 @@ export function BurndownChart({
               aria-controls={tableOpen ? tableId : undefined}
               onClick={() => setTableOpen(!tableOpen)}
             >
-              {labels.table}
+              {tableOpen ? labels.tableHide : labels.table}
             </Button>
           )}
         </div>
@@ -267,10 +275,6 @@ export function BurndownChart({
             ) : undefined
           }
         />
-      ) : observations.length === 0 ? (
-        <p className="py-8 text-sm text-text-muted">
-          {data.state === 'empty' ? data.message : labels.empty}
-        </p>
       ) : (
         <>
           <div
@@ -286,6 +290,7 @@ export function BurndownChart({
                 <span
                   key={key}
                   className={cn('inline-flex items-center gap-2', seriesStyles[key].className)}
+                  style={key === 'estimated' ? { color: seriesColor(key) } : undefined}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 8" className="h-2 w-6 shrink-0">
                     <line
@@ -484,11 +489,17 @@ export function BurndownChart({
                   aria-hidden="true"
                   className="mt-2 flex justify-between gap-2 text-xs text-text-muted"
                 >
-                  <bdi>{axisLabel(observations[0])}</bdi>
-                  {observations.length > 2 ? (
-                    <bdi>{axisLabel(observations[Math.floor((observations.length - 1) / 2)])}</bdi>
+                  <bdi>{displayedAxisLabels[0] ?? ''}</bdi>
+                  {displayedAxisLabels.length > 2 ? (
+                    <bdi>
+                      {displayedAxisLabels[Math.floor((displayedAxisLabels.length - 1) / 2)]}
+                    </bdi>
                   ) : null}
-                  <bdi>{observations.length > 1 ? axisLabel(observations.at(-1)) : ''}</bdi>
+                  <bdi>
+                    {displayedAxisLabels.length > 1
+                      ? displayedAxisLabels[displayedAxisLabels.length - 1]
+                      : ''}
+                  </bdi>
                 </div>
               </div>
             </div>
@@ -542,6 +553,11 @@ export function BurndownChart({
                 {active?.label}: {observationValues(active)} ({unit})
               </p>
             </>
+          ) : null}
+          {observations.length === 0 && showEmptyMessage ? (
+            <p role="status" className="py-4 text-sm text-text-muted">
+              {data.state === 'empty' ? data.message : labels.empty}
+            </p>
           ) : null}
           {tableInHeader && tableOpen && renderTable()}
           {!compactInteraction && (

@@ -59,18 +59,19 @@ export function BurndownCsvButton({
     <div className="burndown-api-export">
       <Tooltip content={copy.downloadCsv}>
         <Button
-          variant="secondary"
-          size="icon"
-          surface="glass"
-          className="rounded-full"
+          variant="ghost"
+          size="md"
+          className="burndown-csv-field burndown-api-solid-field"
           aria-label={copy.downloadCsv}
-          leadingIcon={<CsvIcon />}
+          leadingIcon={<CsvIcon className="burndown-csv-icon" />}
           loading={busy}
           disabled={disabled}
           onClick={() => {
             void exportCsv();
           }}
-        />
+        >
+          <span className="burndown-api-export-label">{copy.downloadCsv}</span>
+        </Button>
       </Tooltip>
       <SprintRequestError language={language} error={error} prefix={copy.csvFailed} />
     </div>

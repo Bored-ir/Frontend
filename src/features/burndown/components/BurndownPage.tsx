@@ -251,7 +251,7 @@ export function BurndownPage({
             <StatCard
               label={copy.totalCommitted}
               value={
-                <span className="text-warning-foreground">
+                <span className="text-primary-foreground">
                   {number.format(summary.totalCommitted)}
                 </span>
               }
@@ -263,7 +263,7 @@ export function BurndownPage({
             <StatCard
               label={copy.completedPoints}
               value={
-                <span className="text-warning-foreground">
+                <span className="text-primary-foreground">
                   {number.format(summary.completedPoints)}
                 </span>
               }
@@ -275,7 +275,7 @@ export function BurndownPage({
             <StatCard
               label={copy.remainingPoints}
               value={
-                <span className="text-warning-foreground">
+                <span className="text-primary-foreground">
                   {number.format(summary.remainingPoints)}
                 </span>
               }
@@ -293,6 +293,7 @@ export function BurndownPage({
             data={{ state: 'ready', observations }}
             surface="glass"
             compactInteraction
+            showEmptyMessage={false}
             todayId={todayId}
             locale={locale}
             labels={{
@@ -304,6 +305,7 @@ export function BurndownPage({
               pointsLeft: copy.pointsLeft,
               missing: copy.missing,
               table: copy.chartTable,
+              tableHide: copy.chartTableHide,
               observation: copy.day,
               loading: copy.loading,
               empty: copy.noChartData,
