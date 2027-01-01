@@ -5,12 +5,16 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RetrospectiveCard } from './RetrospectiveCard';
 import { translations } from '../lib/translations';
 import { useRetrospectiveBoard } from '../hooks/useRetrospectiveBoard';
+import { createQueryClient } from '../../../shared/api/query-client';
+import { clearSession, establishSession } from '../../../shared/api/session';
 import type { RetrospectiveCard as CardModel } from '../types/retrospective';
 import { testCard, testColumns } from '../test-utils/fixtures';
 
@@ -322,3 +326,47 @@ function renderHookForBoard() {
     }),
   );
 }
+
+describe('Retrospective author avatar', () => {
+  afterEach(() => {
+    cleanup();
+    clearSession();
+    vi.unstubAllGlobals();
+  });
+
+  it('links the author avatar to their profile and applies roster colors to the initials', async () => {
+    establishSession('synthetic-access');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ detail: 'Not found.' }, { status: 404 })),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <RetrospectiveCard
+          card={sampleCard}
+          authorId="12"
+          authorColors={{ avatarColor: '#7DD3FC', avatarTextColor: '#000000' }}
+          role="developer"
+          currentUserId="sarah"
+          isOwner={false}
+          canReact
+          copy={translations.en}
+          language="en"
+          onApproval={vi.fn()}
+          onReaction={vi.fn()}
+          onVisibilityChange={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    const link = screen.getByRole('link', { name: sampleCard.author.name });
+    expect(link).toHaveAttribute('href', '/users/12');
+    await waitFor(() =>
+      expect(within(link).getByTitle(sampleCard.author.name)).toHaveStyle({
+        backgroundColor: '#7DD3FC',
+        color: '#000000',
+      }),
+    );
+  });
+});

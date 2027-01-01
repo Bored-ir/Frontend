@@ -6,6 +6,8 @@ export type TimelineEntry = {
   actor: string | null;
   source?: 'api';
   actorId?: number | null;
+  actorAvatarColor?: string;
+  actorAvatarTextColor?: string;
   targetId?: number | null | undefined;
   targetType?: string | null | undefined;
   names?: ReadonlyMap<number, string>;

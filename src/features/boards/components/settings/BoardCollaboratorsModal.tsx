@@ -7,7 +7,7 @@ import { InlineAlert } from '../../../../shared/ui/feedback/InlineAlert';
 import { useToast } from '../../../../shared/ui/feedback/toast-context';
 import { DropdownMenu } from '../../../../shared/ui/overlays/DropdownMenu';
 import { Modal } from '../../../../shared/ui/overlays/Modal';
-import { Avatar } from '../../../../shared/ui/primitives/Avatar';
+import { MemberAvatar, rosterAvatarColors } from '../../../profile/profile';
 import { Badge } from '../../../../shared/ui/primitives/Badge';
 import { Button } from '../../../../shared/ui/primitives/Button';
 import { ChevronDownIcon } from '../../../../shared/ui/primitives/icons';
@@ -178,10 +178,11 @@ export function BoardCollaboratorsModal({
                   className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar
+                    <MemberAvatar
+                      userId={member.member_id}
                       name={member.display_name}
-                      {...(member.avatar ? { src: member.avatar } : {})}
                       size="sm"
+                      {...rosterAvatarColors(member)}
                     />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-text" dir="auto">

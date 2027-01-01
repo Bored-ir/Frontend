@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Avatar } from '../../../../shared/ui/primitives/Avatar';
 import { Button } from '../../../../shared/ui/primitives/Button';
-import type { TaskComment } from '../../types/task-types';
+import { MemberAvatar } from '../../../profile/profile';
+import type { TaskComment, TaskPerson } from '../../types/task-types';
 import type { CardActivityEvent as TaskActivityEvent } from '../../lib/card-defaults';
 import { MarkdownRichEditor } from '../editor/MarkdownRichEditor';
 import { MarkdownView } from '../editor/MarkdownView';
@@ -21,6 +22,7 @@ function formatStamp(value: string, locale: 'en' | 'fa') {
 export function CardActivityFeed({
   comments,
   activity,
+  people,
   locale,
   canComment = true,
   canModerate = false,
@@ -33,6 +35,7 @@ export function CardActivityFeed({
 }: {
   comments: TaskComment[];
   activity: TaskActivityEvent[];
+  people?: TaskPerson[];
   locale: 'en' | 'fa';
   canComment?: boolean;
   canModerate?: boolean;
@@ -50,6 +53,7 @@ export function CardActivityFeed({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const memberById = new Map((people ?? []).map((person) => [person.id, person]));
 
   const timeline = [
     ...comments.map((comment) => ({
@@ -156,9 +160,19 @@ export function CardActivityFeed({
           const comment = entry.comment;
           const editing = editingId === comment.id;
           const manage = canComment && canManageComment(comment);
+          const member = comment.authorId ? memberById.get(comment.authorId) : undefined;
           return (
             <div key={comment.id} className="card-activity-item">
-              <Avatar name={comment.author} size="sm" />
+              {comment.authorId ? (
+                <MemberAvatar
+                  userId={comment.authorId}
+                  name={comment.author}
+                  size="sm"
+                  {...(member ?? {})}
+                />
+              ) : (
+                <Avatar name={comment.author} size="sm" />
+              )}
               <div className="min-w-0">
                 <p className="card-activity-meta m-0">
                   <strong>{comment.author}</strong>

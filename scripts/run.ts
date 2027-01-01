@@ -5,12 +5,12 @@ import manifest from '../package.json';
 
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 
-export async function run(command: string[], signal?: AbortSignal) {
+export async function run(command: string[], signal?: AbortSignal, env?: NodeJS.ProcessEnv) {
   signal?.throwIfAborted();
   console.info(`> ${command.join(' ')}`);
   const child = Bun.spawn(command, {
     cwd: projectRoot,
-    env: { ...process.env },
+    env: { ...process.env, ...env },
     stdin: 'inherit',
     stdout: 'inherit',
     stderr: 'inherit',

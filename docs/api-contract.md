@@ -41,7 +41,8 @@ This integration uses **KarBoard API (4).yaml**, SHA-256
 `d5827220dd84cc9b070413be449f4e170573fa3f531e4f6a5b49e51f2d9cb7af`.
 
 - `GET /api/boards/{board_id}/members/` supplies the owner and members for the header and task
-  assignee picker through the same query. The header counts each `member_id` once.
+  assignee picker through the same query. Each item also carries `avatar_color` and
+  `avatar_text_color` for the initials fallback. The header counts each `member_id` once.
 - `POST /api/boards/{board_id}/invitations/` takes only `{ phone_number }`, with 11 digits
   beginning with `09`. A 201 returns `{ invitation_id, status: "pending" }` and the server
   notifies an existing account. A 400 means invalid phone, 403 means permission denied, 404 can
@@ -97,7 +98,7 @@ additive response fields are ignored and unsupported write fields rejected.
 | GET    | `/api/boards/{board_id}/cards/`           | Accessible cards including archived; `assigned_to_me` for My Work; Archive Items filters `is_archived`                      |
 | GET    | `/api/boards/{board_id}/filters/`         | Labels, priorities, integer story points                                                                                    |
 | GET    | `/api/boards/{board_id}/status/`          | Optional `sprint_number`. Server progress, capacity and sprint timing                                                       |
-| GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]`, independent of cards and filters; no pagination in YAML                                   |
+| GET    | `/api/boards/{board_id}/members/`         | Complete `BoardMemberListItem[]` with avatar initials colors, independent of cards and filters; no pagination in YAML       |
 | POST   | `/api/boards/{board_id}/lists/`           | Strict name plus optional description/position/color; UI sends name; canonical list                                         |
 | PATCH  | `/api/boards/{board_id}/lists/{list_id}/` | Changed name or zero-based position; canonical list                                                                         |
 | DELETE | `/api/boards/{board_id}/lists/{list_id}/` | Confirm cascade; empty 204                                                                                                  |
@@ -181,10 +182,13 @@ in the adapter; the existing creation UI starts a new unfinished task.
 
 ### Membership and assignments
 
-Roster items contain member_id, display_name, nullable avatar URL, bio, skills, role,
-role_display and joined_at. KarBoard uses `member_id` as the account user ID accepted by card
-assignment writes, as recorded in `boardMemberSchema`. The create, edit and card details pickers
-use the board roster, including on filtered and empty boards, and expose loading, denial and retry.
+Roster items contain member_id, display_name, nullable avatar URL, avatar_color, avatar_text_color,
+bio, skills, role, role_display and joined_at. KarBoard uses `member_id` as the account user ID
+accepted by card assignment writes, as recorded in `boardMemberSchema`. When a member has no profile
+image, every board/retro/card avatar renders the initials with the roster-provided `avatar_color`
+background and `avatar_text_color` text; members with an uploaded image keep the fetched avatar.
+The create, edit and card details pickers use the board roster, including on filtered and empty
+boards, and expose loading, denial and retry.
 
 Existing assignments remain visible when a member is absent from the roster. Unrelated edits omit
 `assignee_ids`, and applying an empty selection sends `assignee_ids: []`. Duplicate creation omits
@@ -408,6 +412,26 @@ Profile and account controls use the same session-scoped file cache. Saves refre
 metadata and re-fetch a replaced file when its URL stays the same. The schema was checked via its
 [public endpoint](https://api.karboard.fpna.ir/api/schema/). Authenticated reads and edits were tested
 with browser fixtures.
+
+### Shared board member avatars (2026-12-23)
+
+- `GET /api/accounts/profile/members/{user_id}/avatar/`: authenticated binary avatar for a member
+  who shares a board with the requester. The frontend requests it per unique member id for board
+  rosters, card assignees, assignment pickers, card-detail members, retrospective authors and board
+  activity actors, and links each avatar to `/users/{user_id}`.
+- `200` returns binary media. `403` (the requester does not share a board with the member) and `404`
+  (member, profile or avatar missing) are treated as "no avatar": the UI keeps the existing default
+  initials avatar instead of surfacing an error, using the `avatar_color`/`avatar_text_color` from
+  `GET /api/boards/{board_id}/members/` when present.
+- The endpoint's schema lists `application/json` with an example `"string"`; like the other profile
+  file endpoints, the client expects binary media and rejects JSON as an invalid file response.
+- When a member id matches the signed-in user (`session.accountId`), the frontend skips this endpoint
+  and uses the user's own profile avatar (`GET /api/accounts/profile/` → `avatar` URL fetched via
+  `GET /api/accounts/profile/avatar/file/`), and links the avatar to `/profile` instead of
+  `/users/{user_id}`.
+  Requests are session-scoped and cached with the other protected profile files.
+- Initials colors come from the roster `avatar_color`/`avatar_text_color` fields, not a separate
+  profile endpoint.
 
 Dashboard board items expose id/name/description/icon_id/updated_at/current_sprint_number,
 access_label (`manageable` or `view_only`), total_people_count and other_people_count. The UI displays

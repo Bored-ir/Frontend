@@ -11,6 +11,8 @@ const invitee = {
   member_id: 12,
   display_name: 'Casey Observer',
   avatar: null,
+  avatar_color: '#7DD3FC',
+  avatar_text_color: '#000000',
   bio: '',
   skills: '',
   role: 'observer',

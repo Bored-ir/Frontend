@@ -3,9 +3,9 @@ import { OverlayPortal } from '../../../shared/ui/overlays/OverlayPortal';
 import { useAnchoredPanel } from '../../../shared/ui/overlays/useAnchoredPanel';
 import { usePopup } from '../../../shared/ui/overlays/usePopup';
 import { Button } from '../../../shared/ui/primitives/Button';
-import { Avatar } from '../../../shared/ui/primitives/Avatar';
 import { ChevronDownIcon } from '../../../shared/ui/primitives/icons';
 import { glassPanelStrongClass, type UiSurface } from '../../../shared/ui/glass';
+import { MemberAvatar } from '../../profile/profile';
 import { TaskAssignmentRoster } from './TaskAssignmentRoster';
 import type { TaskAssignmentRoster as Roster } from '../types/task-types';
 
@@ -22,7 +22,12 @@ export function TaskAssigneesPopover({
   panelClassName,
 }: {
   roster: Roster;
-  assignees: Array<{ id: string; name: string }>;
+  assignees: Array<{
+    id: string;
+    name: string;
+    avatarColor?: string;
+    avatarTextColor?: string;
+  }>;
   locale: 'en' | 'fa';
   onChange?: ((ids: string[]) => void | Promise<void>) | undefined;
   disabled?: boolean;
@@ -98,7 +103,15 @@ export function TaskAssigneesPopover({
           setOpen(!open);
         }}
       >
-        {showAvatar && <Avatar name={assignees[0]?.name ?? '?'} size="sm" />}
+        {showAvatar && (
+          <MemberAvatar
+            userId={assignees[0]?.id}
+            name={assignees[0]?.name ?? '?'}
+            size="sm"
+            link={false}
+            {...(assignees[0] ?? {})}
+          />
+        )}
         <span
           id={namesId}
           title={names}

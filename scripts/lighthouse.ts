@@ -102,6 +102,13 @@ const server = deployed
             });
             server.middlewares.use('/api', (request, response) => {
               const path = request.url?.split('?')[0] ?? '';
+              // Shared member avatars: the contract returns 404 when a member has no image, and
+              // the client falls back to the initials avatar without reporting an error.
+              if (/^\/accounts\/profile\/members\/\d+\/avatar\/$/.test(path)) {
+                response.writeHead(404, { 'Content-Type': 'application/json' });
+                response.end(JSON.stringify({ detail: 'Member, profile, or avatar not found.' }));
+                return;
+              }
               const data =
                 path === '/accounts/captcha/'
                   ? {

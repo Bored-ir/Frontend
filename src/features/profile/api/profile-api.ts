@@ -128,6 +128,10 @@ function profileFileQueryKey(revision: number, url: string | undefined) {
   return [...privateKey(revision), 'profile-file', url] as const;
 }
 
+function memberAvatarQueryKey(revision: number, userId: string | undefined) {
+  return [...privateKey(revision), 'member-avatar', userId] as const;
+}
+
 function parseProfile(value: unknown): ProfileDto {
   const result = profileSchema.safeParse(value);
   if (!result.success) throw new ProfileContractError();
@@ -219,6 +223,52 @@ export class ProfileContractError extends Error {
   }
 }
 
+/**
+ * Protected binary reads (profile avatar/resume and shared member avatars) share the same
+ * bearer-authenticated, session-scoped fetch. The browser cannot attach the token to an <img>.
+ */
+async function fetchProfileBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const token = getAccessToken();
+  if (!token) throw new ApiError('Please log in to continue.', 401);
+
+  const revision = getSession().revision;
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
+    ...(signal ? { signal } : {}),
+  });
+  if (getSession().revision !== revision) throw new DOMException('Session changed', 'AbortError');
+
+  if (!response.ok) {
+    const raw = await response.text();
+    let body: ApiErrorBody | null = null;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+        body = parsed as ApiErrorBody;
+    } catch {
+      // Keep the status-based message when the API returns a non-JSON error body.
+    }
+    throw new ApiError(
+      messageFromApiBody(body, `Request failed (${response.status}).`),
+      response.status,
+      'http',
+      body,
+    );
+  }
+
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (!contentType || contentType === 'application/json' || contentType.endsWith('+json'))
+    throw new ApiError(
+      'The server returned an invalid file response.',
+      response.status,
+      'invalid-response',
+    );
+
+  return response.blob();
+}
+
 export const profileApi = {
   async current(signal?: AbortSignal): Promise<ProfileDto> {
     return parseProfile(
@@ -296,56 +346,26 @@ export const profileApi = {
     });
   },
   async file(url: string, signal?: AbortSignal): Promise<Blob> {
-    const path = profileFilePath(url);
-    const token = getAccessToken();
-    if (!token) throw new ApiError('Please log in to continue.', 401);
-
-    const revision = getSession().revision;
-    const response = await fetch(`${getApiBaseUrl()}${path}`, {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { Accept: '*/*', Authorization: `Bearer ${token}` },
-      ...(signal ? { signal } : {}),
-    });
-    if (getSession().revision !== revision) throw new DOMException('Session changed', 'AbortError');
-
-    if (!response.ok) {
-      const raw = await response.text();
-      let body: ApiErrorBody | null = null;
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
-          body = parsed as ApiErrorBody;
-      } catch {
-        // Keep the status-based message when the API returns a non-JSON error body.
-      }
-      throw new ApiError(
-        messageFromApiBody(body, `Request failed (${response.status}).`),
-        response.status,
-        'http',
-        body,
-      );
-    }
-
-    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-    if (!contentType || contentType === 'application/json' || contentType.endsWith('+json'))
-      throw new ApiError(
-        'The server returned an invalid file response.',
-        response.status,
-        'invalid-response',
-      );
-
-    return response.blob();
+    return fetchProfileBlob(profileFilePath(url), signal);
+  },
+  async memberAvatar(userId: string | number, signal?: AbortSignal): Promise<Blob> {
+    const parsedId = memberIdSchema.safeParse(String(userId));
+    if (!parsedId.success) throw new ProfileContractError();
+    return fetchProfileBlob(`/api/accounts/profile/members/${parsedId.data}/avatar/`, signal);
   },
 };
 
-export function useProfile() {
+function useProfileQuery(enabled: boolean) {
   const session = useSession();
   return useQuery({
     queryKey: profileQueryKey(session.revision),
     queryFn: ({ signal }) => profileApi.current(signal),
-    enabled: session.status === 'authenticated',
+    enabled: enabled && session.status === 'authenticated',
   });
+}
+
+export function useProfile() {
+  return useProfileQuery(true);
 }
 
 export function useProfileTemplate() {
@@ -443,8 +463,18 @@ export function useSharedMemberProfile(userId: string) {
   });
 }
 
-export function useProfileFile(url: string | undefined) {
+function useBlobUrl(blob: Blob | undefined) {
+  const subscribe = useCallback(
+    (listener: () => void) => (blob ? subscribeToBlobUrl(blob, listener) : () => {}),
+    [blob],
+  );
+  const getSnapshot = useCallback(() => (blob ? getBlobUrl(blob) : null), [blob]);
+  return useSyncExternalStore(subscribe, getSnapshot, () => null) ?? undefined;
+}
+
+export function useProfileFile(value: string | null | undefined) {
   const session = useSession();
+  const url = value ?? undefined;
   const query = useQuery({
     queryKey: profileFileQueryKey(session.revision, url),
     queryFn: ({ signal }) => {
@@ -453,18 +483,33 @@ export function useProfileFile(url: string | undefined) {
     },
     enabled: session.status === 'authenticated' && Boolean(url),
   });
-  const blob = session.status === 'authenticated' ? query.data : undefined;
-  const subscribe = useCallback(
-    (listener: () => void) => (blob ? subscribeToBlobUrl(blob, listener) : () => {}),
-    [blob],
-  );
-  const getSnapshot = useCallback(() => (blob ? getBlobUrl(blob) : null), [blob]);
-  const fileUrl = useSyncExternalStore(subscribe, getSnapshot, () => null);
-
   return {
     ...query,
-    fileUrl: fileUrl ?? undefined,
+    fileUrl: useBlobUrl(session.status === 'authenticated' ? query.data : undefined),
   };
+}
+
+/**
+ * Board member avatar. When the member is the signed-in user, it uses the user's own profile
+ * avatar instead of the shared-member endpoint. A 403/404 response means the member has no shared
+ * avatar, so the caller falls back to the default initials avatar instead of surfacing an error.
+ */
+export function useMemberAvatar(userId: string | number | undefined) {
+  const session = useSession();
+  const id = userId?.toString();
+  const isSelf = id === session.accountId;
+  const profile = useProfileQuery(isSelf);
+  const selfAvatar = useProfileFile(isSelf ? profile.data?.avatar : undefined);
+  const query = useQuery({
+    queryKey: memberAvatarQueryKey(session.revision, id),
+    queryFn: ({ signal }) => {
+      if (!id) throw new ProfileContractError();
+      return profileApi.memberAvatar(id, signal);
+    },
+    enabled: session.status === 'authenticated' && Boolean(id) && !isSelf,
+  });
+  const memberUrl = useBlobUrl(session.status === 'authenticated' ? query.data : undefined);
+  return { avatarUrl: isSelf ? selfAvatar.fileUrl : memberUrl };
 }
 
 export function useUpdateProfile(profile: UserProfile) {

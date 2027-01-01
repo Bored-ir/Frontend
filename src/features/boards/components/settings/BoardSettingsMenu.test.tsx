@@ -1,10 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import type { BoardMemberDto } from '../../api/board-schemas';
 import type { BoardColumn, SprintBoardData } from '../../types/board-types';
 import { BoardSettingsMenu } from './BoardSettingsMenu';
+
+beforeAll(async () => {
+  // Transform the lazy modals in setup so opening them does not wait on a cold import.
+  await Promise.all([
+    import('./BoardAppearanceModal'),
+    import('./BoardArchiveModal'),
+    import('./BoardCollaboratorsModal'),
+    import('./BoardExportModal'),
+    import('./BoardVisibilityModal'),
+    import('./DeleteBoardModal'),
+    import('./EditBoardModal'),
+  ]);
+});
 
 const columns: BoardColumn[] = [
   {
@@ -34,6 +47,8 @@ const rosterMembers: BoardMemberDto[] = [
     member_id: 1,
     display_name: 'Alice Owner',
     avatar: null,
+    avatar_color: '#7DD3FC',
+    avatar_text_color: '#000000',
     bio: '',
     skills: '',
     role: 'owner',
@@ -44,6 +59,8 @@ const rosterMembers: BoardMemberDto[] = [
     member_id: 2,
     display_name: 'Bob Member',
     avatar: null,
+    avatar_color: '#FCA5A5',
+    avatar_text_color: '#000000',
     bio: '',
     skills: '',
     role: 'observer',

@@ -6,7 +6,7 @@ import { useApiSession } from '../../../shared/api/session';
 import { ApiError } from '../../../shared/api/http';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { boardCapabilities, isBoardAdmin } from '../lib/board-capabilities';
-import { mapBoard } from '../api/board-adapters';
+import { mapBoard, withMemberAvatarColors } from '../api/board-adapters';
 import type { KanbanDto } from '../api/board-schemas';
 import type { BoardFilters } from '../api/board-api';
 import {
@@ -68,7 +68,10 @@ export function useSprintBoard(
   const displayLists = lists.data ?? previousLists;
   const data =
     metadata.data && displayLists
-      ? mapBoard(metadata.data, displayLists, workspace.data)
+      ? withMemberAvatarColors(
+          mapBoard(metadata.data, displayLists, workspace.data),
+          members.isSuccess ? members.data : undefined,
+        )
       : undefined;
   const assignedCardIds = myWork
     ? new Set(assignedCards.isSuccess ? assignedCards.data : [])

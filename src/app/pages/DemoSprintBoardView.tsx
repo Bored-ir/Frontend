@@ -598,6 +598,8 @@ export function DemoSprintBoardView({
                         member_id: person.backendId,
                         display_name: person.name,
                         avatar: person.src ?? null,
+                        avatar_color: person.avatarColor ?? '',
+                        avatar_text_color: person.avatarTextColor ?? '',
                         bio: '',
                         skills: '',
                         role: index === 0 ? 'owner' : 'observer',

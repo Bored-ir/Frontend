@@ -351,7 +351,9 @@ export function BoardColumns({
                                   ]
                                 : []
                           }
-                          people={assignees.map((person) => ({ name: person.name }))}
+                          people={assignees.map((person) =>
+                            apiMode ? { ...person } : { name: person.name },
+                          )}
                           {...(task.comments.length ? { commentCount: task.comments.length } : {})}
                           {...(task.checklist.length
                             ? {

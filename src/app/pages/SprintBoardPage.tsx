@@ -3,6 +3,7 @@ import { LoadingStatus } from '../../shared/ui/feedback/LoadingStatus';
 import { boardCapabilities, isBoardAdmin } from '../../features/boards/lib/board-capabilities';
 import { DeleteBoardListModal } from '../../features/boards/components/DeleteBoardListModal';
 import { BoardHeaderMembers } from '../../features/boards/components/BoardHeaderMembers';
+import { rosterAvatarColors } from '../../features/profile/profile';
 import { BoardSettingsMenu } from '../../features/boards/components/settings/BoardSettingsMenu';
 import { ApiBoardOverview } from '../../features/boards/components/ApiBoardOverview';
 import {
@@ -185,6 +186,7 @@ export function SprintBoardView({
           name: member.display_name,
           role: member.role_display,
           ...(member.avatar ? { src: member.avatar } : {}),
+          ...rosterAvatarColors(member),
         })),
         status: api.members.isError
           ? 'error'
@@ -610,6 +612,8 @@ export function SprintBoardView({
                         member_id: person.backendId,
                         display_name: person.name,
                         avatar: person.src ?? null,
+                        avatar_color: '',
+                        avatar_text_color: '',
                         bio: '',
                         skills: '',
                         role: index === 0 ? 'owner' : 'observer',

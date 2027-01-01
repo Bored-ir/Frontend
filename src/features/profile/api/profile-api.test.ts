@@ -275,6 +275,34 @@ test('downloads shared member files through their authenticated binary endpoints
   expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic-access');
 });
 
+test('downloads a shared board member avatar by member id', async () => {
+  establishSession('synthetic-access');
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () =>
+      new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/webp' } }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  const result = await profileApi.memberAvatar(42);
+
+  expect(result.type).toBe('image/webp');
+  const [url, init] = fetch.mock.calls[0] ?? [];
+  expect(String(url)).toMatch(/\/api\/accounts\/profile\/members\/42\/avatar\/$/);
+  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer synthetic-access');
+  expect(new Headers(init?.headers).get('Accept')).toBe('*/*');
+});
+
+test('rejects an invalid shared member avatar id without fetching', async () => {
+  establishSession('synthetic-access');
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(profileApi.memberAvatar('not-a-number')).rejects.toBeInstanceOf(
+    ProfileContractError,
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 test('rejects file URLs outside the documented profile endpoints', async () => {
   await expect(profileApi.file('https://elsewhere.example/private/file/')).rejects.toBeInstanceOf(
     ProfileContractError,

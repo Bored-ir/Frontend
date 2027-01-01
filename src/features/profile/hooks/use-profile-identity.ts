@@ -3,7 +3,7 @@ import { useProfile, useProfileFile } from '../api/profile-api';
 
 export function useProfileIdentity(language: Language) {
   const { data } = useProfile();
-  const avatar = useProfileFile(data?.avatar ?? undefined);
+  const avatar = useProfileFile(data?.avatar);
   const displayName = data?.display_name.trim() || data?.user_display_name.trim();
 
   return {

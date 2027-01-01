@@ -1,7 +1,15 @@
 import type { SprintTask } from '../../tasks/public-api';
+import { rosterAvatarColors } from '../../profile/profile';
 import { hexToLabelColor } from '../../tasks/lib/label-colors';
 import type { BoardColumn, SprintBoardData } from '../types/board-types';
-import type { BoardDto, BoardListDto, CardDto, KanbanDto, WorkspaceDto } from './board-schemas';
+import type {
+  BoardDto,
+  BoardListDto,
+  BoardMemberDto,
+  CardDto,
+  KanbanDto,
+  WorkspaceDto,
+} from './board-schemas';
 
 export function mapCard(card: CardDto, listId: number): SprintTask {
   return {
@@ -93,5 +101,25 @@ export function mapBoard(
         ),
       ).values(),
     ],
+  };
+}
+
+/** Attach roster-provided initials colors to card-assignee people. */
+export function withMemberAvatarColors(
+  data: SprintBoardData,
+  members: readonly BoardMemberDto[] | undefined,
+): SprintBoardData {
+  if (!members?.length) return data;
+  const byId = new Map(members.map((member) => [member.member_id, member]));
+  return {
+    ...data,
+    people: data.people.map((person) => {
+      const member = byId.get(person.backendId);
+      if (!member) return person;
+      return {
+        ...person,
+        ...rosterAvatarColors(member),
+      };
+    }),
   };
 }
