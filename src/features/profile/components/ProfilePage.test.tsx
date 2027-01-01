@@ -1,12 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { clearSession, establishSession } from '../../../shared/api/session';
 import type { ProfileDto } from '../api/profile-api';
 import { ProfilePage } from './ProfilePage';
 
 const clients: QueryClient[] = [];
+
+beforeAll(async () => {
+  // Transform the lazy modals in setup so opening the editor does not wait on a cold import.
+  await Promise.all([import('./EditProfileModal'), import('./ChangePasswordModal')]);
+});
 
 beforeEach(() => {
   establishSession('synthetic-access');

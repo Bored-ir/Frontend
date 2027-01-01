@@ -16,8 +16,8 @@ export function TaskAssigneesPopover({
   onChange,
   disabled = false,
   surface = 'glass',
-  // showAvatar = true,
-  // wrapNames = false,
+  showAvatar = true,
+  wrapNames = false,
   triggerClassName,
   panelClassName,
 }: {
@@ -103,14 +103,20 @@ export function TaskAssigneesPopover({
           setOpen(!open);
         }}
       >
-        <MemberAvatar
-          userId={assignees[0]?.id}
-          name={assignees[0]?.name ?? '?'}
-          size="sm"
-          link={false}
-          {...(assignees[0] ?? {})}
-        />
-        <span id={namesId} title={names} className="task-assignees-value">
+        {showAvatar && (
+          <MemberAvatar
+            userId={assignees[0]?.id}
+            name={assignees[0]?.name ?? '?'}
+            size="sm"
+            link={false}
+            {...(assignees[0] ?? {})}
+          />
+        )}
+        <span
+          id={namesId}
+          title={names}
+          className={`task-assignees-value${wrapNames ? ' whitespace-normal break-words text-start' : ''}`}
+        >
           {names}
         </span>
         <ChevronDownIcon />

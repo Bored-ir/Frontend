@@ -21,9 +21,12 @@ const app = await serveBuild(join(projectRoot, 'dist'));
 try {
   const uiKit = await serveBuild(uiKitDist);
   try {
-    const appOrigin = app.resolvedUrls?.local[0];
-    const uiKitOrigin = uiKit.resolvedUrls?.local[0];
-    if (!appOrigin || !uiKitOrigin) throw new Error('Missing local preview URL.');
+    const appUrl = app.resolvedUrls?.local[0];
+    const uiKitUrl = uiKit.resolvedUrls?.local[0];
+    if (!appUrl || !uiKitUrl) throw new Error('Missing local preview URL.');
+    // Vite reports URLs with a trailing slash; consumers compare against URL.origin.
+    const appOrigin = new URL(appUrl).origin;
+    const uiKitOrigin = new URL(uiKitUrl).origin;
     if (process.connected) process.send(JSON.stringify({ type: 'ready', appOrigin, uiKitOrigin }));
     await shutdown;
   } finally {

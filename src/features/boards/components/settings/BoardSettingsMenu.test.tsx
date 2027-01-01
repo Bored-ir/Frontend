@@ -1,10 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ToastProvider } from '../../../../shared/ui/feedback/Toast';
 import type { BoardMemberDto } from '../../api/board-schemas';
 import type { BoardColumn, SprintBoardData } from '../../types/board-types';
 import { BoardSettingsMenu } from './BoardSettingsMenu';
+
+beforeAll(async () => {
+  // Transform the lazy modals in setup so opening them does not wait on a cold import.
+  await Promise.all([
+    import('./BoardAppearanceModal'),
+    import('./BoardArchiveModal'),
+    import('./BoardCollaboratorsModal'),
+    import('./BoardExportModal'),
+    import('./BoardVisibilityModal'),
+    import('./DeleteBoardModal'),
+    import('./EditBoardModal'),
+  ]);
+});
 
 const columns: BoardColumn[] = [
   {

@@ -17,8 +17,23 @@ function renderApp() {
 }
 
 beforeAll(async () => {
-  // Transform the gallery modules in setup. The lazy route still suspends on first render.
-  await Promise.all([import('./pages/UiKitDemoPage'), import('../features/landing/LandingPage')]);
+  // Transform the lazy route modules in setup so first render only waits for their cached import.
+  await Promise.all([
+    import('./pages/UiKitDemoPage'),
+    import('./pages/GlassKitDemoPage'),
+    import('./pages/header-preview/HeaderPreviewPage'),
+    import('./pages/sidebar-preview/SidebarPreviewPage'),
+    import('./pages/InvitationPage'),
+    import('./pages/DemoCatalogPage'),
+    import('../features/landing/LandingPage'),
+    import('../features/auth/components/signup/SignupPage'),
+    import('../features/auth/components/reset-password/ResetPasswordPage'),
+    import('../features/retrospectives/dev/RetrospectivePreview'),
+    import('../features/burndown/dev/BurndownPreview'),
+    import('./layouts/CatalogApp'),
+    import('../features/profile/components/ProfilePage'),
+    import('../features/profile/components/OtherUserProfilePage'),
+  ]);
 });
 
 afterEach(() => {

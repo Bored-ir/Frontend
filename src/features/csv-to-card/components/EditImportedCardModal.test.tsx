@@ -1,7 +1,14 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { expect, test, vi } from 'vitest';
+import { createQueryClient } from '../../../shared/api/query-client';
 import type { ImportedCard } from '../api/csv-to-card-schemas';
 import { EditImportedCardModal } from './EditImportedCardModal';
+
+function renderModal(ui: ReactElement) {
+  return render(<QueryClientProvider client={createQueryClient()}>{ui}</QueryClientProvider>);
+}
 
 const card: ImportedCard = {
   id: 3,
@@ -22,7 +29,7 @@ const card: ImportedCard = {
 
 test('description and checklist start at two lines, grow with content, and labels remain editable', () => {
   const onSave = vi.fn();
-  render(
+  renderModal(
     <EditImportedCardModal
       card={card}
       labels={[{ id: 4, name: 'Existing' }]}
@@ -88,7 +95,7 @@ test('description and checklist start at two lines, grow with content, and label
 
 test('staging labels are available and an empty label source still has a circular add control', () => {
   const onSave = vi.fn();
-  render(
+  renderModal(
     <EditImportedCardModal
       card={card}
       labels={[]}
@@ -114,7 +121,7 @@ test('staging labels are available and an empty label source still has a circula
 
 test('staging label names from the page are selectable without inventing board label IDs', () => {
   const onSave = vi.fn();
-  render(
+  renderModal(
     <EditImportedCardModal
       card={{ ...card, label_names: [] }}
       labels={[]}
@@ -139,7 +146,7 @@ test('staging label names from the page are selectable without inventing board l
 
 test('typing an existing board label selects its ID instead of adding a duplicate name', () => {
   const onSave = vi.fn();
-  render(
+  renderModal(
     <EditImportedCardModal
       card={card}
       labels={[{ id: 4, name: 'Existing' }]}
@@ -163,7 +170,7 @@ test('typing an existing board label selects its ID instead of adding a duplicat
 
 test('new labels ignore whitespace and duplicate names', () => {
   const onSave = vi.fn();
-  render(
+  renderModal(
     <EditImportedCardModal
       card={{ ...card, label_names: ['Already here'] }}
       labels={[]}
