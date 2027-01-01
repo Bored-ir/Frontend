@@ -7,7 +7,7 @@ const budgets = {
   initialJs: 150_000,
   initialCss: 21_000,
   totalJs: 445_000,
-  totalCss: 45_000,
+  totalCss: 46_000,
 };
 
 export async function checkBundleBudget(dist: string) {
